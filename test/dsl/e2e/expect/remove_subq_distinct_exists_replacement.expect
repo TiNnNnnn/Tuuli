@@ -58,6 +58,9 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_remove_subq_distinct_exists_pipeline.policy",
+      "stats_experiment": "remove_subq_distinct_exists_replacement.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"d584f662a90176de\"",
         "\"status\":\"applied\",\"rule_hash\":\"f7eadea871960968\"",
@@ -73,6 +76,37 @@
       ],
       "alternative": [
         "CXformDSLRule_Exists"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "d584f662a90176de",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        },
+        {
+          "rule_hash": "f7eadea871960968",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

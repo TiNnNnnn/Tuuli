@@ -72,6 +72,9 @@
         "CXformSimplifySelectWithSubquery"
       ],
       "policy": "isolate_remove_subq_distinct_in_pipeline.policy",
+      "stats_experiment": "remove_subq_distinct_in_replacement.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0ac51b2f5bf779aa\"",
@@ -97,6 +100,23 @@
       ],
       "alternative": [
         "CXformDSLRule_InSub"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "eb808b80935652d6",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiApplyIn",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

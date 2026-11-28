@@ -55,6 +55,9 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_remove_subq_distinct_all_pipeline.policy",
+      "stats_experiment": "remove_subq_distinct_all_replacement.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"e8caecf37f4a8a22\"",
         "\"status\":\"applied\",\"rule_hash\":\"2a403f8d75cfe226\""
@@ -69,6 +72,41 @@
       ],
       "alternative": [
         "CXformDSLRule_All"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2a403f8d75cfe226",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        },
+        {
+          "rule_hash": "e8caecf37f4a8a22",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

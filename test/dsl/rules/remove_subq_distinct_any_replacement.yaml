@@ -1,0 +1,7 @@
+experiment: quantified-source
+discover: false
+template_route: 1
+template_fingerprint: ad730af2464bc56d
+template_root: r
+template_bindings: true
+cardinalities:
