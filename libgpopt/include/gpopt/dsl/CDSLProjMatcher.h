@@ -113,6 +113,10 @@ public:
 	BOOL FMatch(const CDSLOp *popProj, CExpression *pexprProject,
 				CDSLModel *pmodel) const;
 
+	// Match the RHS against the selected columns carried by IN, ANY or ALL.
+	BOOL FMatchMembershipInput(const CDSLOp *membership, CExpression *input,
+							   CColRefArray *selected, CDSLModel *model) const;
+
 	// Native expression bindings: a pure global grouping is DISTINCT over the
 	// ordered grouping columns, optionally computed by its immediate Project.
 	BOOL FMatchDistinct(const CDSLOp *popProj, CExpression *pexprAgg,

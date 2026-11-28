@@ -1682,7 +1682,7 @@ EresLegacyMembershipProjectionDemand()
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
 	for (ULONG kind = 0; kind < 3; ++kind)
-	for (ULONG shape = 0; shape < 4; ++shape)
+	for (ULONG shape = 0; shape < 6; ++shape)
 	{
 		const std::string name = kind == 0 ? "InSubFilter" : kind == 1 ? "Any" : "All";
 		const std::string text = name + (kind == 0 ? "<a0>" : "<p0 a0>") +
@@ -1695,7 +1695,7 @@ EresLegacyMembershipProjectionDemand()
 		CExpression *left = fix.PexprLogicalGet("legacy_quant_left", 1, &lc);
 		CExpression *input = fix.PexprLogicalGet("legacy_quant_right", 1, &rc);
 		CExpression *value;
-		if (shape == 0)
+		if (shape == 0 || shape >= 4)
 			value = CUtils::PexprScalarConstInt4(mp, 7);
 		else if (shape == 1)
 			value = fix.PexprGenerateSeries((*rc)[0]);
@@ -1706,10 +1706,22 @@ EresLegacyMembershipProjectionDemand()
 				GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, GPDB_INT4_OID),
 				default_type_modifier, GPOS_NEW(mp) CWStringConst(GPOS_WSZ_LIT("nullary")), 0, false));
 		input = CUtils::PexprAddProjection(mp, input, value);
+		CColRef *selected = (*rc)[0];
+		if (shape == 4)
+		{
+			selected = CScalarProjectElement::PopConvert((*(*input)[1])[0]->Pop())->Pcr();
+			input = CUtils::PexprAddProjection(mp, input, CUtils::PexprScalarConstInt4(mp, 9));
+		}
+		if (shape == 5) selected = (*lc)[0];
 		CAutoRef<CExpression> source(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp),
-			left, PexprQuantified(mp, fix, kind == 2, input, (*lc)[0], (*rc)[0])));
+			left, PexprQuantified(mp, fix, kind == 2, input, (*lc)[0], selected)));
 		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
-		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(rule->PfragSrc()->PopRoot(), source.Value(), model.Value()) == (shape == 0));
+		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(rule->PfragSrc()->PopRoot(), source.Value(), model.Value()) == (shape == 0 || shape == 4));
+		if (shape == 4)
+		{
+			auto *schema = model->PdrgpcrSchema((*(*rule->PfragSrc()->PopRoot())[1]->Pdrgpsym())[1]);
+			GPOS_UNITTEST_ASSERT(schema && schema->Size() == 1 && (*schema)[0] == selected);
+		}
 	}
 	return GPOS_OK;
 }

@@ -60,9 +60,6 @@ public:
 	// Row-level scalar scope: no SRFs, aggregate or window calls. Relational
 	// subquery children have their own evaluation phase and are not inspected.
 	static BOOL FRowScalar(CExpression *pexpr);
-	// Legacy IN/ANY/ALL projection view. Borrow the child, keep computed keys on
-	// their original input, or reject a projection that cannot be discarded.
-	static CExpression *PexprMembershipInput(CExpression *input, const CColRefArray *selected);
 	// Borrow the input demanded by EXISTS, skipping only output-only scalar
 	// Projects. Preserve the source tree and all row/value-consuming barriers.
 	static CExpression *PexprExistentialInput(CExpression *input);

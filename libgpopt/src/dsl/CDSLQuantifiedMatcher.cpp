@@ -7,8 +7,7 @@
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
-#include "gpopt/dsl/CDSLExpressionDefinitions.h"
-#include "gpopt/dsl/CDSLExprListUtils.h"
+#include "gpopt/dsl/CDSLProjMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/operators/CLogicalApply.h"
@@ -17,54 +16,6 @@
 #include "gpopt/operators/CScalarSubqueryQuantified.h"
 
 using namespace gpopt;
-
-BOOL
-CDSLQuantifiedMatcher::FMatchInner(const CDSLOp *popInner,
-								   CExpression *pexprInner,
-								   CColRefArray *pdrgpcrProjected,
-								   CDSLModel *pmodel) const
-{
-	const BOOL typed = nullptr != m_pmatcher->Prule() &&
-		m_pmatcher->Prule()->Pexprdefs()->FHasBindings();
-	// All carrier routes share the same selected-output contract. In
-	// particular, an outer reference is not an output of the inner query.
-	if (!pexprInner->Pop()->FLogical() || nullptr == pdrgpcrProjected ||
-		1 != pdrgpcrProjected->Size() ||
-		!pexprInner->DeriveOutputColumns()->FMember((*pdrgpcrProjected)[0]))
-	{
-		return false;
-	}
-	// PostgreSQL folds a pass-through subquery projection into the quantified
-	// operator's selected-column metadata. Re-expose only that transparent
-	// projection; computed projections and Proj* remain real tree nodes.
-	if (EdslopProj == popInner->Edslop() && !popInner->FDistinct() &&
-		1 == popInner->UlChildren() && nullptr != popInner->Pdrgpsym() &&
-		(2 == popInner->Pdrgpsym()->Size() ||
-		 (typed && 3 == popInner->Pdrgpsym()->Size())))
-	{
-		if (typed)
-		{
-			// Selection lives on the quantifier; an unselected Project may still
-			// change multiplicity or demand. Preserve the complete input exactly
-			// as the shared IN view does, including computed selected values.
-			CExpression *view = CDSLMatchView::PexprColumnProject(m_mp, pexprInner, pdrgpcrProjected);
-			const BOOL matched = nullptr != view && m_pmatcher->FMatch(popInner, view, pmodel);
-			CRefCount::SafeRelease(view);
-			return matched;
-		}
-		CExpression *pexprRel = CDSLExprListUtils::PexprMembershipInput(pexprInner, pdrgpcrProjected);
-		if (nullptr == pexprRel) return false;
-		if (COperator::EopLogicalProject == pexprRel->Pop()->Eopid())
-		{
-			return m_pmatcher->FMatch(popInner, pexprInner, pmodel);
-		}
-		return pmodel->FBind((*popInner->Pdrgpsym())[0], pdrgpcrProjected) &&
-			pmodel->FBind((*popInner->Pdrgpsym())[1], pdrgpcrProjected) &&
-			m_pmatcher->FMatch((*popInner)[0], pexprRel, pmodel);
-	}
-
-	return m_pmatcher->FMatch(popInner, pexprInner, pmodel);
-}
 
 CExpression *
 CDSLQuantifiedMatcher::PexprComparison(CMemoryPool *mp,
@@ -153,8 +104,8 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		BOOL fMatched = m_pmatcher->FMatchPredicate((*pop->Pdrgpsym())[0], pexprCmp, pmodel) &&
 			pmodel->FBind((*pop->Pdrgpsym())[1], pdrgpcrOuter) &&
 			m_pmatcher->FMatch((*pop)[0], pexprOuter, pmodel) &&
-			FMatchInner((*pop)[1], (*pexprQuantified)[0], pdrgpcrInner,
-						pmodel);
+			CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(
+				pop, (*pexprQuantified)[0], pdrgpcrInner, pmodel);
 		pexprCmp->Release();
 		pdrgpcrOuter->Release();
 		pdrgpcrInner->Release();
@@ -222,7 +173,8 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 	BOOL fMatched = m_pmatcher->FMatchPredicate((*pop->Pdrgpsym())[0], pexprCmp, pmodel) &&
 		pmodel->FBind((*pop->Pdrgpsym())[1], pdrgpcrOuter) &&
 		m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
-		FMatchInner((*pop)[1], (*pexpr)[1], pdrgpcrInner, pmodel);
+		CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(
+			pop, (*pexpr)[1], pdrgpcrInner, pmodel);
 	if (fMatched)
 	{
 		pexpr->AddRef();

@@ -16,6 +16,8 @@
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
+#include "gpopt/dsl/CDSLProjMatcher.h"
+#include "gpopt/dsl/CDSLQuantifiedMatcher.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalLeftSemiJoin.h"
 #include "gpopt/operators/CLogicalSelect.h"
@@ -94,84 +96,20 @@ CDSLInSubMatcher::FBindOuterAttrs(const CDSLOp *pop,
 }
 
 BOOL
-CDSLInSubMatcher::FMatchInner(const CDSLOp *popInner,
+CDSLInSubMatcher::FMatchInner(const CDSLOp *pop,
 							 CExpression *pexprInner,
 							 const CColRef *pcrProjected,
 							 CDSLModel *pmodel) const
-
 {
 	CColRefArray *pdrgpcrProjected = GPOS_NEW(m_mp) CColRefArray(m_mp);
 	if (nullptr != pcrProjected)
 	{
 		pdrgpcrProjected->Append(const_cast<CColRef *>(pcrProjected));
 	}
-	BOOL fMatched =
-		FMatchInner(popInner, pexprInner, pdrgpcrProjected, pmodel);
+	const BOOL fMatched = CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(
+		pop, pexprInner, pdrgpcrProjected, pmodel);
 	pdrgpcrProjected->Release();
 	return fMatched;
-}
-
-BOOL
-CDSLInSubMatcher::FMatchInner(const CDSLOp *popInner,
-							 CExpression *pexprInner,
-							 CColRefArray *pdrgpcrProjected,
-							 CDSLModel *pmodel) const
-{
-	const BOOL typed = nullptr != m_pmatcher->Prule() &&
-		m_pmatcher->Prule()->Pexprdefs()->FHasBindings();
-	// PostgreSQL's ORCA translator removes a pass-through SELECT-list
-	// projection from a scalar IN subquery and stores its selected column
-	// on the subquery/Apply operator. WeTune still exposes that SQL node as
-	// Proj<a s>(child). Treat this representation difference as a transparent
-	// projection in both pre- and post-Apply matching. Computed projects remain
-	// CLogicalProject nodes. Proj* is not such a shell: it is a real dedup GbAgg
-	// and must continue through the aggregate matcher so a target may remove it.
-	if (EdslopProj == popInner->Edslop() && !popInner->FDistinct() &&
-		1 == popInner->UlChildren() && nullptr != popInner->Pdrgpsym() &&
-		(2 == popInner->Pdrgpsym()->Size() ||
-		 (typed && 3 == popInner->Pdrgpsym()->Size())) &&
-		nullptr != pdrgpcrProjected && 0 < pdrgpcrProjected->Size())
-	{
-		if (typed)
-		{
-			CExpression *view = CDSLMatchView::PexprColumnProject(
-				m_mp, pexprInner, pdrgpcrProjected);
-			const BOOL matched = nullptr != view &&
-				m_pmatcher->FMatch(popInner, view, pmodel);
-			CRefCount::SafeRelease(view);
-			return matched;
-		}
-		CExpression *pexprRel = CDSLExprListUtils::PexprMembershipInput(pexprInner, pdrgpcrProjected);
-		if (nullptr == pexprRel) return false;
-		if (COperator::EopLogicalProject == pexprRel->Pop()->Eopid())
-		{
-			return m_pmatcher->FMatch(popInner, pexprInner, pmodel);
-		}
-		BOOL fMatched =
-			pmodel->FBind((*popInner->Pdrgpsym())[0], pdrgpcrProjected) &&
-			pmodel->FBind((*popInner->Pdrgpsym())[1], pdrgpcrProjected) &&
-			m_pmatcher->FMatch((*popInner)[0], pexprRel, pmodel);
-		return fMatched;
-	}
-
-	if (typed &&
-		(1 != pdrgpcrProjected->Size() ||
-		 !CDSLMatchView::FSingleValueOutput(pexprInner, (*pdrgpcrProjected)[0])))
-		return false;
-	return m_pmatcher->FMatch(popInner, pexprInner, pmodel);
-}
-
-CExpression *
-CDSLInSubMatcher::PexprComparison(CExpression *pexprAny) const
-{
-	CScalarSubqueryAny *popAny =
-		CScalarSubqueryAny::PopConvert(pexprAny->Pop());
-	CExpression *pexprOuterScalar = (*pexprAny)[1];
-	pexprOuterScalar->AddRef();
-	IMDId *pmdidOp = popAny->MdIdOp();
-	pmdidOp->AddRef();
-	return CUtils::PexprScalarCmp(m_mp, pexprOuterScalar, popAny->Pcr(),
-								 *popAny->PstrOp(), pmdidOp);
 }
 
 BOOL
@@ -319,7 +257,7 @@ CDSLInSubMatcher::FMatchCorrelatedExists(const CDSLOp *pop,
 	pdrgpcrOuter->Append(pcrOuter);
 	BOOL fMatched = pmodel->FBind((*pop->Pdrgpsym())[0], pdrgpcrOuter) &&
 		m_pmatcher->FMatch((*pop)[0], pexprOuterInput, pmodel) &&
-		FMatchInner((*pop)[1], pexprInnerInput, pcrInner, pmodel);
+		FMatchInner(pop, pexprInnerInput, pcrInner, pmodel);
 	pdrgpcrOuter->Release();
 	if (fMatched)
 	{
@@ -413,7 +351,8 @@ CDSLInSubMatcher::FMatchSemiJoin(const CDSLOp *pop, CExpression *pexpr,
 	BOOL fMatched = m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
 		(fExtended
 			 ? m_pmatcher->FMatch((*pop)[1], (*pexpr)[1], pmodel)
-			 : FMatchInner((*pop)[1], (*pexpr)[1], pdrgpcrInner, pmodel)) &&
+			 : CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(
+				pop, (*pexpr)[1], pdrgpcrInner, pmodel)) &&
 		pmodel->FBind((*pdrgpsym)[0], pdrgpcrOuter);
 	if (fMatched && fExtended)
 	{
@@ -771,7 +710,7 @@ CDSLInSubMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 				CDSLModel *pmodelProbe = GPOS_NEW(m_mp) CDSLModel(m_mp);
 				CScalarSubqueryAny *popAny =
 					CScalarSubqueryAny::PopConvert(pexprConj->Pop());
-				BOOL fFits = FMatchInner((*popNode)[1], (*pexprConj)[0],
+				BOOL fFits = FMatchInner(popNode, (*pexprConj)[0],
 									 popAny->Pcr(), pmodelProbe);
 				pmodelProbe->Release();
 				if (fFits)
@@ -816,10 +755,10 @@ CDSLInSubMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 			CScalarSubqueryAny *popAny =
 				CScalarSubqueryAny::PopConvert(pexprAny->Pop());
 			fMatched =
-				FMatchInner((*popNode)[1], (*pexprAny)[0], popAny->Pcr(),
+				FMatchInner(popNode, (*pexprAny)[0], popAny->Pcr(),
 							pmodel) &&
 				FBindOuterAttrs(popNode, (*pexprAny)[1], pmodel) &&
-				pmodel->FSetInSubPred(psymAttrs, PexprComparison(pexprAny));
+				pmodel->FSetInSubPred(psymAttrs, CDSLQuantifiedMatcher::PexprComparison(m_mp, pexprAny));
 			if (fMatched && typed)
 			{
 				// Retain the native selected value for IN targets as well as the
@@ -861,7 +800,7 @@ CDSLInSubMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		pdrgpcrOuter->Release();
 		if (!fBound ||
 			!m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) ||
-			!FMatchInner((*pop)[1], (*pexpr)[1], (*pdrgpcrInner)[0],
+			!FMatchInner(pop, (*pexpr)[1], (*pdrgpcrInner)[0],
 						pmodel))
 		{
 			return false;

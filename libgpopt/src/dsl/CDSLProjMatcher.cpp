@@ -12,6 +12,7 @@
 #include "gpopt/dsl/CDSLProjMatcher.h"
 
 #include "gpos/base.h"
+#include "gpos/common/CAutoRef.h"
 
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/CColRefSetIter.h"
@@ -19,6 +20,7 @@
 #include "gpopt/dsl/CDSLEnums.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
@@ -514,6 +516,53 @@ CDSLProjMatcher::FMatch(const CDSLOp *popProj, CExpression *pexprProject,
 	CExpression *pexprProjList = (*pexprProject)[1];
 	pexprProjList->AddRef();
 	return pmodel->FSetProjList(psymSchema, pexprProjList);
+}
+
+BOOL
+CDSLProjMatcher::FMatchMembershipInput(const CDSLOp *membership, CExpression *input,
+									   CColRefArray *selected, CDSLModel *model) const
+{
+	const BOOL is_in = EdslopInSubFilter == membership->Edslop();
+	if (!input->Pop()->FLogical() || nullptr == selected || 0 == selected->Size() ||
+		(!is_in && 1 != selected->Size()))
+		return false;
+	const auto supplies_selected = [selected](CExpression *relation) {
+		const CColRefSet *outputs = relation->DeriveOutputColumns();
+		for (ULONG i = 0; i < selected->Size(); ++i)
+			if (!outputs->FMember((*selected)[i])) return false;
+		return true;
+	};
+	if (!supplies_selected(input)) return false;
+
+	const CDSLOp *inner = (*membership)[1];
+	const BOOL typed = nullptr != m_pmatcher->Prule() &&
+		m_pmatcher->Prule()->Pexprdefs()->FHasBindings();
+	if (EdslopProj != inner->Edslop() || inner->FDistinct())
+	{
+		// A bare typed IN input supplies the key through its single value column.
+		if (is_in && typed && (1 != selected->Size() ||
+			!CDSLMatchView::FSingleValueOutput(input, (*selected)[0]))) return false;
+		return m_pmatcher->FMatch(inner, input, model);
+	}
+	if (!typed)
+	{
+		CExpression *child = input;
+		while (COperator::EopLogicalProject == child->Pop()->Eopid())
+		{
+			if (2 != child->Arity() || !CDSLExprListUtils::FRowScalar((*child)[1])) return false;
+			if (!supplies_selected((*child)[0])) break;
+			if (!dslproperties::FQueryDemandInsensitive((*child)[1])) return false;
+			child = (*child)[0];
+		}
+		if (COperator::EopLogicalProject != child->Pop()->Eopid())
+			return model->FBind((*inner->Pdrgpsym())[0], selected) &&
+				model->FBind((*inner->Pdrgpsym())[1], selected) &&
+				m_pmatcher->FMatch((*inner)[0], child, model);
+	}
+	// The quantifier selects these columns even when an intervening Project
+	// defines other values. Keep that Project below the selected-column view.
+	CAutoRef<CExpression> view(CDSLMatchView::PexprColumnProject(m_mp, input, selected));
+	return nullptr != view.Value() && m_pmatcher->FMatch(inner, view.Value(), model);
 }
 
 BOOL

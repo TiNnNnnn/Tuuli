@@ -2,7 +2,6 @@
 //	MONSOON DSL expression-list algebra
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLExprListUtils.h"
-#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 
 #include "gpopt/base/CColRefSet.h"
@@ -161,24 +160,6 @@ CDSLExprListUtils::FRowScalar(CExpression *pexpr)
 		if ((*pexpr)[i]->Pop()->FScalar() && !FRowScalar((*pexpr)[i]))
 			return false;
 	return true;
-}
-
-CExpression *
-CDSLExprListUtils::PexprMembershipInput(CExpression *input, const CColRefArray *selected)
-{
-	CExpression *child = input;
-	while (COperator::EopLogicalProject == child->Pop()->Eopid() && 2 == child->Arity())
-	{
-		CExpression *list = (*child)[1];
-		if (!FRowScalar(list)) return nullptr;
-		const CColRefSet *outputs = (*child)[0]->DeriveOutputColumns();
-		for (ULONG i = 0; i < selected->Size(); ++i)
-			if (!outputs->FMember((*selected)[i])) return input;
-		// Peeling this list would discard its errors and volatile evaluations.
-		if (!dslproperties::FQueryDemandInsensitive(list)) return nullptr;
-		child = (*child)[0];
-	}
-	return child;
 }
 
 CExpression *

@@ -36,16 +36,8 @@ private:
 	// the subquery output column recorded by either ScalarSubqueryAny or Apply.
 	// Handles PostgreSQL's pass-through Proj folding normalization uniformly in
 	// both representations.
-	BOOL FMatchInner(const CDSLOp *popInner, CExpression *pexprInner,
+	BOOL FMatchInner(const CDSLOp *pop, CExpression *pexprInner,
 					 const CColRef *pcrProjected, CDSLModel *pmodel) const;
-	BOOL FMatchInner(const CDSLOp *popInner, CExpression *pexprInner,
-					 CColRefArray *pdrgpcrProjected,
-					 CDSLModel *pmodel) const;
-
-	// Reconstruct the equality predicate represented by ScalarSubqueryAny.
-	// Caller owns the returned expression.
-	CExpression *PexprComparison(CExpression *pexprAny) const;
-
 	// ORCA can retain a correlated EXISTS whose inner predicate is a single
 	// cross-relation equality, while WeTune canonicalizes the same SQL to
 	// InSubFilter. Match that representation without depending on the native

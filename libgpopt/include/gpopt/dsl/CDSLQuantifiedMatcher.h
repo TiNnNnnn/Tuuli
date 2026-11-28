@@ -26,9 +26,6 @@ private:
 	CMemoryPool *m_mp;
 	const CDSLMatcher *m_pmatcher;
 
-	BOOL FMatchInner(const CDSLOp *popInner, CExpression *pexprInner,
-					 CColRefArray *pdrgpcrProjected,
-					 CDSLModel *pmodel) const;
 public:
 	CDSLQuantifiedMatcher(const CDSLQuantifiedMatcher &) = delete;
 
