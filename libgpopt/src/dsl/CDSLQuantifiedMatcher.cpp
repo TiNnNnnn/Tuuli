@@ -52,24 +52,8 @@ CDSLQuantifiedMatcher::FMatchInner(const CDSLOp *popInner,
 			CRefCount::SafeRelease(view);
 			return matched;
 		}
-		CExpression *pexprRel = pexprInner;
-		while (COperator::EopLogicalProject == pexprRel->Pop()->Eopid() &&
-			   2 == pexprRel->Arity())
-		{
-			// A set-returning target list is not a transparent column-pruning
-			// shell, even when the comparison selects a passthrough column.
-			if (!CDSLExprListUtils::FRowScalar((*pexprRel)[1])) return false;
-			CColRefSet *pcrsProjected = GPOS_NEW(m_mp) CColRefSet(m_mp);
-			pcrsProjected->Include(pdrgpcrProjected);
-			const BOOL fPassThrough =
-				(*pexprRel)[0]->DeriveOutputColumns()->ContainsAll(pcrsProjected);
-			pcrsProjected->Release();
-			if (!fPassThrough)
-			{
-				break;
-			}
-			pexprRel = (*pexprRel)[0];
-		}
+		CExpression *pexprRel = CDSLExprListUtils::PexprMembershipInput(pexprInner, pdrgpcrProjected);
+		if (nullptr == pexprRel) return false;
 		if (COperator::EopLogicalProject == pexprRel->Pop()->Eopid())
 		{
 			return m_pmatcher->FMatch(popInner, pexprInner, pmodel);

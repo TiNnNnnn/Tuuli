@@ -1,0 +1,7 @@
+experiment: external-semiapply-in-agg-expand-replacement
+discover: false
+template_route: 8
+template_fingerprint: d99fdee75e14b4e6
+template_root: r
+template_bindings: true
+cardinalities:

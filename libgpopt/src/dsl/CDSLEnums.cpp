@@ -715,12 +715,6 @@ CDSLConstraintKindTable::Parse(const CHAR *sz_name)
 		rgch[GPOS_ARRAY_SIZE(rgch) - 1] = '\0';
 		sz_name = rgch;
 	}
-	// Pre-canonical Compute prototypes used ExprEq. Accept it as an input alias,
-	// but always stringify the shared WeTune name ExprListEq.
-	if (0 == clib::Strcmp(sz_name, "ExprEq"))
-	{
-		sz_name = "ExprListEq";
-	}
 	for (ULONG ul = 0; ul < ul_num_cons; ul++)
 	{
 		if (0 == clib::Strcmp(sz_name, rg_con_desc[ul].sz_name))

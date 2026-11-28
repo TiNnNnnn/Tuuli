@@ -1676,13 +1676,13 @@ EresQuantifiedDistinctAggregate()
 }
 
 static GPOS_RESULT
-EresLegacyMembershipProjectionSRF()
+EresLegacyMembershipProjectionDemand()
 {
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
 	for (ULONG kind = 0; kind < 3; ++kind)
-	for (BOOL srf : {false, true})
+	for (ULONG shape = 0; shape < 4; ++shape)
 	{
 		const std::string name = kind == 0 ? "InSubFilter" : kind == 1 ? "Any" : "All";
 		const std::string text = name + (kind == 0 ? "<a0>" : "<p0 a0>") +
@@ -1694,12 +1694,22 @@ EresLegacyMembershipProjectionSRF()
 		CColRefArray *lc = nullptr, *rc = nullptr;
 		CExpression *left = fix.PexprLogicalGet("legacy_quant_left", 1, &lc);
 		CExpression *input = fix.PexprLogicalGet("legacy_quant_right", 1, &rc);
-		input = CUtils::PexprAddProjection(mp, input, srf ? fix.PexprGenerateSeries((*rc)[0])
-			: CUtils::PexprScalarConstInt4(mp, 7));
+		CExpression *value;
+		if (shape == 0)
+			value = CUtils::PexprScalarConstInt4(mp, 7);
+		else if (shape == 1)
+			value = fix.PexprGenerateSeries((*rc)[0]);
+		else
+			value = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarFunc(mp,
+				GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, 100300 +
+					(shape == 2 ? IMDFunction::EfsImmutable : IMDFunction::EfsVolatile)),
+				GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, GPDB_INT4_OID),
+				default_type_modifier, GPOS_NEW(mp) CWStringConst(GPOS_WSZ_LIT("nullary")), 0, false));
+		input = CUtils::PexprAddProjection(mp, input, value);
 		CAutoRef<CExpression> source(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp),
 			left, PexprQuantified(mp, fix, kind == 2, input, (*lc)[0], (*rc)[0])));
 		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
-		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(rule->PfragSrc()->PopRoot(), source.Value(), model.Value()) == !srf);
+		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(rule->PfragSrc()->PopRoot(), source.Value(), model.Value()) == (shape == 0));
 	}
 	return GPOS_OK;
 }
@@ -1746,7 +1756,7 @@ CDSLQuantifiedTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(EresQuantifiedCarrierDirection),
 		GPOS_UNITTEST_FUNC(EresQuantifiedConjunctionDemand),
 		GPOS_UNITTEST_FUNC(EresQuantifiedProjectionInput),
-		GPOS_UNITTEST_FUNC(EresLegacyMembershipProjectionSRF),
+		GPOS_UNITTEST_FUNC(EresLegacyMembershipProjectionDemand),
 		GPOS_UNITTEST_FUNC(EresScalarContextPaths),
 		GPOS_UNITTEST_FUNC(EresScalarContextBindings),
 		GPOS_UNITTEST_FUNC(EresSelectContextBindings),

@@ -141,28 +141,8 @@ CDSLInSubMatcher::FMatchInner(const CDSLOp *popInner,
 			CRefCount::SafeRelease(view);
 			return matched;
 		}
-		CExpression *pexprRel = pexprInner;
-		while (COperator::EopLogicalProject == pexprRel->Pop()->Eopid() &&
-			   2 == pexprRel->Arity())
-		{
-			// An unselected SRF still changes the membership input's rows.
-			if (!CDSLExprListUtils::FRowScalar((*pexprRel)[1])) return false;
-			CColRefSet *pcrsProjected = GPOS_NEW(m_mp) CColRefSet(m_mp);
-			pcrsProjected->Include(pdrgpcrProjected);
-			const BOOL fKeysFromChild =
-				(*pexprRel)[0]->DeriveOutputColumns()->ContainsAll(pcrsProjected);
-			pcrsProjected->Release();
-			if (!fKeysFromChild)
-			{
-				break;
-			}
-			// EXISTS target lists and pass-through IN projections do not define
-			// the comparison keys. They are absent from WeTune's canonical
-			// Proj(key) view, so continue at the relational child. A genuinely
-			// computed key is not available below and therefore remains a real
-			// Project handled by the ordinary matcher.
-			pexprRel = (*pexprRel)[0];
-		}
+		CExpression *pexprRel = CDSLExprListUtils::PexprMembershipInput(pexprInner, pdrgpcrProjected);
+		if (nullptr == pexprRel) return false;
 		if (COperator::EopLogicalProject == pexprRel->Pop()->Eopid())
 		{
 			return m_pmatcher->FMatch(popInner, pexprInner, pmodel);

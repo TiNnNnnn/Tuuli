@@ -1,0 +1,7 @@
+experiment: external-semiapply-agg-expand-bag
+discover: false
+template_route: 8
+template_fingerprint: 836330089b0a9325
+template_root: r
+template_bindings: true
+cardinalities:

@@ -1171,10 +1171,6 @@ CDSLParserTest::EresUnittest_Aliases()
 		 "Filter<p0 a0>(Input<t0>)|Input<t1>|TableEq(t1,t0)"},
 		{"PlainFilter<p0 a0>(Input<t0>)|Input<t1>|TableEq(t1,t0)",
 		 "Filter<p0 a0>(Input<t0>)|Input<t1>|TableEq(t1,t0)"},
-		{"Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s1>(Input<t1>)|"
-		 "TableEq(t1,t0);ExprEq(e1,e0)",
-		 "Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s1>(Input<t1>)|"
-		 "TableEq(t1,t0);ExprListEq(e1,e0)"},
 		{"SortDesc<a0>(Input<t0>)|SortDesc<a1>(Input<t1>)|TableEq(t1,t0);"
 		 "AttrsEq(a1,a0)",
 		 "SortDesc<a0>(Input<t0>)|SortDesc<a1>(Input<t1>)|TableEq(t1,t0);"
@@ -1289,7 +1285,7 @@ CDSLParserTest::EresUnittest_Constraints()
 		bad->Release();
 		return GPOS_FAILED;
 	}
-	for (const CHAR *retired : {"ExprListScalarSubquery", "ExprListExists",
+	for (const CHAR *retired : {"ExprEq", "ExprListScalarSubquery", "ExprListExists",
 		"ExprListNotExists", "ExprListAny", "ExprListAll"})
 	{
 		GPOS_UNITTEST_ASSERT(EdslconSentinel == CDSLConstraintKindTable::Parse(retired));
