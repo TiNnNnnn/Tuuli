@@ -1,18 +1,20 @@
 {
-  "description": "Three generic NULL-aware DSL rules replace the safe outer-key aggregate Apply path",
+  "description": "A NULL-rejecting correlated MAX needs four DSL steps to reach InnerJoin through aggregate decorrelation and a compensating projection",
   "replacement": {
     "xforms": [
       "CXformInnerApplyWithOuterKey2InnerJoin",
       "CXformInnerApply2InnerJoin"
     ],
-    "scope": "Correlated NULL-on-empty aggregate with a NULL-rejecting Apply predicate",
-    "status": "verified_full_replacement",
+    "scope": "Integer MAX with a NULL-rejecting equality and a correlated grouping key",
+    "status": "verified_partial_replacement",
     "excluded_native_domains": [
-      "Global aggregate decorrelation without NULL-on-empty and NULL-rejection guarantees"
+      "Global aggregate decorrelation without NULL-on-empty and NULL-rejection guarantees",
+      "The native alternative grouping outer rows above the join; this DSL chain groups the inner input before joining"
     ],
     "dsl_rule_hashes": [
       "029bd16d63f81a56",
       "70f44b028e470dae",
+      "9e7233e667eedbe7",
       "5e87dc02d937835e"
     ]
   },
@@ -57,11 +59,68 @@
         "CXformInnerApply2InnerJoin"
       ],
       "policy": "isolate_inner_apply_outer_key.policy",
+      "stats_experiment": "outer_key_inner_join.yaml",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"029bd16d63f81a56\"",
         "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\"",
         "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\"",
         "\"status\":\"applied\",\"rule_hash\":\"5e87dc02d937835e\""
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "029bd16d63f81a56",
+          "dst_rule": "70f44b028e470dae",
+          "target_path": "r/0",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "src_candidate_sequence": 4,
+          "dst_candidate_sequence": 5
+        },
+        {
+          "src_rule": "70f44b028e470dae",
+          "dst_rule": "9e7233e667eedbe7",
+          "target_path": "r",
+          "dst_binding_path": "r/0",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "src_candidate_sequence": 5,
+          "dst_candidate_sequence": 7
+        },
+        {
+          "src_rule": "9e7233e667eedbe7",
+          "dst_rule": "5e87dc02d937835e",
+          "target_path": "r",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "src_candidate_sequence": 7,
+          "dst_candidate_sequence": 14
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "5e87dc02d937835e",
+          "route_sequence": 20,
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "candidate_sequence": 14
+        }
       ],
       "provenance": {
         "required_sources": [
@@ -73,6 +132,107 @@
           "CXformInnerApply2InnerJoin"
         ]
       }
+    },
+    {
+      "name": "compensation_filter",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "policy": "isolate_inner_apply_outer_key.policy",
+      "stats_experiment": "outer_key_compensation_filter.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "GROUPING_BASIS_V1",
+      "rule_source_routes": [
+        {
+          "rule_hash": "9e7233e667eedbe7",
+          "route_sequence": 16,
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "candidate_sequence": 7
+        }
+      ]
+    },
+    {
+      "name": "retain_apply",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "policy": "isolate_inner_apply_outer_key.policy",
+      "stats_experiment": "outer_key_retain_apply.yaml",
+      "rule_source_routes": [
+        {
+          "rule_hash": "029bd16d63f81a56",
+          "route_sequence": 5,
+          "operators": [
+            "CLogicalInnerApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "candidate_sequence": 4
+        }
+      ]
+    },
+    {
+      "name": "decorrelate_aggregate",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "policy": "isolate_inner_apply_outer_key.policy",
+      "stats_experiment": "outer_key_decorrelate_aggregate.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "TYPED_GROUP_OWNERS_V1",
+      "rule_source_routes": [
+        {
+          "rule_hash": "70f44b028e470dae",
+          "route_sequence": 6,
+          "operators": [
+            "CLogicalLeftOuterApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "candidate_sequence": 5
+        }
+      ]
     }
   ],
   "rows": {
@@ -87,5 +247,29 @@
     "postgres_output": [
       "1"
     ]
+  },
+  "rule_subset_check": {
+    "candidates": [
+      "029bd16d63f81a56",
+      "70f44b028e470dae",
+      "5e87dc02d937835e",
+      "9e7233e667eedbe7"
+    ],
+    "minimal_for_operator": {
+      "CLogicalInnerJoin": [
+        [
+          "029bd16d63f81a56",
+          "70f44b028e470dae",
+          "5e87dc02d937835e",
+          "9e7233e667eedbe7"
+        ]
+      ],
+      "CLogicalLeftOuterJoin": [
+        [
+          "029bd16d63f81a56",
+          "70f44b028e470dae"
+        ]
+      ]
+    }
   }
 }

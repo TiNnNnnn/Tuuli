@@ -773,8 +773,8 @@ LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 s0 a3 a4>(InnerJoin<p1 a5 a6>(I
 # Safe decomposition of CXformInnerApplyWithOuterKey2InnerJoin. A
 # NULL-rejecting Apply predicate first exposes unmatched rows through
 # LeftApply; the existing aggregate decorrelation rule can then move the
-# correlated aggregate; finally the same predicate reduces LeftJoin to
-# InnerJoin.
+# correlated aggregate. Moving the filter through its compensation Compute
+# exposes the LeftJoin for NULL-rejecting reduction to InnerJoin.
 # PARTIAL_BINDING legacy_hash=f169b79b650c81ee; native expression proof: UNKNOWN; the structural Apply assumption is retired.
 # Source-conditional OUTCOME_EQ now checks predicate copying and actual target construction.
 # Native-format instances pass; the real InnerCorrelatedApply SubPlan correspondence remains open.

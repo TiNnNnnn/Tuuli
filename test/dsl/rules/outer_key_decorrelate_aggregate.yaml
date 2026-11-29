@@ -1,0 +1,7 @@
+experiment: outer-key-chain
+discover: false
+template_route: 6
+template_fingerprint: adb582b8bebb3c65
+template_root: r
+template_bindings: true
+cardinalities:
