@@ -1,0 +1,7 @@
+experiment: notin-ordinal
+discover: false
+template_route: 5
+template_fingerprint: 1889078f22a43d7f
+template_root: r
+template_bindings: true
+cardinalities:

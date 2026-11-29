@@ -1,0 +1,208 @@
+{
+  "description": "An ALL subquery retains its outer output column as an ORDER BY key; the anti join comparison reads only the left input.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftAntiSemiJoinNotIn2CrossProduct"
+    ],
+    "scope": "Left-only ALL comparison over safe shareable inputs with an nonempty right relation",
+    "status": "verified_partial_replacement",
+    "excluded_native_domains": [
+      "Inputs or comparisons whose evaluation can raise an error"
+    ],
+    "dsl_rule_hashes": [
+      "32e7c1e66aa23b61"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_notin_crossproduct.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiJoinNotIn2CrossProduct",
+        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "debug_plan": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct"
+      ],
+      "policy": "isolate_notin_crossproduct.policy",
+      "stats_experiment": "notin_crossproduct_nonempty.yaml",
+      "native_observation": "shared_input_prefixes",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "32e7c1e66aa23b61",
+          "route_sequence": 5,
+          "candidate_sequence": 1,
+          "operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiJoinNotIn2CrossProduct"
+        ]
+      }
+    },
+    {
+      "name": "chain",
+      "trace": true,
+      "debug_plan": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "policy": "isolate_notin_crossproduct_chain.policy",
+      "stats_experiment": "notin_crossproduct_nonempty.yaml",
+      "native_observation": "shared_input_prefixes",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "2341400db5967a6f",
+          "dst_rule": "32e7c1e66aa23b61",
+          "target_path": "r",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "src_candidate_sequence": 1,
+          "dst_candidate_sequence": 3,
+          "path_kind": "instantiated_expression"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "32e7c1e66aa23b61",
+          "route_sequence": 5,
+          "candidate_sequence": 3,
+          "operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+          "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+        ]
+      }
+    },
+    {
+      "name": "apply_only",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "policy": "isolate_uncorrelated_notin_join.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+      ]
+    },
+    {
+      "name": "crossproduct_only",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "policy": "isolate_notin_crossproduct.policy",
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiJoinNotIn2CrossProduct"
+    ],
+    "policy": "isolate_notin_crossproduct.policy",
+    "output": [
+      "1,2"
+    ],
+    "postgres_output": [
+      "1,2"
+    ],
+    "off_output": [
+      "1,2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,2"
+      ],
+      "negative": [
+        "1,2"
+      ],
+      "replacement": [
+        "1,2"
+      ],
+      "chain": [
+        "1,2"
+      ],
+      "apply_only": [
+        "1,2"
+      ],
+      "crossproduct_only": [
+        "1,2"
+      ]
+    }
+  }
+}

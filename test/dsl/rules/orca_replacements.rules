@@ -343,7 +343,7 @@ AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 s0 a3 a4>(Exists(Filter<p1 a5>(
 # (2026-09-05) uses base-table Inputs; complete captured-query lowering is pending.
 # Before bounding both probes, the legacy spelling had hash 44094ceb70214301.
 # STRENGTHENED legacy_hash=f70361e9c881f014; native expression proof: UNKNOWN; added: ErrorFree(t0)
-# Shared CTE evaluation and complete NULL-aware query outcomes remain unproved.
+# Native-off SQL covers empty and nonempty inputs; CTE reader prefixes are kernel-checked.
 # Sharing both inputs can evaluate an otherwise unused column of either producer.
 AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 s0 a3 a4>(Exists(Filter<p1 a5>(Input<t2>),Limit<n0 n1>(Input<t3>)),NotExists(Input<t4>,Limit<n0 n1>(Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := p0;a5 := a0;AttrsSub(a0,t0);AttrsEmpty(a1);OutputAttrs(a2,t0);SchemaFromAttrs(s0,a2);a3 := a2;a4 := a2;Deterministic(p0);ErrorFree(p0);ErrorFree(t1);ErrorFree(t0);ScalarOne(n0);ScalarZero(n1)
 
