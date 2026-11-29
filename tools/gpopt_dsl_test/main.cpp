@@ -21,6 +21,7 @@
 #include "gpos/memory/CAutoMemoryPool.h"
 
 #include <cstdio>
+#include <cstring>
 #include <cwchar>
 #include <string>
 
@@ -250,6 +251,11 @@ PvExec(void *arg)
 	if (nullptr == suite)
 	{
 		eres = CUnittest::EresExecute(rgut, GPOS_ARRAY_SIZE(rgut));
+	}
+	else if (0 == std::strcmp(suite, "IndependentNotInMemo"))
+	{
+		CUnittest test = GPOS_UNITTEST_FUNC(CDSLJoinTest::EresIndependentNotInMemo);
+		eres = CUnittest::EresExecute(&test, 1);
 	}
 	else
 	{

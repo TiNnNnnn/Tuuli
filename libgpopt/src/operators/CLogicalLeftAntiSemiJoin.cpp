@@ -159,6 +159,7 @@ CLogicalLeftAntiSemiJoin::PstatsDerive(CMemoryPool *mp,
 									  false /* DoIgnoreLASJHistComputation */
 		);
 
+	join_preds_stats->Release();
 	return pstatsLASJoin;
 }
 // EOF

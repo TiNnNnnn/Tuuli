@@ -12,10 +12,18 @@
 //---------------------------------------------------------------------------
 #include "unittest/gpopt/dsl/CDSLJoinTest.h"
 
+#include <cstring>
 #include <string>
+
+#include "gpopt/base/CQueryContext.h"
+#include "gpopt/dsl/CDSLRuleEngine.h"
+#include "gpopt/engine/CEngine.h"
+#include "gpopt/xforms/CXformFactory.h"
+#include "gpos/task/CAutoTraceFlag.h"
 
 #include "gpos/base.h"
 #include "gpos/memory/CAutoMemoryPool.h"
+#include "gpos/common/CAutoP.h"
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/operators/CPatternNode.h"
@@ -1474,6 +1482,87 @@ CDSLJoinTest::EresUnittest_UncorrelatedNotInApplyBuildsNotInJoin()
 		"AntiJoinNotIn<p1 a3 a4>(Input<t2>,Input<t3>)|"
 		"t2 := t0;t3 := t1;p1 := Not(p0);a3 := a0;a4 := a1;"
 		"AttrsEmpty(a2)", true);
+}
+
+static GPOS_RESULT
+CheckIndependentNotInMemo(BOOL enable_dsl, BOOL reads_right)
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fixture(mp);
+	CAutoTraceFlag preserve(EopttracePreserveOpsForDSL, true);
+	CAutoTraceFlag trace(EopttracePrintDSLRule, true);
+	CAutoTraceFlag shell(GPOPT_DISABLE_XFORM_TF(CXform::ExfDSLRuleAll), !enable_dsl);
+	const auto native = CXform::ExfLeftAntiSemiJoinNotIn2CrossProduct;
+	CAutoTraceFlag disable(GPOPT_DISABLE_XFORM_TF(native), true);
+	CDSLRuleEngine *rules = CDSLRuleEngine::Instance();
+	const auto *candidates = rules->PdrgpruleForRoot(COperator::EopLogicalLeftAntiSemiJoinNotIn);
+	const CDSLRule *rule = nullptr;
+	for (ULONG i = 0; i < candidates->Size(); ++i)
+	{
+		if (0 == std::strcmp((*candidates)[i]->SzIdentity(), "32e7c1e66aa23b61"))
+		{
+			rule = (*candidates)[i];
+			break;
+		}
+	}
+	GPOS_UNITTEST_ASSERT(nullptr != rule);
+
+	// The SQL translator normally projects the RHS value into a fresh column.
+	// Vary only the owner of the second comparison column.
+	const auto values = [&]() {
+		CColRefArray *cols = GPOS_NEW(mp) CColRefArray(mp);
+		IDatumArray *row = GPOS_NEW(mp) IDatumArray(mp);
+		for (INT value : {1, 2})
+		{
+			cols->Append(fixture.PcrCreateInt4("value"));
+			CAutoRef<CExpression> literal(CUtils::PexprScalarConstInt4(mp, value));
+			IDatum *datum = CScalarConst::PopConvert(literal->Pop())->GetDatum();
+			datum->AddRef();
+			row->Append(datum);
+		}
+		IDatum2dArray *rows = GPOS_NEW(mp) IDatum2dArray(mp);
+		rows->Append(row);
+		return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalConstTableGet(mp, cols, rows));
+	};
+	CExpression *left = values();
+	CExpression *right = values();
+	auto *cols = CLogicalConstTableGet::PopConvert(left->Pop())->PdrgpcrOutput();
+	auto *rhs = CLogicalConstTableGet::PopConvert(right->Pop())->PdrgpcrOutput();
+	CAutoRef<CExpression> join(GPOS_NEW(mp) CExpression(mp,
+		GPOS_NEW(mp) CLogicalLeftAntiSemiJoinNotIn(mp), left, right,
+		fixture.PexprEqPred((*cols)[0], reads_right ? (*rhs)[1] : (*cols)[1])));
+	CExpressionHandle handle(mp);
+	handle.Attach(join.Value());
+	GPOS_UNITTEST_ASSERT((CXformFactory::Pxff()->Pxf(native)->Exfp(handle) != CXform::ExfpNone) ==
+		!reads_right);
+	CAutoRef<ULongPtrArray> ids(GPOS_NEW(mp) ULongPtrArray(mp));
+	ids->Append(GPOS_NEW(mp) ULONG((*cols)[0]->Id()));
+	CAutoRef<CMDNameArray> names(GPOS_NEW(mp) CMDNameArray(mp));
+	names->Append(GPOS_NEW(mp) CMDName(mp, (*cols)[0]->Name().Pstr()));
+	CAutoP<CQueryContext> query(CQueryContext::PqcGenerate(
+		mp, join.Value(), ids.Value(), names.Value(), true));
+	CEngine engine(mp);
+	engine.Init(query.Value(), nullptr);
+	engine.Optimize();
+	CAutoRef<CExpression> plan(engine.PexprExtractPlan());
+	GPOS_UNITTEST_ASSERT(nullptr != plan.Value() && plan->Pop()->FPhysical());
+	const ULONG id = rules->UlRuleId(rule);
+	const auto *counts = COptCtxt::PoctxtFromTLS()->PdrgDSLRuleTraceCounters()->Find(&id);
+	GPOS_UNITTEST_ASSERT((nullptr != counts && counts->UlAttempts() > 0) == enable_dsl);
+	GPOS_UNITTEST_ASSERT((nullptr != counts && counts->m_memo_inserted > 0) ==
+		(enable_dsl && !reads_right));
+	return GPOS_OK;
+}
+
+GPOS_RESULT
+CDSLJoinTest::EresIndependentNotInMemo()
+{
+	for (BOOL enable_dsl : {false, true})
+		for (BOOL reads_right : {false, true})
+			if (GPOS_OK != CheckIndependentNotInMemo(enable_dsl, reads_right))
+				return GPOS_FAILED;
+	return GPOS_OK;
 }
 
 static GPOS_RESULT

@@ -159,7 +159,7 @@ jobs:
           cmake --build build --target gpopt_dsl_test pg_orca pgorca_rule_audit -j "$(nproc)"
 
       - name: Run DSL unit tests
-        run: ctest --test-dir build --output-on-failure --no-tests=error -R '^gpopt_dsl_test$'
+        run: ctest --test-dir build --output-on-failure --no-tests=error -R '^(gpopt_dsl_test|dsl_independent_not_in_memo)$'
 
       - name: Run trace framework self-tests
         run: |

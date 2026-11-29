@@ -170,6 +170,7 @@ CLogicalLeftSemiJoin::PstatsDerive(CMemoryPool *mp, CExpressionHandle &exprhdl,
 	IStatistics *pstatsSemiJoin =
 		PstatsDerive(mp, join_preds_stats, outer_stats, inner_side_stats);
 
+	join_preds_stats->Release();
 	return pstatsSemiJoin;
 }
 // EOF
