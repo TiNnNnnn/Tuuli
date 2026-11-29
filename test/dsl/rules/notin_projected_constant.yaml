@@ -1,0 +1,7 @@
+experiment: notin-projected-constant
+discover: false
+template_route: 3
+template_fingerprint: 8dd11d9149b9e823
+template_root: r
+template_bindings: true
+cardinalities:

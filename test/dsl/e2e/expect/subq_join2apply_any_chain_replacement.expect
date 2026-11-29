@@ -76,7 +76,11 @@
           "scheduler": "cbo",
           "src_rule": "4f3da4063a3836ad",
           "dst_rule": "eb808b80935652d6",
-          "target_path": "r/0"
+          "target_path": "r/0",
+          "dst_binding_path": "r",
+          "candidate_status": "ready_cbo",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted"
         }
       ],
       "alternative": [],

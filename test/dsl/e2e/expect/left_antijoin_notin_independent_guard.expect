@@ -1,27 +1,51 @@
 {
-  "description": "A constant selected value still has a right-side column identity; independent AntiJoinNotIn must reject AttrsEmpty without losing NULL or empty-input behavior",
+  "description": "With both native conversions disabled, DSL converts the uncorrelated ALL Apply to Join and rejects the cross-product rewrite because the projected constant still has a right-side column identity",
   "plans": [
     {
       "name": "guard",
+      "xform_trace": true,
       "trace": true,
       "disable_xforms": [
-        "CXformLeftAntiSemiJoinNotIn2CrossProduct"
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
       ],
+      "stats_experiment": "notin_projected_constant.yaml",
+      "native_observation": "source_row_stream",
       "contains": [
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"32e7c1e66aa23b61\"",
-        "\"failed_constraint\":\"AttrsEmpty\"",
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
+        "rule_hash=32e7c1e66aa23b61 status=rejected constraint=AttrsEmpty",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\"",
         "Xform: CXformLeftAntiSemiJoinNotIn2CrossProduct",
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2341400db5967a6f",
+          "route_sequence": 3,
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],
   "rows": {
     "disable_xforms": [
-      "CXformLeftAntiSemiJoinNotIn2CrossProduct"
+      "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
     ],
     "output": [
       "empty,1,1",
@@ -34,6 +58,16 @@
       "nonempty,2,"
     ],
     "postgres_output": [
+      "empty,1,1",
+      "empty,1,1",
+      "empty,1,2",
+      "empty,2,2",
+      "empty,2,",
+      "empty,,3",
+      "nonempty,2,2",
+      "nonempty,2,"
+    ],
+    "off_output": [
       "empty,1,1",
       "empty,1,1",
       "empty,1,2",
