@@ -252,3 +252,12 @@ DO $$ BEGIN
         RAISE EXCEPTION 'fractional nullable NDV fixture statistics differ';
     END IF;
 END $$;
+
+-- An explicit, nondefault sort order whose comparison can raise a SQL error.
+CREATE FUNCTION dsl_throw_cmp(integer, integer) RETURNS integer
+LANGUAGE plpgsql IMMUTABLE STRICT AS $$ BEGIN RAISE division_by_zero; END; $$;
+CREATE FUNCTION dsl_throw_lt(integer, integer) RETURNS boolean
+LANGUAGE sql IMMUTABLE STRICT AS 'SELECT dsl_throw_cmp($1,$2) < 0';
+CREATE OPERATOR <^ (FUNCTION = dsl_throw_lt, LEFTARG = integer, RIGHTARG = integer);
+CREATE OPERATOR CLASS dsl_throw_ops FOR TYPE integer USING btree AS
+    OPERATOR 1 <^, OPERATOR 3 =, FUNCTION 1 dsl_throw_cmp(integer, integer);

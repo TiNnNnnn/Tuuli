@@ -1133,7 +1133,7 @@ CDSLOrderLimitTest::EresUnittest_SliceObservationContracts()
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
 	CColRefArray *columns = nullptr;
-	CExpression *input = fix.PexprLogicalGet("slice_observation", 1, &columns);
+	CExpression *input = fix.PexprLogicalGet("slice_observation", 2, &columns);
 	BOOL valid = true;
 	for (BOOL ordered : {false, true})
 	for (BOOL counted : {false, true})
@@ -1172,6 +1172,14 @@ CDSLOrderLimitTest::EresUnittest_SliceObservationContracts()
 		}
 		slice->Release();
 	}
+	// A safe first key cannot certify a later user-defined sort operator.
+	COrderSpec *mixed = PosOne(mp, (*columns)[0], EdslsortAsc);
+	mixed->Append(GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, 90001),
+		(*columns)[1], COrderSpec::EntLast);
+	CExpression *sorted = PexprLimit(mp, input, mixed, false, 0, 0);
+	valid &= !dslproperties::FRelationalTreeProvablyErrorFree(sorted) &&
+		!dslproperties::FRelationalTreeProvablyErrorFree(sorted, true);
+	sorted->Release();
 	input->Release();
 	return valid ? GPOS_OK : GPOS_FAILED;
 }

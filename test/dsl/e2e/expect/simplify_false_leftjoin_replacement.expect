@@ -50,11 +50,29 @@
         "CXformSimplifyLeftOuterJoin"
       ],
       "policy": "isolate_false_leftjoin_filter.policy",
+      "stats_experiment": "stats_false_leftjoin_source.yaml",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"998a6cfd4a3940ce\""
       ],
       "alternative": [
         "CXformDSLRule_LeftJoin"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "998a6cfd4a3940ce",
+          "route_sequence": 2,
+          "operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

@@ -1,0 +1,7 @@
+experiment: standard-sort
+discover: false
+template_route: 7
+template_fingerprint: 6ba95e986acf0ef8
+template_root: r
+template_bindings: true
+cardinalities:

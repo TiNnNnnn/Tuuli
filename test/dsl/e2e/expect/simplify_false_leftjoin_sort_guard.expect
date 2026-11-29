@@ -1,0 +1,43 @@
+{
+  "description": "A user-defined sort comparison prevents certification of the discarded right input",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyLeftOuterJoin"
+      ],
+      "policy": "isolate_false_leftjoin_filter.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"998a6cfd4a3940ce\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"998a6cfd4a3940ce\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyLeftOuterJoin"
+    ],
+    "policy": "isolate_false_leftjoin_filter.policy",
+    "output": [
+      "1,",
+      "2,",
+      "3,"
+    ],
+    "postgres_output": [
+      "1,",
+      "2,",
+      "3,"
+    ],
+    "off_output": [
+      "1,",
+      "2,",
+      "3,"
+    ]
+  }
+}

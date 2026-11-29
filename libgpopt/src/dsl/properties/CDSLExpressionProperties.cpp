@@ -68,6 +68,32 @@ FComparisonProvablyErrorFree(IMDId *mdid)
 }
 
 BOOL
+FOrderComparisonsProvablyErrorFree(const COrderSpec *order)
+{
+	for (ULONG i = 0; i < order->UlSortColumns(); ++i)
+	{
+		const IMDType *type = order->Pcr(i)->RetrieveType();
+		IMDId *op = order->GetMdIdSortOp(i);
+		// Collatable types and user-defined operators need their own contract.
+		switch (type->GetDatumType())
+		{
+			case IMDType::EtiInt2:
+			case IMDType::EtiInt4:
+			case IMDType::EtiInt8:
+			case IMDType::EtiBool:
+			case IMDType::EtiOid:
+				break;
+			default:
+				return false;
+		}
+		if (!FComparisonProvablyErrorFree(op) ||
+			(!op->Equals(type->GetMdidForCmpType(IMDType::EcmptL)) &&
+			 !op->Equals(type->GetMdidForCmpType(IMDType::EcmptG)))) return false;
+	}
+	return true;
+}
+
+BOOL
 FScalarCastProvablyErrorFree(CExpression *pexpr)
 {
 	CScalarCast *popCast = CScalarCast::PopConvert(pexpr->Pop());
@@ -495,7 +521,8 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 			if (!CDSLMatchView::FOrderLimit(pexpr, &view) ||
 				!view.m_pexprChild->Pop()->FLogical() ||
 				CLogicalLimit::PopConvert(pexpr->Pop())->FHasCount() ||
-				!FNonnegativeLimitBound(view.m_pexprOffset)) return false;
+				!FNonnegativeLimitBound(view.m_pexprOffset) ||
+				!FOrderComparisonsProvablyErrorFree(view.m_pos)) return false;
 			// Bag repeatability does not fix row order, even with tied sort keys.
 			// The bound check above has already validated these total casts.
 			CExpression *offset = view.m_pexprOffset;
@@ -515,16 +542,13 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 				if (1 != window->Pdrgpos()->Size() || 1 != window->Pdrgpwf()->Size() ||
 					CWindowFrame::IsEmpty((*window->Pdrgpwf())[0])) return false;
 				const COrderSpec *order = (*window->Pdrgpos())[0];
+				if (!FOrderComparisonsProvablyErrorFree(order)) return false;
 				for (ULONG i = 0; i < order->UlSortColumns(); ++i)
 				{
 					const IMDType *type = order->Pcr(i)->RetrieveType();
-					const IMDId *op = order->GetMdIdSortOp(i);
 					if ((IMDType::EtiInt4 != type->GetDatumType() &&
 						 IMDType::EtiInt8 != type->GetDatumType() &&
 						 IMDType::EtiBool != type->GetDatumType()) ||
-						!IMDId::IsValid(op) ||
-						(!op->Equals(type->GetMdidForCmpType(IMDType::EcmptL)) &&
-						 !op->Equals(type->GetMdidForCmpType(IMDType::EcmptG))) ||
 						COrderSpec::EntAuto <= order->Ent(i)) return false;
 				}
 			}
