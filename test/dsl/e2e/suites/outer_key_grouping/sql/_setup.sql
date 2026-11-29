@@ -8,3 +8,6 @@ CREATE TABLE right_rows(k int,v int);
 INSERT INTO right_rows VALUES (1,10),(1,10),(1,9),(2,NULL),(3,NULL),(5,10),(NULL,30);
 CREATE TABLE nullable_key_l(owner_key int UNIQUE, id int, v int);
 INSERT INTO nullable_key_l SELECT NULL, id, v FROM heap_l;
+
+CREATE TABLE pairs_l(k int, slot int, v int, PRIMARY KEY(k,slot));
+INSERT INTO pairs_l VALUES (1,1,10),(1,2,10),(2,1,10),(2,2,NULL),(4,1,10);
