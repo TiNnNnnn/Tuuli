@@ -261,3 +261,6 @@ LANGUAGE sql IMMUTABLE STRICT AS 'SELECT dsl_throw_cmp($1,$2) < 0';
 CREATE OPERATOR <^ (FUNCTION = dsl_throw_lt, LEFTARG = integer, RIGHTARG = integer);
 CREATE OPERATOR CLASS dsl_throw_ops FOR TYPE integer USING btree AS
     OPERATOR 1 <^, OPERATOR 3 =, FUNCTION 1 dsl_throw_cmp(integer, integer);
+
+CREATE TABLE dsl_notin_pairs(a int, b int);
+INSERT INTO dsl_notin_pairs VALUES (1,1),(1,2),(1,2),(1,2),(1,2),(NULL,2),(1,NULL);

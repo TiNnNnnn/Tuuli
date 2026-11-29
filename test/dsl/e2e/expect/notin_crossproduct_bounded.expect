@@ -1,0 +1,78 @@
+{
+  "description": "Both native NOT IN rewrites are disabled. Stop after two equal visible rows.",
+  "plans": [
+    {
+      "name": "chain",
+      "trace": true,
+      "analyze": true,
+      "debug_plan": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "policy": "isolate_notin_crossproduct_chain.policy",
+      "stats_experiment": "notin_crossproduct_nonempty.yaml",
+      "native_observation": "shared_input_prefixes",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "execution_observation": {
+        "append_output_source": "t0",
+        "first_row_readers": [
+          "r/0/1/0",
+          "r/1/1/0"
+        ]
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\"",
+        "Nested Loop (actual rows=2.00 loops=1)",
+        "Materialize (actual rows=2.00 loops=1)",
+        "CTE Scan on cte (actual rows=3.00 loops=1)",
+        "Result (never executed)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "2341400db5967a6f",
+          "dst_rule": "32e7c1e66aa23b61",
+          "target_path": "r",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "path_kind": "instantiated_expression"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "32e7c1e66aa23b61",
+          "route_sequence": 5,
+          "candidate_sequence": 3,
+          "operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+    ],
+    "policy": "isolate_notin_crossproduct_chain.policy",
+    "output": [
+      "1,2",
+      "1,2"
+    ],
+    "postgres_output": [
+      "1,2",
+      "1,2"
+    ]
+  }
+}
