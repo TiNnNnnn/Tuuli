@@ -76,7 +76,8 @@
       "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "execution_observation": {
-        "reader_startup": true
+        "reader_startup": true,
+        "hash_join_members": true
       },
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"927b06cd533ddd48\"",

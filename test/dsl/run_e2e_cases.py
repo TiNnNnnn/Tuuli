@@ -510,12 +510,13 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
         if observation == "shared_input_prefixes":
             from native_shared_inputs import check_shared_inputs
             evidence = expected.get("execution_observation", {})
-            if not isinstance(evidence, dict) or evidence.keys() - {"first_row_readers", "append_output_source", "reader_startup"}:
+            if not isinstance(evidence, dict) or evidence.keys() - {"first_row_readers", "append_output_source", "reader_startup", "hash_join_members"}:
                 raise ValueError("unsupported shared input execution observation")
             check_shared_inputs(rule, occurrence, output, native_server_abi()["byteorder"], path,
                                 first_row_readers=evidence.get("first_row_readers", ()),
                                 append_output_source=evidence.get("append_output_source"),
-                                reader_startup=evidence.get("reader_startup", False))
+                                reader_startup=evidence.get("reader_startup", False),
+                                hash_join_members=evidence.get("hash_join_members", False))
         elif observation == "closed_group_bag_outcomes":
             from native_group_observation import check_group_observation
             check_group_observation(occurrence["snapshot"], occurrence["target_snapshot"], path)
