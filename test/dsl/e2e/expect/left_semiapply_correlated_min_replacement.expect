@@ -101,6 +101,18 @@
       "not_contains": [
         "Falling back to Postgres"
       ],
+      "rule_edges": [
+        {
+          "src_rule": "0573ade528949f8d",
+          "dst_rule": "91905ebab4da4402",
+          "target_path": "r",
+          "dst_binding_path": "r/1",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "dst_candidate_sequence": 17
+        }
+      ],
       "rule_source_routes": [
         {
           "rule_hash": "91905ebab4da4402",
@@ -119,7 +131,8 @@
             "CLogicalSelect",
             "CLogicalGbAgg",
             "CLogicalGet"
-          ]
+          ],
+          "candidate_sequence": 17
         }
       ],
       "provenance": {

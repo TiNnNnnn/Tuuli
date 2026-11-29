@@ -102,6 +102,18 @@
         "Falling back to Postgres",
         "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoin"
       ],
+      "rule_edges": [
+        {
+          "src_rule": "0573ade528949f8d",
+          "dst_rule": "30467bddf13c87b6",
+          "target_path": "r",
+          "dst_binding_path": "r/1",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "dst_candidate_sequence": 16
+        }
+      ],
       "rule_source_routes": [
         {
           "rule_hash": "30467bddf13c87b6",
@@ -120,7 +132,8 @@
             "CLogicalSelect",
             "CLogicalGbAgg",
             "CLogicalGet"
-          ]
+          ],
+          "candidate_sequence": 16
         }
       ],
       "provenance": {

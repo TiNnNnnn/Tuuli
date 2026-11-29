@@ -60,6 +60,18 @@
         "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
         "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\""
       ],
+      "rule_edges": [
+        {
+          "src_rule": "0573ade528949f8d",
+          "dst_rule": "c1ea878ea6fae653",
+          "target_path": "r",
+          "dst_binding_path": "r/1",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "dst_candidate_sequence": 28
+        }
+      ],
       "rule_source_routes": [
         {
           "rule_hash": "c1ea878ea6fae653",
@@ -81,7 +93,8 @@
             "CLogicalSelect",
             "CLogicalGbAgg",
             "CLogicalGet"
-          ]
+          ],
+          "candidate_sequence": 28
         }
       ],
       "provenance": {
