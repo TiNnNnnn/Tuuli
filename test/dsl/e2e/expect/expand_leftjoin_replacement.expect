@@ -12,7 +12,7 @@
     "excluded_native_domains": [
       "The matched branch or a shared producer could force a deferred error earlier",
       "Shared inputs with outer references cannot be materialized outside their correlation scope",
-      "End-to-end equivalence of the selected physical CTE and Union plan to the shared-bag template remains unverified"
+      "Early-stopped readers and physical implementations outside the checked serial hash Append"
     ]
   },
   "plans": [
