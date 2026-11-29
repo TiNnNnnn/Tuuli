@@ -1073,6 +1073,15 @@ EresClosedBooleanConstruction()
 		"Filter<p0 a0>(Filter<p1 a1>(Input<t0>))|Filter<p2 a2>(Input<t1>)|"
 		"TableEq(t1,t0);AttrsUnion(a2,a0,a1);PredicateAnd(p2,p0,p1)"));
 	GPOS_UNITTEST_ASSERT(nullptr != legacy.Value());
+	// Binding a non-Boolean value must leave the predicate available for a later match.
+	const CDSLSymbol *capture = (*legacy->PfragSrc()->PopRoot()->Pdrgpsym())[0];
+	CAutoRef<CDSLModel> invalid(GPOS_NEW(mp) CDSLModel(mp));
+	CAutoRef<CExpression> integer(CUtils::PexprScalarConstInt4(mp, 1));
+	CAutoRef<CExpression> boolean(CUtils::PexprScalarConstBool(mp, true));
+	GPOS_UNITTEST_ASSERT(!invalid->FBind(capture, integer.Value()));
+	GPOS_UNITTEST_ASSERT(!invalid->FBindDerived(capture, integer.Value()));
+	GPOS_UNITTEST_ASSERT(!invalid->FDerivedBinding(capture) &&
+		invalid->FBind(capture, boolean.Value()));
 	for (BOOL conjunction : {false, true})
 	{
 		const std::string term = conjunction ? "And(p0,p1)" : "Or(p0,p1)";
@@ -4259,14 +4268,16 @@ CDSLInstantiateTest::EresUnittest_PredicateDomainSplit()
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
 
-	CDSLRule *prule = PdslruleParseLocal(
-		mp,
-		"Filter<p0 a2 a3>(InnerJoin<p1 a0 a1>(Input<t0>,Input<t1>))|"
-		"Filter<p3 a6 a7>(InnerJoin<p2 a4 a5>(Input<t2>,Input<t3>))|"
-		"t2 := t0;t3 := t1;"
-		"p4 := And(p0,p1);"
-		"PredicateDomainSplit(p4,p2,p3,a4,a5,a6,a7,t2,t3);"
-		"ErrorFree(p4);Deterministic(p4)");
+	const auto partitionRule = [mp](const CHAR *predicate, const CHAR *guards) {
+		const std::string text = std::string(
+			"Filter<p0 a2 a3>(InnerJoin<p1 a0 a1>(Input<t0>,Input<t1>))|Filter<") +
+			predicate + " a6 a7>(InnerJoin<p2 a4 a5>(Input<t2>,Input<t3>))|"
+			"t2 := t0;t3 := t1;p4 := And(p0,p1);"
+			"PredicateDomainSplit(p4,p2,p3,a4,a5,a6,a7,t2,t3)" + guards;
+		return PdslruleParseLocal(mp, text.c_str());
+	};
+	const CHAR *guards = ";ErrorFree(p4);Deterministic(p4)";
+	CDSLRule *prule = partitionRule("p3", guards);
 	if (nullptr == prule)
 	{
 		return GPOS_FAILED;
@@ -4361,13 +4372,27 @@ CDSLInstantiateTest::EresUnittest_PredicateDomainSplit()
 			eres = GPOS_FAILED;
 		}
 	}
-	CDSLRule *pruleUnsafe = PdslruleParseLocal(
-		mp,
-		"Filter<p0 a2 a3>(InnerJoin<p1 a0 a1>(Input<t0>,Input<t1>))|"
-		"Filter<p3 a6 a7>(InnerJoin<p2 a4 a5>(Input<t2>,Input<t3>))|"
-		"t2 := t0;t3 := t1;"
-		"p4 := And(p0,p1);"
-		"PredicateDomainSplit(p4,p2,p3,a4,a5,a6,a7,t2,t3)");
+	// Resolve the partition through six target definitions before FCheck fills the model.
+	CAutoRef<CDSLRule> nested(partitionRule("Not(Not(Not(Not(Not(Not(p3))))))", guards));
+	CAutoRef<CDSLModel> captures(GPOS_NEW(mp) CDSLModel(mp));
+	if (nullptr == nested.Value() || !CDSLMatcher(mp, nested.Value()).FMatch(
+		nested->PfragSrc()->PopRoot(), pexprSource, captures.Value()))
+		eres = GPOS_FAILED;
+	else
+	{
+		CDSLInstantiator build(mp);
+		CAutoRef<CExpression> constructed(build.PexprInstantiateBinding(nested.Value(),
+			(*nested->PfragTgt()->PopRoot()->Pdrgpsym())[0], captures.Value()));
+		CExpression *term = constructed.Value();
+		ULONG negations = 0;
+		while (nullptr != term && CPredicateUtils::FNot(term))
+		{
+			++negations;
+			term = (*term)[0];
+		}
+		if (negations != 6 || !term->Matches(pexprExternalPred)) eres = GPOS_FAILED;
+	}
+	CDSLRule *pruleUnsafe = partitionRule("p3", "");
 	CDSLModel *pmodelUnsafe = GPOS_NEW(mp) CDSLModel(mp);
 	if (nullptr == pruleUnsafe ||
 		!CDSLMatcher(mp, pruleUnsafe)

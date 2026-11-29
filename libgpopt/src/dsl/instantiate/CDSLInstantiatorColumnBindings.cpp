@@ -26,7 +26,7 @@ CDSLInstantiator::PdrgpcrResolveCols(const CDSLSymbol *psym,
 {
 	if (nullptr != implicit) *implicit = false;
 	if (nullptr == psym || nullptr == m_prule ||
-		ulDepth > m_prule->Pdrgpcon()->Size() + m_prule->Pexprdefs()->UlDefinitions())
+		ulDepth > UlBindingDepthLimit())
 	{
 		return nullptr;
 	}
@@ -156,7 +156,7 @@ CDSLInstantiator::PdrgpcrFromColumnConstraint(const CDSLConstraint *pconDef,
 	}
 	if (EdslconPredicateDomainSplit == pconDef->Edslcon())
 	{
-		if (!FMaterializePredicateDomainSplit(pconDef, pmodel, ulDepth + 1))
+		if (!FMaterializePredicateDomainSplit(pconDef, pmodel, ulDepth))
 		{
 			return nullptr;
 		}

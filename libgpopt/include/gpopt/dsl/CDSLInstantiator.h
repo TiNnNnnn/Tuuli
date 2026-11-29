@@ -127,12 +127,12 @@ private:
 	// Compatibility boundary: called only after the common resolvers have
 	// handled captures, aliases and non-legacy definitions. Typed construction
 	// failure MUST NOT retry these recipes. Operand resolution stays shared.
-	CExpression *PexprResolveLegacyPredicate(const CDSLSymbol *psym,
-		const CDSLModel *pmodel, ULONG ulDepth) const;
 	CColRefArray *PdrgpcrFromLegacyEquality(const CDSLSymbol *psym,
 		const CDSLModel *pmodel, ULONG ulDepth, BOOL *implicit = nullptr) const;
 	CExpression *PexprResolveLegacyExpr(const CDSLSymbol *psym,
 		const CDSLModel *pmodel, ULONG ulDepth) const;
+
+	ULONG UlBindingDepthLimit() const;
 
 	// Resolve typed scalar references/BoolValue to an owned expression, or
 	// materialize the legacy ScalarOne/ScalarZero constants.
@@ -154,7 +154,6 @@ private:
 									ULONG ulDepth = 0) const;
 	// Shared exact unary construction for typed and legacy definitions.
 	// Consumes input; NOT and IS NOT TRUE differ on SQL UNKNOWN.
-	CExpression *PexprBuildNegation(CExpression *input, BOOL fNotTrue) const;
 
 	// Atomically partition one conjunction and populate its two predicate plus
 	// four dependency-vector outputs. Returns false for mixed three-domain atoms

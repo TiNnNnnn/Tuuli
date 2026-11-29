@@ -49,7 +49,6 @@
 #include "gpopt/operators/CLogicalIndexGet.h"
 #include "gpopt/operators/CLogicalBitmapTableGet.h"
 #include "gpopt/operators/CPredicateUtils.h"
-#include "gpopt/operators/CScalarBooleanTest.h"
 #include "gpopt/operators/CScalarCmp.h"
 #include "gpopt/operators/CScalarAggFunc.h"
 #include "gpopt/operators/CScalarCast.h"
@@ -1618,13 +1617,8 @@ CDSLConstraintChecker::FCheckPredicateNegation(
 		return EdslsideTarget == (*pdrgpsym)[0]->Eside();
 	}
 	pexprInput->AddRef();
-	CExpression *pexprExpected = EdslconPredicateNot == pcon->Edslcon()
-		? CUtils::PexprNegate(m_mp, pexprInput)
-		: GPOS_NEW(m_mp) CExpression(
-		m_mp,
-		GPOS_NEW(m_mp) CScalarBooleanTest(
-			m_mp, CScalarBooleanTest::EbtIsNotTrue),
-		pexprInput);
+	CExpression *pexprExpected = dslinstantiator::PexprBuildNegation(
+		m_mp, pexprInput, EdslconPredicateNotTrue == pcon->Edslcon());
 	const BOOL fMatches = CDSLMatchView::FSameCapturedExpression(pexprResult, pexprExpected);
 	pexprExpected->Release();
 	return fMatches;

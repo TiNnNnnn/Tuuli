@@ -619,6 +619,10 @@ CDSLModel::FBind(const CDSLSymbol *psym, CRefCount *pval)
 		return pvalExisting == pval;
 	}
 
+	if (EdslsymPred == psym->Esymkind() &&
+		!CDSLMatchView::FBooleanValue(dynamic_cast<CExpression *>(pval)))
+		return false;
+
 	if (nullptr == m_phmSymToRef)
 		m_phmSymToRef = GPOS_NEW(m_mp) CDSLSymbolToRefMap(m_mp);
 	pval->AddRef();

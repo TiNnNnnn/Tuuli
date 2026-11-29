@@ -198,9 +198,8 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 {
 	const auto *definitions = rule->Pexprdefs();
 	GPOS_CHECK_STACK_SIZE;
-	if (depth > definitions->UlDefinitions() ||
+	if (nullptr == expression || depth > definitions->UlDefinitions() ||
 		(EdslsymScalar == symbol->Esymkind() && !CDSLMatchView::FScalarValue(expression)) ||
-		(EdslsymPred == symbol->Esymkind() && !CDSLMatchView::FBooleanValue(expression)) ||
 		((EdslsymExpr == symbol->Esymkind() || EdslsymWindow == symbol->Esymkind()) &&
 		 !CDSLExprListUtils::FTypedProjectList(expression)))
 	{
@@ -216,8 +215,14 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 	else
 	{
 		CExpression *existing = static_cast<CExpression *>(model->PvalLookup(symbol));
-		if (nullptr != existing ? !CDSLMatchView::FSameCapturedExpression(existing, expression)
-								: !model->FBind(symbol, expression)) return false;
+		if (nullptr == existing)
+		{
+			if (!model->FBind(symbol, expression)) return false;
+		}
+		else if ((existing != expression && EdslsymPred == symbol->Esymkind() &&
+				  !CDSLMatchView::FBooleanValue(expression)) ||
+				 !CDSLMatchView::FSameCapturedExpression(existing, expression))
+			return false;
 	}
 	const auto *def = definitions->Pdef(symbol);
 	// Legacy observations are validated by the constraint checker, not patterns.

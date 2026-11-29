@@ -15,41 +15,21 @@
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
-#include "gpopt/operators/CPredicateUtils.h"
-#include "gpopt/operators/CScalarBooleanTest.h"
-#include "gpopt/operators/CScalarCmp.h"
 #include "gpopt/operators/CScalarConst.h"
 #include "gpopt/operators/CScalarIf.h"
 #include "gpopt/operators/CScalarProjectElement.h"
 #include "gpopt/operators/CScalarProjectList.h"
-#include "gpopt/operators/CScalarSubqueryExists.h"
 #include "gpopt/operators/CScalarSubquery.h"
-#include "gpopt/operators/CScalarSubqueryAll.h"
-#include "gpopt/operators/CScalarSubqueryAny.h"
 #include "naucrates/base/IDatumInt8.h"
 #include "gpopt/xforms/CXformUtils.h"
 
 using namespace gpopt;
 
-CExpression *
-dslinstantiator::PexprBooleanConnective(CMemoryPool *mp, CExpression *left,
-	CExpression *right, BOOL conjunction)
+ULONG
+CDSLInstantiator::UlBindingDepthLimit() const
 {
-	const auto neutral = conjunction ? CUtils::FScalarConstTrue : CUtils::FScalarConstFalse;
-	const auto absorbing = conjunction ? CUtils::FScalarConstFalse : CUtils::FScalarConstTrue;
-	if (neutral(left))
-	{
-		left->Release();
-		return right;
-	}
-	// Keep an open operand even beside an absorbing constant: it can raise an error.
-	if (neutral(right) || (absorbing(left) && absorbing(right)))
-	{
-		right->Release();
-		return left;
-	}
-	return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp,
-		conjunction ? CScalarBoolOp::EboolopAnd : CScalarBoolOp::EboolopOr), left, right);
+	// Dependencies can cross between an expression definition and a constraint output.
+	return m_prule->Pexprdefs()->UlDefinitions() + m_prule->Pdrgpcon()->Size();
 }
 
 const CDSLSymbol *
@@ -482,7 +462,7 @@ CDSLInstantiator::PdrgpexprResolveArguments(const CDSLSymbol *symbol,
 {
 	GPOS_CHECK_STACK_SIZE;
 	if (nullptr == m_prule || EdslsymValueList != symbol->Esymkind() ||
-		depth > m_prule->Pexprdefs()->UlDefinitions()) return nullptr;
+		depth > UlBindingDepthLimit()) return nullptr;
 	symbol = PsymResolve(symbol);
 	auto *bound = static_cast<CExpressionArray *>(model->PvalLookup(symbol));
 	if (nullptr != bound)
@@ -537,7 +517,7 @@ CDSLInstantiator::PexprResolveScalar(const CDSLSymbol *psym,
 									const CDSLModel *pmodel, ULONG depth) const
 {
 	if (nullptr == psym || EdslsymScalar != psym->Esymkind() ||
-		(nullptr != m_prule && depth > m_prule->Pexprdefs()->UlDefinitions()))
+		(nullptr != m_prule && depth > UlBindingDepthLimit()))
 	{
 		return nullptr;
 	}
@@ -595,7 +575,7 @@ CDSLInstantiator::PexprResolveScalar(const CDSLSymbol *psym,
 		}
 		if (EdslexprCase == binding->Edslexpr())
 		{
-			CExpression *condition = PexprResolvePredicate(binding->PsymOperand(0), pmodel);
+			CExpression *condition = PexprResolvePredicate(binding->PsymOperand(0), pmodel, depth + 1);
 			CExpression *yes = PexprResolveScalar(binding->PsymOperand(1), pmodel, depth + 1);
 			CExpression *no = PexprResolveScalar(binding->PsymOperand(2), pmodel, depth + 1);
 			if (nullptr == condition || nullptr == yes || nullptr == no ||
@@ -615,7 +595,7 @@ CDSLInstantiator::PexprResolveScalar(const CDSLSymbol *psym,
 		}
 		if (EdslexprBoolValue != binding->Edslexpr())
 			return nullptr;
-		CExpression *value = PexprResolvePredicate(binding->PsymOperand(0), pmodel);
+		CExpression *value = PexprResolvePredicate(binding->PsymOperand(0), pmodel, depth + 1);
 		if (nullptr != value && IMDType::EtiBool !=
 			COptCtxt::PoctxtFromTLS()->Pmda()->RetrieveType(
 				CScalar::PopConvert(value->Pop())->MdidType())->GetDatumType())
@@ -706,165 +686,6 @@ CDSLInstantiator::PexprInstantiateBinding(const CDSLRule *prule,
 	}
 }
 
-CExpression *
-CDSLInstantiator::PexprBuildNegation(CExpression *input, BOOL fNotTrue) const
-{
-	GPOS_ASSERT(nullptr != input);
-	if (fNotTrue)
-	{
-		return GPOS_NEW(m_mp) CExpression(m_mp,
-			GPOS_NEW(m_mp) CScalarBooleanTest(m_mp, CScalarBooleanTest::EbtIsNotTrue),
-			input);
-	}
-	// The native constructor preserves its operand, even for constants or NOT.
-	return CUtils::PexprNegate(m_mp, input);
-}
-
-CExpression *
-CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
-									   const CDSLModel *pmodel,
-									   ULONG ulDepth) const
-{
-	if (nullptr == psym || nullptr == m_prule ||
-		EdslsymPred != psym->Esymkind() ||
-		ulDepth >
-			m_prule->Pdrgpcon()->Size() + m_prule->Pexprdefs()->UlDefinitions())
-	{
-		return nullptr;
-	}
-	psym = PsymResolve(psym);
-	CExpression *pexprBound = pmodel->PexprPred(psym);
-	if (nullptr == pexprBound)
-		pexprBound = m_phmDerivedPreds->Find(psym);
-	if (nullptr != pexprBound)
-	{
-		if (m_prule->Pexprdefs()->FHasBindings() && !CDSLMatchView::FBooleanValue(pexprBound))
-			return nullptr;
-		pexprBound->AddRef();
-		return pexprBound;
-	}
-
-	const CDSLExpressionDefinitions::CDefinition *pdef =
-		m_prule->Pexprdefs()->Pdef(psym);
-	if (nullptr != pdef &&
-		CDSLExpressionDefinitions::ELegacy != pdef->Binding())
-	{
-		// A source pattern is a test/capture, never a recipe for
-		// manufacturing a missing source value. Only target definitions may
-		// construct values.
-		if (CDSLExpressionDefinitions::EBuild != pdef->Binding())
-		{
-			return nullptr;
-		}
-		if (EdslexprContext == pdef->Edslexpr())
-			return PexprResolveContext(psym, pmodel, ulDepth);
-		if (EdslexprExists == pdef->Edslexpr())
-		{
-			CExpression *query = pmodel->PexprTable(PsymResolve(pdef->PsymOperand(0)));
-			if (nullptr == query || !query->Pop()->FLogical()) return nullptr;
-			query->AddRef();
-			return GPOS_NEW(m_mp) CExpression(m_mp,
-				GPOS_NEW(m_mp) CScalarSubqueryExists(m_mp), query);
-		}
-		if (EdslexprAny == pdef->Edslexpr() || EdslexprAll == pdef->Edslexpr())
-		{
-			CExpression *head = static_cast<CExpression *>(pmodel->PvalLookup(PsymResolve(pdef->PsymOperand(0))));
-			CExpression *query = pmodel->PexprTable(PsymResolve(pdef->PsymOperand(3)));
-			CColRefArray *outputs = PdrgpcrResolveCols(pdef->PsymOperand(2), pmodel);
-			if (nullptr == outputs || 1 != outputs->Size()) return nullptr;
-			const CColRef *output = (*outputs)[0];
-			CExpressionArray *arguments = PdrgpexprResolveArguments(pdef->PsymOperand(1), pmodel, ulDepth + 1);
-			// Every c capture is a native binary comparison, independent of the
-			// quantifier and selected column specified by this target template.
-			if (nullptr == head || COperator::EopScalarCmp != head->Pop()->Eopid() ||
-				!CDSLMatchView::FQuantifiedInputs(head, query, arguments, output))
-			{
-				CRefCount::SafeRelease(arguments);
-				return nullptr;
-			}
-			const auto *comparison = CScalarCmp::PopConvert(head->Pop());
-			IMDId *id = comparison->MdIdOp();
-			id->AddRef();
-			auto *name = GPOS_NEW(m_mp) CWStringConst(m_mp, comparison->Pstr()->GetBuffer());
-			COperator *op = EdslexprAny == pdef->Edslexpr()
-				? static_cast<COperator *>(GPOS_NEW(m_mp) CScalarSubqueryAny(m_mp, id, name, output))
-				: static_cast<COperator *>(GPOS_NEW(m_mp) CScalarSubqueryAll(m_mp, id, name, output));
-			query->AddRef();
-			(*arguments)[0]->AddRef();
-			CExpression *result = GPOS_NEW(m_mp) CExpression(m_mp, op, query, (*arguments)[0]);
-			arguments->Release();
-			return result;
-		}
-		if (EdslexprCompare == pdef->Edslexpr())
-		{
-			CExpression *head = static_cast<CExpression *>(pmodel->PvalLookup(PsymResolve(pdef->PsymOperand(0))));
-			CExpressionArray *arguments = PdrgpexprResolveArguments(pdef->PsymOperand(1), pmodel, ulDepth + 1);
-			if (nullptr == head || nullptr == arguments || 2 != arguments->Size())
-			{
-				CRefCount::SafeRelease(arguments);
-				return nullptr;
-			}
-			if (COperator::EopScalarCmp != head->Pop()->Eopid() ||
-				!CPredicateUtils::FBuiltInComparisonIsVeryStrict(
-					CScalarCmp::PopConvert(head->Pop())->MdIdOp()) ||
-				!CDSLMatchView::FScalarCall(head) ||
-				!CDSLMatchView::FCallArgumentTypes(head, arguments))
-			{
-				arguments->Release();
-				return nullptr;
-			}
-			head->Pop()->AddRef();
-			CExpression *result = GPOS_NEW(m_mp) CExpression(m_mp, head->Pop(), arguments);
-			if (!CDSLMatchView::FScalarCall(result)) { result->Release(); return nullptr; }
-			return result;
-		}
-
-		if (EdslexprValueBool == pdef->Edslexpr())
-		{
-			CExpression *value = PexprResolveScalar(pdef->PsymOperand(0), pmodel, ulDepth + 1);
-			if (nullptr != value && IMDType::EtiBool !=
-				COptCtxt::PoctxtFromTLS()->Pmda()->RetrieveType(
-					CScalar::PopConvert(value->Pop())->MdidType())->GetDatumType())
-			{
-				value->Release();
-				return nullptr;
-			}
-			// Boolean value and predicate share the same native scalar; no cast.
-			return value;
-		}
-		if (EdslexprNullSafeEq == pdef->Edslexpr())
-		{
-			CColRefArray *left = PdrgpcrResolveCols(pdef->PsymOperand(0), pmodel);
-			CColRefArray *right = PdrgpcrResolveCols(pdef->PsymOperand(1), pmodel);
-			if (!CDSLMatchView::FNullSafeEqComparableColumns(left, right))
-				return nullptr;
-			// The existing constructor retains these non-constant comparison
-			// leaves in order, including duplicates; no conjunct extraction.
-			return CPredicateUtils::PexprINDFConjunction(m_mp, left, right);
-		}
-		CExpression *input =
-			PexprResolvePredicate(pdef->PsymOperand(0), pmodel, ulDepth + 1);
-		if (nullptr == input || EdslexprRef == pdef->Edslexpr())
-		{
-			return input;
-		}
-		if (EdslexprAnd == pdef->Edslexpr() || EdslexprOr == pdef->Edslexpr())
-		{
-			CExpression *right = PexprResolvePredicate(
-				pdef->PsymOperand(1), pmodel, ulDepth + 1);
-			if (nullptr == right)
-			{
-				input->Release();
-				return nullptr;
-			}
-			return dslinstantiator::PexprBooleanConnective(m_mp, input, right,
-				EdslexprAnd == pdef->Edslexpr());
-		}
-		return PexprBuildNegation(input, EdslexprNotTrue == pdef->Edslexpr());
-	}
-	return PexprResolveLegacyPredicate(psym, pmodel, ulDepth);
-}
-
 // The expression and every reference to its output columns share one allocation.
 CExpression *
 CDSLInstantiator::PexprBuildNulls(const CDSLSymbol *symbol, CColRefArray *columns,
@@ -889,7 +710,7 @@ CDSLInstantiator::PexprResolveExpr(const CDSLSymbol *psym,
 								   ULONG ulDepth) const
 {
 	if (nullptr == psym || EdslsymExpr != psym->Esymkind() ||
-		ulDepth > m_prule->Pdrgpcon()->Size() + m_prule->Pexprdefs()->UlDefinitions())
+		ulDepth > UlBindingDepthLimit())
 	{
 		return nullptr;
 	}
