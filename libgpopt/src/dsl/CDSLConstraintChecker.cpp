@@ -18,6 +18,7 @@
 #include <unordered_set>
 
 #include "gpopt/dsl/CDSLInstantiator.h"
+#include "CDSLInstantiatorUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
@@ -1586,8 +1587,10 @@ CDSLConstraintChecker::FCheckPredicateAnd(
 	{
 		return EdslsideTarget == (*pdrgpsym)[0]->Eside();
 	}
+	pexprLeft->AddRef();
+	pexprRight->AddRef();
 	CExpression *pexprExpected =
-		CPredicateUtils::PexprConjunction(m_mp, pexprLeft, pexprRight);
+		dslinstantiator::PexprBooleanConnective(m_mp, pexprLeft, pexprRight, true);
 	const BOOL fMatches = CDSLMatchView::FSameCapturedExpression(pexprResult, pexprExpected);
 	pexprExpected->Release();
 	return fMatches;

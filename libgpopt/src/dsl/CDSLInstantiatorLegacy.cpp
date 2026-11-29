@@ -342,11 +342,7 @@ CDSLInstantiator::PexprResolveLegacyPredicate(const CDSLSymbol *psym, const CDSL
 		CRefCount::SafeRelease(pexprRight);
 		return nullptr;
 	}
-	CExpression *pexprResult =
-		CPredicateUtils::PexprConjunction(m_mp, pexprLeft, pexprRight);
-	pexprLeft->Release();
-	pexprRight->Release();
-	return pexprResult;
+	return PexprBooleanConnective(m_mp, pexprLeft, pexprRight, true);
 }
 
 CColRefArray *

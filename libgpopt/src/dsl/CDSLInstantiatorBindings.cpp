@@ -4,6 +4,7 @@
 // reach the explicit compatibility resolvers; a failed typed construction never falls back.
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLInstantiator.h"
+#include "CDSLInstantiatorUtils.h"
 #include "gpos/common/CHashMapIter.h"
 
 #include "gpopt/base/CColRef.h"
@@ -29,6 +30,27 @@
 #include "gpopt/xforms/CXformUtils.h"
 
 using namespace gpopt;
+
+CExpression *
+dslinstantiator::PexprBooleanConnective(CMemoryPool *mp, CExpression *left,
+	CExpression *right, BOOL conjunction)
+{
+	const auto neutral = conjunction ? CUtils::FScalarConstTrue : CUtils::FScalarConstFalse;
+	const auto absorbing = conjunction ? CUtils::FScalarConstFalse : CUtils::FScalarConstTrue;
+	if (neutral(left))
+	{
+		left->Release();
+		return right;
+	}
+	// Keep an open operand even beside an absorbing constant: it can raise an error.
+	if (neutral(right) || (absorbing(left) && absorbing(right)))
+	{
+		right->Release();
+		return left;
+	}
+	return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp,
+		conjunction ? CScalarBoolOp::EboolopAnd : CScalarBoolOp::EboolopOr), left, right);
+}
 
 const CDSLSymbol *
 CDSLInstantiator::PsymBindingOrigin(const CDSLRule *prule,
@@ -230,10 +252,7 @@ CDSLInstantiator::FMaterializeConstraintBindings(
 			CRefCount::SafeRelease(right);
 			return false;
 		}
-		CExpression *derived = CPredicateUtils::PexprConjunction(
-			m_mp, left, right);
-		left->Release();
-		right->Release();
+		CExpression *derived = dslinstantiator::PexprBooleanConnective(m_mp, left, right, true);
 		CExpression *existing = pmodel->PexprPred((*pdrgpsym)[0]);
 		const BOOL valid = nullptr == existing
 			? pmodel->FBindDerived((*pdrgpsym)[0], derived)
@@ -838,37 +857,8 @@ CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
 				input->Release();
 				return nullptr;
 			}
-			// Identity carriers must not grow AND(TRUE, AND(TRUE, ...)). Removing
-			// a neutral constant preserves the other operand, including its errors,
-			// volatility and NULL result. Do not discard it for an absorbing constant.
-			const BOOL conjunction = EdslexprAnd == pdef->Edslexpr();
-			if (conjunction ? CUtils::FScalarConstTrue(input) : CUtils::FScalarConstFalse(input))
-			{
-				input->Release();
-				return right;
-			}
-			if (conjunction ? CUtils::FScalarConstTrue(right) : CUtils::FScalarConstFalse(right))
-			{
-				right->Release();
-				return input;
-			}
-			// A closed, non-null Boolean expression can also be folded safely.
-			if ((CUtils::FScalarConstTrue(input) || CUtils::FScalarConstFalse(input)) &&
-				(CUtils::FScalarConstTrue(right) || CUtils::FScalarConstFalse(right)))
-			{
-				CExpression *folded = EdslexprAnd == pdef->Edslexpr()
-					? CPredicateUtils::PexprConjunction(m_mp, input, right)
-					: CPredicateUtils::PexprDisjunction(m_mp, input, right);
-				input->Release();
-				right->Release();
-				return folded;
-			}
-			// All other explicit bindings preserve operand order and nesting.
-			return GPOS_NEW(m_mp) CExpression(
-				m_mp, GPOS_NEW(m_mp) CScalarBoolOp(m_mp,
-					EdslexprAnd == pdef->Edslexpr() ? CScalarBoolOp::EboolopAnd
-						: CScalarBoolOp::EboolopOr),
-				input, right);
+			return dslinstantiator::PexprBooleanConnective(m_mp, input, right,
+				EdslexprAnd == pdef->Edslexpr());
 		}
 		return PexprBuildNegation(input, EdslexprNotTrue == pdef->Edslexpr());
 	}

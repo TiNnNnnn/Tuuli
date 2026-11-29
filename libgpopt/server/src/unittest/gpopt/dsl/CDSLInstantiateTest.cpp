@@ -1069,6 +1069,10 @@ EresClosedBooleanConstruction()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
+	CAutoRef<CDSLRule> legacy(PdslruleParseLocal(mp,
+		"Filter<p0 a0>(Filter<p1 a1>(Input<t0>))|Filter<p2 a2>(Input<t1>)|"
+		"TableEq(t1,t0);AttrsUnion(a2,a0,a1);PredicateAnd(p2,p0,p1)"));
+	GPOS_UNITTEST_ASSERT(nullptr != legacy.Value());
 	for (BOOL conjunction : {false, true})
 	{
 		const std::string term = conjunction ? "And(p0,p1)" : "Or(p0,p1)";
@@ -1102,6 +1106,24 @@ EresClosedBooleanConstruction()
 				: right == neutral ? (*predicate)[0] : predicate.Value();
 			GPOS_UNITTEST_ASSERT(folded ? (truth ? CUtils::FScalarConstTrue(result)
 				: CUtils::FScalarConstFalse(result)) : result->Matches(expected));
+			if (conjunction)
+			{
+				CAutoRef<CExpression> inner(fix.PexprLogicalSelect(input.Value(), (*predicate)[1]));
+				CAutoRef<CExpression> outer(fix.PexprLogicalSelect(inner.Value(), (*predicate)[0]));
+				CAutoRef<CDSLModel> captures(GPOS_NEW(mp) CDSLModel(mp));
+				GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, legacy.Value()).FMatch(
+					legacy->PfragSrc()->PopRoot(), outer.Value(), captures.Value()));
+				const CDSLSymbol *output = (*legacy->PfragTgt()->PopRoot()->Pdrgpsym())[0];
+				CDSLInstantiator compat(mp);
+				CAutoRef<CExpression> built(compat.PexprInstantiateBinding(
+					legacy.Value(), output, captures.Value()));
+				GPOS_UNITTEST_ASSERT(nullptr != built.Value() && built->Matches(result));
+				// A result bound to FALSE cannot stand for FALSE AND an open operand.
+				const BOOL conflict = left == 0 && right == 3;
+				GPOS_UNITTEST_ASSERT(captures->FBindDerived(output, conflict ? (*predicate)[0] : result));
+				GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(legacy.Value(),
+					captures.Value()) == !conflict);
+			}
 		}
 	}
 	return GPOS_OK;
