@@ -1,0 +1,100 @@
+{
+  "description": "A constant and NULL projection retains all six left rows when the right table is empty.",
+  "plans": [
+    {
+      "name": "chain",
+      "trace": true,
+      "analyze": true,
+      "debug_plan": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "policy": "isolate_notin_crossproduct_chain.policy",
+      "stats_experiment": "notin_crossproduct_empty.yaml",
+      "native_observation": "shared_input_prefixes",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "execution_observation": {
+        "append_output_source": "t0",
+        "reader_startup": true,
+        "first_row_readers": [
+          "r/0/1/0",
+          "r/1/1/0"
+        ]
+      },
+      "contains": [
+        "Nested Loop (actual rows=0.00 loops=1)",
+        "Materialize (actual rows=1.00 loops=1)",
+        "Limit (actual rows=0.00 loops=6)",
+        "Rows Removed by Filter: 5",
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "2341400db5967a6f",
+          "dst_rule": "32e7c1e66aa23b61",
+          "target_path": "r",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "src_candidate_sequence": 1,
+          "dst_candidate_sequence": 3,
+          "path_kind": "instantiated_expression"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "32e7c1e66aa23b61",
+          "route_sequence": 6,
+          "candidate_sequence": 3,
+          "operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+          "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiJoinNotIn2CrossProduct",
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+    ],
+    "policy": "isolate_notin_crossproduct_chain.policy",
+    "output": [
+      "-7,,t",
+      "-7,,t",
+      "-7,,t",
+      "-7,,t",
+      "-7,,t",
+      "-7,,t"
+    ],
+    "postgres_output": [
+      "-7,,t",
+      "-7,,t",
+      "-7,,t",
+      "-7,,t",
+      "-7,,t",
+      "-7,,t"
+    ]
+  }
+}
