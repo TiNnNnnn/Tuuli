@@ -7,7 +7,6 @@
     "scope": "One correlated scalar aggregate used with a full-partition Window frame",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "e4da4cabd8785fe8",
       "c6b2138483b028a0"
     ],
     "excluded_native_domains": [
@@ -27,7 +26,7 @@
     {
       "name": "shadow",
       "trace": true,
-      "policy": "isolate_sequence_project2apply_scalar.policy",
+      "policy": "isolate_sequence_project2apply_bounded.policy",
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
@@ -55,7 +54,7 @@
         "CXformSequenceProject2Apply",
         "CXformSubquery2CorrelatedApply"
       ],
-      "policy": "isolate_sequence_project2apply_scalar.policy",
+      "policy": "isolate_sequence_project2apply_bounded.policy",
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
@@ -78,7 +77,7 @@
       "CXformSequenceProject2Apply",
       "CXformSubquery2CorrelatedApply"
     ],
-    "policy": "isolate_sequence_project2apply_scalar.policy",
+    "policy": "isolate_sequence_project2apply_bounded.policy",
     "output": [
       "1,40",
       "2,40",

@@ -1,13 +1,12 @@
 {
-  "description": "The generic Compute/Filter normalization also exposes correlated NOT EXISTS",
+  "description": "AntiApply decorrelation preserves an outer-referencing disjunction",
   "replacement": {
     "xforms": [
       "CXformLeftAntiSemiApply2LeftAntiSemiJoin"
     ],
-    "scope": "LeftAntiSemiApply over a correlated Filter below a safe Compute/LET",
+    "scope": "Correlated NOT EXISTS with a nullable disjunction on outer and inner keys",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a3a384e829b6c009",
       "30467bddf13c87b6"
     ]
   },
@@ -51,8 +50,9 @@
       "disable_xforms": [
         "CXformLeftAntiSemiApply2LeftAntiSemiJoin"
       ],
+      "policy": "isolate_antiapply_decorrelation.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\"",
+        "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
       ],
       "provenance": {
@@ -70,6 +70,7 @@
     "disable_xforms": [
       "CXformLeftAntiSemiApply2LeftAntiSemiJoin"
     ],
+    "policy": "isolate_antiapply_decorrelation.policy",
     "output": [],
     "postgres_output": []
   }

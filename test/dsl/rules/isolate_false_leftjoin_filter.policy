@@ -1,0 +1,4 @@
+- rule: '*'
+  enabled: false
+- rule: 998a6cfd4a3940ce
+  enabled: true

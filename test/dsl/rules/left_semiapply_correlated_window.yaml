@@ -1,0 +1,7 @@
+experiment: left-semiapply-correlated-window
+discover: false
+template_route: 13
+template_fingerprint: e72f0302cd4fd861
+template_root: r
+template_bindings: true
+cardinalities:

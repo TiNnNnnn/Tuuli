@@ -1,13 +1,12 @@
 {
-  "description": "A shared match view exposes a correlated InnerJoin ON predicate to the proved Compute and SemiApply DSL rules",
+  "description": "SemiApply decorrelation handles a correlation in an inner join condition",
   "replacement": {
     "xforms": [
       "CXformLeftSemiApply2LeftSemiJoin"
     ],
-    "scope": "LeftSemiApply whose inner Compute/LET contains a correlated InnerJoin ON predicate",
+    "scope": "Correlated EXISTS with an outer equality in the inner join ON clause",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a3a384e829b6c009",
       "91905ebab4da4402"
     ]
   },
@@ -51,8 +50,9 @@
       "disable_xforms": [
         "CXformLeftSemiApply2LeftSemiJoin"
       ],
+      "policy": "isolate_semiapply_decorrelation.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\"",
+        "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
       ],
       "provenance": {
@@ -70,6 +70,7 @@
     "disable_xforms": [
       "CXformLeftSemiApply2LeftSemiJoin"
     ],
+    "policy": "isolate_semiapply_decorrelation.policy",
     "output": [
       "10",
       "30"

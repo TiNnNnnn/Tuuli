@@ -1,13 +1,12 @@
 {
-  "description": "Two proved DSL rules collapse adjacent correlated Filters and decorrelate the resulting SemiApply",
+  "description": "SemiApply decorrelation handles filtered IN and duplicate outer rows",
   "replacement": {
     "xforms": [
       "CXformLeftSemiApplyIn2LeftSemiJoin"
     ],
-    "scope": "LeftSemiApplyIn whose inner relation contains two adjacent error-free correlated Filters",
+    "scope": "IN over a correlated equality filter",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "397081c4258773d1",
       "91905ebab4da4402"
     ]
   },
@@ -46,8 +45,9 @@
       "disable_xforms": [
         "CXformLeftSemiApplyIn2LeftSemiJoin"
       ],
+      "policy": "isolate_semiapply_decorrelation.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\"",
+        "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
       ],
       "provenance": {
@@ -65,6 +65,7 @@
     "disable_xforms": [
       "CXformLeftSemiApplyIn2LeftSemiJoin"
     ],
+    "policy": "isolate_semiapply_decorrelation.policy",
     "output": [
       "1",
       "1",

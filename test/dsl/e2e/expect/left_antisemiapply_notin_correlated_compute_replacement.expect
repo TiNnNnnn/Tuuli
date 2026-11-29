@@ -47,9 +47,23 @@
       "disable_xforms": [
         "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn"
       ],
+      "policy": "isolate_compute_qualified_notin.policy",
+      "stats_experiment": "stats_input_observation.yaml",
       "contains": [
+        "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\"",
         "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "a3a384e829b6c009",
+          "dst_rule": "100d5a4bfb44d544",
+          "target_path": "r",
+          "dst_binding_path": "r/1",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo"
+        }
       ],
       "provenance": {
         "required_sources": [
@@ -66,6 +80,7 @@
     "disable_xforms": [
       "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn"
     ],
+    "policy": "isolate_compute_qualified_notin.policy",
     "output": [
       "1",
       "2"

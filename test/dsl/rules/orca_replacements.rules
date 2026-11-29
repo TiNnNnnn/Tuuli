@@ -685,11 +685,11 @@ LeftApply<p0 a2 a3 a4>(Input<t0>,Agg<a5 a6 a7 f0 s2 p1>(Filter<p2 a8 a4>(Input<t
 # dependencies by child. This directly covers the corresponding unique-output
 # domain of CXformPushGbDedupBelowJoin without reproducing its staging shape.
 # WeTune ProveDslRule: EQ, SQLSOLVER, verified 2026-08-29.
-# Lines 41 and 43 jointly replace CXformSimplifyLeftOuterJoin. The first covers
-# its literal constant-FALSE source; the second covers the real preprocess
-# routing shape LeftJoin(left, Filter(right,FALSE), TRUE). Empty<t> preserves
-# the bound right schema while removing its cardinality and cost. Both exact
-# RuleIR strings returned EQ from SQLSolver on 2026-08-29.
+# CXformSimplifyLeftOuterJoin has two source forms in this catalog. The
+# direct matcher test exercises LeftJoin with a literal FALSE predicate.
+# In simplify_false_leftjoin_replacement SQL, preprocessing moves FALSE
+# into the right Filter. Only the filtered-input rule fires in isolation.
+# Both rules require ErrorFree on the discarded input and preserve its schema.
 # Line 37 covers mixed grouping vectors that contain columns from both join
 # children. AttrsIntersect derives the ordered outer-owned portion for the
 # pushed Dedup and its schema without requiring the source grouping to belong

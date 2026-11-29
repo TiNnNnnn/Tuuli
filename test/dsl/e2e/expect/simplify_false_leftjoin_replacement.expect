@@ -1,16 +1,15 @@
 {
-  "description": "Direct and preprocessed constant-FALSE left joins compose native query proofs and require a provably error-free discarded input",
+  "description": "The preprocessed constant-FALSE right filter is replaced by an empty input with the same columns",
   "replacement": {
     "xforms": [
       "CXformSimplifyLeftOuterJoin"
     ],
-    "scope": "Constant-FALSE left joins whose discarded right input is provably error-free",
+    "scope": "Constant-FALSE right filter below a left join with a provably error-free discarded input",
     "status": "verified_partial_replacement",
     "excluded_native_domains": [
       "Right inputs without a total, error-free query contract"
     ],
     "dsl_rule_hashes": [
-      "8cbde18bc619406e",
       "998a6cfd4a3940ce"
     ]
   },
@@ -50,6 +49,7 @@
       "disable_xforms": [
         "CXformSimplifyLeftOuterJoin"
       ],
+      "policy": "isolate_false_leftjoin_filter.policy",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"998a6cfd4a3940ce\""
       ],
@@ -71,6 +71,7 @@
     "disable_xforms": [
       "CXformSimplifyLeftOuterJoin"
     ],
+    "policy": "isolate_false_leftjoin_filter.policy",
     "output": [
       "1,",
       "2,",
