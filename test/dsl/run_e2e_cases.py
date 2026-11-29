@@ -6,6 +6,8 @@ from __future__ import annotations
 from replacement_contract import (validate_replacement_matrix, XFORM_RE, REPLACEMENT_STATES, PROVENANCE_SOURCES)
 
 import argparse
+from collections import Counter
+from itertools import combinations
 import difflib
 import fnmatch
 import json
@@ -14,6 +16,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import tempfile
 
 
 REPLACEMENT_XFORMS = (
@@ -166,7 +169,7 @@ def policy_setting(args: argparse.Namespace, expected: dict[str, object]) -> str
         return "RESET pg_orca.dsl_rule_policy_path;"
     if not isinstance(policy, str) or pathlib.Path(policy).name != policy:
         raise ValueError(f"invalid policy fixture name: {policy!r}")
-    path = (args.policy_dir / policy).resolve()
+    path = (getattr(args, "subset_policy_dir", args.policy_dir) / policy).resolve()
     if not path.is_file():
         raise ValueError(f"policy fixture not found: {path}")
     escaped = str(path).replace("'", "''")
@@ -813,6 +816,69 @@ COPY ({query}) TO STDOUT WITH (FORMAT csv);
     return actual
 
 
+def memo_operators(output: str) -> set[str]:
+    """Use complete logical memo snapshots so a missing operator is observable."""
+    operators = set()
+    expressions = {}
+    summaries = 0
+    for line in output.splitlines():
+        if 'DSL_TRACE {"kind":"memo_alternative"' in line:
+            event = json.loads(line.split("DSL_TRACE ", 1)[1])
+            key = (event["stage"], event["group"], event["group_expression"])
+            if key in expressions:
+                raise ValueError("duplicate memo expression in subset check")
+            expressions[key] = event["source"].replace("+", "_")
+            operators.add(event["operator"])
+        elif 'DSL_TRACE {"kind":"memo_provenance_summary"' in line:
+            event = json.loads(line.split("DSL_TRACE ", 1)[1])
+            counts = {k: event[k] for k in ("input", "dsl", "dphyper", "dsl_dphyper", "native")}
+            if (not expressions or any(key[0] != event["stage"] for key in expressions)
+                    or Counter(expressions.values()) != Counter(counts)):
+                raise ValueError("incomplete memo snapshot in subset check")
+            summaries += 1
+            expressions.clear()
+    if not summaries or expressions:
+        raise ValueError("missing memo summary in subset check")
+    return operators
+
+
+def minimal_rule_sets(args, query, expectation, postgres_rows, artifact):
+    """Inclusion-minimal default-CBO subsets that produce each operator anywhere in the memo."""
+    check = expectation["rule_subset_check"]
+    operators = check["minimal_for_operator"]
+    rules = check["candidates"]
+    if (not isinstance(operators, dict) or not operators or
+            any(not re.fullmatch(r"CLogical[A-Za-z0-9_]+", op) for op in operators) or
+            not isinstance(rules, list) or not rules or
+            any(not isinstance(rule, str) or not re.fullmatch(r"[a-f0-9]{16}", rule) for rule in rules)
+            or len(set(rules)) != len(rules)):
+        raise ValueError("subset check requires target operators and unique DSL rule hashes")
+    replacement = next(p for p in expectation["plans"] if p["name"] == "replacement")
+    plan = {**replacement, "trace": True, "xform_trace": True, "policy": "subset.policy"}
+    row_settings = {**plan, "error_sqlstate": expectation["rows"].get("error_sqlstate")}
+    minima = {op: [] for op in operators}
+    observations = []
+    with tempfile.TemporaryDirectory(dir=args.artifact_dir) as directory:
+        directory = pathlib.Path(directory)
+        subset_args = argparse.Namespace(**vars(args), subset_policy_dir=directory)
+        for size in range(len(rules) + 1):
+            for subset in combinations(rules, size):
+                (directory / "subset.policy").write_text("- rule: '*'\n  enabled: false\n" +
+                    "".join(f"- rule: {rule}\n  enabled: true\n" for rule in subset))
+                output = run_plan(subset_args, query, plan)
+                validate_execution_trace(output, [*plan["disable_xforms"], *args.disable_xform])
+                observed = memo_operators(output)
+                if run_orca_rows(subset_args, query, row_settings).splitlines() != postgres_rows:
+                    raise ValueError(f"subset {subset} returned different rows from PostgreSQL")
+                present = sorted(minima.keys() & observed)
+                observations.append({"enabled": list(subset), "present": present})
+                for op in present:
+                    if not any(set(prior).issubset(subset) for prior in minima[op]):
+                        minima[op].append(list(subset))
+    artifact.write_text(canonical({"candidates": rules, "observations": observations}), encoding="utf-8")
+    return {"candidates": rules, "minimal_for_operator": minima}
+
+
 def canonical(value: dict[str, object]) -> str:
     return json.dumps(value, indent=2, ensure_ascii=False) + "\n"
 
@@ -873,6 +939,10 @@ def main() -> int:
                 actual["plans"].append(actual_plan(plan, output))
             if "rows" in expectation:
                 actual["rows"] = actual_rows(args, query, expectation["rows"], expectation.get("plans"))
+            if "rule_subset_check" in expectation:
+                actual["rule_subset_check"] = minimal_rule_sets(
+                    args, query, expectation, actual["rows"]["postgres_output"],
+                    args.artifact_dir / f"{case_name}.rule-subsets.json")
         except subprocess.TimeoutExpired as error:
             # A slow case must fail without hiding the rest of the regression.
             actual["error"] = f"case step timed out after {error.timeout} seconds"

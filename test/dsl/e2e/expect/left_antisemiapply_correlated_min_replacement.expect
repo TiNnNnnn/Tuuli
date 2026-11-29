@@ -145,6 +145,54 @@
           "CXformLeftAntiSemiApply2LeftAntiSemiJoin"
         ]
       }
+    },
+    {
+      "name": "standalone_decorrelation",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoin"
+      ],
+      "policy": "isolate_group_antiapply_expand.policy",
+      "stats_experiment": "group_min_antiapply_expand_source_route.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"abcd4af97695ed2f\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoin"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "abcd4af97695ed2f",
+          "route_sequence": 5,
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiApply2LeftAntiSemiJoin"
+        ]
+      }
     }
   ],
   "rows": {
@@ -167,5 +215,28 @@
       "2",
       "4"
     ]
+  },
+  "rule_subset_check": {
+    "candidates": [
+      "0573ade528949f8d",
+      "30467bddf13c87b6",
+      "abcd4af97695ed2f",
+      "f37f3cbe4c7c9b10"
+    ],
+    "minimal_for_operator": {
+      "CLogicalLeftAntiSemiJoin": [
+        [
+          "abcd4af97695ed2f"
+        ],
+        [
+          "0573ade528949f8d",
+          "30467bddf13c87b6"
+        ],
+        [
+          "0573ade528949f8d",
+          "f37f3cbe4c7c9b10"
+        ]
+      ]
+    }
   }
 }

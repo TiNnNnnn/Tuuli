@@ -264,3 +264,7 @@ CREATE OPERATOR CLASS dsl_throw_ops FOR TYPE integer USING btree AS
 
 CREATE TABLE dsl_notin_pairs(a int, b int);
 INSERT INTO dsl_notin_pairs VALUES (1,1),(1,2),(1,2),(1,2),(1,2),(NULL,2),(1,NULL);
+
+CREATE TABLE dsl_notin_reprobe(a int, b int);
+INSERT INTO dsl_notin_reprobe VALUES (1,2),(1,2);
+ANALYZE dsl_notin_reprobe;

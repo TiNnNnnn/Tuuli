@@ -4238,6 +4238,17 @@ class TraceFrameworkTest(unittest.TestCase):
             produced_alternative(output, "CXformPushGbBelowUnion")
         )
 
+    def test_subset_check_requires_complete_memo(self):
+        from run_e2e_cases import memo_operators
+
+        row = 'DSL_TRACE {"kind":"memo_alternative","stage":0,"group":1,"group_expression":0,"source":"dsl","operator":"CLogicalGet"}'
+        summary = 'DSL_TRACE {"kind":"memo_provenance_summary","stage":0,"input":0,"dsl":1,"dphyper":0,"dsl_dphyper":0,"native":0}'
+        self.assertEqual(memo_operators(row + "\n" + summary), {"CLogicalGet"})
+        for trace in (row, summary, row + "\n" + row + "\n" + summary,
+                      row + "\n" + summary.replace('"dsl":1', '"dsl":2')):
+            with self.subTest(trace=trace), self.assertRaises(ValueError):
+                memo_operators(trace)
+
     def test_e2e_audits_transitive_memo_provenance(self) -> None:
         output = (
             'TRACE,"DSL_TRACE {"kind":"memo_alternative","source":"input",'

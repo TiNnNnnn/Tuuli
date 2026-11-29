@@ -1,0 +1,7 @@
+experiment: group-min-antiapply
+discover: false
+template_route: 5
+template_fingerprint: c8219de7500cd5ea
+template_root: r
+template_bindings: true
+cardinalities:

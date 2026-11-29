@@ -179,5 +179,32 @@
     "postgres_output": [
       "20"
     ]
+  },
+  "rule_subset_check": {
+    "candidates": [
+      "7ac97a55ff9b47c8",
+      "397081c4258773d1",
+      "30467bddf13c87b6",
+      "f37f3cbe4c7c9b10"
+    ],
+    "minimal_for_operator": {
+      "CLogicalLeftAntiSemiJoin": [
+        [
+          "7ac97a55ff9b47c8",
+          "397081c4258773d1",
+          "30467bddf13c87b6"
+        ],
+        [
+          "7ac97a55ff9b47c8",
+          "397081c4258773d1",
+          "f37f3cbe4c7c9b10"
+        ],
+        [
+          "7ac97a55ff9b47c8",
+          "30467bddf13c87b6",
+          "f37f3cbe4c7c9b10"
+        ]
+      ]
+    }
   }
 }
