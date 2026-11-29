@@ -1,7 +1,7 @@
 experiment: full-join-nullable-pairs
 discover: false
 template_route: 1
-template_fingerprint: 9eee0b1cbe18fd46
+template_fingerprint: c9d1be51f0fc892c
 template_root: r
 template_bindings: true
 cardinalities:
