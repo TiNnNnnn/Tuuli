@@ -93,6 +93,7 @@
     {
       "name": "chain",
       "trace": true,
+      "analyze": true,
       "debug_plan": true,
       "disable_xforms": [
         "CXformLeftAntiSemiJoinNotIn2CrossProduct",
@@ -110,6 +111,10 @@
         ]
       },
       "contains": [
+        "Nested Loop (actual rows=1.00 loops=1)",
+        "Materialize (actual rows=1.00 loops=1)",
+        "Limit (actual rows=1.00 loops=6)",
+        "Rows Removed by Filter: 5",
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
         "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""

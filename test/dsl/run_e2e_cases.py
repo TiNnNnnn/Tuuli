@@ -218,7 +218,7 @@ SET optimizer_print_xform_results={xform_trace};
 SET pg_orca.trace_dsl_rule={trace};
 {bool_guc_setting('debug_print_plan', plan.get('debug_plan'), False)}
 SET client_min_messages=log;
-EXPLAIN (COSTS OFF{', VERBOSE' if plan.get('verbose', False) else ''}) {query}
+EXPLAIN (COSTS OFF{', VERBOSE' if plan.get('verbose', False) else ''}{', ANALYZE, TIMING OFF, SUMMARY OFF' if plan.get('analyze', False) else ''}) {query}
 """,
     )
 
@@ -581,7 +581,7 @@ def actual_plan(expected: dict[str, object], output: str) -> dict[str, object]:
         key: expected[key]
         for key in (
             "name", "dsl", "xform_trace", "memo_trace", "dphyper", "dphyper_edge_budget",
-            "dphyper_pair_budget", "dphyper_shadow", "native", "trace", "verbose", "debug_plan",
+            "dphyper_pair_budget", "dphyper_shadow", "native", "trace", "verbose", "analyze", "debug_plan",
             "disable_xforms", "policy", "stats_experiment", "assert_maxonerow", "cte_inlining", "outer_join_reduction", "native_observation",
             "native_equivalence_mode", "native_environment_domain", "execution_observation", "native_enclosing_source_path", "native_receipt_fields"
         )
