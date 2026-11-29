@@ -45,6 +45,21 @@ class ReplacementProtocolTest(unittest.TestCase):
                             "group_expression": i, "operator": op}
                            for i, (op, _) in enumerate(alts) if op.startswith("CLogical"))
         self.assertEqual(memo_frame_columns(records, rule, 1), columns)
+        from memo_scope import memo_output_columns
+        ports = deepcopy(records)
+        group = next(r for r in ports if r["kind"] == "memo_scope_group" and r["group"] == 1)
+        group["output"] = columns[:1]
+        def snapshot(fields):
+            return {"nodes": [{"path": "r", "orca_operator": "CLogicalGet", "column_facts": {"output": fields}}]}
+        occurrence = {"rule_hash": rule, "candidate_sequence": 1,
+                      "snapshot": snapshot(columns), "target_snapshot": snapshot(columns[:1])}
+        self.assertEqual(memo_output_columns(ports, occurrence, "e"), columns[:1])
+        with self.assertRaisesRegex(ValueError, "no inserted"):
+            memo_output_columns(ports, occurrence, "other")
+        for wrong in ([], [columns[1]], [{**columns[0], "typmod": 42}],
+                      [{**columns[0], "type": "0.20.1.0"}], columns[:1] * 2):
+            with self.assertRaises(ValueError):
+                memo_output_columns(ports, {**occurrence, "target_snapshot": snapshot(wrong)}, "e")
         # One path through a set contributes no row; the other path still crosses a join.
         mixed = deepcopy(records)
         root = next(r for r in mixed if r["kind"] == "memo_scope_group" and r["root"])

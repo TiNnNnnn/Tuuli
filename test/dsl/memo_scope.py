@@ -1,4 +1,4 @@
-"""Bound the enclosing row columns of an inserted logical expression in one final Memo."""
+"""Recover column interfaces for inserted logical expressions from one complete final Memo."""
 
 from collections import defaultdict
 
@@ -17,7 +17,7 @@ _SET = {"CLogicalUnion", "CLogicalUnionAll", "CLogicalIntersect", "CLogicalInter
         "CLogicalDifference", "CLogicalDifferenceAll"}
 
 
-def memo_frame_columns(records, rule_hash, candidate_sequence=None, *, require_root_frame=False):
+def _inserted_scope(records, rule_hash, candidate_sequence, experiment=None):
     def of(kind):
         return [r for r in records if r["kind"] == kind]
 
@@ -83,14 +83,14 @@ def memo_frame_columns(records, rule_hash, candidate_sequence=None, *, require_r
             pending.extend(expr["children"])
 
     matches = [r for r in of("rule_candidate_outcome") if r.get("status") == "memo_inserted"
-               and r["rule_hash"] == rule_hash
+               and r["rule_hash"] == rule_hash and (experiment is None or r["experiment"] == experiment)
                and (candidate_sequence is None or r["candidate_sequence"] == candidate_sequence)]
     if not matches:
         raise ValueError("no inserted candidate for requested rule")
     candidates_by_id = defaultdict(list)
     for r in of("rule_candidate"):
         candidates_by_id[r["experiment"], r["sequence"]].append(r)
-    pending = []
+    inserted = []
     for match in matches:
         group = match["group"]
         candidates = candidates_by_id[match["experiment"], match["candidate_sequence"]]
@@ -100,8 +100,43 @@ def memo_frame_columns(records, rule_hash, candidate_sequence=None, *, require_r
                 or not alternatives.get((group, candidates[0]["group_expression"]), "").startswith("CLogical")
                 or not alternatives.get((group, match["group_expression"]), "").startswith("CLogical")):
             raise ValueError("cannot identify inserted candidate in final Memo")
-        pending.append(group)
+        inserted.append((group, alternatives[group, candidates[0]["group_expression"]],
+                         alternatives[group, match["group_expression"]]))
 
+    return groups, parents, reachable, inserted
+
+
+def memo_output_columns(records, occurrence, experiment):
+    """Check the typed group interface against both detached roots, without narrowing either tree."""
+    groups, _, _, inserted = _inserted_scope(records, occurrence["rule_hash"], occurrence["candidate_sequence"], experiment)
+    if len(inserted) != 1:
+        raise ValueError("ambiguous inserted candidate")
+
+    def typed(columns):
+        if not isinstance(columns, list) or any(not isinstance(c, dict) or type(c.get("id")) is not int
+                or c["id"] < 0 or not isinstance(c.get("type"), str) or not c["type"]
+                or type(c.get("typmod")) is not int for c in columns):
+            raise ValueError("incomplete typed output columns")
+        by_id = {c["id"]: c for c in columns}
+        if len(by_id) != len(columns):
+            raise ValueError("duplicate output column")
+        return by_id
+
+    group, source_op, target_op = inserted[0]
+    interface = typed(groups[group]["output"])
+    for side, operator in (("snapshot", source_op), ("target_snapshot", target_op)):
+        roots = [n for n in occurrence[side]["nodes"] if n["path"] == "r"]
+        if len(roots) != 1 or roots[0]["orca_operator"] != operator:
+            raise ValueError("captured root differs from the inserted Memo alternative")
+        outputs = typed(roots[0]["column_facts"].get("output"))
+        if any(outputs.get(i) != c for i, c in interface.items()):
+            raise ValueError("captured root does not supply the Memo output columns")
+    return [interface[i] for i in sorted(interface)]
+
+
+def memo_frame_columns(records, rule_hash, candidate_sequence=None, *, require_root_frame=False):
+    groups, parents, reachable, inserted = _inserted_scope(records, rule_hash, candidate_sequence)
+    pending = [group for group, _, _ in inserted]
     columns = {}
     seen = set()
     while pending:

@@ -327,12 +327,18 @@ def bind_source_captures(snapshot: object, manifest: object) -> dict[str, dict[s
     return result
 
 
-def source_route_occurrences(records: list[dict[str, object]]) -> list[dict[str, object]]:
+def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> list[dict[str, object]]:
     """Pair ordered production observations, not source lowering or rewrite certificates.
 
     A pre-view route tree and a post-evaluation model are distinct objects. Their
     coherent trace identity permits checking them together, not assuming equality.
     """
+    interfaces = set()
+    for pattern in patterns:
+        if "memo_output_columns" in pattern:
+            if type(pattern.get("candidate_sequence")) is not int:
+                raise ValueError("Memo output check requires a candidate sequence")
+            interfaces.add((pattern["rule_hash"], pattern["candidate_sequence"]))
     active = None
     occurrences = []
     for record in records:
@@ -410,6 +416,9 @@ def source_route_occurrences(records: list[dict[str, object]]) -> list[dict[str,
                     target_operators=[n["orca_operator"] for n in actual_target["nodes"]])
                 if "construction" in target:
                     occurrence["construction"] = target["construction"]
+            if (occurrence["rule_hash"], occurrence["candidate_sequence"]) in interfaces:
+                from memo_scope import memo_output_columns
+                occurrence["memo_output_columns"] = memo_output_columns(records, occurrence, record["experiment"])
             occurrences.append(occurrence)
     return occurrences
 
@@ -458,12 +467,12 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
             raise ValueError("native receipt checks require a captured source route")
         return 0
     observation = expected.get("native_observation", "exact_tree")
-    if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "shared_input_prefixes"):
+    if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs"):
         raise ValueError("unknown native instance observation")
     equivalence = expected.get("native_equivalence_mode", "OUTCOME_EQ")
     if equivalence not in ("OUTCOME_EQ", "BAG_EQ", "BAG_OUTCOME_EQ") or (
             observation in ("all_source_outputs", "ordered_outcomes", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program") and equivalence != "OUTCOME_EQ") or (
-            observation in ("source_outputs", "dsl_source_outputs", "closed_group_bag_outcomes", "shared_input_prefixes") and equivalence != "BAG_OUTCOME_EQ"):
+            observation in ("source_outputs", "dsl_source_outputs", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs") and equivalence != "BAG_OUTCOME_EQ"):
         raise ValueError("unsupported native instance equivalence mode")
     # Reuse the regular expectation validator and the maintained trace reader.
     if actual_plan({"rule_source_routes": patterns}, output)["rule_source_routes"] != patterns:
@@ -482,7 +491,7 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
             raise ValueError("expected one actual query-input capture")
         return callers[0]
 
-    for occurrence in source_route_occurrences(records):
+    for occurrence in source_route_occurrences(records, patterns):
         if not any(all(occurrence.get(key) == value for key, value in pattern.items())
                    for pattern in patterns):
             continue
@@ -505,6 +514,11 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
             from native_function_instance import check_function_instance
             check_function_instance(rule, occurrence["snapshot"], occurrence["target_snapshot"],
                                     lambda manifest: bind_source_captures(occurrence["bindings"], manifest), path)
+        elif observation == "memo_outputs":
+            from native_memo_observation import check_memo_observation
+            (path / "rule.txt").write_text(rule + "\n", encoding="utf-8")
+            check_memo_observation(occurrence["snapshot"], occurrence["target_snapshot"],
+                                   occurrence.get("memo_output_columns"), path)
         elif observation == "deferred_query":
             from native_subplan_consumer import check_subplan_query_observation
             (path / "rule.txt").write_text(rule + "\n", encoding="utf-8")
@@ -622,7 +636,7 @@ def actual_plan(expected: dict[str, object], output: str) -> dict[str, object]:
                 or "route_sequence" in p and (type(p["route_sequence"]) is not int
                     or p["route_sequence"] < 1) for p in patterns)):
             raise ValueError("source route checks require a rule identity and ordered operators")
-        captures = source_route_occurrences(trace_records(output))
+        captures = source_route_occurrences(trace_records(output), patterns)
         actual["rule_source_routes"] = [p for p in patterns if any(
             all(key in capture and capture[key] == value for key, value in p.items())
             for capture in captures)]

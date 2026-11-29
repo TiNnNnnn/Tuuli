@@ -93,6 +93,7 @@
     },
     {
       "name": "replacement",
+      "memo_trace": true,
       "trace": true,
       "disable_xforms": [
         "CXformExpandFullOuterJoin",
@@ -145,6 +146,18 @@
             "CLogicalLeftOuterJoin",
             "CLogicalGet",
             "CLogicalConstTableGet"
+          ],
+          "memo_output_columns": [
+            {
+              "id": 0,
+              "type": "0.23.1.0",
+              "typmod": -1
+            },
+            {
+              "id": 8,
+              "type": "0.23.1.0",
+              "typmod": -1
+            }
           ]
         }
       ],
