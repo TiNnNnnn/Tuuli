@@ -52,6 +52,20 @@
       ],
       "rule_source_routes": [
         {
+          "rule_hash": "0ac51b2f5bf779aa",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        },
+        {
           "rule_hash": "eb808b80935652d6",
           "operators": [
             "CLogicalSelect",
