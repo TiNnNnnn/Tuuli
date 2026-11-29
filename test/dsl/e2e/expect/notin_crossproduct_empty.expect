@@ -53,6 +53,12 @@
       "stats_experiment": "notin_crossproduct_empty.yaml",
       "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "execution_observation": {
+        "first_row_readers": [
+          "r/0/1/0",
+          "r/1/1/0"
+        ]
+      },
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
@@ -96,6 +102,12 @@
       "stats_experiment": "notin_crossproduct_empty.yaml",
       "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "execution_observation": {
+        "first_row_readers": [
+          "r/0/1/0",
+          "r/1/1/0"
+        ]
+      },
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",

@@ -12,6 +12,12 @@
       "stats_experiment": "anti_crossproduct_or.yaml",
       "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "execution_observation": {
+        "first_row_readers": [
+          "r/0/1/0",
+          "r/1/1/0"
+        ]
+      },
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\""
       ],

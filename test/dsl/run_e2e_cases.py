@@ -506,7 +506,11 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
         (path / "occurrence.json").write_text(canonical(occurrence), encoding="utf-8")
         if observation == "shared_input_prefixes":
             from native_shared_inputs import check_shared_inputs
-            check_shared_inputs(rule, occurrence, output, native_server_abi()["byteorder"], path)
+            evidence = expected.get("execution_observation", {})
+            if not isinstance(evidence, dict) or evidence.keys() - {"first_row_readers"}:
+                raise ValueError("unsupported shared input execution observation")
+            check_shared_inputs(rule, occurrence, output, native_server_abi()["byteorder"], path,
+                                first_row_readers=evidence.get("first_row_readers", ()))
         elif observation == "closed_group_bag_outcomes":
             from native_group_observation import check_group_observation
             check_group_observation(occurrence["snapshot"], occurrence["target_snapshot"], path)
