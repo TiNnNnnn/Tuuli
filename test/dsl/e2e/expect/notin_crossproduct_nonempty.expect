@@ -54,6 +54,7 @@
       "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "execution_observation": {
+        "append_output_source": "t0",
         "first_row_readers": [
           "r/0/1/0",
           "r/1/1/0"
@@ -102,6 +103,7 @@
       "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "execution_observation": {
+        "append_output_source": "t0",
         "first_row_readers": [
           "r/0/1/0",
           "r/1/1/0"
