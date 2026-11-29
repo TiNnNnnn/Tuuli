@@ -164,8 +164,10 @@ EresScalarSubqueryTotality()
 				(*columns)[0]->RetrieveType(), default_type_modifier) : (*columns)[0];
 		CExpression *scalar = GPOS_NEW(mp) CExpression(mp,
 			GPOS_NEW(mp) CScalarSubquery(mp, selected, shape == 5, false), query);
-		const BOOL safe = rows <= 1 && shape <= 1;
-		GPOS_UNITTEST_ASSERT(dslproperties::FQueryDemandInsensitive(scalar) == safe);
+		const BOOL repeatable = rows <= 1 && shape <= 1;
+		// LIMIT 1 bounds scalar cardinality even if the chosen row varies.
+		const BOOL errorFree = repeatable || shape == 2;
+		GPOS_UNITTEST_ASSERT(dslproperties::FQueryDemandInsensitive(scalar) == repeatable);
 		CExpression *predicate = GPOS_NEW(mp) CExpression(mp,
 			GPOS_NEW(mp) CScalarNullTest(mp), scalar);
 		for (const CHAR *property : {"ErrorFree", "Deterministic"})
@@ -179,7 +181,8 @@ EresScalarSubqueryTotality()
 			BindTableAndAttr(model, PsymByName(rule, "t0"), carrier,
 				PsymByName(rule, "a0"), (*columns)[0], mp);
 			GPOS_UNITTEST_ASSERT(model->FBind(PsymByName(rule, "p0"), predicate));
-			GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model) == safe);
+			const BOOL expected = std::string(property) == "ErrorFree" ? errorFree : repeatable;
+			GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model) == expected);
 			model->Release(); rule->Release();
 		}
 		if (shape <= 3)
@@ -210,7 +213,8 @@ EresScalarSubqueryTotality()
 				GPOS_UNITTEST_ASSERT(nullptr != rule);
 				CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 				GPOS_UNITTEST_ASSERT(CDSLMatcher(mp).FMatch(rule->PfragSrc()->PopRoot(), consumer, model));
-				GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model) == (!readsSubplan || safe));
+				const BOOL expected = std::string(property) == "ErrorFree" ? errorFree : repeatable;
+				GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model) == (!readsSubplan || expected));
 				model->Release(); rule->Release();
 			}
 			consumer->Release(); lookup->Release(); apply->Release();
@@ -267,7 +271,7 @@ EresScalarSubqueryTotality()
 				GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model));
 				CExpression *target = CDSLInstantiator(mp).PexprInstantiate(rule, model);
 				GPOS_UNITTEST_ASSERT(nullptr != target);
-				GPOS_UNITTEST_ASSERT((*target)[0]->Pop()->Eopid() == (safe
+				GPOS_UNITTEST_ASSERT((*target)[0]->Pop()->Eopid() == (repeatable
 					? COperator::EopLogicalLeftOuterApply : COperator::EopLogicalLeftOuterCorrelatedApply));
 				GPOS_UNITTEST_ASSERT(!(*target)[1]->DeriveHasSubquery());
 				target->Release();
@@ -1098,7 +1102,7 @@ CDSLConstraintTest::EresUnittest_DeterministicSubqueryBoundary()
 	CDSLConstraintChecker checker(mp);
 	GPOS_RESULT eres = GPOS_OK;
 	// EXISTS observes slice cardinality, not the potentially arbitrary row.
-	// Scalar subqueries, negative/dynamic bounds and opaque inputs stay unsafe.
+	// A scalar LIMIT 1 can be error-free while its selected row still varies.
 	for (ULONG kind = 0; kind < 11; ++kind)
 	{
 		CExpression *pexprPredicate = nullptr;
@@ -1165,6 +1169,7 @@ CDSLConstraintTest::EresUnittest_DeterministicSubqueryBoundary()
 				pexprPredicate->DeriveScalarFunctionProperties()->Efs());
 		for (const CHAR *rule : rules)
 		{
+			const BOOL needsRepeatable = std::string(rule).find("Deterministic(") != std::string::npos;
 			CDSLRule *prule = PdslruleParseLocal(mp, rule);
 			GPOS_ASSERT(nullptr != prule);
 			for (ULONG bound = 0; bound < 2; ++bound)
@@ -1177,7 +1182,8 @@ CDSLConstraintTest::EresUnittest_DeterministicSubqueryBoundary()
 					pmodel->FBind(PsymByName(prule, "p0"), pexprPredicate);
 				}
 				if (checker.FCheck(prule, pmodel) !=
-					(bound && (0 == kind || 2 == kind || 3 == kind || 4 == kind || 6 == kind)))
+					(bound && (0 == kind || (1 == kind && !needsRepeatable) ||
+					 2 == kind || 3 == kind || 4 == kind || 6 == kind)))
 				{
 					eres = GPOS_FAILED;
 				}

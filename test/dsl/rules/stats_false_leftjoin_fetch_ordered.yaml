@@ -1,0 +1,7 @@
+experiment: ordered-fetch
+discover: false
+template_route: 15
+template_fingerprint: 7cec87b31e4bb82e
+template_root: r
+template_bindings: true
+cardinalities:

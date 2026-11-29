@@ -8,6 +8,7 @@
 #include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CLogicalCTEAnchor.h"
@@ -272,15 +273,15 @@ CDSLInstantiator::FPrepareSharedInputs(const CDSLRule *prule,
 		const CDSLSymbol *targets[] = {
 			(*pcon->Pdrgpsym())[0], (*pcon->Pdrgpsym())[1]};
 		const CDSLSymbol *source = PsymResolve(targets[0]);
-		if (source != PsymResolve(targets[1]) ||
-			EdslsideSource != source->Eside() ||
-			nullptr == pmodel->PexprTable(source) ||
-			0 != pmodel->PexprTable(source)->DeriveOuterReferences()->Size())
-		{
-			// A shared CTE is evaluated outside the source's correlation scope.
-			// Parameter-dependent inputs cannot be materialized as global producers.
+		if (source != PsymResolve(targets[1]) || EdslsideSource != source->Eside())
 			return false;
-		}
+		CExpression *input = pmodel->PexprTable(source);
+		// A global producer cannot see outer parameters. Inlining may evaluate
+		// each consumer separately, so they must then produce the same bag.
+		if (nullptr == input || 0 != input->DeriveOuterReferences()->Size() ||
+			(COptCtxt::PoctxtFromTLS()->Pcteinfo()->FEnableInlining() &&
+			 !dslproperties::FQueryDemandInsensitive(input)))
+			return false;
 		for (const CDSLSymbol *target : targets)
 		{
 			if (!FContainsInputSymbol(prule->PfragTgt()->PopRoot(), target))

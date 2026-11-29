@@ -1150,7 +1150,7 @@ CDSLOrderLimitTest::EresUnittest_SliceObservationContracts()
 			CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 			CDSLMatcher matcher(mp, rule);
 			CDSLConstraintChecker checker(mp);
-			const BOOL expected = !counted && (!deterministic || 0 == offset);
+			const BOOL expected = !deterministic || (!counted && 0 == offset);
 			const BOOL matched = nullptr != rule && matcher.FMatch(rule->PfragSrc()->PopRoot(), slice, model);
 			const BOOL checked = matched && checker.FCheck(rule, model);
 			if (!matched || checked != expected)
@@ -1170,6 +1170,25 @@ CDSLOrderLimitTest::EresUnittest_SliceObservationContracts()
 				dslproperties::FScalarTreeProvablyDeterministic(exists);
 			exists->Release();
 		}
+		slice->Release();
+	}
+	for (BOOL negativeOffset : {false, true})
+	{
+		CExpression *invalid = PexprLimit(mp, input, GPOS_NEW(mp) COrderSpec(mp),
+			true, negativeOffset ? -1 : 0, negativeOffset ? 1 : -1);
+		valid &= !dslproperties::FRelationalTreeProvablyErrorFree(invalid);
+		invalid->Release();
+	}
+	// NULL and counts beyond the representable bound inherit the scan's bound.
+	for (BOOL hasCount : {false, true})
+	for (BOOL nullCount : {false, true})
+	{
+		input->AddRef();
+		CExpression *slice = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalLimit(
+			mp, GPOS_NEW(mp) COrderSpec(mp), true, hasCount, false), input,
+			CUtils::PexprScalarConstInt8(mp, 0),
+			CUtils::PexprScalarConstInt8(mp, hasCount ? gpos::lint_max : 1, nullCount));
+		valid &= slice->DeriveMaxCard().Ull() == input->DeriveMaxCard().Ull();
 		slice->Release();
 	}
 	// A safe first key cannot certify a later user-defined sort operator.

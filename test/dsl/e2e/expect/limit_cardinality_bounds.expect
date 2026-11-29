@@ -1,0 +1,30 @@
+{
+  "description": "A 64-bit LIMIT outside the cardinality range and an unbounded LIMIT retain the input bound",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "large,20",
+      "null,20"
+    ],
+    "postgres_output": [
+      "large,20",
+      "null,20"
+    ],
+    "off_output": [
+      "large,20",
+      "null,20"
+    ]
+  }
+}

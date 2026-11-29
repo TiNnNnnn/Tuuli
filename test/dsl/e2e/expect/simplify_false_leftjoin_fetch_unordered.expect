@@ -1,0 +1,60 @@
+{
+  "description": "The unordered finite slice of a safe right input can be discarded",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyLeftOuterJoin"
+      ],
+      "policy": "isolate_false_leftjoin_filter.policy",
+      "stats_experiment": "stats_false_leftjoin_fetch_unordered.yaml",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"998a6cfd4a3940ce\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "998a6cfd4a3940ce",
+          "route_sequence": 5,
+          "operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyLeftOuterJoin"
+    ],
+    "policy": "isolate_false_leftjoin_filter.policy",
+    "output": [
+      "1,",
+      "2,",
+      "3,"
+    ],
+    "postgres_output": [
+      "1,",
+      "2,",
+      "3,"
+    ],
+    "off_output": [
+      "1,",
+      "2,",
+      "3,"
+    ]
+  }
+}

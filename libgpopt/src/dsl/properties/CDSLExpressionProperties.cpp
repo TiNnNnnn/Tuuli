@@ -515,13 +515,13 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 		}
 		case COperator::EopLogicalLimit:
 		{
-			// An OFFSET-only shell with a validated nonnegative bound is total;
-			// a finite FETCH remains demand-sensitive because it can hide errors.
+			// A slice can change demand, so certify the whole child even for LIMIT 0.
 			CDSLMatchView::SOrderLimit view{};
 			if (!CDSLMatchView::FOrderLimit(pexpr, &view) ||
 				!view.m_pexprChild->Pop()->FLogical() ||
-				CLogicalLimit::PopConvert(pexpr->Pop())->FHasCount() ||
 				!FNonnegativeLimitBound(view.m_pexprOffset) ||
+				(CLogicalLimit::PopConvert(pexpr->Pop())->FHasCount() &&
+				 (deterministic || !FNonnegativeLimitBound(view.m_pexprCount))) ||
 				!FOrderComparisonsProvablyErrorFree(view.m_pos)) return false;
 			// Bag repeatability does not fix row order, even with tied sort keys.
 			// The bound check above has already validated these total casts.

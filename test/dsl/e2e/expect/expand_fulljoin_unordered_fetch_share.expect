@@ -1,0 +1,61 @@
+{
+  "description": "An unordered slice may be shared once but cannot be copied into independent consumers",
+  "plans": [
+    {
+      "name": "materialized",
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "isolate_expand_fulljoin.policy",
+      "cte_inlining": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
+    },
+    {
+      "name": "inlined",
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "isolate_expand_fulljoin.policy",
+      "cte_inlining": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"47620430de058007\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformExpandFullOuterJoin"
+    ],
+    "policy": "isolate_expand_fulljoin.policy",
+    "output": [
+      "2,1"
+    ],
+    "postgres_output": [
+      "2,1"
+    ],
+    "off_output": [
+      "2,1"
+    ],
+    "plan_outputs": {
+      "materialized": [
+        "2,1"
+      ],
+      "inlined": [
+        "2,1"
+      ]
+    }
+  }
+}

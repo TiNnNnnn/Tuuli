@@ -197,16 +197,20 @@ CLogicalLimit::DeriveMaxCard(CMemoryPool *,	 // mp
 	// max card is a precise property, so we need an exact scalar expr to derive it
 	CExpression *pexprCount = exprhdl.PexprScalarExactChild(2 /*child_index*/);
 
-	if (nullptr != pexprCount &&
-		CUtils::FScalarConstInt<IMDTypeInt8>(pexprCount) &&
-		!pexprCount->DeriveHasSubquery())
+	if (FHasCount() && nullptr != pexprCount &&
+		CUtils::FScalarConstInt<IMDTypeInt8>(pexprCount))
 	{
 		CScalarConst *popScalarConst =
 			CScalarConst::PopConvert(pexprCount->Pop());
 		IDatumInt8 *pdatumInt8 =
 			dynamic_cast<IDatumInt8 *>(popScalarConst->GetDatum());
 
-		return CMaxCard(pdatumInt8->Value());
+		// LIMIT NULL is unbounded; out-of-range counts supply no tighter bound.
+		if (!pdatumInt8->IsNull() && 0 <= pdatumInt8->Value() &&
+			static_cast<ULLONG>(pdatumInt8->Value()) < GPOPT_MAX_CARD)
+		{
+			return CMaxCard(pdatumInt8->Value());
+		}
 	}
 
 	// pass on max card of first child

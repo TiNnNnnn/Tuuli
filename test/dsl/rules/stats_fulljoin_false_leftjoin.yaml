@@ -1,0 +1,7 @@
+experiment: fulljoin-false-leftjoin
+discover: false
+template_route: 15
+template_fingerprint: 35025125ee639857
+template_root: r
+template_bindings: true
+cardinalities:

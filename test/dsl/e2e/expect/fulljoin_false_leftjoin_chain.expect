@@ -1,0 +1,235 @@
+{
+  "description": "DSL expansion, consumer inlining and simplification of FULL JOIN ON FALSE",
+  "replacement": {
+    "xforms": [
+      "CXformExpandFullOuterJoin",
+      "CXformSimplifyLeftOuterJoin",
+      "CXformInlineCTEConsumer"
+    ],
+    "scope": "FULL JOIN ON FALSE over a shareable scan and VALUES, with CTE inlining enabled",
+    "status": "verified_partial_replacement",
+    "excluded_native_domains": [
+      "Right inputs whose evaluation can raise an error"
+    ],
+    "dsl_rule_hashes": [
+      "47620430de058007",
+      "0fab0293bf556f94",
+      "8cbde18bc619406e"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "cte_inlining": true,
+      "contains": [
+        "Falling back to Postgres"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_fulljoin_false_leftjoin_inline.policy",
+      "cte_inlining": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin",
+        "CXformSimplifyLeftOuterJoin",
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformCTEAnchor2TrivialSelect"
+      ],
+      "cte_inlining": true,
+      "contains": [
+        "Falling back to Postgres"
+      ],
+      "not_contains": [
+        "Xform: CXformExpandFullOuterJoin",
+        "Xform: CXformSimplifyLeftOuterJoin",
+        "Optimizer: pg_orca",
+        "Xform: CXformInlineCTEConsumer",
+        "Xform: CXformInlineCTEConsumerUnderSelect",
+        "Xform: CXformCTEAnchor2TrivialSelect"
+      ]
+    },
+    {
+      "name": "native_simplify",
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "isolate_expand_fulljoin.policy",
+      "cte_inlining": true,
+      "alternative": [
+        "CXformSimplifyLeftOuterJoin"
+      ]
+    },
+    {
+      "name": "without_consumer",
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin",
+        "CXformSimplifyLeftOuterJoin",
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformCTEAnchor2TrivialSelect"
+      ],
+      "policy": "isolate_fulljoin_false_leftjoin.policy",
+      "cte_inlining": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"8cbde18bc619406e\""
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin",
+        "CXformSimplifyLeftOuterJoin",
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformCTEAnchor2TrivialSelect"
+      ],
+      "policy": "isolate_fulljoin_false_leftjoin_inline.policy",
+      "stats_experiment": "stats_fulljoin_false_leftjoin.yaml",
+      "cte_inlining": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"8cbde18bc619406e\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformExpandFullOuterJoin",
+        "Xform: CXformSimplifyLeftOuterJoin",
+        "Xform: CXformInlineCTEConsumer",
+        "Xform: CXformInlineCTEConsumerUnderSelect",
+        "Xform: CXformCTEAnchor2TrivialSelect"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "47620430de058007",
+          "dst_rule": "8cbde18bc619406e",
+          "target_path": "r/0/0/0",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo",
+          "dst_candidate_sequence": 10,
+          "src_candidate_sequence": 1
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "8cbde18bc619406e",
+          "route_sequence": 15,
+          "candidate_sequence": 10,
+          "operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformExpandFullOuterJoin",
+          "CXformSimplifyLeftOuterJoin",
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect",
+          "CXformCTEAnchor2TrivialSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformExpandFullOuterJoin",
+      "CXformSimplifyLeftOuterJoin",
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect",
+      "CXformCTEAnchor2TrivialSelect"
+    ],
+    "policy": "isolate_fulljoin_false_leftjoin_inline.policy",
+    "cte_inlining": true,
+    "output": [
+      "1,",
+      "2,",
+      "3,",
+      ",10",
+      ",20"
+    ],
+    "postgres_output": [
+      "1,",
+      "2,",
+      "3,",
+      ",10",
+      ",20"
+    ],
+    "off_output": [
+      "1,",
+      "2,",
+      "3,",
+      ",10",
+      ",20"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,",
+        "2,",
+        "3,",
+        ",10",
+        ",20"
+      ],
+      "native_simplify": [
+        "1,",
+        "2,",
+        "3,",
+        ",10",
+        ",20"
+      ],
+      "negative": [
+        "1,",
+        "2,",
+        "3,",
+        ",10",
+        ",20"
+      ],
+      "replacement": [
+        "1,",
+        "2,",
+        "3,",
+        ",10",
+        ",20"
+      ],
+      "without_consumer": [
+        "1,",
+        "2,",
+        "3,",
+        ",10",
+        ",20"
+      ]
+    }
+  }
+}
