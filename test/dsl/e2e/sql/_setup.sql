@@ -268,3 +268,8 @@ INSERT INTO dsl_notin_pairs VALUES (1,1),(1,2),(1,2),(1,2),(1,2),(NULL,2),(1,NUL
 CREATE TABLE dsl_notin_reprobe(a int, b int);
 INSERT INTO dsl_notin_reprobe VALUES (1,2),(1,2);
 ANALYZE dsl_notin_reprobe;
+
+CREATE TABLE dsl_hash_collision_left(k bigint);
+CREATE TABLE dsl_hash_collision_right(k bigint);
+INSERT INTO dsl_hash_collision_left VALUES (0),(0),(1),(NULL);
+INSERT INTO dsl_hash_collision_right VALUES (0),(0),(4294967297),(4294967296),(NULL);

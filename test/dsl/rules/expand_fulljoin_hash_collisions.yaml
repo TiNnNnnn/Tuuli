@@ -1,0 +1,7 @@
+experiment: full-join-hash-collisions
+discover: false
+template_route: 1
+template_fingerprint: d4189c9196604bbb
+template_root: r
+template_bindings: true
+cardinalities:

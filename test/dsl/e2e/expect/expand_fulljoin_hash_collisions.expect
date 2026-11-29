@@ -1,0 +1,145 @@
+{
+  "description": "Native-disabled FullJoin rechecks colliding int8 hash codes and retains every unmatched occurrence",
+  "replacement": {
+    "xforms": [
+      "CXformExpandFullOuterJoin"
+    ],
+    "scope": "Deterministic, error-free binary FullJoin predicate with independently shareable, error-free inputs",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "47620430de058007"
+    ],
+    "excluded_native_domains": [
+      "The left-join branch or a shared producer could force a deferred error earlier",
+      "Shared inputs with outer references cannot be materialized outside their correlation scope",
+      "End-to-end equivalence of the selected physical CTE and Union plan to the shared-bag template remains unverified"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformExpandFullOuterJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_expand_fulljoin.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+      ],
+      "alternative": [
+        "CXformExpandFullOuterJoin",
+        "CXformDSLRule_FullJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformExpandFullOuterJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "analyze": true,
+      "debug_plan": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin",
+        "CXformFullOuterJoin2HashJoin",
+        "CXformImplementFullOuterMergeJoin"
+      ],
+      "policy": "isolate_expand_fulljoin.policy",
+      "stats_experiment": "expand_fulljoin_hash_collisions.yaml",
+      "native_observation": "shared_input_prefixes",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "execution_observation": {
+        "reader_startup": true,
+        "hash_join_members": true
+      },
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\"",
+        "Append (actual rows=9.00 loops=1)",
+        "Join (actual rows=6.00 loops=1)",
+        "Anti Join (actual rows=3.00 loops=1)"
+      ],
+      "alternative": [
+        "CXformDSLRule_FullJoin"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "47620430de058007",
+          "operators": [
+            "CLogicalFullOuterJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "47620430de058007",
+          "symbols": [
+            {
+              "symbol": "t0",
+              "kind": "t",
+              "bound": true
+            },
+            {
+              "symbol": "t1",
+              "kind": "t",
+              "bound": true
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformExpandFullOuterJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformExpandFullOuterJoin",
+      "CXformFullOuterJoin2HashJoin",
+      "CXformImplementFullOuterMergeJoin"
+    ],
+    "policy": "isolate_expand_fulljoin.policy",
+    "output": [
+      "0,0,t",
+      "0,0,t",
+      "0,0,t",
+      "0,0,t",
+      "1,,t",
+      ",4294967296,t",
+      ",4294967297,t",
+      ",,t",
+      ",,t"
+    ],
+    "postgres_output": [
+      "0,0,t",
+      "0,0,t",
+      "0,0,t",
+      "0,0,t",
+      "1,,t",
+      ",4294967296,t",
+      ",4294967297,t",
+      ",,t",
+      ",,t"
+    ]
+  }
+}
