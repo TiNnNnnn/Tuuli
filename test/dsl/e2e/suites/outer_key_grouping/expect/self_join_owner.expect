@@ -1,0 +1,79 @@
+{
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "analyze": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Group Key: o.k, o.slot, o.v"
+      ],
+      "alternative": [
+        "CXformInnerApplyWithOuterKey2InnerJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "analyze": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Filter: (o.v = (SubPlan 1))"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "analyze": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "Group Key: o.k, o.slot, o.v",
+        "Filter: (o.v = (max(i.v)))",
+        "(actual rows=49.00 loops=1)"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInnerApplyWithOuterKey2InnerJoin",
+      "CXformInnerApply2InnerJoin"
+    ],
+    "output": [
+      "1,1",
+      "2,1",
+      "1,2",
+      "1,4"
+    ],
+    "postgres_output": [
+      "1,1",
+      "2,1",
+      "1,2",
+      "1,4"
+    ],
+    "off_output": [
+      "1,1",
+      "2,1",
+      "1,2",
+      "1,4"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1",
+        "2,1",
+        "1,2",
+        "1,4"
+      ]
+    }
+  }
+}
