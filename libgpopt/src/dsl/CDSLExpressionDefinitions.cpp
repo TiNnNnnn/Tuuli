@@ -62,10 +62,6 @@ EdslexprKind(const CDSLConstraint *pcon)
 			return EdslexprAnd;
 		case EdslconPredicateNullSafeEq:
 			return EdslexprNullSafeEq;
-		case EdslconPredicateAny:
-			return EdslexprAny;
-		case EdslconPredicateAll:
-			return EdslexprAll;
 		case EdslconExprNulls:
 			return EdslexprNulls;
 		case EdslconPredicateNotTrue:
@@ -88,8 +84,6 @@ PsymOutput(const CDSLConstraint *pcon)
 		 2 != pcon->Pdrgpsym()->Size()) ||
 		((EdslexprNotTrue == edslexpr || EdslexprNot == edslexpr) &&
 		 2 != pcon->Pdrgpsym()->Size()) ||
-		((EdslexprAny == edslexpr || EdslexprAll == edslexpr) &&
-		 4 != pcon->Pdrgpsym()->Size()) ||
 		(EdslexprNulls == edslexpr && 3 != pcon->Pdrgpsym()->Size()))
 	{
 		return nullptr;

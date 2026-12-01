@@ -192,8 +192,6 @@ const SDslConDesc rg_con_desc[] = {
 	{EdslconOutputAttrs, "OutputAttrs", 2},
 	{EdslconSchemaFromAttrs, "SchemaFromAttrs", 2},
 	{EdslconPredicateDomainSplit, "PredicateDomainSplit", 9},
-	{EdslconPredicateAny, "PredicateAny", 4},
-	{EdslconPredicateAll, "PredicateAll", 4},
 	{EdslconFuncAttrs, "FuncAttrs", 2},
 	{EdslconNullOnEmpty, "NullOnEmpty", 1},
 	{EdslconEmptyInputCompensation, "EmptyInputCompensation", 4},
@@ -633,8 +631,6 @@ CDSLConstraintKindTable::EsymkindDerivedOutput(
 		case EdslconPredicateNotTrue:
 		case EdslconPredicateNot:
 		case EdslconPredicateNullSafeEq:
-		case EdslconPredicateAny:
-		case EdslconPredicateAll:
 			return 0 == ulPosition ? EdslsymPred : EdslsymSentinel;
 		case EdslconAttrsIntersect:
 		case EdslconAttrsUnion:
@@ -773,8 +769,6 @@ CDSLConstraintKindTable::FCheckerSupported(EDslConstraintKind edslcon)
 		case EdslconOutputAttrs:
 		case EdslconSchemaFromAttrs:
 		case EdslconPredicateDomainSplit:
-		case EdslconPredicateAny:
-		case EdslconPredicateAll:
 		case EdslconFuncAttrs:
 		case EdslconNullOnEmpty:
 		case EdslconEmptyInputCompensation:

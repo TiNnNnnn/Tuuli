@@ -1,0 +1,7 @@
+experiment: quantified-filter
+discover: false
+template_route: 1
+template_fingerprint: 77caf8f4614dc966
+template_root: r
+template_bindings: true
+cardinalities:

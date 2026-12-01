@@ -202,10 +202,6 @@ EresInlineExpressions()
 		"TableEq(t1,t0);AttrsEq(a1,a0);p2 := p0;p3 := p1",
 		"Filter<Not(p0) a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|"
 		"TableEq(t1,t0);AttrsEq(a1,a0);p2 := Not(p0);p1 := p2",
-		// Runtime quantified checks are not aliases; their target observations
-		// are materialized by the shared checker.
-		"Filter<p0 a0>(Input<t0>)|Any<p1 a1>(Input<t1>,Input<t2>)|"
-			"t1 := t0;PredicateAny(p0,p1,a1,t2)",
 		// Same-side relational captures are shared in the tree; a redundant
 		// TableEq(t1,t2) must not be needed to express this repeated input.
 		"InSubFilter<a1>(InSubFilter<a0>(Input<t0>,Input<t1>),Input<t1>)|"
@@ -1286,7 +1282,7 @@ CDSLParserTest::EresUnittest_Constraints()
 		return GPOS_FAILED;
 	}
 	for (const CHAR *retired : {"ExprEq", "ExprListScalarSubquery", "ExprListExists",
-		"ExprListNotExists", "ExprListAny", "ExprListAll"})
+		"ExprListNotExists", "ExprListAny", "ExprListAll", "PredicateAny", "PredicateAll"})
 	{
 		GPOS_UNITTEST_ASSERT(EdslconSentinel == CDSLConstraintKindTable::Parse(retired));
 		for (const CHAR *syntax : {"(t0,t1)", "(t1) := t0"})

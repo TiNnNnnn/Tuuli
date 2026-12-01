@@ -6,8 +6,6 @@
 //
 //	@doc:
 //		Implementation of the constraint checker (see CDSLConstraintChecker.h).
-//		Structural/property checks and ordered constraint dispatch. Legacy
-//		subquery extraction lives in CDSLConstraintCheckerLegacySubquery.cpp.
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
@@ -3089,10 +3087,6 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 				FCheckPredicateNullRejecting(pcon, pmodel);
 		case EdslconPredicateNullSafeEq:
 			return FCheckPredicateNullSafeEq(pcon, pmodel);
-		case EdslconPredicateAny:
-			return FCheckPredicateQuantified(pcon, pmodel, false);
-		case EdslconPredicateAll:
-			return FCheckPredicateQuantified(pcon, pmodel, true);
 		case EdslconCumulativeFrame:
 			return FCheckWindowFrame(pcon, pmodel, false);
 		case EdslconFullPartitionFrame:

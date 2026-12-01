@@ -220,10 +220,6 @@ enum EDslConstraintKind
 	// domains. Predicate composition is expressed independently by PredicateAnd.
 	// A conjunct mixing both current domains with an external domain is rejected.
 	EdslconPredicateDomainSplit,
-	// PredicateAny(out,comparison,outer_attrs,input): out is comparison ANY(input).
-	EdslconPredicateAny,
-	// PredicateAll(out,comparison,outer_attrs,input): out is comparison ALL(input).
-	EdslconPredicateAll,
 	// FuncAttrs(output,funcs): output is the exact dependency set of funcs.
 	EdslconFuncAttrs,
 	// NullOnEmpty(funcs): every aggregate in the function list returns SQL

@@ -153,12 +153,6 @@ private:
 	BOOL FCheckPredicateNullSafeEq(const CDSLConstraint *pcon,
 								 const CDSLModel *pmodel) const;
 
-	// Legacy subquery bindings (CDSLConstraintCheckerLegacySubquery.cpp).
-	// Unlike property checks, these methods can bind extracted/rebuilt values.
-	// Subsequent constraints and target construction consume those bindings;
-	// do not reorder them or treat them as removable property annotations.
-	BOOL FCheckPredicateQuantified(const CDSLConstraint *pcon,
-							   CDSLModel *pmodel, BOOL fAll) const;
 	BOOL FCheckWindowFrame(const CDSLConstraint *pcon,
 						   const CDSLModel *pmodel,
 						   BOOL fFullPartition) const;

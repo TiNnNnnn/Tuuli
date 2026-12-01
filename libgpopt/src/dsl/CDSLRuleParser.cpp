@@ -547,18 +547,6 @@ PdrgpconBuild(SBuildCtx &bctx,
 			pdrgpcon->Release();
 			return nullptr;
 		}
-		if ((EdslconPredicateAny == edslcon ||
-			 EdslconPredicateAll == edslcon) &&
-			(EdslsymPred != (*pdrgpsym)[0]->Esymkind() ||
-			 EdslsymPred != (*pdrgpsym)[1]->Esymkind() ||
-			 EdslsymAttrs != (*pdrgpsym)[2]->Esymkind() ||
-			 EdslsymTable != (*pdrgpsym)[3]->Esymkind()))
-		{
-			bctx.Fail("quantified predicate expects two predicates, attrs, and table symbols");
-			pdrgpsym->Release();
-			pdrgpcon->Release();
-			return nullptr;
-		}
 		if (EdslconAttrsUnion == edslcon)
 		{
 			for (ULONG ul = 0; ul < pdrgpsym->Size(); ul++)
@@ -800,8 +788,6 @@ FDeferredSemanticConstraint(EDslConstraintKind kind)
 	{
 		case EdslconExprConcat:
 		case EdslconExprSplit:
-		case EdslconPredicateAny:
-		case EdslconPredicateAll:
 			return true;
 		default:
 			return false;

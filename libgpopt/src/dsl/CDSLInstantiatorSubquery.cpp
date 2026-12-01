@@ -604,28 +604,6 @@ CDSLInstantiator::PexprBuildQuantified(const CDSLOp *pop,
 		nullptr == popSource
 			? nullptr
 			: PdrgpcrResolveCols((*popSource->Pdrgpsym())[1], pmodel);
-	if (nullptr == popSource)
-	{
-		const CDSLOp *popRoot = m_prule->PfragSrc()->PopRoot();
-		const CDSLExpressionDefinitions::CDefinition *pdef =
-			nullptr != popRoot && EdslopFilter == popRoot->Edslop() &&
-					nullptr != popRoot->Pdrgpsym() &&
-					0 < popRoot->Pdrgpsym()->Size()
-				? m_prule->Pexprdefs()->Pdef((*popRoot->Pdrgpsym())[0])
-				: nullptr;
-		const BOOL fMatchingDefinition =
-			nullptr != pdef &&
-			((EdslopAny == pop->Edslop() &&
-			  EdslexprAny == pdef->Edslexpr()) ||
-			 (EdslopAll == pop->Edslop() &&
-			  EdslexprAll == pdef->Edslexpr()));
-		if (fMatchingDefinition &&
-			3 == pdef->Arity() && pdef->PsymOperand(0) == psymPred &&
-			pdef->PsymOperand(1) == psymTargetAttrs)
-		{
-			pdrgpcrSourceAttrs = pdrgpcrTargetAttrs;
-		}
-	}
 	if (nullptr == pexprPredBound ||
 		(nullptr == pexprConstructed && nullptr == pdrgpcrSourceAttrs) ||
 		nullptr == pdrgpcrTargetAttrs)

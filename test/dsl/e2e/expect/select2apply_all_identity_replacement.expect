@@ -56,12 +56,32 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_explicit_quantified_apply.policy",
+      "stats_experiment": "select2apply_all_identity_replacement.yaml",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2a403f8d75cfe226\""
       ],
       "alternative": [
         "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2a403f8d75cfe226",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "candidate_sequence": 3
+        }
       ],
       "provenance": {
         "required_sources": [

@@ -25,6 +25,7 @@
       "disable_xforms": [
         "CXformLeftAntiSemiJoin2CrossProduct"
       ],
+      "policy": "bindings.policy",
       "stats_experiment": "anti_right_presence.yaml",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
@@ -60,6 +61,7 @@
     "disable_xforms": [
       "CXformLeftAntiSemiJoin2CrossProduct"
     ],
+    "policy": "bindings.policy",
     "output": [
       "empty,0",
       "empty,1",

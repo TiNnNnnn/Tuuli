@@ -65,14 +65,6 @@ using namespace gpopt;
 	"AttrsSub(a0,t0);AttrsSub(a1,t1);t2 := t0;t3 := t1;"              \
 	"p1 := p0;a2 := a0;a3 := a1;s1 := s0"
 
-#define GPOPT_DSL_EXPRESSION_DEFINED_ANY_RULE                            \
-	"Filter<p0 a0>(Input<t0>)|Any<p1 a1>(Input<t1>,Input<t2>)|"        \
-	"TableEq(t1,t0);PredicateAny(p0,p1,a1,t2)"
-
-#define GPOPT_DSL_EXPRESSION_DEFINED_ALL_RULE                            \
-	"Filter<p0 a0>(Input<t0>)|All<p1 a1>(Input<t1>,Input<t2>)|"        \
-	"TableEq(t1,t0);PredicateAll(p0,p1,a1,t2)"
-
 #define GPOPT_DSL_EXPRESSION_DEFINED_PROJECT_ANY_RULE                        \
 	"Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s1>(Bind<n2 a3>(Input<t1>))|" \
 	"OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);"              \
@@ -956,105 +948,6 @@ EresSubqueryOutputBindings()
 }
 
 static GPOS_RESULT
-EresQuantifiedOutputBindings()
-{
-	CAutoMemoryPool amp;
-	CMemoryPool *mp = amp.Pmp();
-	CDSLTestFixture fix(mp);
-	BOOL ok = true;
-	const CHAR *rules[] = {
-		GPOPT_DSL_EXPRESSION_DEFINED_ANY_RULE,
-		GPOPT_DSL_EXPRESSION_DEFINED_ALL_RULE};
-	// Constraint/container probes, not certified or registered rewrite rules.
-	for (ULONG kind = 0; kind < GPOS_ARRAY_SIZE(rules); ++kind)
-	{
-		CWStringDynamic error(mp);
-		CDSLRule *rule = CDSLRuleParser::PdslruleParse(mp, rules[kind], nullptr, &error);
-		if (nullptr == rule) { ok = false; GPOS_TRACE(error.GetBuffer()); continue; }
-		const auto *symbols = (*rule->Pdrgpcon())[1]->Pdrgpsym();
-		CColRefArray *outerCols = nullptr, *innerCols = nullptr;
-		CExpression *outer = fix.PexprLogicalGet("capture_outer", 2, &outerCols);
-		CExpression *inner = fix.PexprLogicalGet("capture_inner", 1, &innerCols);
-		// Use a pure empty input while keeping the selected column identity.
-		innerCols->AddRef();
-		inner->Release();
-		inner = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalConstTableGet(
-			mp, innerCols, GPOS_NEW(mp) IDatum2dArray(mp)));
-		CExpression *source = PexprQuantified(mp, fix, kind == 1, inner,
-			(*outerCols)[0], (*innerCols)[0]);
-		CDSLModel *baseline = GPOS_NEW(mp) CDSLModel(mp);
-		ok &= baseline->FBind((*symbols)[0], source);
-		CDSLConstraintChecker checker(mp);
-		const BOOL accepted = checker.FCheck(rule, baseline);
-		ok &= accepted;
-		if (!accepted) GPOS_TRACE_FORMAT("subquery probe baseline=%d", kind);
-		if (accepted)
-		{
-			CRefCount *outputs[11] = {};
-			for (ULONG slot = 1; slot < symbols->Size(); ++slot)
-				outputs[slot] = baseline->PvalLookup((*symbols)[slot]);
-			const BOOL repeated = checker.FCheck(rule, baseline);
-			if (!repeated) GPOS_TRACE_FORMAT("subquery recheck rejected kind=%d", kind);
-			ok &= repeated;
-			for (ULONG slot = 1; slot < symbols->Size(); ++slot)
-				ok &= outputs[slot] == baseline->PvalLookup((*symbols)[slot]);
-		}
-		for (ULONG slot = 1; accepted && slot < symbols->Size(); ++slot)
-		{
-			for (BOOL compatible : {false, true})
-			{
-				CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
-				ok &= model->FBind((*symbols)[0], source);
-				CRefCount *capture = baseline->PvalLookup((*symbols)[slot]);
-				if (compatible) capture->AddRef();
-				else switch ((*symbols)[slot]->Esymkind())
-				{
-					case EdslsymAttrs:
-					{
-						CColRefArray *columns = GPOS_NEW(mp) CColRefArray(mp);
-						columns->Append((*outerCols)[1]); capture = columns; break;
-					}
-					case EdslsymTable: capture = outer; capture->AddRef(); break;
-					default: capture = CUtils::PexprScalarConstBool(mp, false); break;
-				}
-				ok &= model->FBind((*symbols)[slot], capture);
-				const BOOL checked = checker.FCheck(rule, model);
-				if (checked != compatible)
-					GPOS_TRACE_FORMAT("subquery output kind=%d slot=%d compatible=%d", kind, slot, compatible);
-				ok &= checked == compatible && model->PvalLookup((*symbols)[slot]) == capture;
-				if (checked)
-				{
-					ok &= checker.FCheck(rule, model);
-				}
-				else
-				{
-					ok &= !model->FDerivedBinding((*symbols)[1]);
-					for (ULONG other = 1; other < symbols->Size(); ++other)
-						if (other != slot) ok &= nullptr == model->PvalLookup((*symbols)[other]);
-				}
-				capture->Release(); model->Release();
-			}
-		}
-		{
-			// A correlated reference is not a selected output of the inner query.
-			inner->AddRef();
-			CExpression *invalid = PexprQuantified(mp, fix, kind == 1,
-				inner, (*outerCols)[0], (*outerCols)[1]);
-			CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
-			ok &= model->FBind((*symbols)[0], invalid);
-			const BOOL checked = checker.FCheck(rule, model);
-			if (checked) GPOS_TRACE_FORMAT("invalid selected output accepted kind=%d", kind);
-			ok &= !checked;
-			for (ULONG slot = 1; slot < symbols->Size(); ++slot)
-				ok &= nullptr == model->PvalLookup((*symbols)[slot]);
-			invalid->Release(); model->Release();
-		}
-		baseline->Release(); source->Release(); outer->Release(); rule->Release();
-	}
-	return ok ? GPOS_OK : GPOS_FAILED;
-}
-
-static GPOS_RESULT
 EresScalarContextPaths()
 {
 	CAutoMemoryPool amp;
@@ -1774,7 +1667,6 @@ CDSLQuantifiedTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(EresSelectContextBindings),
 		GPOS_UNITTEST_FUNC(EresQuantifiedSafety),
 		GPOS_UNITTEST_FUNC(EresSubqueryOutputBindings),
-		GPOS_UNITTEST_FUNC(EresQuantifiedOutputBindings),
 		GPOS_UNITTEST_FUNC(EresMarkerSequenceReplay),
 		GPOS_UNITTEST_FUNC(EresSharedComparisonHead),
 		GPOS_UNITTEST_FUNC(EresCapturedComparison),
@@ -2235,7 +2127,6 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedQuantified()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
-	BOOL ok = true;
 	for (ULONG ul = 0; ul < 18; ul++)
 	{
 		const BOOL fAll = 0 != ul % 2;
@@ -2298,72 +2189,6 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedQuantified()
 			pexprSource->Release();
 			pexprSource = source;
 		}
-		CDSLRule *prule = PruleParse(
-			mp, fAll ? GPOPT_DSL_EXPRESSION_DEFINED_ALL_RULE
-					 : GPOPT_DSL_EXPRESSION_DEFINED_ANY_RULE);
-		GPOS_ASSERT(nullptr != prule);
-		CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
-		CDSLMatcher matcher(mp);
-		GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
-								   pmodel));
-		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(prule, pmodel));
-		// Extraction must accept an existing identical capture, including a
-		// separately allocated comparison/vector, and never overwrite a conflict.
-		ok &= checker.FCheck(prule, pmodel);
-		const CDSLSymbolArray *symbols = (*prule->Pdrgpcon())[1]->Pdrgpsym();
-		for (ULONG variant = 0; variant < 6; ++variant)
-		{
-			CDSLModel *bound = GPOS_NEW(mp) CDSLModel(mp);
-			ok &= matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource, bound);
-			const ULONG slot = 1 + variant % 3;
-			const BOOL compatible = variant < 3;
-			CRefCount *capture = nullptr;
-			if (1 == slot)
-				capture = compatible
-					? CDSLQuantifiedMatcher::PexprComparison(mp, (*pexprSource)[1])
-					: CUtils::PexprScalarConstBool(mp, true);
-			else if (2 == slot)
-			{
-				CColRefArray *columns = GPOS_NEW(mp) CColRefArray(mp);
-				if (compatible)
-					columns->AppendArray(pmodel->PdrgpcrAttrs((*symbols)[2]));
-				capture = columns;
-			}
-			else
-			{
-				capture = compatible ? (*(*pexprSource)[1])[0] : (*pexprSource)[0];
-				capture->AddRef();
-			}
-			ok &= bound->FBind((*symbols)[slot], capture);
-			const BOOL accepted = checker.FCheck(prule, bound);
-			if (accepted != compatible)
-				GPOS_TRACE_FORMAT("quantified capture all=%d variant=%d accepted=%d", fAll, variant, accepted);
-			ok &= accepted == compatible && bound->PvalLookup((*symbols)[slot]) == capture;
-			if (accepted)
-				ok &= checker.FCheck(prule, bound);
-			else
-				for (ULONG other = 1; other <= 3; ++other)
-					if (other != slot) ok &= nullptr == bound->PvalLookup((*symbols)[other]);
-			capture->Release();
-			bound->Release();
-		}
-		CDSLInstantiator instantiator(mp);
-		CExpression *pexprTarget =
-			instantiator.PexprInstantiate(prule, pmodel);
-		GPOS_ASSERT(nullptr != pexprTarget);
-		// PredicateAny/All exposes the complete relational operand as Input.
-		// Re-normalizing that input would detach a split aggregate from Memo.
-		GPOS_ASSERT((*pexprTarget)[1] == (*(*pexprSource)[1])[0]);
-		GPOS_ASSERT((fAll ? COperator::EopLogicalLeftAntiSemiApplyNotIn
-						   : COperator::EopLogicalLeftSemiApplyIn) ==
-					pexprTarget->Pop()->Eopid());
-		GPOS_ASSERT((fAll ? COperator::EopScalarSubqueryAll
-						   : COperator::EopScalarSubqueryAny) ==
-					CLogicalApply::PopConvert(pexprTarget->Pop())->EopidOriginSubq());
-
-		// The typed bridge agrees on its admitted domain, but its native-demand
-		// guard is narrower. Do not delete the compatibility rule on proof alone.
 		const std::string kind = fAll ? "All" : "Any";
 		const std::string text = "Filter<" + kind + "(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|" +
 			kind + "<p1 a3>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;a3 := ScalarDeps(n0);"
@@ -2375,23 +2200,24 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedQuantified()
 		GPOS_UNITTEST_ASSERT(matched == !demandSensitive);
 		if (matched)
 		{
-			GPOS_UNITTEST_ASSERT(checker.FCheck(typed, typedModel));
+			GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(typed, typedModel));
 			CDSLInstantiator typedInst(mp);
 			CExpression *target = typedInst.PexprInstantiate(typed, typedModel);
-			GPOS_UNITTEST_ASSERT(nullptr != target && target->Matches(pexprTarget));
+			GPOS_UNITTEST_ASSERT(nullptr != target);
+			GPOS_UNITTEST_ASSERT((fAll ? COperator::EopLogicalLeftAntiSemiApplyNotIn
+				: COperator::EopLogicalLeftSemiApplyIn) == target->Pop()->Eopid());
+			GPOS_UNITTEST_ASSERT((fAll ? COperator::EopScalarSubqueryAll
+				: COperator::EopScalarSubqueryAny) == CLogicalApply::PopConvert(target->Pop())->EopidOriginSubq());
 			GPOS_UNITTEST_ASSERT((*target)[1] == (*(*pexprSource)[1])[0]);
 			target->Release();
 		}
 		typedModel->Release();
 		typed->Release();
 
-		pexprTarget->Release();
-		pmodel->Release();
-		prule->Release();
 		pexprSource->Release();
 		pexprInnerGet->Release();
 	}
-	return ok ? GPOS_OK : GPOS_FAILED;
+	return GPOS_OK;
 }
 
 GPOS_RESULT
