@@ -1,0 +1,111 @@
+{
+  "description": "A correlated MAX with an inequality groups joined rows by the outer key.",
+  "replacement": {
+    "xforms": [
+      "CXformInnerApplyWithOuterKey2InnerJoin"
+    ],
+    "scope": "Global integer MAX, a unique outer input and a NULL-rejecting comparison.",
+    "status": "verified_partial_replacement",
+    "excluded_native_domains": [
+      "Inner inputs requiring decorrelation below the matched Filter, aggregates outside the NULL-on-empty contract, and predicates outside the safety guards."
+    ],
+    "dsl_rule_hashes": [
+      "05523da2f729757e"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ],
+      "alternative": [
+        "CXformInnerApplyWithOuterKey2InnerJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_group_outer_owner.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1"
+      ],
+      "not_contains": [
+        "Xform: CXformInnerApplyWithOuterKey2InnerJoin",
+        "Xform: CXformInnerApply2InnerJoin",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "policy": "isolate_group_outer_owner.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInnerApplyWithOuterKey2InnerJoin",
+          "CXformInnerApply2InnerJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInnerApplyWithOuterKey2InnerJoin",
+      "CXformInnerApply2InnerJoin"
+    ],
+    "policy": "isolate_group_outer_owner.policy",
+    "output": [
+      "1",
+      "3"
+    ],
+    "postgres_output": [
+      "1",
+      "3"
+    ],
+    "off_output": [
+      "1",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "3"
+      ],
+      "shadow": [
+        "1",
+        "3"
+      ]
+    }
+  }
+}
