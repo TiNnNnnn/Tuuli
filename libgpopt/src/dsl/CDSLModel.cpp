@@ -59,7 +59,7 @@ CDSLModel::CDSLModel(CMemoryPool *mp, CGroupExpression *source)
 	// Attempts rejected before their first capture need no binding table.
 	m_phmSymToRef = nullptr;
 	m_phmScalarContexts = nullptr;
-	m_pdrgpsymDerived = GPOS_NEW(mp) CDSLSymbolArray(mp);
+	m_pdrgpsymDerived = nullptr;
 	// Most match attempts never use these operator-specific bindings. Allocate
 	// each map on its first write, as with the subquery-marker map.
 	m_phmInSubPred = nullptr;
@@ -75,8 +75,8 @@ CDSLModel::CDSLModel(CMemoryPool *mp, CGroupExpression *source)
 	m_phmJoinPred = nullptr;
 	m_phmJoinEqualities = nullptr;
 	m_phmWindowCarrier = nullptr;
-	m_pdrgpexprUnionBindings = GPOS_NEW(mp) CExpressionArray(mp);
-	m_pdrgpexprNaryUnionTails = GPOS_NEW(mp) CExpressionArray(mp);
+	m_pdrgpexprUnionBindings = nullptr;
+	m_pdrgpexprNaryUnionTails = nullptr;
 }
 
 //---------------------------------------------------------------------------
@@ -90,7 +90,7 @@ CDSLModel::~CDSLModel()
 	// unowned (CleanupNULL).
 	CRefCount::SafeRelease(m_phmSymToRef);
 	CRefCount::SafeRelease(m_phmScalarContexts);
-	m_pdrgpsymDerived->Release();
+	CRefCount::SafeRelease(m_pdrgpsymDerived);
 	CRefCount::SafeRelease(m_phmInSubPred);
 	CRefCount::SafeRelease(m_phmInSubCarrier);
 	CRefCount::SafeRelease(m_phmFilterCarrier);
@@ -104,8 +104,8 @@ CDSLModel::~CDSLModel()
 	CRefCount::SafeRelease(m_phmJoinPred);
 	CRefCount::SafeRelease(m_phmJoinEqualities);
 	CRefCount::SafeRelease(m_phmWindowCarrier);
-	m_pdrgpexprUnionBindings->Release();
-	m_pdrgpexprNaryUnionTails->Release();
+	CRefCount::SafeRelease(m_pdrgpexprUnionBindings);
+	CRefCount::SafeRelease(m_pdrgpexprNaryUnionTails);
 	CRefCount::SafeRelease(m_pdrgpexprResidual);
 	CRefCount::SafeRelease(m_pexprDistinctAgg);
 }
@@ -485,8 +485,9 @@ CDSLModel::AddUnionBinding(CExpression *pexprUnion)
 				COperator::EopLogicalIntersectAll == eopid ||
 				COperator::EopLogicalDifference == eopid ||
 				COperator::EopLogicalDifferenceAll == eopid);
+	CExpressionArray *bindings = PdrgpexprUnionBindings();
 	pexprUnion->AddRef();
-	m_pdrgpexprUnionBindings->Append(pexprUnion);
+	bindings->Append(pexprUnion);
 }
 
 void
@@ -495,6 +496,10 @@ CDSLModel::AddNaryUnionTail(CExpression *pexprUnionAll)
 	GPOS_ASSERT(nullptr != pexprUnionAll);
 	GPOS_ASSERT(COperator::EopLogicalUnionAll ==
 				pexprUnionAll->Pop()->Eopid());
+	if (nullptr == m_pdrgpexprNaryUnionTails)
+	{
+		m_pdrgpexprNaryUnionTails = GPOS_NEW(m_mp) CExpressionArray(m_mp);
+	}
 	pexprUnionAll->AddRef();
 	m_pdrgpexprNaryUnionTails->Append(pexprUnionAll);
 }
@@ -502,6 +507,7 @@ CDSLModel::AddNaryUnionTail(CExpression *pexprUnionAll)
 BOOL
 CDSLModel::FIsNaryUnionTail(CExpression *pexpr) const
 {
+	if (nullptr == m_pdrgpexprNaryUnionTails) return false;
 	for (ULONG ul = 0; ul < m_pdrgpexprNaryUnionTails->Size(); ul++)
 	{
 		if ((*m_pdrgpexprNaryUnionTails)[ul] == pexpr)
@@ -679,7 +685,7 @@ CDSLModel::FCopyExpressionBindingsTo(CDSLModel *target) const
 	for (BOOL copying : {false, true})
 		for (ULONG i = 0; i < 2; ++i)
 		{
-			if (nullptr == sources[i]) continue;
+			if (nullptr == sources[i] || (!copying && nullptr == *destinations[i])) continue;
 			if (copying && nullptr == *destinations[i])
 				*destinations[i] = GPOS_NEW(target->m_mp) CDSLSymbolToRefMap(target->m_mp);
 			Iterator iterator(sources[i]);
@@ -710,6 +716,10 @@ CDSLModel::FBindDerived(const CDSLSymbol *psym, CRefCount *pval)
 	{
 		return true;
 	}
+	if (nullptr == m_pdrgpsymDerived)
+	{
+		m_pdrgpsymDerived = GPOS_NEW(m_mp) CDSLSymbolArray(m_mp);
+	}
 	const_cast<CDSLSymbol *>(psym)->AddRef();
 	m_pdrgpsymDerived->Append(const_cast<CDSLSymbol *>(psym));
 	return true;
@@ -718,6 +728,7 @@ CDSLModel::FBindDerived(const CDSLSymbol *psym, CRefCount *pval)
 BOOL
 CDSLModel::FDerivedBinding(const CDSLSymbol *psym) const
 {
+	if (nullptr == m_pdrgpsymDerived) return false;
 	for (ULONG ul = 0; ul < m_pdrgpsymDerived->Size(); ul++)
 	{
 		if ((*m_pdrgpsymDerived)[ul] == psym)

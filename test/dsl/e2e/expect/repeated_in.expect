@@ -1,5 +1,5 @@
 {
-  "description": "Duplicate InSub removal with native and causal controls",
+  "description": "Repeated IN over separate aliases retains both joins with the isolated rule and one with the full library",
   "plans": [
     {
       "name": "isolated-native-on",
@@ -7,7 +7,11 @@
       "trace": true,
       "policy": "isolate_repeated_insub.policy",
       "contains": [
-        "Optimizer: pg_orca"
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"3fc8b4dc0dd14617\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"3fc8b4dc0dd14617\""
       ],
       "joins": 2
     },
