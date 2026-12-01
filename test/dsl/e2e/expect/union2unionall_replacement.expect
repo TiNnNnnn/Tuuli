@@ -4,7 +4,7 @@
     "xforms": [
       "CXformUnion2UnionAll"
     ],
-    "scope": "Union distinct of any arity with the complete ordered output row bound by the DSL",
+    "scope": "Union distinct of any arity with the complete nonempty ordered output row bound by the DSL",
     "status": "verified_full_replacement",
     "dsl_rule_hashes": [
       "ce27c1ee32ac38dc"

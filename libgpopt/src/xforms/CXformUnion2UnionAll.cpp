@@ -13,14 +13,18 @@
 #include "gpopt/xforms/CXformUnion2UnionAll.h"
 
 #include "gpos/base.h"
+#include "gpos/common/CAutoRef.h"
 
 #include "gpopt/base/CUtils.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalUnion.h"
 #include "gpopt/operators/CLogicalUnionAll.h"
 #include "gpopt/operators/CPatternMultiLeaf.h"
+#include "gpopt/operators/CPatternTree.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/search/CBinding.h"
 
 using namespace gpopt;
 
@@ -61,6 +65,21 @@ CXformUnion2UnionAll::Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 	CLogicalUnion *popUnion = CLogicalUnion::PopConvert(pexpr->Pop());
 	CColRefArray *pdrgpcrOutput = popUnion->PdrgpcrOutput();
 	CColRef2dArray *pdrgpdrgpcrInput = popUnion->PdrgpdrgpcrInput();
+
+	// LIMIT may skip errors or side effects in later UNION arms.
+	if (0 == pdrgpcrOutput->Size())
+	{
+		CAutoRef<CExpression> tree(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CPatternTree(mp)));
+		CBinding binding;
+		for (ULONG i = 0; i < pexpr->Arity(); ++i)
+		{
+			CExpression *arm = (*pexpr)[i];
+			if (dslproperties::FQueryDemandInsensitive(arm)) continue;
+			if (nullptr == arm->Pgexpr() || arm->Arity() != 0) return;
+			CAutoRef<CExpression> expanded(binding.PexprExtract(mp, arm->Pgexpr(), tree.Value(), nullptr));
+			if (!dslproperties::FQueryDemandInsensitive(expanded.Value())) return;
+		}
+	}
 
 	CExpressionArray *pdrgpexpr = GPOS_NEW(mp) CExpressionArray(mp);
 	const ULONG arity = pexpr->Arity();

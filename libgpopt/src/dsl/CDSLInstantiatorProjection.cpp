@@ -3,6 +3,7 @@
 // Projection and aggregate builders, including their existing compatibility views.
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLInstantiator.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -549,6 +550,11 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		if (pop->FDistinct() && 0 == schema->Size())
 		{
 			list->Release();
+			// A zero-column DISTINCT returns one empty tuple iff an input exists.
+			// LIMIT can stop reading early, so preserve errors and volatile work.
+			if (0 == pexprChild->DeriveOutputColumns()->Size() &&
+				dslproperties::FQueryDemandInsensitive(pexprChild))
+				return CUtils::PexprLimit(m_mp, pexprChild, 0, 1);
 			pexprChild->Release();
 			return nullptr;
 		}

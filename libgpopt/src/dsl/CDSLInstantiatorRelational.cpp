@@ -562,7 +562,8 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 		CColRef2dArray *pdrgpdrgpcrCandidateInput =
 			popSource->PdrgpdrgpcrInput();
 		if (2 != pdrgpdrgpcrCandidateInput->Size() ||
-			0 == pdrgpcrCandidateOutput->Size())
+			(0 == pdrgpcrCandidateOutput->Size() &&
+			 (EdslopUnion != pop->Edslop() || 4 != pop->Pdrgpsym()->Size())))
 		{
 			continue;
 		}

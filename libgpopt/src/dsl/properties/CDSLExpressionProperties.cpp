@@ -26,6 +26,7 @@
 #include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarSubqueryQuantified.h"
 #include "gpopt/operators/CScalarWindowFunc.h"
+#include "gpopt/search/CGroupExpression.h"
 #include "naucrates/base/IDatumInt2.h"
 #include "naucrates/base/IDatumInt4.h"
 #include "naucrates/base/IDatumInt8.h"
@@ -280,6 +281,8 @@ BOOL
 FScalarTreeProvablyErrorFree(CExpression *pexpr,
 							   const CMaxCard &aggregateInput)
 {
+	// An opaque memo leaf may hide operands that throw or have side effects.
+	if (pexpr->Pgexpr() && pexpr->Arity() != pexpr->Pgexpr()->Arity()) return false;
 	switch (pexpr->Pop()->Eopid())
 	{
 		case COperator::EopScalarIdent:
@@ -583,6 +586,7 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 		}
 		case COperator::EopLogicalGet:
 		case COperator::EopLogicalConstTableGet:
+			return 0 == pexpr->Arity();
 		case COperator::EopLogicalSelect:
 		case COperator::EopLogicalProject:
 		case COperator::EopLogicalInnerJoin:
@@ -599,6 +603,8 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 			// placeholder is not evidence that an arbitrary subtree cannot err.
 			return false;
 	}
+	// A truncated memo binding cannot certify the missing children.
+	if (0 == pexpr->Arity()) return false;
 	for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
 	{
 		if (!FRelationalTreeProvablyErrorFree((*pexpr)[ul], deterministic)) return false;

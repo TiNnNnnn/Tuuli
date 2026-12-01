@@ -2804,26 +2804,9 @@ CTranslatorExprToDXL::PdxlnUnionDedup(CExpression *pexpr, CDXLNode *append)
 	auto *op = static_cast<CPhysicalUnion *>(pexpr->Pop());
 	auto *columns = op->PdrgpcrOutput();
 	CAutoRef<CColRefSet> all(GPOS_NEW(m_mp) CColRefSet(m_mp, columns));
-	if (columns->Size() == 0)
-	{
-		// Zero-column DISTINCT yields one empty tuple iff input is nonempty.
-		auto *limit = GPOS_NEW(m_mp) CDXLNode(m_mp,
-			GPOS_NEW(m_mp) CDXLPhysicalLimit(m_mp));
-		limit->SetProperties(GetProperties(pexpr));
-		auto *count = GPOS_NEW(m_mp) CDXLNode(m_mp,
-			GPOS_NEW(m_mp) CDXLScalarLimitCount(m_mp));
-		auto *one = CUtils::PexprScalarConstInt8(m_mp, 1);
-		count->AddChild(PdxlnScalar(one));
-		one->Release();
-		limit->AddChild(PdxlnProjList(all.Value(), columns));
-		limit->AddChild(append);
-		limit->AddChild(count);
-		limit->AddChild(GPOS_NEW(m_mp) CDXLNode(m_mp,
-			GPOS_NEW(m_mp) CDXLScalarLimitOffset(m_mp)));
-		return limit;
-	}
 	CDXLNode *child = append;
-	if (!op->FHash())
+	// A zero-key sorted aggregate consumes every input and emits no group on empty input.
+	if (!op->FHash() && columns->Size() > 0)
 	{
 		CAutoRef<COrderSpec> order(GPOS_NEW(m_mp) COrderSpec(m_mp));
 		for (ULONG i = 0; i < columns->Size(); ++i)

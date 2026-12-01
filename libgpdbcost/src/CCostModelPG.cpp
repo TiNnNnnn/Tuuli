@@ -3068,10 +3068,10 @@ CCostModelPG::CostUnion(CExpressionHandle &exprhdl, const SCostingInfo *pci)
 	const DOUBLE groups = std::max(1.0, pci->Rows());
 	// Same PG Append and grouping-only aggregate charges as their separate
 	// physical operators. Charge sorting/spilling on all input rows, not NDV.
-	DOUBLE cost = 0.5 * cpu_tuple_cost * rows;
+	DOUBLE cost = 0.5 * cpu_tuple_cost * rows + cpu_tuple_cost * groups;
 	if (keys > 0)
 	{
-		cost += cpu_operator_cost * keys * rows + cpu_tuple_cost * groups;
+		cost += cpu_operator_cost * keys * rows;
 		cost += op->FHash() ? HashAggSpillCost(rows, width, groups, 0, 0.0)
 						  : TupleSortCost(rows, width);
 	}

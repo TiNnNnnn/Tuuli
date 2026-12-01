@@ -56,7 +56,8 @@ CDSLUnionMatcher::FMatch(const CDSLOp *popUnion, CExpression *pexprUnion,
 
 	CLogicalSetOp *popSet = CLogicalSetOp::PopConvert(pexprMatch->Pop());
 	if (2 != popSet->PdrgpdrgpcrInput()->Size() ||
-		0 == popSet->PdrgpcrOutput()->Size())
+		(0 == popSet->PdrgpcrOutput()->Size() &&
+		 (EdslopUnion != popUnion->Edslop() || 4 != pdrgpsym->Size())))
 	{
 		CRefCount::SafeRelease(pexprView);
 		CRefCount::SafeRelease(pexprDistinctView);

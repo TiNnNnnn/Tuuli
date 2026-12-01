@@ -1,0 +1,107 @@
+{
+  "description": "Zero-column UNION DISTINCT counts an empty tuple once if present",
+  "replacement": {
+    "xforms": [
+      "CXformUnion2UnionAll"
+    ],
+    "scope": "Zero-column UNION DISTINCT over demand-insensitive inputs, including three nonempty arms",
+    "status": "verified_partial_replacement",
+    "excluded_native_domains": [
+      "Short-circuiting inputs with errors or observable side effects"
+    ],
+    "dsl_rule_hashes": [
+      "ce27c1ee32ac38dc"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformImplementUnion"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_union2unionall.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Union"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformUnion2UnionAll",
+        "CXformPushGbBelowUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformUnion2UnionAll"
+      ],
+      "alternative": [
+        "CXformImplementUnion"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformUnion2UnionAll",
+        "CXformPushGbBelowUnionAll"
+      ],
+      "policy": "isolate_union2unionall.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Union"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformUnion2UnionAll",
+          "CXformPushGbBelowUnionAll"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformUnion2UnionAll",
+      "CXformPushGbBelowUnionAll"
+    ],
+    "policy": "isolate_union2unionall.policy",
+    "output": [
+      "1"
+    ],
+    "postgres_output": [
+      "1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1"
+      ],
+      "shadow": [
+        "1"
+      ],
+      "negative": [
+        "1"
+      ],
+      "replacement": [
+        "1"
+      ]
+    }
+  }
+}

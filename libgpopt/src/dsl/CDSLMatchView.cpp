@@ -343,8 +343,7 @@ CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp,
 	CLogicalSetOp *popSource =
 		CLogicalSetOp::PopConvert(pexprSetOp->Pop());
 	CColRef2dArray *pdrgpdrgpcrSource = popSource->PdrgpdrgpcrInput();
-	if (ulArity != pdrgpdrgpcrSource->Size() ||
-		0 == popSource->PdrgpcrOutput()->Size())
+	if (ulArity != pdrgpdrgpcrSource->Size())
 	{
 		return nullptr;
 	}
