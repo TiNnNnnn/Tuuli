@@ -1,0 +1,39 @@
+{
+  "description": "An inner NOT EXISTS that depends on the immediate left row keeps its AntiApply when only the independent-input rule is enabled.",
+  "plans": [
+    {
+      "name": "blocked",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "policy": "isolate_anti_apply_independent.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+    ],
+    "policy": "isolate_anti_apply_independent.policy",
+    "output": [
+      "2",
+      "3"
+    ],
+    "postgres_output": [
+      "2",
+      "3"
+    ],
+    "plan_outputs": {
+      "blocked": [
+        "2",
+        "3"
+      ]
+    }
+  }
+}

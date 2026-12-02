@@ -1,0 +1,135 @@
+{
+  "description": "The inner NOT EXISTS reads the grandparent row. Its input is independent of the immediate left child of AntiApply.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+    ],
+    "scope": "A nested NOT EXISTS reads the grandparent column and has no immediate-left dependencies; apply-to-join preserves that outer reference",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "65a5256ee2c9513c"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_anti_apply_independent.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\""
+      ],
+      "alternative": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations",
+        "CXformDSLRule_NotExists"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "policy": "isolate_anti_apply_independent.policy",
+      "stats_experiment": "anti_apply_ancestor_frame.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "GROUPING_BASIS_V1",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "65a5256ee2c9513c",
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "65a5256ee2c9513c",
+          "symbols": [
+            {
+              "symbol": "a2",
+              "kind": "a",
+              "bound": true,
+              "columns": [],
+              "source_paths": [
+                "r/a:2"
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+    ],
+    "policy": "isolate_anti_apply_independent.policy",
+    "output": [
+      "3"
+    ],
+    "postgres_output": [
+      "3"
+    ],
+    "off_output": [
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3"
+      ],
+      "shadow": [
+        "3"
+      ],
+      "negative": [
+        "3"
+      ],
+      "replacement": [
+        "3"
+      ]
+    }
+  }
+}
