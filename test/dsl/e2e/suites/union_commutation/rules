@@ -1,0 +1,5 @@
+# syntax: v2
+# Swap complete, nonempty-width branch rows and keep the original output slots.
+# After alias projections add columns to a branch, OutputAttrs rejects a reverse swap.
+Union<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Union<a3 s1 a4 a5>(Input<t2>,Input<t3>)|t2 := t1;t3 := t0;a3 := a0;s1 := s0;a4 := a2;a5 := a1;AttrsNonEmpty(a0);OutputAttrs(a1,t0);OutputAttrs(a2,t1);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
+Union*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Union*<a3 s1 a4 a5>(Input<t2>,Input<t3>)|t2 := t1;t3 := t0;a3 := a0;s1 := s0;a4 := a2;a5 := a1;AttrsNonEmpty(a0);OutputAttrs(a1,t0);OutputAttrs(a2,t1);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)

@@ -18,12 +18,12 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"8dba1c607b8e70a5\"",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"0540d2b0977c32cd\"",
         "IS NULL"
       ],
       "not_contains": [
         "Xform: CXformLeftSemiApply2LeftSemiJoin\n",
-        "\"status\":\"applied\",\"rule_hash\":\"8dba1c607b8e70a5\""
+        "\"status\":\"applied\",\"rule_hash\":\"0540d2b0977c32cd\""
       ],
       "alternative": [
         "CXformDSLRule_Exists"

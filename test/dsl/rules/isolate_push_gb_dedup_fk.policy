@@ -1,8 +1,5 @@
-# Isolate the general FK-subset PushGbDedupBelowJoin replacement from rules
-# that can remove the same unique-output Dedup or convert its source semi join.
-- rule: 58483b210e2ba41f
+# Isolate grouping pushdown through a foreign-key join.
+- rule: '*'
   enabled: false
-- rule: a77d6b1ba11308d1
-  enabled: false
-- rule: 2f1594ef8d7dd7f7
-  enabled: false
+- rule: 8e57ee08e04f7d78
+  enabled: true

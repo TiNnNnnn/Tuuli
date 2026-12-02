@@ -1,0 +1,65 @@
+{
+  "description": "Swap complete UNION ALL inputs with reversed column positions, duplicate rows and NULLs",
+  "plans": [
+    {
+      "name": "off",
+      "dsl": false,
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "on",
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"e719d956531e3c0d\"",
+        "\"failed_constraint\":\"OutputAttrs\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2",
+      "2,2",
+      "2,2",
+      "2,",
+      "3,",
+      ",2",
+      ",3"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2",
+      "2,2",
+      "2,2",
+      "2,",
+      "3,",
+      ",2",
+      ",3"
+    ],
+    "off_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2",
+      "2,2",
+      "2,2",
+      "2,",
+      "3,",
+      ",2",
+      ",3"
+    ]
+  }
+}

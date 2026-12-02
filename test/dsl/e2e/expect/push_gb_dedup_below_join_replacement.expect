@@ -22,7 +22,7 @@
     {
       "name": "shadow",
       "trace": true,
-      "policy": "isolate_push_gb_dedup_fk_residual.policy",
+      "policy": "isolate_dedup_residual_safety.policy",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\""
       ],
@@ -48,7 +48,7 @@
       "disable_xforms": [
         "CXformPushGbDedupBelowJoin"
       ],
-      "policy": "isolate_push_gb_dedup_fk_residual.policy",
+      "policy": "isolate_dedup_residual_safety.policy",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\""
       ],

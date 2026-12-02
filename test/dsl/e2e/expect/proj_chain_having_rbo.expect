@@ -6,14 +6,14 @@
       "trace": true,
       "policy": "wetune_bottom_up_rbo.policy",
       "contains": [
-        "\"status\":\"applied_rbo\",\"rule_hash\":\"a4f9a0884e7ffb52\"",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"99e455b4667b3729\"",
         "\"status\":\"match_rejected\",\"rule_hash\":\"4ac7f329480c4ad5\"",
         "\"expected_operator\":\"Filter\",\"actual_operator\":\"CLogicalGbAgg\"",
         "\"placement\":\"rbo\""
       ],
       "not_contains": [
         "\"status\":\"applied_rbo\",\"rule_hash\":\"4ac7f329480c4ad5\"",
-        "\"src_rule\":\"a4f9a0884e7ffb52\",\"dst_rule\":\"4ac7f329480c4ad5\""
+        "\"src_rule\":\"99e455b4667b3729\",\"dst_rule\":\"4ac7f329480c4ad5\""
       ]
     }
   ],

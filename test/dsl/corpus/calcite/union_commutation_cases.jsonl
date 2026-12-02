@@ -1,0 +1,2 @@
+{"kind":"differential_case","case_id":"calcite_tests:89","query":"SELECT t.ENAME, COUNT(*) FROM (SELECT * FROM EMP AS EMP UNION ALL SELECT * FROM EMP AS EMP0) AS t GROUP BY t.ENAME","expected_applications":[{"rule_id":4,"status":"applied"}]}
+{"kind":"differential_case","case_id":"calcite_tests:299","query":"SELECT * FROM DEPT AS DEPT UNION SELECT * FROM DEPT AS DEPT0","expected_applications":[{"rule_id":5,"status":"applied"}]}

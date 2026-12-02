@@ -1,0 +1,29 @@
+{
+  "description": "A branch with a division that can fail keeps its original position",
+  "plans": [
+    {
+      "name": "on",
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"e719d956531e3c0d\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"e719d956531e3c0d\""
+      ]
+    }
+  ],
+  "rows": {
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "off_output": [
+      "SQLSTATE 22012"
+    ]
+  }
+}

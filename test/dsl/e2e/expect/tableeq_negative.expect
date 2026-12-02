@@ -1,5 +1,5 @@
 {
-  "description": "TableEq rejects every ordering of three different relations",
+  "description": "A repeated source Input rejects different relations in every ordering",
   "plans": [
     {
       "name": "on-native-off",
@@ -8,10 +8,10 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"3fc8b4dc0dd14617\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"f344e71637daf9e5\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3fc8b4dc0dd14617\""
+        "\"status\":\"applied\",\"rule_hash\":\"f344e71637daf9e5\""
       ]
     }
   ]

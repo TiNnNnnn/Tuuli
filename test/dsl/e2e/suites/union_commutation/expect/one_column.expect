@@ -1,0 +1,34 @@
+{
+  "description": "A one-column UNION ALL swaps its branches and rejects the reverse alias projection",
+  "plans": [
+    {
+      "name": "on",
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"e719d956531e3c0d\"",
+        "\"failed_constraint\":\"OutputAttrs\""
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "1",
+      "1",
+      "3",
+      "3"
+    ],
+    "postgres_output": [
+      "1",
+      "1",
+      "3",
+      "3"
+    ],
+    "off_output": [
+      "1",
+      "1",
+      "3",
+      "3"
+    ]
+  }
+}

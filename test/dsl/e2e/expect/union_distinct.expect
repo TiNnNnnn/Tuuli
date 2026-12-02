@@ -1,5 +1,5 @@
 {
-  "description": "Mapping-aware Union distinct branch rewrite",
+  "description": "UNION DISTINCT over differently filtered branches rejects the shared-input probe",
   "plans": [
     {
       "name": "off",
@@ -16,7 +16,11 @@
       "name": "on",
       "trace": true,
       "contains": [
-        "Optimizer: pg_orca"
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"5e0b5d4d3d54ebf0\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"5e0b5d4d3d54ebf0\""
       ],
       "alternative": [
         "CXformDSLRule_Union"

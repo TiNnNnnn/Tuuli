@@ -27,7 +27,8 @@
       "native": false,
       "trace": true,
       "contains": [
-        "Optimizer: pg_orca"
+        "Optimizer: pg_orca",
+        "\"status\":\"duplicate\",\"rule_hash\":\"ac73a2f04c229b55\""
       ],
       "alternative": [
         "CXformDSLRule_Select"

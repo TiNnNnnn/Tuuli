@@ -7,10 +7,10 @@
       "policy": "wetune_bottom_up_rbo.policy",
       "stats_experiment": "discover_experiment.yaml",
       "contains": [
-        "\"status\":\"applied_rbo\",\"rule_hash\":\"a4f9a0884e7ffb52\"",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"99e455b4667b3729\"",
         "\"status\":\"applicable_rbo\",\"rule_hash\":\"58483b210e2ba41f\"",
         "\"reason\":\"source_replaced_by_prior_rule\"",
-        "\"selected_rule_hash\":\"a4f9a0884e7ffb52\"",
+        "\"selected_rule_hash\":\"99e455b4667b3729\"",
         "\"kind\":\"rule_candidate\",\"engine\":\"pgorca\",\"experiment\":\"dsl-e2e-discover\"",
         "\"placement\":\"rbo\",\"status\":\"applicable_rbo\""
       ],

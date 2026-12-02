@@ -14,10 +14,10 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"4b4290d38bd0d727\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"675a54641fc472fe\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4b4290d38bd0d727\""
+        "\"status\":\"applied\",\"rule_hash\":\"675a54641fc472fe\""
       ]
     }
   ],

@@ -22,7 +22,7 @@
     {
       "name": "shadow",
       "trace": true,
-      "policy": "isolate_push_gb_mixed_grouping.policy",
+      "policy": "isolate_push_gb_dedup_fk.policy",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"8e57ee08e04f7d78\""
       ],
@@ -49,7 +49,7 @@
       "disable_xforms": [
         "CXformPushGbBelowJoin"
       ],
-      "policy": "isolate_push_gb_mixed_grouping.policy",
+      "policy": "isolate_push_gb_dedup_fk.policy",
       "stats_experiment": "push_gb_mixed_grouping_route.yaml",
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",

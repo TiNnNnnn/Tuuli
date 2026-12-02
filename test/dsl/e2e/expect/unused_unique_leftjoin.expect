@@ -6,7 +6,7 @@
       "dsl": false,
       "trace": true,
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"70fca357bd306d96\""
+        "\"status\":\"applied\",\"rule_hash\":\"04bdf0419f03882b\""
       ],
       "joins": 1
     },
@@ -14,10 +14,10 @@
       "name": "on",
       "trace": true,
       "contains": [
-        "DSL_INSTANTIATE_TRACE rule_hash=70fca357bd306d96 status=rejected reason=missing_source_operator_outputs"
+        "DSL_INSTANTIATE_TRACE rule_hash=04bdf0419f03882b status=rejected reason=missing_source_operator_outputs"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"70fca357bd306d96\""
+        "\"status\":\"applied\",\"rule_hash\":\"04bdf0419f03882b\""
       ],
       "joins": 1
     },
@@ -26,7 +26,7 @@
       "trace": true,
       "policy": "unused_unique_leftjoin_rbo.policy",
       "contains": [
-        "\"status\":\"applied_rbo\",\"rule_hash\":\"70fca357bd306d96\""
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"04bdf0419f03882b\""
       ],
       "joins": 0
     }

@@ -1,5 +1,5 @@
 {
-  "description": "Different UnionAll branches must not instantiate the fixture's shared Input symbol; the rule remains registered and produces no rewrite",
+  "description": "UNION ALL over differently filtered branches rejects the shared-input probe",
   "plans": [
     {
       "name": "off",
@@ -17,11 +17,13 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_hash\":\"5e0b5d4d3d54ebf0\",\"binding_attempts\":0,\"bound_symbols\":0"
+        "\"rule_hash\":\"5e0b5d4d3d54ebf0\",\"binding_attempts\":0,\"bound_symbols\":0",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"1ecedfe5acb569c0\""
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"5e0b5d4d3d54ebf0\"",
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"1ecedfe5acb569c0\""
       ]
     }
   ],

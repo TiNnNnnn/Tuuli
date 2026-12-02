@@ -1,0 +1,96 @@
+{
+  "description": "Two registered CBO rules split a residual conjunct and lower a filtered self-IN. The inner and outer filters each exclude a different input row.",
+  "replacement": {
+    "xforms": [
+      "CXformSelect2Apply"
+    ],
+    "scope": "Positive single-column IN with an independent filtered RHS and a separate deterministic outer conjunct.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "4f3da4063a3836ad",
+      "eb808b80935652d6"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformSelect2Apply"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_subq_join2apply_any_chain.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "not_contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_subq_join2apply_any_chain.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSelect2Apply",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_subq_join2apply_any_chain.policy",
+    "output": [
+      "2,20"
+    ],
+    "postgres_output": [
+      "2,20"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2,20"
+      ],
+      "shadow": [
+        "2,20"
+      ],
+      "replacement": [
+        "2,20"
+      ]
+    }
+  }
+}

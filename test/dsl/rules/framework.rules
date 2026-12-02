@@ -1,19 +1,19 @@
-# Framework E2E library. Rules remain ordinary data in MONSOON's established
-# source|target|constraints format; the C++ engine contains no rule identifiers.
+# syntax: v2
+# Framework E2E probes use source|target|bindings and guards.
 
 # MONSOON/dataset/rules/6t2n_normal_reduce.txt:28
-InSubFilter<a1>(InSubFilter<a0>(Input<t0>,Input<t1>),Input<t1>)|InSubFilter<a2>(Input<t3>,Input<t4>)|AttrsEq(a0,a1);AttrsSub(a0,t0);AttrsSub(a1,t0);t3 := t0;t4 := t1;a2 := a0
+InSubFilter<a0>(InSubFilter<a0>(Input<t0>,Input<t1>),Input<t1>)|InSubFilter<a2>(Input<t3>,Input<t4>)|AttrsSub(a0,t0);t3 := t0;t4 := t1;a2 := a0
 
 # MONSOON/dataset/rules/fewshot_curated.txt:4
-InSubFilter<a1>(Input<t0>,Proj<a0 s0>(Input<t0>))|Input<t2>|AttrsEq(a0,a1);AttrsSub(a0,t0);AttrsSub(a1,t0);NotNull(t0,a0);NotNull(t0,a1);t2 := t0
+InSubFilter<a0>(Input<t0>,Proj<a0 s0>(Input<t0>))|Input<t2>|AttrsSub(a0,t0);NotNull(t0,a0);t2 := t0
 
 # MONSOON/dataset/rules/rules.els.reduced.txt:486
-Exists(Agg<a0 a1 f0 s0 p0>(Input<t0>),Proj<a2 s1>(Input<t1>))|Exists(Agg<a3 a4 f1 s2 p1>(Input<t2>),Proj<a5 s3>(Input<t3>))|AttrsSub(a0,t0);AttrsSub(a1,t0);AttrsSub(a2,t1);AttrsEq(a3,a0);AttrsEq(a4,a1);AttrsEq(a5,a2);PredicateEq(p1,p0);SchemaEq(s2,s0);SchemaEq(s3,s1);FuncEq(f1,f0);t2 := t0;t3 := t1
+Exists(Agg<a0 a1 a6 f0 s0 p0>(Input<t0>),Proj<a2 s1>(Input<t1>))|Exists(Agg<a3 a4 a7 f1 s2 p1>(Input<t2>),Proj<a5 s3>(Input<t3>))|AttrsSub(a0,t0);AttrsSub(a1,t0);AttrsSub(a2,t1);a3 := a0;a4 := a1;a5 := a2;p1 := p0;s2 := s0;s3 := s1;f1 := f0;t2 := t0;t3 := t1;a7 := a6
 
-# Structural Agg/HAVING round trip in the corpus's five-symbol Agg format.
-# It is a framework probe: changing the symbols or aggregate function must be
-# handled by bindings/constraints, not by C++ recognition of this text.
-Agg<a0 a1 f0 s0 p0>(Input<t0>)|Agg<a2 a3 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a1,t0);AttrsEq(a2,a0);AttrsEq(a3,a1);FuncEq(f1,f0);SchemaEq(s1,s0);PredicateEq(p1,p0);t1 := t0
+# Structural Agg/HAVING round trip. The third attrs slot captures the ordered
+# aggregate outputs separately from the input columns referenced by the calls.
+# The target reuses the captured columns, function list, schema and predicate.
+Agg<a0 a1 a6 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a7 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a1,t0);a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;t1 := t0;a7 := a6
 
 # Generic Union commutativity probe in the established MONSOON format. The
 # shared source capture makes swapping identical UNION ALL branches explicit;
@@ -40,17 +40,17 @@ Limit<n0 n1>(SortAsc<a0>(Input<t0>))|Limit<n2 n3>(SortAsc<a1>(Input<t1>))|t1 := 
 # WeTune represents DISTINCT aggregate input as Agg(Proj*(Input)); ORCA stores
 # the same fact on CScalarAggFunc. This ordinary rule probes that representation
 # adapter and the Unique gate, without any aggregate-function-specific rule.
-Proj*<a0 s0>(Input<t0>)|Proj<a1 s1>(Input<t1>)|AttrsSub(a0,t0);Unique(t0,a0);AttrsEq(a1,a0);SchemaEq(s1,s0);t1 := t0
+Proj*<a0 s0>(Input<t0>)|Proj<a1 s1>(Input<t1>)|AttrsSub(a0,t0);Unique(t0,a0);a1 := a0;s1 := s0;t1 := t0
 
 # A NOT NULL foreign key guarantees that every left row has an inner match.
 # The FK-owning relation may be wrapped by Select/GbAgg; Reference follows the
 # bound key columns to their unique base Get rather than requiring a bare table.
-LeftJoin<a0 a1>(Input<t0>,Input<t1>)|InnerJoin<a2 a3>(Input<t2>,Input<t3>)|AttrsSub(a0,t0);AttrsSub(a1,t1);NotNull(t0,a0);Reference(t0,a0,t1,a1);AttrsEq(a2,a0);AttrsEq(a3,a1);t2 := t0;t3 := t1
+LeftJoin<a0 a1>(Input<t0>,Input<t1>)|InnerJoin<a2 a3>(Input<t2>,Input<t3>)|AttrsSub(a0,t0);AttrsSub(a1,t1);NotNull(t0,a0);Reference(t0,a0,t1,a1);a2 := a0;a3 := a1;t2 := t0;t3 := t1
 
 # MONSOON/dataset/rules/6t2n_normal_reduce.txt:21. Inner-join equality makes
-# either key a valid DISTINCT/GROUP BY key. SchemaEq preserves the source-facing
-# column while target attrs select the opposite join-key representative.
-Proj*<a2 s0>(InnerJoin<a0 a1>(Input<t0>,Input<t1>))|Proj*<a5 s1>(InnerJoin<a3 a4>(Input<t2>,Input<t3>))|AttrsEq(a0,a2);AttrsSub(a0,t0);AttrsSub(a1,t1);AttrsSub(a2,t0);AttrsEq(a3,a0);AttrsEq(a4,a1);AttrsEq(a5,a1);SchemaEq(s1,s0);t2 := t0;t3 := t1
+# either key a valid DISTINCT/GROUP BY key. The target reuses the output schema
+# while grouping on the opposite join key.
+Proj*<a0 s0>(InnerJoin<a0 a1>(Input<t0>,Input<t1>))|Proj*<a5 s1>(InnerJoin<a3 a4>(Input<t2>,Input<t3>))|AttrsSub(a0,t0);AttrsSub(a1,t1);a3 := a0;a4 := a1;a5 := a1;s1 := s0;t2 := t0;t3 := t1
 
 # ORCA canonicalizes duplicate predicates before xform exploration. A typed
 # two-Filter source requires both actual nodes; it cannot reuse one normalized
@@ -64,15 +64,15 @@ Filter<f0 a2>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|Filter<f1 a5>(InnerJoin<
 
 # Reference is an inclusion dependency, so R.a -> R.a holds without explicit
 # FK metadata when the referred binding is the complete base relation. This
-# ordinary rule exercises that constraint while moving a predicate between two
-# shared source capture makes the self-reference explicit rather than adding a
-# same-side TableEq guard.
-Filter<p0 a2>(InnerJoin<a0 a1>(Input<t0>,Input<t0>))|Filter<p1 a5>(InnerJoin<a3 a4>(Input<t2>,Input<t3>))|AttrsEq(a0,a1);AttrsEq(a0,a2);AttrsSub(a0,t0);AttrsSub(a1,t0);AttrsSub(a2,t0);Reference(t0,a0,t0,a1);Reference(t0,a1,t0,a0);AttrsEq(a3,a0);AttrsEq(a4,a1);AttrsEq(a5,a1);PredicateEq(p1,p0);t2 := t0;t3 := t0
+# ordinary rule checks the same key on both inputs and on the filter.
+# Shared source symbols require the repeated input and column captures
+# to agree.
+Filter<p0 a0>(InnerJoin<a0 a0>(Input<t0>,Input<t0>))|Filter<p1 a5>(InnerJoin<a3 a4>(Input<t2>,Input<t3>))|AttrsSub(a0,t0);Reference(t0,a0,t0,a0);a3 := a0;a4 := a0;a5 := a0;p1 := p0;t2 := t0;t3 := t0
 
 # A Proj* -> Proj result is carried as the memo-safe Select(child, TRUE)
 # identity marker. This ordinary follow-up rule proves that generated DSL
 # alternatives remain consumable by later DSL rules.
-Proj<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a2 s2>(Input<t1>)|AttrsEq(a0,a1);AttrsSub(a0,t0);AttrsSub(a1,s0);AttrsEq(a2,a0);SchemaEq(s2,s1);t1 := t0
+Proj<a0 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a2 s2>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a0,s0);a2 := a0;s2 := s1;t1 := t0
 
 # Replace a selected Column inside any Compute scalar Context using a checked
 # inner-join equality. Preserve the surrounding expression and output binding.
@@ -87,7 +87,7 @@ Proj<a2 s0>(InnerJoin<a0 a1>(Input<t0>,Input<t1>))|Proj<a3 s1>(Input<t2>)|AttrsS
 # no right column is projected, so the LeftJoin is redundant. This probe also
 # verifies that capability-aware preprocessing preserves the source shape for
 # DSL OFF/ON comparison instead of letting native LOJ pruning erase it first.
-Proj<a2 s0>(LeftJoin<a0 a1>(Input<t0>,Input<t1>))|Proj<a3 s1>(Input<t2>)|AttrsSub(a0,t0);AttrsSub(a1,t1);AttrsSub(a2,t0);Unique(t1,a1);AttrsEq(a3,a2);SchemaEq(s1,s0);t2 := t0
+Proj<a2 s0>(LeftJoin<a0 a1>(Input<t0>,Input<t1>))|Proj<a3 s1>(Input<t2>)|AttrsSub(a0,t0);AttrsSub(a1,t1);AttrsSub(a2,t0);Unique(t1,a1);a3 := a2;s1 := s0;t2 := t0
 
 # MONSOON/dataset/rules/6t2n_normal_reduce.txt:27. An inner-join equality lets
 # IN use the key from either side. The UNION ALL inner exercises the post-unnest

@@ -14,7 +14,7 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"6bd91f27930d4267\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cc1280a1c5df5e1\""
       ]
     }
   ],

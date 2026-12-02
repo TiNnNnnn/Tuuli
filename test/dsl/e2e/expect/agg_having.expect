@@ -17,7 +17,7 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "stage=duplicate bindings="
+        "\"status\":\"duplicate\",\"rule_hash\":\"152966bd8509e03d\""
       ]
     }
   ],
