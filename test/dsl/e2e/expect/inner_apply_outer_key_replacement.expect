@@ -104,7 +104,6 @@
       "rule_source_routes": [
         {
           "rule_hash": "5e87dc02d937835e",
-          "route_sequence": 20,
           "operators": [
             "CLogicalSelect",
             "CLogicalLeftOuterJoin",
@@ -119,7 +118,7 @@
             "CLogicalGbAgg",
             "CLogicalGet"
           ],
-          "candidate_sequence": 14
+          "source_fingerprint": "1e50ec14ac98dc70"
         }
       ],
       "provenance": {
@@ -148,7 +147,6 @@
       "rule_source_routes": [
         {
           "rule_hash": "9e7233e667eedbe7",
-          "route_sequence": 16,
           "operators": [
             "CLogicalSelect",
             "CLogicalProject",
@@ -164,7 +162,7 @@
             "CLogicalGbAgg",
             "CLogicalGet"
           ],
-          "candidate_sequence": 7
+          "source_fingerprint": "a64fe59743d64f61"
         }
       ]
     },
@@ -180,7 +178,6 @@
       "rule_source_routes": [
         {
           "rule_hash": "029bd16d63f81a56",
-          "route_sequence": 5,
           "operators": [
             "CLogicalInnerApply",
             "CLogicalGet",
@@ -196,7 +193,7 @@
             "CLogicalSelect",
             "CLogicalGet"
           ],
-          "candidate_sequence": 4
+          "source_fingerprint": "3c31ad1d56d77999"
         }
       ]
     },
@@ -215,7 +212,6 @@
       "rule_source_routes": [
         {
           "rule_hash": "70f44b028e470dae",
-          "route_sequence": 6,
           "operators": [
             "CLogicalLeftOuterApply",
             "CLogicalGet",
@@ -230,7 +226,7 @@
             "CLogicalGbAgg",
             "CLogicalGet"
           ],
-          "candidate_sequence": 5
+          "source_fingerprint": "adb582b8bebb3c65"
         }
       ]
     }

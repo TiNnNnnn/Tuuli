@@ -59,12 +59,21 @@
       "rule_source_routes": [
         {
           "rule_hash": "25e64f2301e0bc41",
-          "route_sequence": 4,
           "operators": [
             "CLogicalGbAgg",
             "CLogicalUnionAll",
             "CLogicalProject",
             "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "source_fingerprint": "63e4c1ff08751a8e",
+          "target_operators": [
+            "CLogicalUnion",
+            "CLogicalGbAgg",
+            "CLogicalProject",
+            "CLogicalGet",
+            "CLogicalGbAgg",
             "CLogicalProject",
             "CLogicalGet"
           ]

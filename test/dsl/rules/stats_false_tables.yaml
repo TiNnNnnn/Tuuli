@@ -1,7 +1,6 @@
 experiment: fulljoin-false-leftjoin
 discover: false
-template_route: 15
-template_fingerprint: 9294fd7404b3e154
+template_source_tree: CLogicalLeftOuterJoin/3 CLogicalGet/0 CLogicalGet/0 CScalarConst/0
 template_root: r
 template_bindings: true
 cardinalities:

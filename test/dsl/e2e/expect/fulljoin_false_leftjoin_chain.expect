@@ -128,15 +128,12 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "dst_candidate_sequence": 10,
-          "src_candidate_sequence": 1
+          "to_captured_candidate": true
         }
       ],
       "rule_source_routes": [
         {
           "rule_hash": "8cbde18bc619406e",
-          "route_sequence": 15,
-          "candidate_sequence": 10,
           "operators": [
             "CLogicalLeftOuterJoin",
             "CLogicalGet",
@@ -158,7 +155,16 @@
               "type": "0.23.1.0",
               "typmod": -1
             }
-          ]
+          ],
+          "source_tree": "CLogicalLeftOuterJoin/3 CLogicalGet/0 CLogicalConstTableGet/0 CScalarConst/0",
+          "memo_output_ports": {
+            "r/0": [
+              0
+            ],
+            "r/1": [
+              8
+            ]
+          }
         }
       ],
       "provenance": {

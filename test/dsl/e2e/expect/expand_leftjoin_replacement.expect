@@ -97,6 +97,19 @@
             "CLogicalGet",
             "CLogicalGet",
             "CLogicalGet"
+          ],
+          "source_fingerprint": "74d7f2cd9e3f73d2",
+          "target_operators": [
+            "CLogicalCTEAnchor",
+            "CLogicalCTEAnchor",
+            "CLogicalUnionAll",
+            "CLogicalInnerJoin",
+            "CLogicalCTEConsumer",
+            "CLogicalCTEConsumer",
+            "CLogicalProject",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalCTEConsumer",
+            "CLogicalCTEConsumer"
           ]
         }
       ],

@@ -529,10 +529,38 @@ CDSLStatsExperimentTest::EresUnittest_RouteTemplateContext()
 		}
 		GPOS_DELETE(snapshot);
 	}
+	// r/0 exists on the routed Select but not on the initial Get.
+	// Reordering the same input still selects it, and a different input stays compact.
+	for (const std::string &selector : {"template_fingerprint: " + fingerprint,
+		std::string("template_source_tree: CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 "
+					"CScalarIdent/0 CScalarConst/0")})
+	{
+		const auto request = "experiment: route\ntemplate_root: r/0\n" + selector + "\ncardinalities:\n";
+		auto *by_input = CDSLStatsExperimentSnapshot::PsnapshotLoadBuffer(mp, request.c_str(), get, &errors);
+		valid &= nullptr != by_input;
+		if (nullptr != by_input)
+		{
+			for (ULONG sequence : {6U, 7U})
+			{
+				const auto capture = CDSLStatsExperimentSnapshot::RouteContext(select, by_input, sequence);
+				valid &= capture.find("\"template_route\":" + std::to_string(sequence)) != std::string::npos &&
+					capture.find("\"plan_slice\":") != std::string::npos &&
+					capture.find("\"status\":\"ok\"") != std::string::npos;
+			}
+			valid &= CDSLStatsExperimentSnapshot::RouteContext(get, by_input, 6) ==
+				CDSLStatsExperimentSnapshot::RouteContext(get);
+		}
+		GPOS_DELETE(by_input);
+	}
 	for (const std::string bad : {
 		"template_route: 0\n", "template_route: -1\n", "template_route: 1.0\n",
 		"template_route: 184467440737095516160\n", "template_route: 1\ntemplate_route: 1\n",
 		"template_fingerprint: 0000000000000000\n",
+		"template_source_tree: CLogicalGet/0\n",
+		"template_root: r\ntemplate_source_tree: CLogicalGet\n",
+		"template_root: r\ntemplate_source_tree: CLogicalGet/1\n",
+		"template_root: r\ntemplate_source_tree: CLogicalGet/0 CLogicalGet/0\n",
+		"template_source_tree: CLogicalGet/0\ntemplate_root: r\ntemplate_route: 1\n",
 		"template_route: 1\ntemplate_fingerprint: xyz\n",
 		"template_route: 1\ntemplate_root: r\n"})
 	{

@@ -59,6 +59,7 @@ private:
 	BOOL m_fDiscover;
 	ULONG m_template_route = 0;
 	std::string m_template_fingerprint;
+	std::string m_template_source_tree;
 	std::string m_template_root;
 	std::vector<std::string> m_template_cuts;
 	BOOL m_template_bindings = false;

@@ -71,14 +71,27 @@
       "rule_source_routes": [
         {
           "rule_hash": "32e7c1e66aa23b61",
-          "route_sequence": 6,
-          "candidate_sequence": 1,
           "operators": [
             "CLogicalLeftAntiSemiJoinNotIn",
             "CLogicalGet",
             "CLogicalLimit",
             "CLogicalSelect",
             "CLogicalGet"
+          ],
+          "source_fingerprint": "f1844b8d4ce5d896",
+          "target_operators": [
+            "CLogicalCTEAnchor",
+            "CLogicalCTEAnchor",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalCTEConsumer",
+            "CLogicalLimit",
+            "CLogicalCTEConsumer",
+            "CLogicalSelect",
+            "CLogicalCTEConsumer",
+            "CLogicalLimit",
+            "CLogicalCTEConsumer"
           ]
         }
       ],
@@ -134,22 +147,34 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "src_candidate_sequence": 1,
-          "dst_candidate_sequence": 3,
-          "path_kind": "instantiated_expression"
+          "path_kind": "instantiated_expression",
+          "to_captured_candidate": true
         }
       ],
       "rule_source_routes": [
         {
           "rule_hash": "32e7c1e66aa23b61",
-          "route_sequence": 6,
-          "candidate_sequence": 3,
           "operators": [
             "CLogicalLeftAntiSemiJoinNotIn",
             "CLogicalGet",
             "CLogicalLimit",
             "CLogicalSelect",
             "CLogicalGet"
+          ],
+          "source_fingerprint": "f1844b8d4ce5d896",
+          "target_operators": [
+            "CLogicalCTEAnchor",
+            "CLogicalCTEAnchor",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalCTEConsumer",
+            "CLogicalLimit",
+            "CLogicalCTEConsumer",
+            "CLogicalSelect",
+            "CLogicalCTEConsumer",
+            "CLogicalLimit",
+            "CLogicalCTEConsumer"
           ]
         }
       ],

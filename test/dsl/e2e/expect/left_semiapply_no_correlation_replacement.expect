@@ -58,7 +58,6 @@
       "rule_source_routes": [
         {
           "rule_hash": "c745c6ecca0cf6c2",
-          "route_sequence": 6,
           "operators": [
             "CLogicalLeftSemiCorrelatedApply",
             "CLogicalGet",
@@ -72,7 +71,8 @@
             "CLogicalLimit",
             "CLogicalSelect",
             "CLogicalGet"
-          ]
+          ],
+          "source_fingerprint": "3199cce8c24d4c41"
         }
       ],
       "provenance": {

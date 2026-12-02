@@ -57,13 +57,26 @@
       "rule_source_routes": [
         {
           "rule_hash": "cd14cb3d4979e06b",
-          "route_sequence": 4,
           "operators": [
             "CLogicalInnerJoin",
             "CLogicalGet",
             "CLogicalUnionAll",
             "CLogicalSelect",
             "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "source_fingerprint": "56baf246b314622c",
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalProject",
             "CLogicalSelect",
             "CLogicalGet"
           ]

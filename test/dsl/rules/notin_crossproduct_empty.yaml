@@ -1,6 +1,5 @@
 experiment: notin-empty_order
 discover: false
-template_route: 6
 template_fingerprint: f1844b8d4ce5d896
 template_root: r
 template_bindings: true

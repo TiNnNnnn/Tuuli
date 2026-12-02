@@ -598,6 +598,23 @@ class TraceFrameworkTest(unittest.TestCase):
         self.assertNotIn("dsl_stats_experiment_path", run.call_args_list[1].args[1])
         self.assertEqual(result["output"], result["postgres_output"])
 
+    def test_edge_must_reach_the_candidate_selected_by_its_source_and_target(self) -> None:
+        route = {"rule_hash": "consumer", "operators": ["Join"], "target_operators": ["Filter"]}
+        edge = {"src_rule": "producer", "dst_rule": "consumer", "to_captured_candidate": True}
+        expected = {"rule_edges": [edge], "rule_source_routes": [route]}
+        producer = {"kind": "rule_candidate", "rule_hash": "producer", "sequence": 7, "status": "ready_cbo"}
+        captures = [dict(route, candidate_sequence=11),
+                    dict(route, target_operators=["Other"], candidate_sequence=12)]
+        for src, dst, matches in ((7, 11, True), (7, 12, False), (6, 11, False)):
+            observed = {"kind": "rule_edge", "src_rule": "producer", "src_candidate_sequence": src,
+                        "dst_rule": "consumer", "dst_candidate_sequence": dst}
+            with self.subTest(src=src, dst=dst), patch(
+                    "ml_orca.collect.run_workload_comparison.trace_records", return_value=[producer, observed]
+            ), patch("run_e2e_cases.source_route_occurrences", return_value=captures):
+                result = actual_plan(expected, "trace")
+                self.assertEqual(result["rule_edges"], [edge] if matches else [])
+                self.assertEqual(result["rule_source_routes"], [route])
+
     def test_e2e_plan_slice_requires_a_unique_decoded_context(self) -> None:
         expected = {"plan_slice": {"status": "ok", "source_template": "Filter<Not(p1) a0>(Input<t0>)"}}
         row = {"kind": "candidate_context", "field": "query_input_context",
@@ -756,6 +773,24 @@ class TraceFrameworkTest(unittest.TestCase):
             change(wrong)
             with self.subTest(change=change), self.assertRaises(ValueError):
                 source_route_occurrences([route, wrong])
+
+        tree = "CLogicalProject/0"
+        route["route_input_context"]["source_tree"] = {
+            "encoding": "preorder_operator_arity", "complete": True, "nodes": tree}
+        selected = dict(rule_hash="fusion", source_tree=tree, memo_output_columns=[],
+                        target_operators=captured["target_operators"])
+        outcome = {"kind": "rule_candidate_outcome", "rule_hash": "fusion", "experiment": "capture",
+                   "candidate_sequence": 1, "status": "memo_inserted"}
+        other = dict(candidate, sequence=2)
+        other_outcome = dict(outcome, candidate_sequence=2, status="memo_duplicate")
+        records = [route, candidate, other, outcome]
+        with patch("memo_scope.memo_output_columns", return_value=[]):
+            found = source_route_occurrences([*records, other_outcome], [selected])
+            self.assertEqual([o["candidate_sequence"] for o in found if "memo_output_columns" in o], [1])
+            with self.assertRaisesRegex(ValueError, "multiple Memo candidates"):
+                source_route_occurrences([*records, dict(other_outcome, status="memo_inserted")], [selected])
+            with self.assertRaisesRegex(ValueError, "no unique Memo insertion outcome"):
+                source_route_occurrences(records, [selected])
 
     def test_native_instance_gate_uses_canonical_identity_and_requires_targets(self) -> None:
         rule = (SCRIPT_DIR / "e2e/suites/compute_concat_items/rules").read_text().splitlines()[-1]

@@ -266,6 +266,10 @@ CDSLStatsExperimentSnapshot::InputContext(const CExpression *expr, CMemoryPool *
 			: context->PDSLStatsExperimentSnapshot();
 		if (nullptr != snapshot && 0 != snapshot->UlTemplateRoute())
 			out << ",\"template_route\":" << snapshot->UlTemplateRoute();
+		else if (nullptr != snapshot && !snapshot->m_template_fingerprint.empty())
+			out << ",\"template_fingerprint\":\"" << snapshot->m_template_fingerprint << "\"";
+		else if (nullptr != snapshot && !snapshot->m_template_source_tree.empty())
+			out << ",\"template_source_tree\":\"" << snapshot->m_template_source_tree << "\"";
 		else if (nullptr != snapshot && snapshot->FHasTemplateSelection())
 			out << ",\"plan_slice\":"
 				<< snapshot->TemplateSelectionArtifact(const_cast<CExpression *>(expr));
@@ -433,6 +437,8 @@ CDSLStatsExperimentSnapshot::RouteContext(const CExpression *expr,
 	out << "{\"capture\":\"before_evaluation\","
 		   "\"scope\":\"source_before_match_view\","
 		   "\"source_tree\":{\"encoding\":\"preorder_operator_arity\",\"nodes\":\"";
+	const BOOL by_tree = nullptr != snapshot && !snapshot->m_template_source_tree.empty();
+	const auto nodes_begin = by_tree ? static_cast<size_t>(out.tellp()) : 0;
 	std::vector<const CExpression *> pending{expr};
 	ULONG nodes = 0;
 	while (!pending.empty())
@@ -447,6 +453,8 @@ CDSLStatsExperimentSnapshot::RouteContext(const CExpression *expr,
 		for (ULONG child = input->Arity(); child > 0; --child)
 			pending.push_back((*input)[child - 1]);
 	}
+	const BOOL tree_matches = by_tree &&
+		0 == out.str().compare(nodes_begin, std::string::npos, snapshot->m_template_source_tree);
 	out << "\",\"complete\":true},"
 		   "\"relational_tree\":{\"encoding\":\"preorder_operator_arity\",\"nodes\":\"";
 	pending = {expr};
@@ -466,9 +474,19 @@ CDSLStatsExperimentSnapshot::RouteContext(const CExpression *expr,
 			pending.push_back(relational_children[child - 1]);
 	}
 	out << "\",\"complete\":true}";
-	if (nullptr != snapshot && 0 != sequence && sequence == snapshot->m_template_route)
+	if (nullptr != snapshot && 0 != sequence &&
+		(tree_matches || sequence == snapshot->m_template_route ||
+		 (0 == snapshot->m_template_route && !snapshot->m_template_fingerprint.empty())))
 	{
 		const std::string fingerprint = Fingerprint(snapshot->m_mp, expr);
+		// Route ordinals change with the active rule library. In fingerprint-only
+		// mode serialize the matching inputs and keep all other routes lightweight.
+		if (!tree_matches && 0 == snapshot->m_template_route &&
+			snapshot->m_template_fingerprint != fingerprint)
+		{
+			out << "}";
+			return out.str();
+		}
 		out << ",\"template_route\":" << sequence
 			<< ",\"template_fingerprint\":\"" << fingerprint << "\"";
 		// A route is an instantiated binding, not the entire Memo. Do not pretend
@@ -686,6 +704,35 @@ RelationKey(const std::vector<std::string> &aliases)
 	return key;
 }
 
+// A preorder tree starts with one open root. Each token fills one slot
+// and opens one slot for each child. A complete tree fills the last slot.
+BOOL
+ParseTemplateTree(const std::string &value, std::string *tree)
+{
+	std::istringstream input(Unquote(value));
+	std::string token, normalized;
+	size_t slots = 1;
+	while (input >> token)
+	{
+		const size_t slash = token.find('/');
+		if (0 == slots || 0 == slash || std::string::npos == slash || slash + 1 == token.size() ||
+			token.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_") != slash ||
+			token.find_first_not_of("0123456789", slash + 1) != std::string::npos)
+			return false;
+		const auto arity = std::strtoul(token.c_str() + slash + 1, nullptr, 10);
+		if (arity > value.size())
+			return false;
+		slots = slots - 1 + arity;
+		if (!normalized.empty())
+			normalized += " ";
+		normalized += token.substr(0, slash + 1) + std::to_string(arity);
+	}
+	if (0 != slots)
+		return false;
+	*tree = normalized;
+	return true;
+}
+
 BOOL
 ParseRows(const std::string &value, DOUBLE *rows)
 {
@@ -706,7 +753,7 @@ BOOL
 Parse(const CHAR *content, std::string *id,
 	  std::vector<SParsedTarget> *targets, BOOL *discover,
 	  std::string *template_root, std::vector<std::string> *template_cuts,
-	  ULONG *template_route, std::string *template_fingerprint,
+	  ULONG *template_route, std::string *template_fingerprint, std::string *template_source_tree,
 	  BOOL *template_bindings, BOOL *trace_rule_edges,
 	  CWStringDynamic *errors)
 {
@@ -840,6 +887,14 @@ Parse(const CHAR *content, std::string *id,
 				valid = false;
 			}
 		}
+		else if (!in_cardinalities && "template_source_tree" == key && template_source_tree->empty())
+		{
+			if (!ParseTemplateTree(value, template_source_tree))
+			{
+				Error(errors, line_no, "template_source_tree requires preorder operator/arity tokens");
+				valid = false;
+			}
+		}
 		else if (!in_cardinalities && "template_root" == key &&
 				 template_root->empty())
 		{
@@ -911,10 +966,16 @@ Parse(const CHAR *content, std::string *id,
 		Error(errors, 0, "template_bindings requires template_root");
 		valid = false;
 	}
-	if ((!template_fingerprint->empty() && 0 == *template_route) ||
+	if ((!template_fingerprint->empty() && 0 == *template_route && template_root->empty()) ||
 		(0 != *template_route && !template_root->empty() && template_fingerprint->empty()))
 	{
-		Error(errors, 0, "route template selection requires template_route and template_fingerprint");
+		Error(errors, 0, "a route slice requires a fingerprint; a fingerprint alone requires a slice root");
+		valid = false;
+	}
+	if (!template_source_tree->empty() &&
+		(template_root->empty() || 0 != *template_route || !template_fingerprint->empty()))
+	{
+		Error(errors, 0, "template_source_tree requires template_root and selects its own routes");
 		valid = false;
 	}
 	return valid;
@@ -1162,10 +1223,11 @@ CDSLStatsExperimentSnapshot::FParseRequests(const CHAR *content, std::string *id
 	std::vector<std::string> template_cuts;
 	ULONG template_route = 0;
 	std::string template_fingerprint;
+	std::string template_source_tree;
 	BOOL template_bindings = false;
 	BOOL trace_rule_edges = true;
 	if (!Parse(content, &parsed_id, &parsed, &parsed_discover,
-			   &template_root, &template_cuts, &template_route, &template_fingerprint,
+			   &template_root, &template_cuts, &template_route, &template_fingerprint, &template_source_tree,
 			   &template_bindings, &trace_rule_edges, errors))
 		return false;
 	std::vector<SDSLStatsExperimentRequest> result;
@@ -1204,10 +1266,11 @@ CDSLStatsExperimentSnapshot::PsnapshotParse(CMemoryPool *mp, const CHAR *content
 	std::vector<std::string> template_cuts;
 	ULONG template_route = 0;
 	std::string template_fingerprint;
+	std::string template_source_tree;
 	BOOL template_bindings = false;
 	BOOL trace_rule_edges = true;
 	if (!Parse(content, &id, &parsed, &discover,
-							 &template_root, &template_cuts, &template_route, &template_fingerprint,
+							 &template_root, &template_cuts, &template_route, &template_fingerprint, &template_source_tree,
 							 &template_bindings, &trace_rule_edges, errors))
 	{
 		return nullptr;
@@ -1219,6 +1282,7 @@ CDSLStatsExperimentSnapshot::PsnapshotParse(CMemoryPool *mp, const CHAR *content
 	snapshot->m_fDiscover = discover;
 	snapshot->m_template_route = template_route;
 	snapshot->m_template_fingerprint = std::move(template_fingerprint);
+	snapshot->m_template_source_tree = std::move(template_source_tree);
 	snapshot->m_template_bindings = template_bindings;
 	snapshot->m_trace_rule_edges = trace_rule_edges;
 	snapshot->m_template_root = std::move(template_root);
@@ -1248,7 +1312,8 @@ CDSLStatsExperimentSnapshot::FResolve(const CExpression *root, CWStringDynamic *
 	if (nullptr == root)
 		return false;
 	std::string selection_error;
-	if (FHasTemplateSelection() && 0 == m_template_route &&
+	if (FHasTemplateSelection() && 0 == m_template_route && m_template_fingerprint.empty() &&
+		m_template_source_tree.empty() &&
 		!CDSLPlanTemplate::FValidateSelection(root, m_template_root, m_template_cuts, &selection_error))
 	{
 		Error(errors, 0, selection_error);

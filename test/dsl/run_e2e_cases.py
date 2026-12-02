@@ -336,12 +336,13 @@ def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> l
     A pre-view route tree and a post-evaluation model are distinct objects. Their
     coherent trace identity permits checking them together, not assuming equality.
     """
-    interfaces = set()
+    interfaces = []
     for pattern in patterns:
         if "memo_output_columns" in pattern:
-            if type(pattern.get("candidate_sequence")) is not int:
-                raise ValueError("Memo output check requires a candidate sequence")
-            interfaces.add((pattern["rule_hash"], pattern["candidate_sequence"]))
+            if type(pattern.get("candidate_sequence")) is not int and not (
+                    pattern.get("source_tree") and pattern.get("target_operators")):
+                raise ValueError("Memo output check requires a candidate sequence or source and target trees")
+            interfaces.append(pattern)
     active = None
     occurrences = []
     for record in records:
@@ -396,10 +397,14 @@ def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> l
                     or any(not isinstance(n, dict) or not isinstance(n.get("orca_operator"), str)
                            for n in snapshot["nodes"])):
                 raise ValueError("source route has an incomplete tree or binding model")
-            occurrence = {"rule_hash": record["rule_hash"],
+            occurrence = {"rule_hash": record["rule_hash"], "source_fingerprint": fingerprint,
                 "route_sequence": active["route_sequence"], "candidate_sequence": record["sequence"],
                 "operators": [n["orca_operator"] for n in snapshot["nodes"]],
                 "snapshot": snapshot, "bindings": binding["source_bindings"]}
+            tree = context.get("source_tree")
+            if (isinstance(tree, dict) and tree.get("encoding") == "preorder_operator_arity"
+                    and tree.get("complete") is True and isinstance(tree.get("nodes"), str)):
+                occurrence["source_tree"] = tree["nodes"]
             if "target_context" in binding:
                 target = binding["target_context"]
                 if (not isinstance(target, dict) or target.get("capture") != "after_instantiation"
@@ -419,10 +424,29 @@ def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> l
                     target_operators=[n["orca_operator"] for n in actual_target["nodes"]])
                 if "construction" in target:
                     occurrence["construction"] = target["construction"]
-            if (occurrence["rule_hash"], occurrence["candidate_sequence"]) in interfaces:
+            requests = [p for p in interfaces if all(occurrence.get(k) == v for k, v in p.items()
+                        if k not in ("memo_output_columns", "memo_output_ports"))]
+            if requests and all("candidate_sequence" not in p for p in requests):
+                outcomes = [r.get("status") for r in records if r.get("kind") == "rule_candidate_outcome"
+                            and r.get("experiment") == record["experiment"] and r.get("rule_hash") == record["rule_hash"]
+                            and r.get("candidate_sequence") == record["sequence"]]
+                if outcomes == ["memo_duplicate"]:
+                    requests = []
+                elif outcomes != ["memo_inserted"]:
+                    raise ValueError("source route has no unique Memo insertion outcome")
+            if requests:
                 from memo_scope import memo_output_columns
-                occurrence["memo_output_columns"] = memo_output_columns(records, occurrence, record["experiment"])
+                columns = memo_output_columns(records, occurrence, record["experiment"])
+                occurrence["memo_output_columns"] = columns
+                if any("memo_output_ports" in p for p in requests):
+                    nodes = {n["path"]: n for n in snapshot["nodes"]}
+                    occurrence["memo_output_ports"] = {
+                        path: [c["id"] for c in columns if c in nodes[path]["column_facts"]["output"]]
+                        for path in nodes["r"]["relational_children"]}
             occurrences.append(occurrence)
+    for p in interfaces:
+        if "candidate_sequence" not in p and sum(all(o.get(k) == v for k, v in p.items()) for o in occurrences) > 1:
+            raise ValueError("source, target and output interface identify multiple Memo candidates")
     return occurrences
 
 
@@ -582,6 +606,7 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
 
 
 def actual_plan(expected: dict[str, object], output: str) -> dict[str, object]:
+    captures = None
     actual = {
         key: expected[key]
         for key in (
@@ -607,7 +632,19 @@ def actual_plan(expected: dict[str, object], output: str) -> dict[str, object]:
             for edge in patterns
         ):
             raise ValueError("rule_edges requires source/destination rule patterns")
-        edges = [row for row in trace_records(output) if row.get("kind") == "rule_edge"]
+        records = trace_records(output)
+        edges = [row for row in records if row.get("kind") == "rule_edge"]
+        if any("to_captured_candidate" in p for p in patterns):
+            routes = expected.get("rule_source_routes", [])
+            captures = source_route_occurrences(records, routes)
+            destinations = {(o["rule_hash"], o["candidate_sequence"]) for o in captures
+                            if any(all(o.get(k) == v for k, v in p.items()) for p in routes)}
+            producers = {(r.get("rule_hash"), r.get("sequence")) for r in records
+                         if r.get("kind") == "rule_candidate" and r.get("status") == "ready_cbo"}
+            edges = [dict(e, to_captured_candidate=
+                          (e["src_rule"], e.get("src_candidate_sequence")) in producers and
+                          (e["dst_rule"], e.get("dst_candidate_sequence")) in destinations)
+                     for e in edges]
         actual["rule_edges"] = [pattern for pattern in patterns if any(
             all(key in edge and edge[key] == value for key, value in pattern.items())
             for edge in edges
@@ -646,7 +683,8 @@ def actual_plan(expected: dict[str, object], output: str) -> dict[str, object]:
                 or "route_sequence" in p and (type(p["route_sequence"]) is not int
                     or p["route_sequence"] < 1) for p in patterns)):
             raise ValueError("source route checks require a rule identity and ordered operators")
-        captures = source_route_occurrences(trace_records(output), patterns)
+        if captures is None:
+            captures = source_route_occurrences(trace_records(output), patterns)
         actual["rule_source_routes"] = [p for p in patterns if any(
             all(key in capture and capture[key] == value for key, value in p.items())
             for capture in captures)]
