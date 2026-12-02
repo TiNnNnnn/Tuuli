@@ -1,0 +1,191 @@
+{
+  "description": "A filter on the preserved join input enables grouped decorrelation of scalar MAX.",
+  "replacement": {
+    "xforms": [
+      "CXformInnerApplyWithOuterKey2InnerJoin"
+    ],
+    "scope": "A safe correlated filter on the preserved input of a left join below global MAX with a unique outer row.",
+    "status": "verified_partial_replacement",
+    "excluded_native_domains": [
+      "Inner inputs requiring decorrelation below the matched Filter, aggregates outside the NULL-on-empty contract, and predicates outside the safety guards."
+    ],
+    "dsl_rule_hashes": [
+      "e259edf48214c95f",
+      "05523da2f729757e"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ],
+      "alternative": [
+        "CXformInnerApplyWithOuterKey2InnerJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_preserved_join_owner.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1"
+      ],
+      "not_contains": [
+        "Xform: CXformInnerApplyWithOuterKey2InnerJoin",
+        "Xform: CXformInnerApply2InnerJoin",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ]
+    },
+    {
+      "name": "filter_only",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "policy": "isolate_preserved_join_filter.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1",
+        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ]
+    },
+    {
+      "name": "owner_only",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "policy": "isolate_group_outer_owner.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "policy": "isolate_preserved_join_owner.policy",
+      "stats_experiment": "preserved_join_filter_route.yaml",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
+      ],
+      "not_contains": [
+        "SubPlan 1"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "e259edf48214c95f",
+          "dst_rule": "05523da2f729757e",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r/1/0",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "e259edf48214c95f",
+          "route_sequence": 3,
+          "operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "candidate_sequence": 3
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInnerApplyWithOuterKey2InnerJoin",
+          "CXformInnerApply2InnerJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInnerApplyWithOuterKey2InnerJoin",
+      "CXformInnerApply2InnerJoin"
+    ],
+    "policy": "isolate_preserved_join_owner.policy",
+    "output": [
+      "1",
+      "3"
+    ],
+    "postgres_output": [
+      "1",
+      "3"
+    ],
+    "off_output": [
+      "1",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "3"
+      ],
+      "shadow": [
+        "1",
+        "3"
+      ],
+      "filter_only": [
+        "1",
+        "3"
+      ],
+      "owner_only": [
+        "1",
+        "3"
+      ]
+    }
+  }
+}

@@ -13,14 +13,15 @@
     {
       "name": "shadow",
       "trace": true,
-      "policy": "isolate_group_outer_owner.policy",
+      "policy": "isolate_preserved_join_owner.policy",
       "contains": [
         "Optimizer: pg_orca",
         "SubPlan 1",
         "\"status\":\"match_rejected\",\"rule_hash\":\"05523da2f729757e\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\""
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\""
       ]
     },
     {
@@ -43,14 +44,15 @@
         "CXformInnerApplyWithOuterKey2InnerJoin",
         "CXformInnerApply2InnerJoin"
       ],
-      "policy": "isolate_group_outer_owner.policy",
+      "policy": "isolate_preserved_join_owner.policy",
       "contains": [
         "Optimizer: pg_orca",
         "SubPlan 1",
         "\"status\":\"match_rejected\",\"rule_hash\":\"05523da2f729757e\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\""
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\""
       ]
     }
   ],
@@ -59,7 +61,7 @@
       "CXformInnerApplyWithOuterKey2InnerJoin",
       "CXformInnerApply2InnerJoin"
     ],
-    "policy": "isolate_group_outer_owner.policy",
+    "policy": "isolate_preserved_join_owner.policy",
     "output": [
       "3"
     ],

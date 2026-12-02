@@ -804,3 +804,7 @@ Filter<p0 a0>(FullJoin<p1 a1 a2>(Input<t0>,Input<t1>))|Proj<a8 s0>(Filter<p2 a3>
 # CXformInnerApplyWithOuterKey2InnerJoin: group the joined rows by their unique outer owner.
 # BAG_OUTCOME_EQ under the unique-owner, NULL-on-empty, NULL-rejection and expression safety guards.
 InnerApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a5 f0 s0 p1>(Filter<p2 a6 a2>(Input<t1>)))|Filter<p3 a7>(Agg<a8 a9 a10 f1 s1 p4>(InnerJoin<p5 a11 a12>(Input<t2>,Input<t3>)))|t2 := t0;t3 := t1;p3 := p0;AttrsUnion(a7,a0,a1);OutputAttrs(a8,t0);Unique(t0,a8);a9 := a4;a10 := a5;f1 := f0;p4 := p1;AttrsUnion(a13,a8,a10);SchemaFromAttrs(s1,a13);p5 := p2;a11 := a2;a12 := a6;AttrsEmpty(a3);AttrsNonEmpty(a2);AttrsSub(a2,t0);AttrsSub(a6,t1);AttrsSub(a4,t1);DepsDisjoint(a4,a8);a14 := ScalarDeps(p1);AttrsSub(a14,s0);DepsDisjoint(t1,a8);NullOnEmpty(f0);PredicateNullRejecting(p0,a5);ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1);ErrorFree(p2);Deterministic(p2);ErrorFree(f0);ErrorFree(a4);ErrorFree(t1);Deterministic(t1)
+
+# Lift a safe Filter from the preserved input of a left join. Its outer reads must remain visible.
+# FormalSQL source-conditional OUTCOME_EQ, 6d2cde2456cc135f85af5943ac9516bafe496fdf66c04576221642b2b1e31d32.
+LeftJoin<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>),Input<t1>)|Filter<p2 a4 a5>(LeftJoin<p3 a6 a7>(Input<t2>,Input<t3>))|t2 := t0;t3 := t1;p3 := p0;a6 := a0;a7 := a1;p2 := p1;a4 := a2;a5 := a3;AttrsSub(a0,t0);ErrorFree(p1);Deterministic(p1);ErrorFree(p0);Deterministic(p0);ErrorFree(t1);Deterministic(t1)
