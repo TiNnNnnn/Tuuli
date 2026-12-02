@@ -1,0 +1,81 @@
+{
+  "description": "A correlation inside the nullable side of a left join preserves unmatched rows under MAX.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_group_outer_owner.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"05523da2f729757e\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\""
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "policy": "isolate_group_outer_owner.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"05523da2f729757e\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInnerApplyWithOuterKey2InnerJoin",
+      "CXformInnerApply2InnerJoin"
+    ],
+    "policy": "isolate_group_outer_owner.policy",
+    "output": [
+      "3"
+    ],
+    "postgres_output": [
+      "3"
+    ],
+    "off_output": [
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3"
+      ],
+      "shadow": [
+        "3"
+      ]
+    }
+  }
+}

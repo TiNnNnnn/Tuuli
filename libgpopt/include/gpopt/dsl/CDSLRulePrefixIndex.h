@@ -148,10 +148,12 @@ private:
 
 	// Insert as much of one source template as is guaranteed to be a necessary
 	// live-expression prefix. *pfComplete is false when an adapter boundary
-	// caused conservative early termination.
+	// caused conservative early termination. directAggregate optionally records
+	// a second terminal for the physical GbAgg input at that boundary.
 	SNode *PnodeInsertOp(SNode *pnode, const CDSLOp *pop, BOOL fSourceRoot,
 						 BOOL *pfComplete, ULONG ulAdapterFlags = 0,
-						 BOOL fLiteral = false, BOOL fFilterViews = false);
+						 BOOL fLiteral = false, BOOL fFilterViews = false,
+						 SNode **directAggregate = nullptr);
 
 	static BOOL FRuleAvailable(const SRuleEntry *pentry);
 	static BOOL FNodeHasAvailableTerminal(const SNode *pnode);

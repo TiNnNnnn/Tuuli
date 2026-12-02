@@ -229,7 +229,8 @@ CDSLRulePrefixIndex::FEdgeMatchesOperator(const SExactEdge *pedge,
 CDSLRulePrefixIndex::SNode *
 CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 								   BOOL fSourceRoot, BOOL *pfComplete,
-								   ULONG ulAdapterFlags, BOOL fLiteral, BOOL fFilterViews)
+								   ULONG ulAdapterFlags, BOOL fLiteral, BOOL fFilterViews,
+								   SNode **directAggregate)
 {
 	GPOS_ASSERT(nullptr != pnode);
 	GPOS_ASSERT(nullptr != pop);
@@ -243,7 +244,7 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 	{
 		SNode *limit = PnodeExact(pnode, COperator::EopLogicalLimit, 1);
 		return PnodeInsertOp(limit, (*(*pop)[0])[0], false, pfComplete,
-			0, true /*literal*/, fFilterViews);
+			0, true /*literal*/, fFilterViews, directAggregate);
 	}
 
 	// Root-level adapters still have a stable physical prefix in their direct
@@ -360,7 +361,14 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 		 0 == pop->Pdrgpsym()->Size());
 	// Agg retains its optional Select-over-GbAgg HAVING representation even
 	// with explicit bindings. It is not a literal one-node physical prefix.
-	// ponytail: stop here; index optional wrappers if candidate volume warrants it.
+	// Keep the adapter prefix and also bind the input of a direct Global GbAgg
+	// when the template inspects it. Its matching alternative may be in the memo.
+	if (nullptr != directAggregate && EdslopAgg == pop->Edslop() &&
+		1 == pop->UlChildren() && EdslopInput != (*pop)[0]->Edslop())
+	{
+		*directAggregate = PnodeExact(pnode, COperator::EopLogicalGbAgg, 1,
+									  SExactEdge::EafGbAggGlobal);
+	}
 	if (subqueryView || EdslopAgg == pop->Edslop() ||
 		(fFilterViews && EdslopFilter == pop->Edslop()) ||
 		(!fLiteral && !FStructurallyExact(pop)))
@@ -400,7 +408,7 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 		BOOL fChildComplete = false;
 		pnodeCurrent =
 			PnodeInsertOp(pnodeCurrent, (*pop)[ul], false, &fChildComplete,
-						 0, fLiteral, fFilterViews);
+						 0, fLiteral, fFilterViews, directAggregate);
 		if (!fChildComplete)
 		{
 			*pfComplete = false;
@@ -470,9 +478,15 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 			pnodeTerminal = PnodeExact(pnodeTerminal, COperator::EopLogicalSelect, 1);
 			prefix = (*popRoot)[0];
 		}
+		SNode *directAggregate = nullptr;
 		pnodeTerminal = PnodeInsertOp(pnodeTerminal, prefix, false,
 			&fComplete, 0, true /*literal*/,
-			!prule->Pexprdefs()->FHasMatchBindings());
+			!prule->Pexprdefs()->FHasMatchBindings(), &directAggregate);
+		if (nullptr != directAggregate)
+		{
+			directAggregate->m_pdrgpentry->Append(
+				GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal));
+		}
 	}
 	else if (popRoot->Eopid() == eopidBucket || fDedupAggView ||
 			 fCorrelatedNotInApplyView || fSemiApplyView || fAntiApplyView)
@@ -697,8 +711,7 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp,
 	for (ULONG ul = 0; ul < pdrgpentry->Size(); ul++)
 	{
 		CDSLRule *prule = (*pdrgpentry)[ul]->m_prule;
-		// A rule currently has one compiled prefix, but keep the result stable if
-		// future representation adapters add multiple physical index paths.
+		// A representation adapter can index multiple paths for the same rule.
 		if (prule == prulePrevious)
 		{
 			continue;

@@ -8,6 +8,7 @@
 //		Shell registration, dispatch, and engine admission tests.
 //---------------------------------------------------------------------------
 #include "unittest/gpopt/dsl/CDSLEngineTest.h"
+#include "unittest/gpopt/dsl/CDSLTestFixture.h"
 
 #include "gpos/base.h"
 #include "gpos/memory/CAutoMemoryPool.h"
@@ -648,6 +649,7 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	pindex = GPOS_NEW(mp) CDSLRulePrefixIndex(mp);
 	pindex->Insert(pruleAdapter, 0, COperator::EopLogicalInnerJoin);
 
+	CDSLTestFixture fix(mp);
 	CGroup *pgroupLeft = GPOS_NEW(mp) CGroup(mp);
 	CGroup *pgroupRight = GPOS_NEW(mp) CGroup(mp);
 	CGroup *pgroupScalar = GPOS_NEW(mp) CGroup(mp, true);
@@ -674,7 +676,11 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	}
 	{
 		CGroupProxy gp(pgroupScalar);
-		gp.InitProperties(GPOS_NEW(mp) CDrvdPropScalar(mp));
+		CExpression *list = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp));
+		CDrvdProp *properties = list->PdpDerive();
+		properties->AddRef();
+		gp.InitProperties(properties);
+		list->Release();
 		gp.Insert(GPOS_NEW(mp) CGroupExpression(
 			mp, GPOS_NEW(mp) CScalarProjectList(mp),
 			GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr,
@@ -724,6 +730,48 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	pdrgpexprBindings->Release();
 	GPOS_DELETE(pindex);
 	pruleAdapter->Release();
+
+	// A typed Agg(Filter) inspects the aggregate input, even if the group's
+	// representative is a Project and the Select was inserted later.
+	CDSLRule *aggFilter = PrulePrefix(mp,
+		"Agg<a0 a1 a2 f0 s0 p0>(Filter<p1 a3>(Input<t0>))|Input<t1>|t1 := t0");
+	GPOS_UNITTEST_ASSERT(nullptr != aggFilter && aggFilter->FUsesTypedBindings());
+	CDSLRulePrefixIndex aggIndex(mp);
+	aggIndex.Insert(aggFilter, 0, COperator::EopLogicalGbAgg);
+	CGroupArray *aggChildren = GPOS_NEW(mp) CGroupArray(mp);
+	aggChildren->Append(pgroupRight);
+	aggChildren->Append(pgroupScalar);
+	CGroupExpression *agg = GPOS_NEW(mp) CGroupExpression(mp,
+		GPOS_NEW(mp) CLogicalGbAgg(mp, GPOS_NEW(mp) CColRefArray(mp), COperator::EgbaggtypeGlobal),
+		aggChildren, CXform::ExfInvalid, nullptr, false);
+	CGroup *aggGroup = GPOS_NEW(mp) CGroup(mp);
+	{
+		CGroupProxy gp(aggGroup);
+		gp.InitProperties(GPOS_NEW(mp) CDrvdPropRelational(mp));
+		gp.Insert(agg);
+	}
+	CExpressionArray *bindings = aggIndex.PdrgpexprBindings(mp, agg);
+	fProject = false;
+	fSelect = false;
+	for (ULONG i = 0; i < bindings->Size(); ++i)
+	{
+		const auto op = (*(*bindings)[i])[0]->Pop()->Eopid();
+		fProject |= COperator::EopLogicalProject == op;
+		fSelect |= COperator::EopLogicalSelect == op;
+	}
+	fValid = fValid && fProject && fSelect && 2 == bindings->Size();
+	bindings->Release();
+
+	CDSLRule *opaque = PrulePrefix(mp, "Agg<a0 a1 a2 f0 s0 p0>(Input<t0>)|Input<t1>|t1 := t0");
+	GPOS_UNITTEST_ASSERT(nullptr != opaque);
+	CDSLRulePrefixIndex opaqueIndex(mp);
+	opaqueIndex.Insert(opaque, 0, COperator::EopLogicalGbAgg);
+	bindings = opaqueIndex.PdrgpexprBindings(mp, agg);
+	fValid = fValid && 1 == bindings->Size();
+	bindings->Release();
+	opaque->Release();
+	aggGroup->Release();
+	aggFilter->Release();
 	pgroupRoot->Release();
 	pgroupScalar->Release();
 	pgroupRight->Release();
