@@ -336,6 +336,7 @@ public:
 
 	// Lower the author-facing Eq by declared type. Unsupported types fail closed.
 	static EDslConstraintKind EdslconEquality(EDslSymbolKind esymkind);
+	static EDslSymbolKind EsymkindEquality(EDslConstraintKind kind);
 
 	// Fixed type of a constructively defined output position. Sentinel means
 	// the position is an input/premise and cannot introduce a local symbol.

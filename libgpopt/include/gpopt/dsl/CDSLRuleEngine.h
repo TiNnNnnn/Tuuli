@@ -20,9 +20,6 @@
 //		  * Match/Check/Instantiate operate on the LIVE optimizer context passed
 //		    in via the xform's CMemoryPool (COptCtxt::PoctxtFromTLS()).
 //
-//		PHASE 1: singleton lifecycle + rule loading + bucketing + RulesForRoot()
-//		are real. Match/Check/Instantiate are STUBS (log + return no rewrite);
-//		they are implemented in phase 2.
 //---------------------------------------------------------------------------
 #ifndef GPOPT_CDSLRuleEngine_H
 #define GPOPT_CDSLRuleEngine_H
@@ -174,24 +171,6 @@ public:
 	//------------------------------------------------------------------
 	// three-stage rewrite
 	//------------------------------------------------------------------
-
-	// ①: match rule's source template against pexpr, populating *pmodel.
-	BOOL FMatch(const CDSLRule *prule, CExpression *pexpr,
-				CDSLModel *pmodel, ULONG *pulFailureDepth = nullptr,
-				EDslOpKind *pedslopFailureExpected = nullptr,
-				const CHAR **ppszFailureActual = nullptr) const;
-
-	// ②: check the rule's constraints against the bound model / live metadata.
-	BOOL FCheckConstraints(const CDSLRule *prule, CDSLModel *pmodel,
-						   CExpression *pexpr,
-						   const CDSLConstraint **ppconFailed = nullptr,
-						   ULONG *pulFailed = nullptr) const;
-
-	// ③: instantiate the rule's target template under the bound model, in mp.
-	CExpression *PexprInstantiate(
-		CMemoryPool *mp, const CDSLRule *prule, const CDSLModel *pmodel,
-		CDSLTargetInputOriginArray *inputOrigins = nullptr,
-		CDSLPendingCTEs *pending = nullptr) const;
 
 	// Scheduler-neutral evaluation. It does not inspect or reserve a CBO/RBO
 	// budget and never inserts/replaces an expression. Caller owns the result.

@@ -71,8 +71,8 @@ public:
 	// Memo equality and hashing agree for reordered, order-insensitive inputs.
 	static GPOS_RESULT EresUnittest_UnorderedMemoHash();
 
-	// three-stage entry points are callable (phase-1 stubs: no rewrite)
-	static GPOS_RESULT EresUnittest_StubsCallable();
+	// An empty model cannot satisfy a subset constraint or build its target.
+	static GPOS_RESULT EresUnittest_EmptyModel();
 };	// class CDSLEngineTest
 }  // namespace gpopt
 

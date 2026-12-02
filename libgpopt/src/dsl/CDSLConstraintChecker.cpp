@@ -3121,22 +3121,9 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 		case EdslconExprSplit:
 			return FCheckExprSplit(pcon, pmodel);
 
-		case EdslconTableEq:
-		case EdslconAttrsEq:
-		case EdslconPredicateEq:
-		case EdslconSchemaEq:
-		case EdslconFuncEq:
-		case EdslconScalarEq:
-		case EdslconExprListEq:
-		case EdslconOrderEq:
-		case EdslconWindowEq:
-		case EdslconFrameEq:
-		case EdslconRankEq:
-			return FCheckEquality(prule, pcon, pmodel);
-
 		default:
-			// unknown constraint kind: be safe, do not fire.
-			return false;
+			return EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(pcon->Edslcon()) &&
+				FCheckEquality(prule, pcon, pmodel);
 	}
 }
 

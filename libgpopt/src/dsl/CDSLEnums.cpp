@@ -156,18 +156,22 @@ struct SDslConDesc
 	EDslConstraintKind edslcon;
 	const CHAR *sz_name;
 	ULONG ul_arity;
+	EDslSymbolKind equality_type = EdslsymSentinel;
 };
 
 // Source: Constraint.java Kind(numSyms).
 const SDslConDesc rg_con_desc[] = {
-	{EdslconTableEq, "TableEq", 2},		{EdslconAttrsEq, "AttrsEq", 2},
-	{EdslconPredicateEq, "PredicateEq", 2}, {EdslconSchemaEq, "SchemaEq", 2},
-	{EdslconFuncEq, "FuncEq", 2},		{EdslconScalarEq, "ScalarEq", 2},
+	{EdslconTableEq, "TableEq", 2, EdslsymTable},
+	{EdslconAttrsEq, "AttrsEq", 2, EdslsymAttrs},
+	{EdslconPredicateEq, "PredicateEq", 2, EdslsymPred},
+	{EdslconSchemaEq, "SchemaEq", 2, EdslsymSchema},
+	{EdslconFuncEq, "FuncEq", 2, EdslsymFunc},
+	{EdslconScalarEq, "ScalarEq", 2, EdslsymScalar},
 	{EdslconAttrsSub, "AttrsSub", 2},	{EdslconUnique, "Unique", 2},
 	{EdslconNotNull, "NotNull", 2},		{EdslconReference, "Reference", 4},
 	{EdslconErrorFree, "ErrorFree", 1},
 	{EdslconDeterministic, "Deterministic", 1},
-	{EdslconExprListEq, "ExprListEq", 2},
+	{EdslconExprListEq, "ExprListEq", 2, EdslsymExpr},
 	{EdslconExprConcat, "ExprConcat", 3},
 	{EdslconDepsDisjoint, "DepsDisjoint", 2},
 	{EdslconExprSplit, "ExprSplit", 4},
@@ -182,9 +186,9 @@ const SDslConDesc rg_con_desc[] = {
 	{EdslconSchemaUnion, "SchemaUnion", 3},
 	{EdslconMinimalGrouping, "MinimalGrouping", 2},
 	{EdslconCorrelationEquality, "CorrelationEquality", 3},
-	{EdslconOrderEq, "OrderEq", 2},
-	{EdslconWindowEq, "WindowEq", 2},
-	{EdslconFrameEq, "FrameEq", 2},
+	{EdslconOrderEq, "OrderEq", 2, EdslsymOrder},
+	{EdslconWindowEq, "WindowEq", 2, EdslsymWindow},
+	{EdslconFrameEq, "FrameEq", 2, EdslsymFrame},
 	{EdslconCumulativeFrame, "CumulativeFrame", 1},
 	{EdslconFullPartitionFrame, "FullPartitionFrame", 1},
 	{EdslconBoundedRowsFrame, "BoundedRowsFrame", 3},
@@ -196,7 +200,7 @@ const SDslConDesc rg_con_desc[] = {
 	{EdslconNullOnEmpty, "NullOnEmpty", 1},
 	{EdslconEmptyInputCompensation, "EmptyInputCompensation", 4},
 	{EdslconPredicateNullSafeEq, "PredicateNullSafeEq", 3},
-	{EdslconRankEq, "RankEq", 2},
+	{EdslconRankEq, "RankEq", 2, EdslsymRank},
 	{EdslconOrderEmpty, "OrderEmpty", 1},
 	{EdslconRankAttrs, "RankAttrs", 2},
 	{EdslconExprNulls, "ExprNulls", 3},
@@ -679,21 +683,20 @@ CDSLConstraintKindTable::EsymkindDerivedOutput(
 EDslConstraintKind
 CDSLConstraintKindTable::EdslconEquality(EDslSymbolKind esymkind)
 {
-	switch (esymkind)
+	if (esymkind != EdslsymSentinel)
 	{
-		case EdslsymTable: return EdslconTableEq;
-		case EdslsymAttrs: return EdslconAttrsEq;
-		case EdslsymPred: return EdslconPredicateEq;
-		case EdslsymSchema: return EdslconSchemaEq;
-		case EdslsymFunc: return EdslconFuncEq;
-		case EdslsymScalar: return EdslconScalarEq;
-		case EdslsymExpr: return EdslconExprListEq;
-		case EdslsymOrder: return EdslconOrderEq;
-		case EdslsymWindow: return EdslconWindowEq;
-		case EdslsymFrame: return EdslconFrameEq;
-		case EdslsymRank: return EdslconRankEq;
-		default: return EdslconSentinel;
+		for (const auto &desc : rg_con_desc)
+			if (desc.equality_type == esymkind)
+				return desc.edslcon;
 	}
+	return EdslconSentinel;
+}
+
+EDslSymbolKind
+CDSLConstraintKindTable::EsymkindEquality(EDslConstraintKind kind)
+{
+	return static_cast<ULONG>(kind) < ul_num_cons
+		? rg_con_desc[kind].equality_type : EdslsymSentinel;
 }
 
 EDslConstraintKind
@@ -726,19 +729,12 @@ CDSLConstraintKindTable::FCheckerSupported(EDslConstraintKind edslcon)
 {
 	switch (edslcon)
 	{
-		case EdslconTableEq:
-		case EdslconAttrsEq:
-		case EdslconPredicateEq:
-		case EdslconSchemaEq:
-		case EdslconFuncEq:
-		case EdslconScalarEq:
 		case EdslconAttrsSub:
 		case EdslconUnique:
 		case EdslconNotNull:
 		case EdslconReference:
 		case EdslconErrorFree:
 		case EdslconDeterministic:
-		case EdslconExprListEq:
 		case EdslconExprConcat:
 		case EdslconExprNulls:
 		case EdslconTableShared:
@@ -759,9 +755,6 @@ CDSLConstraintKindTable::FCheckerSupported(EDslConstraintKind edslcon)
 		case EdslconSchemaUnion:
 		case EdslconMinimalGrouping:
 		case EdslconCorrelationEquality:
-		case EdslconOrderEq:
-		case EdslconWindowEq:
-		case EdslconFrameEq:
 		case EdslconCumulativeFrame:
 		case EdslconFullPartitionFrame:
 		case EdslconBoundedRowsFrame:
@@ -773,12 +766,10 @@ CDSLConstraintKindTable::FCheckerSupported(EDslConstraintKind edslcon)
 		case EdslconNullOnEmpty:
 		case EdslconEmptyInputCompensation:
 		case EdslconPredicateNullSafeEq:
-		case EdslconRankEq:
 		case EdslconOrderEmpty:
 		case EdslconRankAttrs:
 			return true;
-		case EdslconSentinel:
-			return false;
+		default:
+			return EdslsymSentinel != EsymkindEquality(edslcon);
 	}
-	return false;
 }

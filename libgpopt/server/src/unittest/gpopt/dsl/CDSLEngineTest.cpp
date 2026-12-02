@@ -5,7 +5,7 @@
 //		CDSLEngineTest.cpp
 //
 //	@doc:
-//		Phase-1 tests: shell registration + engine bucketing key + stub safety.
+//		Shell registration, dispatch, and engine admission tests.
 //---------------------------------------------------------------------------
 #include "unittest/gpopt/dsl/CDSLEngineTest.h"
 
@@ -15,6 +15,8 @@
 
 #include "gpopt/base/CDrvdPropRelational.h"
 #include "gpopt/base/CDrvdPropScalar.h"
+#include "gpopt/dsl/CDSLConstraintChecker.h"
+#include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/dsl/CDSLRuleEngine.h"
 #include "gpopt/dsl/CDSLRuleLoader.h"
@@ -75,7 +77,7 @@ CDSLEngineTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(
 			CDSLEngineTest::EresUnittest_ReachableTransientEmptyGroup),
 		GPOS_UNITTEST_FUNC(CDSLEngineTest::EresUnittest_UnorderedMemoHash),
-		GPOS_UNITTEST_FUNC(CDSLEngineTest::EresUnittest_StubsCallable),
+		GPOS_UNITTEST_FUNC(CDSLEngineTest::EresUnittest_EmptyModel),
 	};
 
 	return CUnittest::EresExecute(rgut, GPOS_ARRAY_SIZE(rgut));
@@ -917,11 +919,20 @@ CDSLEngineTest::EresUnittest_CapabilityMetadata()
 
 	for (ULONG ul = 0; ul < EdslconSentinel; ul++)
 	{
-		if (!CDSLConstraintKindTable::FCheckerSupported(
-				static_cast<EDslConstraintKind>(ul)))
+		const auto kind = static_cast<EDslConstraintKind>(ul);
+		const auto type = CDSLConstraintKindTable::EsymkindEquality(kind);
+		if (!CDSLConstraintKindTable::FCheckerSupported(kind) ||
+			(EdslsymSentinel != type &&
+			 (2 != CDSLConstraintKindTable::UlArity(kind) ||
+			  kind != CDSLConstraintKindTable::EdslconEquality(type))))
 		{
 			return GPOS_FAILED;
 		}
+	}
+	if (EdslconSentinel != CDSLConstraintKindTable::EdslconEquality(EdslsymSentinel) ||
+		EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(EdslconAttrsSub))
+	{
+		return GPOS_FAILED;
 	}
 	return GPOS_OK;
 }
@@ -1300,20 +1311,14 @@ CDSLEngineTest::EresUnittest_Bucketing()
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CDSLEngineTest::EresUnittest_StubsCallable
+//		CDSLEngineTest::EresUnittest_EmptyModel
 //
 //	@doc:
-//		The global engine exists after gpopt_init and its dispatch + three-stage
-//		entry points are safe to call. RulesForRoot never returns NULL. FMatch
-//		(#24) and FCheckConstraints (#26) are real and covered by their own suites
-//		(they assert non-null model / feed live expressions); here we confirm that
-//		with an EMPTY model a structural-constraint rule is safely REJECTED by
-//		Check (a subset constraint over an unbound symbol cannot hold) and that
-//		the still-stubbed Instantiate returns NULL — so a shell's Transform loop
-//		is a safe no-op with no rules loaded.
+//		Verify empty dispatch buckets and rejection of an unbound structural
+//		constraint and target.
 //---------------------------------------------------------------------------
 GPOS_RESULT
-CDSLEngineTest::EresUnittest_StubsCallable()
+CDSLEngineTest::EresUnittest_EmptyModel()
 {
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
@@ -1331,9 +1336,6 @@ CDSLEngineTest::EresUnittest_StubsCallable()
 		return GPOS_FAILED;
 	}
 
-	// a rule carrying a STRUCTURAL constraint (AttrsSub) — against an empty model
-	// Check must reject (unbound symbols), and Instantiate (still a stub) returns
-	// NULL. Confirms the entry points are callable and fail safe.
 	const CHAR *szRule =
 		"Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|"
 		"AttrsSub(a0,t0);TableEq(t1,t0);AttrsEq(a1,a0);PredicateEq(p1,p0)";
@@ -1347,8 +1349,8 @@ CDSLEngineTest::EresUnittest_StubsCallable()
 	GPOS_RESULT eres = GPOS_OK;
 
 	if (0 != pmodel->Size() ||
-		peng->FCheckConstraints(prule, pmodel, nullptr /*pexpr*/) ||
-		nullptr != peng->PexprInstantiate(mp, prule, pmodel))
+		CDSLConstraintChecker(mp).FCheck(prule, pmodel) ||
+		nullptr != CDSLInstantiator(mp).PexprInstantiate(prule, pmodel))
 	{
 		eres = GPOS_FAILED;
 	}

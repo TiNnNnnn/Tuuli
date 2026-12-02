@@ -11,9 +11,7 @@
 //		count/kind, same-side symbol sharing, shared source/target namespace,
 //		constraint arity).
 //
-//		This header deliberately exposes NO ANTLR types — all ANTLR4 machinery,
-//		std::string and exception handling are confined to CDSLRuleParser.cpp so
-//		they never leak into the rest of gpopt.
+//		ANTLR types and parse state are private to the parser implementation.
 //---------------------------------------------------------------------------
 #ifndef GPOPT_CDSLRuleParser_H
 #define GPOPT_CDSLRuleParser_H

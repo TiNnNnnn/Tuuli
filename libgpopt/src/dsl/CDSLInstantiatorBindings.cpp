@@ -366,22 +366,9 @@ CDSLInstantiator::BuildAliasMap(const CDSLRule *prule)
 		for (ULONG ul = 0; ul < ulCon; ul++)
 		{
 			const CDSLConstraint *pcon = (*pdrgpcon)[ul];
-			switch (pcon->Edslcon())
+			if (EdslsymSentinel == CDSLConstraintKindTable::EsymkindEquality(pcon->Edslcon()))
 			{
-				case EdslconTableEq:
-				case EdslconAttrsEq:
-				case EdslconPredicateEq:
-				case EdslconSchemaEq:
-				case EdslconFuncEq:
-				case EdslconScalarEq:
-				case EdslconExprListEq:
-				case EdslconOrderEq:
-				case EdslconWindowEq:
-				case EdslconFrameEq:
-				case EdslconRankEq:
-					break;
-				default:
-					continue;
+				continue;
 			}
 
 			CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
