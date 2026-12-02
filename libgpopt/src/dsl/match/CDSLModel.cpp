@@ -76,7 +76,7 @@ CDSLModel::CDSLModel(CMemoryPool *mp, CGroupExpression *source)
 	m_phmJoinEqualities = nullptr;
 	m_phmWindowCarrier = nullptr;
 	m_pdrgpexprUnionBindings = nullptr;
-	m_pdrgpexprNaryUnionTails = nullptr;
+	m_unionTailSources = nullptr;
 }
 
 //---------------------------------------------------------------------------
@@ -105,7 +105,7 @@ CDSLModel::~CDSLModel()
 	CRefCount::SafeRelease(m_phmJoinEqualities);
 	CRefCount::SafeRelease(m_phmWindowCarrier);
 	CRefCount::SafeRelease(m_pdrgpexprUnionBindings);
-	CRefCount::SafeRelease(m_pdrgpexprNaryUnionTails);
+	CRefCount::SafeRelease(m_unionTailSources);
 	CRefCount::SafeRelease(m_pdrgpexprResidual);
 	CRefCount::SafeRelease(m_pexprDistinctAgg);
 }
@@ -491,31 +491,22 @@ CDSLModel::AddUnionBinding(CExpression *pexprUnion)
 }
 
 void
-CDSLModel::AddNaryUnionTail(CExpression *pexprUnionAll)
+CDSLModel::AddNaryUnionTail(CExpression *tail, CExpression *source)
 {
-	GPOS_ASSERT(nullptr != pexprUnionAll);
-	GPOS_ASSERT(COperator::EopLogicalUnionAll ==
-				pexprUnionAll->Pop()->Eopid());
-	if (nullptr == m_pdrgpexprNaryUnionTails)
-	{
-		m_pdrgpexprNaryUnionTails = GPOS_NEW(m_mp) CExpressionArray(m_mp);
-	}
-	pexprUnionAll->AddRef();
-	m_pdrgpexprNaryUnionTails->Append(pexprUnionAll);
+	GPOS_ASSERT(COperator::EopLogicalUnionAll == tail->Pop()->Eopid());
+	GPOS_ASSERT(tail->Arity() + 1 == source->Arity());
+	if (nullptr == m_unionTailSources)
+		m_unionTailSources = GPOS_NEW(m_mp) UnionTailSources(m_mp);
+	tail->AddRef();
+	source->AddRef();
+	BOOL inserted GPOS_ASSERTS_ONLY = m_unionTailSources->Insert(tail, source);
+	GPOS_ASSERT(inserted);
 }
 
-BOOL
-CDSLModel::FIsNaryUnionTail(CExpression *pexpr) const
+CExpression *
+CDSLModel::PexprNaryUnionSource(CExpression *tail) const
 {
-	if (nullptr == m_pdrgpexprNaryUnionTails) return false;
-	for (ULONG ul = 0; ul < m_pdrgpexprNaryUnionTails->Size(); ul++)
-	{
-		if ((*m_pdrgpexprNaryUnionTails)[ul] == pexpr)
-		{
-			return true;
-		}
-	}
-	return false;
+	return nullptr == m_unionTailSources ? nullptr : m_unionTailSources->Find(tail);
 }
 
 //---------------------------------------------------------------------------

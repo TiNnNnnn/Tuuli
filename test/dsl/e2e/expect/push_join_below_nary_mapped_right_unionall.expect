@@ -1,0 +1,131 @@
+{
+  "description": "InnerJoin over a three-arm right UnionAll preserves repeated and reordered input columns, NULLs and duplicate rows.",
+  "replacement": {
+    "xforms": [
+      "CXformPushJoinBelowRightUnionAll"
+    ],
+    "scope": "InnerJoin over a three-arm right UnionAll with a repeatable, error-free duplicated input",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "cd14cb3d4979e06b"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformPushJoinBelowRightUnionAll"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"cd14cb3d4979e06b\""
+      ],
+      "alternative": [
+        "CXformPushJoinBelowRightUnionAll",
+        "CXformDSLRule_InnerJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "not_contains": [
+        "Xform: CXformPushJoinBelowRightUnionAll",
+        "\"status\":\"applied\",\"rule_hash\":\"cd14cb3d4979e06b\""
+      ]
+    },
+    {
+      "name": "replacement",
+      "xform_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll",
+        "CXformDSLRule_UnionAll"
+      ],
+      "stats_experiment": "push_join_below_nary_mapped_right_unionall.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"cd14cb3d4979e06b\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "cd14cb3d4979e06b",
+          "route_sequence": 4,
+          "operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [
+          "CXformDSLRule_InnerJoin"
+        ],
+        "forbidden_origins": [
+          "CXformPushJoinBelowRightUnionAll"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowRightUnionAll"
+    ],
+    "output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "1,2,1",
+      "2,2,2",
+      "2,2,2",
+      "2,2,",
+      "2,2,"
+    ],
+    "postgres_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "1,2,1",
+      "2,2,2",
+      "2,2,2",
+      "2,2,",
+      "2,2,"
+    ],
+    "off_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "1,2,1",
+      "2,2,2",
+      "2,2,2",
+      "2,2,",
+      "2,2,"
+    ]
+  }
+}

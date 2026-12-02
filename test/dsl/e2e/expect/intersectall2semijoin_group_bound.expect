@@ -1,0 +1,78 @@
+{
+  "description": "INTERSECT ALL ranks the single output row of each global MAX. With the native rewrite and physical SetOp disabled, the selected plan executes the DSL window rewrite.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersectAll2LeftSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersectall2semijoin.policy",
+      "stats_experiment": "intersectall2semijoin_group_bound.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\"",
+        "Optimizer: pg_orca",
+        "WindowAgg"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "HashSetOp "
+      ],
+      "alternative": [
+        "CXformDSLRule_IntersectAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "1c97c09c804a110c",
+          "operators": [
+            "CLogicalIntersectAll",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftSemiJoin",
+            "CLogicalSequenceProject",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSequenceProject",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersectAll2LeftSemiJoin",
+          "CXformImplementSetOp"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersectAll2LeftSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersectall2semijoin.policy",
+    "output": [
+      "<null>"
+    ],
+    "postgres_output": [
+      "<null>"
+    ]
+  }
+}

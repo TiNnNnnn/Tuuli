@@ -101,6 +101,14 @@ FRankPositionsFit(CExpression *input)
 		case COperator::EopLogicalConstTableGet:
 		case COperator::EopLogicalMaxOneRow:
 			return true;
+		case COperator::EopLogicalGbAgg:
+		{
+			const auto *agg = CLogicalGbAgg::PopConvert(input->Pop());
+			// A successful global aggregate over one group emits at most one row.
+			return agg->FGlobal() && !agg->FGeneratesDuplicates() &&
+				agg->Pdrgpcr()->Size() == 0 && input->Arity() == 2 &&
+				!(*input)[1]->DeriveHasNonScalarFunction();
+		}
 		case COperator::EopLogicalGet:
 		{
 			const auto *table = CLogicalGet::PopConvert(input->Pop())->Ptabdesc();

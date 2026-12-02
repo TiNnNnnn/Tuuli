@@ -1,0 +1,160 @@
+{
+  "description": "ANY compares the second column of a two-key grouping and retains the selected column after removing the grouping.",
+  "replacement": {
+    "xforms": [
+      "CXformRemoveSubqDistinct"
+    ],
+    "scope": "A quantified comparison selects the second of two grouping keys; separate groups contain duplicate and NULL selected values",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "08ffb33b51ce9dd6"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformRemoveSubqDistinct"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_remove_subq_distinct_any_pipeline.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"08ffb33b51ce9dd6\""
+      ],
+      "alternative": [
+        "CXformRemoveSubqDistinct",
+        "CXformDSLRule_InSub"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformRemoveSubqDistinct"
+      ],
+      "not_contains": [
+        "Xform: CXformRemoveSubqDistinct"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformRemoveSubqDistinct",
+        "CXformSelect2Apply",
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformInnerJoinCommutativity",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_remove_subq_distinct_any_pipeline.policy",
+      "stats_experiment": "remove_subq_distinct_multikey_any.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"08ffb33b51ce9dd6\""
+      ],
+      "not_contains": [
+        "Xform: CXformRemoveSubqDistinct"
+      ],
+      "alternative": [
+        "CXformDSLRule_InSub"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "08ffb33b51ce9dd6",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiApplyIn",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformRemoveSubqDistinct",
+          "CXformSelect2Apply",
+          "CXformLeftSemiApplyIn2LeftSemiJoin",
+          "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+          "CXformLeftSemiJoin2InnerJoinUnderGb",
+          "CXformInnerJoinCommutativity",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformRemoveSubqDistinct",
+      "CXformSelect2Apply",
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformInnerJoinCommutativity",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_remove_subq_distinct_any_pipeline.policy",
+    "output": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "postgres_output": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "negative": [
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "shadow": [
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "replacement": [
+        "2",
+        "3",
+        "4",
+        "5",
+        "6"
+      ]
+    }
+  }
+}

@@ -491,29 +491,30 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 	for (ULONG ul = 0; ul < 2; ul++)
 	{
 		CExpression *pexprChild = rgpexprTarget[ul];
-		// Re-expand the associative n-ary view used by the matcher. This keeps
-		// the target alternative identical in shape to native Union2UnionAll,
-		// rather than leaving an artificial binary UnionAll spine in the memo.
-		if (!pop->FDistinct() && pmodel->FIsNaryUnionTail(pexprChild) &&
-			COperator::EopLogicalUnionAll == pexprChild->Pop()->Eopid())
+		// Only UNION ALL combines associatively with a captured UNION ALL suffix.
+		CExpression *source = pmodel->PexprNaryUnionSource(pexprChild);
+		if (EdslopUnion == pop->Edslop() && !pop->FDistinct() && nullptr != source)
 		{
 			CLogicalSetOp *popChild =
 				CLogicalSetOp::PopConvert(pexprChild->Pop());
 			CColRef2dArray *pdrgpdrgpcrChild =
-				popChild->PdrgpdrgpcrInput();
+				CLogicalSetOp::PopConvert(source->Pop())->PdrgpdrgpcrInput();
 			if (CColRef::Equals(popChild->PdrgpcrOutput(),
 								rgpdrgpcrInput[ul]) &&
-				pexprChild->Arity() == pdrgpdrgpcrChild->Size())
+				source->Arity() == pdrgpdrgpcrChild->Size() &&
+				(ul != 0 || CColRef::Equals(pdrgpcrOutput, (*pdrgpdrgpcrChild)[1])))
 			{
-				for (ULONG ulChild = 0; ulChild < pexprChild->Arity();
+				// The caller consumes the entire suffix. Its original positional
+				// maps already describe the arms without the view's aliases.
+				for (ULONG ulChild = 1; ulChild < source->Arity();
 					 ulChild++)
 				{
 					CColRefArray *pdrgpcrChild =
 						(*pdrgpdrgpcrChild)[ulChild];
 					pdrgpcrChild->AddRef();
 					pdrgpdrgpcrInput->Append(pdrgpcrChild);
-					(*pexprChild)[ulChild]->AddRef();
-					pdrgpexprChildren->Append((*pexprChild)[ulChild]);
+					(*source)[ulChild]->AddRef();
+					pdrgpexprChildren->Append((*source)[ulChild]);
 				}
 				if (fOwnsInputMappings)
 				{

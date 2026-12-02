@@ -1589,7 +1589,16 @@ CDSLUnionTest::EresUnittest_NarySetOpUsesAssociativeView()
 	GPOS_RESULT eres = GPOS_FAILED;
 	CAutoRef<CExpression> view(CDSLMatchView::PexprBinarySetOp(mp, pexprNary));
 	CLogicalSetOp *tail = CLogicalSetOp::PopConvert((*view.Value())[1]->Pop());
-	if (!CUtils::FHasDuplicates(tail->PdrgpcrOutput()) && nullptr != prule &&
+	CExpression *first = (*(*view.Value())[1])[0];
+	BOOL named = CColRef::Equals(tail->PdrgpcrOutput(), (*tail->PdrgpdrgpcrInput())[0]) &&
+		COperator::EopLogicalProject == first->Pop()->Eopid() && 2 == (*first)[1]->Arity();
+	for (ULONG i = 0; named && i < 2; ++i)
+	{
+		CExpression *item = (*(*first)[1])[i];
+		named = CScalarProjectElement::PopConvert(item->Pop())->Pcr() == (*tail->PdrgpcrOutput())[i] &&
+			CScalarIdent::PopConvert((*item)[0]->Pop())->Pcr() == (*pdrgpcr1)[0];
+	}
+	if (named && !CUtils::FHasDuplicates(tail->PdrgpcrOutput()) && nullptr != prule &&
 		matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprNary, pmodel) &&
 		checker.FCheck(prule, pmodel) &&
 		CDSLPlanTemplate::FSlice(mp, pexprNary, "r",
@@ -1618,6 +1627,39 @@ CDSLUnionTest::EresUnittest_NarySetOpUsesAssociativeView()
 							   (*popTarget->PdrgpdrgpcrInput())[2])
 				? GPOS_OK
 				: GPOS_FAILED;
+		}
+	}
+	// A captured suffix can also be an operand of a different target SetOp.
+	// Check the built operator and its positional contract independently of
+	// the rule's semantics. These constructor probes are never registered.
+	for (const std::string op : {"Union", "Intersect", "Except"})
+	{
+		const BOOL tailFirst = op == "Union";
+		const std::string text = "Union*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|" + op +
+			"<a3 s1 a4 a5>(Input<t2>,Input<t3>)|" +
+			(tailFirst ? "t2:=t1;t3:=t0;a3:=a2;SchemaFromAttrs(s1,a2);a4:=a2;a5:=a1" :
+					 "t2:=t0;t3:=t1;a3:=a0;s1:=s0;a4:=a1;a5:=a2");
+		CAutoRef<CDSLRule> probe(PdslruleParseLocal(mp, text.c_str()));
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		if (!probe.Value() || !matcher.FMatch(probe->PfragSrc()->PopRoot(), pexprNary, model.Value()) ||
+			!checker.FCheck(probe.Value(), model.Value()))
+		{
+			eres = GPOS_FAILED;
+			break;
+		}
+		CDSLInstantiator inst(mp);
+		CAutoRef<CExpression> target(inst.PexprInstantiate(probe.Value(), model.Value()));
+		if (!target.Value() || 2 != target->Arity() ||
+			COperator::EopLogicalUnionAll != (*target.Value())[tailFirst ? 0 : 1]->Pop()->Eopid())
+		{
+			eres = GPOS_FAILED;
+			break;
+		}
+		CLogicalSetOp *set = CLogicalSetOp::PopConvert(target->Pop());
+		if (!CColRef::Equals(set->PdrgpcrOutput(), (*set->PdrgpdrgpcrInput())[0]))
+		{
+			eres = GPOS_FAILED;
+			break;
 		}
 	}
 	CRefCount::SafeRelease(pexprTarget);

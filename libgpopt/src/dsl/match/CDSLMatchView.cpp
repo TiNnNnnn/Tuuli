@@ -381,10 +381,26 @@ CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp,
 	for (ULONG ul = 1; ul < ulArity; ul++)
 	{
 		CColRefArray *pdrgpcrInput = (*pdrgpdrgpcrSource)[ul];
+		CExpression *child = (*pexprSetOp)[ul];
+		child->AddRef();
+		if (1 == ul && pdrgpcrInput != pdrgpcrTailOutput)
+		{
+			// UnionAll uses its first child's columns as its own outputs. Give
+			// each repeated position its new name on the child itself.
+			CExpressionArray *items = GPOS_NEW(mp) CExpressionArray(mp);
+			for (ULONG pos = 0; pos < pdrgpcrInput->Size(); pos++)
+			{
+				items->Append(CUtils::PexprScalarProjectElement(mp,
+					(*pdrgpcrTailOutput)[pos],
+					CUtils::PexprScalarIdent(mp, (*pdrgpcrInput)[pos])));
+			}
+			child = CUtils::PexprLogicalProject(mp, child,
+				GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), items), true);
+			pdrgpcrInput = pdrgpcrTailOutput;
+		}
 		pdrgpcrInput->AddRef();
 		pdrgpdrgpcrTail->Append(pdrgpcrInput);
-		(*pexprSetOp)[ul]->AddRef();
-		pdrgpexprTail->Append((*pexprSetOp)[ul]);
+		pdrgpexprTail->Append(child);
 	}
 	CExpression *pexprTail = GPOS_NEW(mp) CExpression(
 		mp,

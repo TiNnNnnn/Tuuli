@@ -96,7 +96,7 @@ CDSLUnionMatcher::FMatch(const CDSLOp *popUnion, CExpression *pexprUnion,
 	// not derivable from an unordered DeriveOutputColumns() set.
 	if (nullptr != pexprView)
 	{
-		pmodel->AddNaryUnionTail((*pexprView)[1]);
+		pmodel->AddNaryUnionTail((*pexprView)[1], pexprSetOp);
 	}
 	pmodel->AddUnionBinding(pexprMatch);
 	CRefCount::SafeRelease(pexprView);

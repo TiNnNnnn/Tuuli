@@ -1,0 +1,154 @@
+{
+  "description": "After correlated ALL becomes an Apply, DSL removes the two-key grouping and preserves its second column for the comparison.",
+  "replacement": {
+    "xforms": [
+      "CXformRemoveSubqDistinct",
+      "CXformSelect2Apply"
+    ],
+    "scope": "A correlated ALL compares a nullable value with the second of two grouping keys; empty, equal, unknown and all-unequal inputs are present",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "e8caecf37f4a8a22",
+      "2a403f8d75cfe226"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformRemoveSubqDistinct"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"e8caecf37f4a8a22\""
+      ],
+      "alternative": [
+        "CXformRemoveSubqDistinct",
+        "CXformDSLRule_All"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformRemoveSubqDistinct",
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "not_contains": [
+        "Xform: CXformRemoveSubqDistinct"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformRemoveSubqDistinct",
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_remove_subq_distinct_all_pipeline.policy",
+      "stats_experiment": "remove_subq_distinct_multikey_all.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"e8caecf37f4a8a22\"",
+        "\"status\":\"applied\",\"rule_hash\":\"2a403f8d75cfe226\""
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "2a403f8d75cfe226",
+          "dst_rule": "e8caecf37f4a8a22",
+          "target_path": "r",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo"
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_All"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "e8caecf37f4a8a22",
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformRemoveSubqDistinct",
+          "CXformSelect2Apply",
+          "CXformSimplifySelectWithSubquery",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformRemoveSubqDistinct",
+      "CXformSelect2Apply",
+      "CXformSimplifySelectWithSubquery",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_remove_subq_distinct_all_pipeline.policy",
+    "output": [
+      "1",
+      "2",
+      "5"
+    ],
+    "postgres_output": [
+      "1",
+      "2",
+      "5"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "2",
+        "5"
+      ],
+      "shadow": [
+        "1",
+        "2",
+        "5"
+      ],
+      "negative": [
+        "1",
+        "2",
+        "5"
+      ],
+      "replacement": [
+        "1",
+        "2",
+        "5"
+      ]
+    }
+  }
+}

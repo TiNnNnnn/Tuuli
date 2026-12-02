@@ -1,0 +1,7 @@
+experiment: differenceall2antijoin_group_bound
+discover: false
+template_route: 9
+template_fingerprint: e5ef7e9083f31ca3
+template_root: r
+template_bindings: true
+cardinalities:

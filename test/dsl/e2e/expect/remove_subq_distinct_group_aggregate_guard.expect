@@ -1,0 +1,61 @@
+{
+  "description": "A grouped MAX supplies the quantified value; DSL keeps its aggregate while lowering ANY.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "native_off",
+      "trace": true,
+      "disable_xforms": [
+        "CXformRemoveSubqDistinct"
+      ],
+      "policy": "isolate_remove_subq_distinct_any_pipeline.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\"",
+        "max(i.y)"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"08ffb33b51ce9dd6\"",
+        "Xform: CXformRemoveSubqDistinct"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformRemoveSubqDistinct"
+    ],
+    "policy": "isolate_remove_subq_distinct_any_pipeline.policy",
+    "output": [
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "postgres_output": [
+      "3",
+      "4",
+      "5",
+      "6"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3",
+        "4",
+        "5",
+        "6"
+      ],
+      "native_off": [
+        "3",
+        "4",
+        "5",
+        "6"
+      ]
+    }
+  }
+}

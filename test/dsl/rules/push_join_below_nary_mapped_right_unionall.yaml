@@ -1,0 +1,8 @@
+# The capture plan disables independent UNION ALL rules to keep the join route stable.
+experiment: captured-distribution-right
+discover: false
+template_route: 4
+template_fingerprint: 8bb89b933c9c0098
+template_root: r
+template_bindings: true
+cardinalities:

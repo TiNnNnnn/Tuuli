@@ -117,7 +117,9 @@ private:
 	// UnionAll tails created only by the n-ary-to-binary associative match view.
 	// Marking them prevents target construction from flattening a genuine
 	// nested UnionAll that happened to be bound to an ordinary Input symbol.
-	CExpressionArray *m_pdrgpexprNaryUnionTails;
+	using UnionTailSources = CHashMap<CExpression, CExpression, gpos::HashPtr<CExpression>,
+		gpos::EqualPtr<CExpression>, CleanupRelease<CExpression>, CleanupRelease<CExpression>>;
+	UnionTailSources *m_unionTailSources;
 
 	// conjuncts of a matched Filter/Select that the rule did NOT consume — they
 	// must be carried through to the instantiated target unchanged (dropping a
@@ -291,8 +293,8 @@ public:
 
 	// Add one matched logical set-op expression. AddRefs it.
 	void AddUnionBinding(CExpression *pexprUnion);
-	void AddNaryUnionTail(CExpression *pexprUnionAll);
-	BOOL FIsNaryUnionTail(CExpression *pexpr) const;
+	void AddNaryUnionTail(CExpression *tail, CExpression *source);
+	CExpression *PexprNaryUnionSource(CExpression *tail) const;
 
 	// Matched Union expressions; does not transfer ownership.
 	CExpressionArray *
