@@ -1,0 +1,153 @@
+{
+  "description": "Three-arm UNION preserves two independent output positions after a repeated read in the second arm",
+  "replacement": {
+    "xforms": [
+      "CXformUnion2UnionAll"
+    ],
+    "scope": "Three filtered inputs with a repeated read followed by a reversed pair of columns",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "ce27c1ee32ac38dc"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformUnion2UnionAll",
+        "CXformImplementUnion"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_union2unionall.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+      ],
+      "alternative": [
+        "CXformUnion2UnionAll",
+        "CXformDSLRule_Union"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformUnion2UnionAll",
+        "CXformPushGbBelowUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformUnion2UnionAll"
+      ],
+      "alternative": [
+        "CXformImplementUnion"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformUnion2UnionAll",
+        "CXformPushGbBelowUnionAll"
+      ],
+      "policy": "isolate_union2unionall.policy",
+      "stats_experiment": "union_repeated_suffix.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Union"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "ce27c1ee32ac38dc",
+          "route_sequence": 4,
+          "candidate_sequence": 1,
+          "operators": [
+            "CLogicalUnion",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformUnion2UnionAll",
+          "CXformPushGbBelowUnionAll"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformUnion2UnionAll",
+      "CXformPushGbBelowUnionAll"
+    ],
+    "policy": "isolate_union2unionall.policy",
+    "output": [
+      "1,1",
+      "1,2",
+      "2,1",
+      "2,2"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,2",
+      "2,1",
+      "2,2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1",
+        "1,2",
+        "2,1",
+        "2,2"
+      ],
+      "shadow": [
+        "1,1",
+        "1,2",
+        "2,1",
+        "2,2"
+      ],
+      "negative": [
+        "1,1",
+        "1,2",
+        "2,1",
+        "2,2"
+      ],
+      "replacement": [
+        "1,1",
+        "1,2",
+        "2,1",
+        "2,2"
+      ]
+    }
+  }
+}
