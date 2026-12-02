@@ -1,5 +1,15 @@
 {
-  "description": "An inequality on one of two enclosing keys is outside the distinct-witness equality rule. Matching either key alone would change the result.",
+  "description": "The witness-grouping rule rejects an ancestor inequality. The independent SemiApply rule keeps the entire filtered right input and converts the IN Apply to a SemiJoin.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin"
+    ],
+    "scope": "Positive IN with an uncorrelated immediate right input once its IN comparison is exposed. Equality and inequality on enclosing columns remain as a filter on that input.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "c83cc9b54086d16c"
+    ]
+  },
   "plans": [
     {
       "name": "guard",
@@ -15,13 +25,133 @@
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
       ]
+    },
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "alternative": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "policy": "isolate_independent_semiapply.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "alternative": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformDSLRule_InSub"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyIn2LeftSemiJoin",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "policy": "isolate_independent_semiapply.policy",
+      "stats_experiment": "external_semiapply_in_ancestor_filter.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "GROUPING_BASIS_V1",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "alternative": [
+        "CXformDSLRule_InSub"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c83cc9b54086d16c",
+          "source_fingerprint": "6e2bb488a5516696",
+          "operators": [
+            "CLogicalLeftSemiCorrelatedApplyIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "c83cc9b54086d16c",
+          "symbols": [
+            {
+              "symbol": "a2",
+              "kind": "a",
+              "bound": true,
+              "columns": []
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [
+          "CXformDSLRule_InSub"
+        ],
+        "forbidden_origins": [
+          "CXformLeftSemiApplyIn2LeftSemiJoin",
+          "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+          "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+          "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+          "CXformLeftSemiApply2LeftSemiJoin"
+        ]
+      }
     }
   ],
   "rows": {
     "disable_xforms": [
-      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApply2LeftSemiJoin"
     ],
-    "policy": "isolate_external_semiapply_in_base.policy",
+    "policy": "isolate_independent_semiapply.policy",
     "output": [
       "1,2",
       "2,2",

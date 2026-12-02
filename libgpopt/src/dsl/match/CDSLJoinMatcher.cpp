@@ -48,6 +48,25 @@ using namespace gpopt;
 
 namespace
 {
+BOOL
+FColArraysEqual(const CColRefArray *pdrgpcrFirst,
+				const CColRefArray *pdrgpcrSecond)
+{
+	if (nullptr == pdrgpcrFirst || nullptr == pdrgpcrSecond ||
+		pdrgpcrFirst->Size() != pdrgpcrSecond->Size())
+	{
+		return false;
+	}
+	for (ULONG ul = 0; ul < pdrgpcrFirst->Size(); ul++)
+	{
+		if ((*pdrgpcrFirst)[ul] != (*pdrgpcrSecond)[ul])
+		{
+			return false;
+		}
+	}
+	return true;
+}
+
 // Repeated source symbols constrain the join directly; legacy AttrsEq peers
 // must agree with that binding and with each other.
 const CColRefArray *
@@ -95,38 +114,12 @@ PdrgpcrExpectedJoinKeys(const CDSLRule *prule, const CDSLSymbol *psymJoin,
 			pdrgpcrExpected = pdrgpcrPeer;
 			continue;
 		}
-		if (pdrgpcrExpected->Size() != pdrgpcrPeer->Size())
+		if (!FColArraysEqual(pdrgpcrExpected, pdrgpcrPeer))
 		{
 			return nullptr;
 		}
-		for (ULONG col = 0; col < pdrgpcrExpected->Size(); col++)
-		{
-			if ((*pdrgpcrExpected)[col] != (*pdrgpcrPeer)[col])
-			{
-				return nullptr;
-			}
-		}
 	}
 	return pdrgpcrExpected;
-}
-
-BOOL
-FColArraysEqual(const CColRefArray *pdrgpcrFirst,
-				const CColRefArray *pdrgpcrSecond)
-{
-	if (nullptr == pdrgpcrFirst || nullptr == pdrgpcrSecond ||
-		pdrgpcrFirst->Size() != pdrgpcrSecond->Size())
-	{
-		return false;
-	}
-	for (ULONG ul = 0; ul < pdrgpcrFirst->Size(); ul++)
-	{
-		if ((*pdrgpcrFirst)[ul] != (*pdrgpcrSecond)[ul])
-		{
-			return false;
-		}
-	}
-	return true;
 }
 
 // An inner join is commutative, but a BottomUp RBO sees only the translator's

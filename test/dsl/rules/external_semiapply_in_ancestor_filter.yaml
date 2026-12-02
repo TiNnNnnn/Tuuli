@@ -1,0 +1,6 @@
+experiment: preserve-external-input
+discover: false
+template_fingerprint: 6e2bb488a5516696
+template_root: r
+template_bindings: true
+cardinalities:
