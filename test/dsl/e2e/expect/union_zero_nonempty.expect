@@ -61,11 +61,36 @@
         "CXformPushGbBelowUnionAll"
       ],
       "policy": "isolate_union2unionall.policy",
+      "stats_experiment": "union_zero_nonempty.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
       ],
       "alternative": [
         "CXformDSLRule_Union"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "ce27c1ee32ac38dc",
+          "route_sequence": 2,
+          "candidate_sequence": 1,
+          "operators": [
+            "CLogicalUnion",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLimit",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

@@ -1,0 +1,7 @@
+experiment: union-capture
+discover: false
+template_route: 2
+template_fingerprint: c11392240f93f73c
+template_root: r
+template_bindings: true
+cardinalities:
