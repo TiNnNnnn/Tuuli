@@ -18,6 +18,7 @@
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatcher.h"
+#include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/dsl/CDSLPlanTemplate.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
@@ -1562,12 +1563,15 @@ CDSLUnionTest::EresUnittest_NarySetOpUsesAssociativeView()
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_UNION_OUTPUT_DEDUP_RULE);
 	CColRefArray *pdrgpcr0 = nullptr, *pdrgpcr1 = nullptr, *pdrgpcr2 = nullptr;
-	CExpression *pexpr0 = fix.PexprLogicalGet("u0", 1, &pdrgpcr0);
+	CExpression *pexpr0 = fix.PexprLogicalGet("u0", 2, &pdrgpcr0);
 	CExpression *pexpr1 = fix.PexprLogicalGet("u1", 1, &pdrgpcr1);
-	CExpression *pexpr2 = fix.PexprLogicalGet("u2", 1, &pdrgpcr2);
+	CExpression *pexpr2 = fix.PexprLogicalGet("u2", 2, &pdrgpcr2);
 	CColRef2dArray *pdrgpdrgpcr = GPOS_NEW(mp) CColRef2dArray(mp);
 	pdrgpdrgpcr->Append(PdrgpcrCopy(mp, pdrgpcr0));
-	pdrgpdrgpcr->Append(PdrgpcrCopy(mp, pdrgpcr1));
+	// The second arm reads (x,x); the third reads two different columns.
+	CColRefArray *second = PdrgpcrCopy(mp, pdrgpcr1);
+	second->Append((*pdrgpcr1)[0]);
+	pdrgpdrgpcr->Append(second);
 	pdrgpdrgpcr->Append(PdrgpcrCopy(mp, pdrgpcr2));
 	CExpressionArray *pdrgpexpr = GPOS_NEW(mp) CExpressionArray(mp);
 	pexpr0->AddRef(); pdrgpexpr->Append(pexpr0);
@@ -1583,7 +1587,9 @@ CDSLUnionTest::EresUnittest_NarySetOpUsesAssociativeView()
 	std::string slice;
 	std::string sliceError;
 	GPOS_RESULT eres = GPOS_FAILED;
-	if (nullptr != prule &&
+	CAutoRef<CExpression> view(CDSLMatchView::PexprBinarySetOp(mp, pexprNary));
+	CLogicalSetOp *tail = CLogicalSetOp::PopConvert((*view.Value())[1]->Pop());
+	if (!CUtils::FHasDuplicates(tail->PdrgpcrOutput()) && nullptr != prule &&
 		matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprNary, pmodel) &&
 		checker.FCheck(prule, pmodel) &&
 		CDSLPlanTemplate::FSlice(mp, pexprNary, "r",

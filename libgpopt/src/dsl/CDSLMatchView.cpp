@@ -348,10 +348,16 @@ CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp,
 		return nullptr;
 	}
 
-	// The tail's output identities are the original second input identities,
-	// exactly the identities expected at the binary root's right position.
+	// Repeated reads in one arm may carry different values in later arms.
 	CColRefArray *pdrgpcrTailOutput = (*pdrgpdrgpcrSource)[1];
-	pdrgpcrTailOutput->AddRef();
+	if (CUtils::FHasDuplicates(pdrgpcrTailOutput))
+	{
+		pdrgpcrTailOutput = CUtils::PdrgpcrCopy(mp, pdrgpcrTailOutput, true);
+	}
+	else
+	{
+		pdrgpcrTailOutput->AddRef();
+	}
 	CColRef2dArray *pdrgpdrgpcrTail =
 		GPOS_NEW(mp) CColRef2dArray(mp, ulArity - 1);
 	CExpressionArray *pdrgpexprTail =
@@ -372,12 +378,10 @@ CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp,
 
 	CColRef2dArray *pdrgpdrgpcrBinary =
 		GPOS_NEW(mp) CColRef2dArray(mp, 2);
-	for (ULONG ul = 0; ul < 2; ul++)
-	{
-		CColRefArray *pdrgpcrInput = (*pdrgpdrgpcrSource)[ul];
-		pdrgpcrInput->AddRef();
-		pdrgpdrgpcrBinary->Append(pdrgpcrInput);
-	}
+	(*pdrgpdrgpcrSource)[0]->AddRef();
+	pdrgpdrgpcrBinary->Append((*pdrgpdrgpcrSource)[0]);
+	pdrgpcrTailOutput->AddRef();
+	pdrgpdrgpcrBinary->Append(pdrgpcrTailOutput);
 	popSource->PdrgpcrOutput()->AddRef();
 	COperator *popBinary = COperator::EopLogicalUnion == eopid
 		? static_cast<COperator *>(GPOS_NEW(mp) CLogicalUnion(
