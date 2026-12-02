@@ -6,6 +6,7 @@
       "dsl": false,
       "trace": true,
       "alternative": [
+        "CXformUnion2UnionAll",
         "CXformImplementUnion"
       ]
     },
@@ -17,6 +18,7 @@
         "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
       ],
       "alternative": [
+        "CXformUnion2UnionAll",
         "CXformDSLRule_Union"
       ]
     },
@@ -46,11 +48,36 @@
         "CXformPushGbBelowUnionAll"
       ],
       "policy": "isolate_union2unionall.policy",
+      "stats_experiment": "union_zero_empty.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
       ],
       "alternative": [
         "CXformDSLRule_Union"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "ce27c1ee32ac38dc",
+          "route_sequence": 3,
+          "candidate_sequence": 1,
+          "operators": [
+            "CLogicalUnion",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLimit",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

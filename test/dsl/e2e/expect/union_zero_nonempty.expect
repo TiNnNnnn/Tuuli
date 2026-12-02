@@ -4,7 +4,7 @@
     "xforms": [
       "CXformUnion2UnionAll"
     ],
-    "scope": "Zero-column UNION DISTINCT over demand-insensitive inputs, including three nonempty arms",
+    "scope": "Zero-column UNION DISTINCT over three demand-insensitive arms including an empty first arm and duplicate empty tuples",
     "status": "verified_partial_replacement",
     "excluded_native_domains": [
       "Short-circuiting inputs with errors or observable side effects"
@@ -19,6 +19,7 @@
       "dsl": false,
       "trace": true,
       "alternative": [
+        "CXformUnion2UnionAll",
         "CXformImplementUnion"
       ]
     },
@@ -30,6 +31,7 @@
         "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
       ],
       "alternative": [
+        "CXformUnion2UnionAll",
         "CXformDSLRule_Union"
       ]
     },
