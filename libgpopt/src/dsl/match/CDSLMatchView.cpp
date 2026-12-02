@@ -27,6 +27,7 @@
 #include "gpopt/operators/CLogicalUnionAll.h"
 #include "gpopt/operators/CNormalizer.h"
 #include "gpopt/operators/CPredicateUtils.h"
+#include "gpopt/operators/CScalarSubqueryQuantified.h"
 #include "gpopt/operators/CScalarCmp.h"
 #include "gpopt/operators/CScalarAggFunc.h"
 #include "gpopt/operators/CScalarIdent.h"
@@ -39,6 +40,21 @@
 #include "naucrates/md/IMDType.h"
 
 using namespace gpopt;
+
+CExpression *
+CDSLMatchView::PexprQuantifiedComparison(CMemoryPool *mp,
+									  CExpression *pexprSubquery)
+{
+	CScalarSubqueryQuantified *popQuantified =
+		CScalarSubqueryQuantified::PopConvert(pexprSubquery->Pop());
+	CExpression *pexprOuterScalar = (*pexprSubquery)[1];
+	pexprOuterScalar->AddRef();
+	IMDId *pmdidOp = popQuantified->MdIdOp();
+	pmdidOp->AddRef();
+	return CUtils::PexprScalarCmp(mp, pexprOuterScalar,
+								 popQuantified->Pcr(),
+								 *popQuantified->PstrOp(), pmdidOp);
+}
 
 BOOL
 CDSLMatchView::FQuantifiedInputs(const CExpression *source, CExpression *query,

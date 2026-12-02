@@ -9,7 +9,8 @@
 //		CDSLFilterMatcher.h). Migrates the SEMANTICS of WeTune FilterMatcher /
 //		FilterChain / FilterAssignments: subset match + reorder + residual.
 //---------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLFilterMatcher.h"
+#include "gpopt/dsl/CDSLColumnDomain.h"
+#include "CDSLFilterMatcher.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 
 #include "gpos/base.h"
@@ -143,16 +144,16 @@ CDSLFilterMatcher::FBindFilterSymbols(const CDSLOp *popFilter,
 	// each local reference after binding.
 	if (2 == pdrgpsym->Size())
 	{
-		CColRefArray *pdrgpcrDeps = PdrgpcrDependencies(
+		CColRefArray *pdrgpcrDeps = CDSLColumnDomain::PdrgpcrFilterDependencies(
 			m_mp, popFilter, pexprConj, pexprBase, 1);
 		BOOL fBound = pmodel->FBind((*pdrgpsym)[1], pdrgpcrDeps);
 		pdrgpcrDeps->Release();
 		return fBound;
 	}
 
-	CColRefArray *pdrgpcrLocal = PdrgpcrDependencies(
+	CColRefArray *pdrgpcrLocal = CDSLColumnDomain::PdrgpcrFilterDependencies(
 		m_mp, popFilter, pexprConj, pexprBase, 1);
-	CColRefArray *pdrgpcrOuter = PdrgpcrDependencies(
+	CColRefArray *pdrgpcrOuter = CDSLColumnDomain::PdrgpcrFilterDependencies(
 		m_mp, popFilter, pexprConj, pexprBase, 2);
 	BOOL fBound = pmodel->FBind((*pdrgpsym)[1], pdrgpcrLocal) &&
 		pmodel->FBind((*pdrgpsym)[2], pdrgpcrOuter);
@@ -258,44 +259,6 @@ FUsedColumnsEqual(CMemoryPool *mp, CExpression *pexpr,
 }
 
 }  // namespace
-
-// Materialize one Filter dependency vector using the same definition during
-// candidate selection and final binding. The legacy two-symbol form has one
-// vector containing every used column. The extended form partitions that set
-// by whether the column is produced by the Filter's relational child.
-CColRefArray *
-CDSLFilterMatcher::PdrgpcrDependencies(CMemoryPool *mp, const CDSLOp *popFilter,
-										 CExpression *pexprPredicate,
-										 CExpression *pexprBase, ULONG ulSymbol)
-{
-	GPOS_ASSERT(nullptr != popFilter && EdslopFilter == popFilter->Edslop());
-	GPOS_ASSERT(nullptr != pexprPredicate && nullptr != pexprBase);
-	CDSLSymbolArray *pdrgpsym = popFilter->Pdrgpsym();
-	GPOS_ASSERT(nullptr != pdrgpsym &&
-				(2 == pdrgpsym->Size() || 3 == pdrgpsym->Size()));
-	GPOS_ASSERT(0 < ulSymbol && ulSymbol < pdrgpsym->Size());
-
-	CColRefArray *pdrgpcrUsed =
-		pexprPredicate->DeriveUsedColumns()->Pdrgpcr(mp);
-	if (2 == pdrgpsym->Size())
-	{
-		return pdrgpcrUsed;
-	}
-
-	CColRefSet *pcrsLocal = pexprBase->DeriveOutputColumns();
-	CColRefArray *pdrgpcrDeps = GPOS_NEW(mp) CColRefArray(mp);
-	for (ULONG ul = 0; ul < pdrgpcrUsed->Size(); ul++)
-	{
-		CColRef *pcr = (*pdrgpcrUsed)[ul];
-		const BOOL fLocal = pcrsLocal->FMember(pcr);
-		if ((1 == ulSymbol && fLocal) || (2 == ulSymbol && !fLocal))
-		{
-			pdrgpcrDeps->Append(pcr);
-		}
-	}
-	pdrgpcrUsed->Release();
-	return pdrgpcrDeps;
-}
 
 namespace
 {
@@ -553,7 +516,7 @@ CDSLFilterMatcher::FBaseAssignmentCompatible(
 		}
 
 		fLinked = true;
-		CColRefArray *pdrgpcrDeps = PdrgpcrDependencies(
+		CColRefArray *pdrgpcrDeps = CDSLColumnDomain::PdrgpcrFilterDependencies(
 			m_mp, popFilter, pexprCandidate, pexprBase, ulSymbol);
 		fCompatible =
 			(fLinkedLeft && 0 < pdrgpcrLeft->Size() &&
@@ -623,11 +586,11 @@ CDSLFilterMatcher::FAssignmentCompatible(
 						(*pdrgpsymPrevious)[ulPreviousSym]))
 				{
 					CColRefArray *pdrgpcrCandidate =
-						PdrgpcrDependencies(
+						CDSLColumnDomain::PdrgpcrFilterDependencies(
 							m_mp, rgpopFilters[ulFilter], pexprCandidate,
 							pexprBase, ulCandidate);
 					CColRefArray *pdrgpcrPrevious =
-						PdrgpcrDependencies(
+						CDSLColumnDomain::PdrgpcrFilterDependencies(
 							m_mp, rgpopFilters[ulPrevious], pexprPrevious,
 							pexprBase, ulPreviousSym);
 					const BOOL fEqual = CColRef::Equals(

@@ -4,7 +4,7 @@
 //	@filename:
 //		CDSLExistsMatcher.cpp
 //---------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLExistsMatcher.h"
+#include "CDSLExistsMatcher.h"
 
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLEnums.h"

@@ -10,15 +10,6 @@ namespace gpopt
 {
 namespace dslinstantiator
 {
-// Consumes both references, including when the result is one operand.
-CExpression *
-PexprBooleanConnective(CMemoryPool *mp, CExpression *left, CExpression *right,
-	BOOL conjunction);
-
-// Consumes the operand reference.
-CExpression *
-PexprBuildNegation(CMemoryPool *mp, CExpression *input, BOOL fNotTrue);
-
 CColRefArray *
 PdrgpcrLiveOutput(CMemoryPool *mp, CExpression *pexpr);
 

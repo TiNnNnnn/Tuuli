@@ -6,7 +6,7 @@
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
-#include "../CDSLInstantiatorUtils.h"
+#include "CDSLInstantiatorUtils.h"
 
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/operators/CScalarProjectElement.h"

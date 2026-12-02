@@ -424,10 +424,6 @@ FReferringDomainCoveredByFilter(CMemoryPool *mp, CExpression *referring,
 		nullptr == filter || local->Size() != referred->Size())
 		return false;
 
-	CConstraint *domain = referring->DerivePropertyConstraint()->Pcnstr();
-	if (nullptr == domain)
-		return false;
-
 	CAutoRef<CExpressionArray> conjuncts(CPredicateUtils::PdrgpexprConjuncts(mp, filter));
 	for (ULONG i = 0; i < conjuncts->Size(); ++i)
 	{
@@ -454,6 +450,9 @@ FReferringDomainCoveredByFilter(CMemoryPool *mp, CExpression *referring,
 		// to its scalar predicate before using it as a sufficient condition.
 		if (nullptr == interval.Value() ||
 			!CDSLMatchView::FSameCapturedExpression(predicate, interval->PexprScalar(mp)))
+			return false;
+		CConstraint *domain = referring->DerivePropertyConstraint()->Pcnstr();
+		if (nullptr == domain)
 			return false;
 		CAutoRef<CConstraint> possible(domain->Pcnstr(mp, input));
 		CAutoRef<CConstraint> required(interval->PcnstrRemapForColumn(mp, input));
@@ -588,24 +587,14 @@ CDSLConstraintChecker::FCheckReference(const CDSLConstraint *pcon,
 	CExpression *pexprReferring = pmodel->PexprTable(psymTab0);
 	CColRefArray *pdrgpcrLocal = pmodel->PdrgpcrAttrs(psymAttr0);
 	CColRefArray *pdrgpcrReferred = pmodel->PdrgpcrAttrs(psymAttr1);
-	const BOOL fReferredCovers = FReferredSubtreeCoversAttrs(
-		m_mp, pexprReferred, pexprGet1, pdrgpcrReferred,
-		pexprReferring, pdrgpcrLocal);
-
-	// Inclusion in the same unfiltered base relation is true without an
-	// explicit FK: every value vector produced by the referring subtree occurs in
-	// the complete key domain on the referred side. The same coverage proof is
-	// also required for a declared FK: an FK into a filtered derived relation is
-	// not an inclusion dependency at the point where the rule is applied.
-	BOOL fHolds = pmdidRel0->Equals(pmdidRel1) &&
-				  FSameAttnoSequence(paisLocal, paisRef) &&
-				  fReferredCovers;
-	// RetrieveRel raises ExmiMDCacheEntryNotFound when the relation isn't cached
-	// (e.g. the synthetic programmatic-test fixture registers only scalar types).
-	// A best-effort FK check must never abort optimization, so swallow that one
-	// exception and treat it as "cannot confirm the FK" => reject.
+	BOOL fHolds = false;
+	// Either domain derivation or the FK lookup may encounter missing metadata.
 	GPOS_TRY
 	{
+		const BOOL fReferredCovers = FReferredSubtreeCoversAttrs(
+			m_mp, pexprReferred, pexprGet1, pdrgpcrReferred, pexprReferring, pdrgpcrLocal);
+		fHolds = fReferredCovers && pmdidRel0->Equals(pmdidRel1) &&
+			FSameAttnoSequence(paisLocal, paisRef);
 		if (!fHolds && fReferredCovers)
 		{
 			const IMDRelation *prel = pmda->RetrieveRel(pmdidRel0);

@@ -1,13 +1,13 @@
 //---------------------------------------------------------------------------
 // Generic matcher for quantified comparison filters (ANY / ALL).
 //---------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLQuantifiedMatcher.h"
+#include "CDSLQuantifiedMatcher.h"
 
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
-#include "gpopt/dsl/CDSLProjMatcher.h"
+#include "CDSLProjMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/operators/CLogicalApply.h"
@@ -16,21 +16,6 @@
 #include "gpopt/operators/CScalarSubqueryQuantified.h"
 
 using namespace gpopt;
-
-CExpression *
-CDSLQuantifiedMatcher::PexprComparison(CMemoryPool *mp,
-									  CExpression *pexprSubquery)
-{
-	CScalarSubqueryQuantified *popQuantified =
-		CScalarSubqueryQuantified::PopConvert(pexprSubquery->Pop());
-	CExpression *pexprOuterScalar = (*pexprSubquery)[1];
-	pexprOuterScalar->AddRef();
-	IMDId *pmdidOp = popQuantified->MdIdOp();
-	pmdidOp->AddRef();
-	return CUtils::PexprScalarCmp(mp, pexprOuterScalar,
-								 popQuantified->Pcr(),
-								 *popQuantified->PstrOp(), pmdidOp);
-}
 
 BOOL
 CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
@@ -85,7 +70,7 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 			const_cast<CColRef *>(popQuantified->Pcr()));
 		CColRefArray *pdrgpcrOuter =
 			(*pexprQuantified)[1]->DeriveUsedColumns()->Pdrgpcr(m_mp);
-		CExpression *pexprCmp = PexprComparison(m_mp, pexprQuantified);
+		CExpression *pexprCmp = CDSLMatchView::PexprQuantifiedComparison(m_mp, pexprQuantified);
 		CExpressionArray *pdrgpexprResidual =
 			GPOS_NEW(m_mp) CExpressionArray(m_mp);
 		for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)

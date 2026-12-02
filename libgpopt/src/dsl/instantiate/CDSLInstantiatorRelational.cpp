@@ -2,6 +2,7 @@
 // MONSOON DSL rule engine — CDSLInstantiatorRelational.cpp
 // Filter, set, order, limit and window builders; no rule scheduling or matching.
 //---------------------------------------------------------------------------
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "CDSLInstantiatorUtils.h"
@@ -14,7 +15,6 @@
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
-#include "gpopt/dsl/CDSLFilterMatcher.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalLeftSemiApplyIn.h"
 #include "gpopt/operators/CLogicalSequenceProject.h"
@@ -368,7 +368,7 @@ CDSLInstantiator::PexprBuildFilter(const CDSLOp *pop,
 			{
 				CColRefArray *declared = PdrgpcrResolveCols(
 					PsymResolve((*pop->Pdrgpsym())[i]), pmodel);
-				CColRefArray *actual = CDSLFilterMatcher::PdrgpcrDependencies(
+				CColRefArray *actual = CDSLColumnDomain::PdrgpcrFilterDependencies(
 					m_mp, pop, predicate, child, i);
 				// Dependency partitions are sets; AttrsUnion preserves construction
 				// order, which need not be the column-id order of DeriveUsedColumns.

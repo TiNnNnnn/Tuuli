@@ -2,6 +2,7 @@
 // MONSOON DSL rule engine — CDSLInstantiator.cpp
 // Lifecycle, shared inputs, target dispatch and Memo root/provenance contracts.
 //---------------------------------------------------------------------------
+#include "gpopt/dsl/ir/CDSLOpTraversal.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
 
@@ -27,19 +28,11 @@ namespace
 BOOL
 FContainsInputSymbol(const CDSLOp *pop, const CDSLSymbol *psym)
 {
-	if (EdslopInput == pop->Edslop() && nullptr != pop->Pdrgpsym() &&
-		1 == pop->Pdrgpsym()->Size() && (*pop->Pdrgpsym())[0] == psym)
-	{
-		return true;
-	}
-	for (ULONG ul = 0; ul < pop->UlChildren(); ul++)
-	{
-		if (FContainsInputSymbol((*pop)[ul], psym))
-		{
-			return true;
-		}
-	}
-	return false;
+	return dslir::FAnyOp(pop, [psym](const CDSLOp &node) {
+		const auto *ports = node.Pdrgpsym();
+		return EdslopInput == node.Edslop() && nullptr != ports &&
+			1 == ports->Size() && (*ports)[0] == psym;
+	});
 }
 
 // Rebuild a matched GbAgg while removing only aggregate DISTINCT semantics.

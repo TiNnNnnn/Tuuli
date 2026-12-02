@@ -7,7 +7,7 @@
 //	@doc:
 //		Implementation of the Proj* dedup and real aggregate symbol binders.
 //---------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLAggMatcher.h"
+#include "CDSLAggMatcher.h"
 
 #include "gpos/base.h"
 

@@ -1,55 +1,18 @@
 // Construct native predicates from the rule's bound symbols and expression definitions.
 #include "gpopt/dsl/CDSLInstantiator.h"
 
-#include "../CDSLInstantiatorUtils.h"
+#include "../scalar/CDSLBoolean.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CPredicateUtils.h"
-#include "gpopt/operators/CScalarBooleanTest.h"
-#include "gpopt/operators/CScalarBoolOp.h"
 #include "gpopt/operators/CScalarCmp.h"
 #include "gpopt/operators/CScalarSubqueryAll.h"
 #include "gpopt/operators/CScalarSubqueryAny.h"
 #include "gpopt/operators/CScalarSubqueryExists.h"
 
 using namespace gpopt;
-
-CExpression *
-dslinstantiator::PexprBooleanConnective(CMemoryPool *mp, CExpression *left,
-	CExpression *right, BOOL conjunction)
-{
-	const auto neutral = conjunction ? CUtils::FScalarConstTrue : CUtils::FScalarConstFalse;
-	const auto absorbing = conjunction ? CUtils::FScalarConstFalse : CUtils::FScalarConstTrue;
-	if (neutral(left))
-	{
-		left->Release();
-		return right;
-	}
-	// Keep an open operand even beside an absorbing constant: it can raise an error.
-	if (neutral(right) || (absorbing(left) && absorbing(right)))
-	{
-		right->Release();
-		return left;
-	}
-	return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp,
-		conjunction ? CScalarBoolOp::EboolopAnd : CScalarBoolOp::EboolopOr), left, right);
-}
-
-CExpression *
-dslinstantiator::PexprBuildNegation(CMemoryPool *mp, CExpression *input, BOOL fNotTrue)
-{
-	GPOS_ASSERT(nullptr != input);
-	if (fNotTrue)
-	{
-		return GPOS_NEW(mp) CExpression(mp,
-			GPOS_NEW(mp) CScalarBooleanTest(mp, CScalarBooleanTest::EbtIsNotTrue),
-			input);
-	}
-	// The native constructor preserves its operand, even for constants or NOT.
-	return CUtils::PexprNegate(mp, input);
-}
 
 CExpression *
 CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
@@ -206,7 +169,7 @@ CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
 		{
 			CExpression *input = PexprResolvePredicate(pdef->PsymOperand(0), pmodel, ulDepth + 1);
 			return nullptr == input ? nullptr :
-				dslinstantiator::PexprBuildNegation(m_mp, input, kind == EdslexprNotTrue);
+				dslscalar::PexprBuildNegation(m_mp, input, kind == EdslexprNotTrue);
 		}
 		case EdslexprAnd:
 		case EdslexprOr:
@@ -219,7 +182,7 @@ CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
 				left->Release();
 				return nullptr;
 			}
-			return dslinstantiator::PexprBooleanConnective(m_mp, left, right, kind == EdslexprAnd);
+			return dslscalar::PexprBooleanConnective(m_mp, left, right, kind == EdslexprAnd);
 		}
 		default:
 			return nullptr;

@@ -9,14 +9,14 @@
 //		the SEMANTICS of WeTune's Proj match: bind the projected-column symbols,
 //		recurse the relational child.
 //---------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLProjMatcher.h"
+#include "CDSLProjMatcher.h"
 
 #include "gpos/base.h"
 #include "gpos/common/CAutoRef.h"
 
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/CColRefSetIter.h"
-#include "gpopt/dsl/CDSLAggMatcher.h"
+#include "CDSLAggMatcher.h"
 #include "gpopt/dsl/CDSLEnums.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"

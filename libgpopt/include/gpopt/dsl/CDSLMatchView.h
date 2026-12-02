@@ -170,6 +170,10 @@ public:
 	static BOOL FDirectExists(CExpression *pexpr);
 	static BOOL FPlainEqAny(CExpression *pexpr);
 
+	// Reify the binary comparison carried by a scalar ANY/ALL node.
+	static CExpression *PexprQuantifiedComparison(CMemoryPool *mp,
+									CExpression *pexprSubquery);
+
 	// Build the metadata-defined inverse of a binary comparison. This adapts
 	// ORCA's non-correlated ALL/NotIn carrier without assuming a comparison
 	// family such as equality.

@@ -5,6 +5,7 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
+#include "../scalar/CDSLBoolean.h"
 #include "gpos/common/CHashMapIter.h"
 
 #include "gpopt/base/CColRef.h"
@@ -232,7 +233,7 @@ CDSLInstantiator::FMaterializeConstraintBindings(
 			CRefCount::SafeRelease(right);
 			return false;
 		}
-		CExpression *derived = dslinstantiator::PexprBooleanConnective(m_mp, left, right, true);
+		CExpression *derived = dslscalar::PexprBooleanConnective(m_mp, left, right, true);
 		CExpression *existing = pmodel->PexprPred((*pdrgpsym)[0]);
 		const BOOL valid = nullptr == existing
 			? pmodel->FBindDerived((*pdrgpsym)[0], derived)

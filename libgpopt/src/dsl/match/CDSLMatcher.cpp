@@ -8,6 +8,7 @@
 //		Implementation of the generic recursive matcher (see CDSLMatcher.h).
 //		Mirrors WeTune Match.matchOne's dispatch skeleton.
 //---------------------------------------------------------------------------
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 
@@ -17,19 +18,19 @@
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/COrderSpec.h"
 #include "gpopt/base/CUtils.h"
-#include "gpopt/dsl/CDSLAggMatcher.h"
+#include "CDSLAggMatcher.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLEnums.h"
-#include "gpopt/dsl/CDSLExistsMatcher.h"
+#include "CDSLExistsMatcher.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
-#include "gpopt/dsl/CDSLFilterMatcher.h"
-#include "gpopt/dsl/CDSLInSubMatcher.h"
-#include "gpopt/dsl/CDSLJoinMatcher.h"
+#include "CDSLFilterMatcher.h"
+#include "CDSLInSubMatcher.h"
+#include "CDSLJoinMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
-#include "gpopt/dsl/CDSLProjMatcher.h"
-#include "gpopt/dsl/CDSLQuantifiedMatcher.h"
-#include "gpopt/dsl/CDSLUnionMatcher.h"
+#include "CDSLProjMatcher.h"
+#include "CDSLQuantifiedMatcher.h"
+#include "CDSLUnionMatcher.h"
 #include "gpopt/operators/CLogicalCTEAnchor.h"
 #include "gpopt/operators/CLogicalCTEConsumer.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
@@ -397,7 +398,7 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 		// The constructor selects ANY/ALL; c captures the comparison and
 		// its type signature in the same native form as Compare(c, args).
 		// The selected column and complete query are independent captures.
-		CExpression *comparison_head = CDSLQuantifiedMatcher::PexprComparison(mp, expression);
+		CExpression *comparison_head = CDSLMatchView::PexprQuantifiedComparison(mp, expression);
 		const BOOL matched = CDSLMatchView::FQuantifiedInputs(expression, (*expression)[0], arguments, comparison->Pcr()) &&
 			(nullptr != bound ?
 				CDSLMatchView::FSameCallHead(bound, comparison_head)
@@ -1010,7 +1011,7 @@ CDSLMatcher::FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 			}
 			for (ULONG i = 1; i < symbols->Size(); i++)
 			{
-				CColRefArray *columns = CDSLFilterMatcher::PdrgpcrDependencies(
+				CColRefArray *columns = CDSLColumnDomain::PdrgpcrFilterDependencies(
 					m_mp, pop, (*pexpr)[1], (*pexpr)[0], i);
 				const BOOL bound = pmodel->FBind((*symbols)[i], columns);
 				columns->Release();

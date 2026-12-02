@@ -7,6 +7,7 @@
 //	@doc:
 //		Implementation of the constraint checker (see CDSLConstraintChecker.h).
 //---------------------------------------------------------------------------
+#include "gpopt/dsl/ir/CDSLOpTraversal.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "gpos/common/CAutoRef.h"
@@ -15,7 +16,7 @@
 #include <unordered_set>
 
 #include "gpopt/dsl/CDSLInstantiator.h"
-#include "CDSLInstantiatorUtils.h"
+#include "../scalar/CDSLBoolean.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
@@ -66,38 +67,28 @@ FTargetContainsSymbol(const CDSLOp *op,
 					  const CDSLExpressionDefinitions *definitions,
 					  const CDSLSymbol *symbol)
 {
-	if (nullptr == op || nullptr == definitions || nullptr == symbol)
-	{
+	if (nullptr == definitions || nullptr == symbol)
 		return false;
-	}
-	for (ULONG ul = 0; ul < op->Pdrgpsym()->Size(); ul++)
-	{
-		if ((*op->Pdrgpsym())[ul] == symbol ||
-			definitions->FUses((*op->Pdrgpsym())[ul], symbol))
+	return dslir::FAnyOp(op, [definitions, symbol](const CDSLOp &node) {
+		const auto *ports = node.Pdrgpsym();
+		for (ULONG i = 0; i < ports->Size(); ++i)
 		{
-			return true;
+			const auto *port = (*ports)[i];
+			if (port == symbol || definitions->FUses(port, symbol))
+				return true;
 		}
-	}
-	for (ULONG ul = 0; ul < op->Pdrgpchild()->Size(); ul++)
-	{
-		if (FTargetContainsSymbol((*op->Pdrgpchild())[ul], definitions,
-								  symbol))
-		{
-			return true;
-		}
-	}
-	return false;
+		return false;
+	});
 }
 
 BOOL
 FUsesRank(const CDSLOp *op, const CDSLRule *rule, const CDSLSymbol *rank,
 		  CDSLInstantiator &aliases)
 {
-	if (EdslopRowNumber == op->Edslop() &&
-		aliases.PsymBindingOrigin(rule, (*op->Pdrgpsym())[2]) == rank) return true;
-	for (ULONG i = 0; i < op->UlChildren(); ++i)
-		if (FUsesRank((*op)[i], rule, rank, aliases)) return true;
-	return false;
+	return dslir::FAnyOp(op, [&](const CDSLOp &node) {
+		return EdslopRowNumber == node.Edslop() &&
+			aliases.PsymBindingOrigin(rule, (*node.Pdrgpsym())[2]) == rank;
+	});
 }
 
 // A single local PostgreSQL heap has a 32-bit block number and a 16-bit
@@ -841,7 +832,7 @@ CDSLConstraintChecker::FCheckPredicateAnd(
 	pexprLeft->AddRef();
 	pexprRight->AddRef();
 	CExpression *pexprExpected =
-		dslinstantiator::PexprBooleanConnective(m_mp, pexprLeft, pexprRight, true);
+		dslscalar::PexprBooleanConnective(m_mp, pexprLeft, pexprRight, true);
 	const BOOL fMatches = CDSLMatchView::FSameCapturedExpression(pexprResult, pexprExpected);
 	pexprExpected->Release();
 	return fMatches;
@@ -869,7 +860,7 @@ CDSLConstraintChecker::FCheckPredicateNegation(
 		return EdslsideTarget == (*pdrgpsym)[0]->Eside();
 	}
 	pexprInput->AddRef();
-	CExpression *pexprExpected = dslinstantiator::PexprBuildNegation(
+	CExpression *pexprExpected = dslscalar::PexprBuildNegation(
 		m_mp, pexprInput, EdslconPredicateNotTrue == pcon->Edslcon());
 	const BOOL fMatches = CDSLMatchView::FSameCapturedExpression(pexprResult, pexprExpected);
 	pexprExpected->Release();

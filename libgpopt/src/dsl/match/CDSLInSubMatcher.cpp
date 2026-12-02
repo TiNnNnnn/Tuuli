@@ -4,7 +4,7 @@
 //	@filename:
 //		CDSLInSubMatcher.cpp
 //--------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLInSubMatcher.h"
+#include "CDSLInSubMatcher.h"
 #include "gpos/common/CAutoRef.h"
 
 #include "gpopt/base/CColRefSet.h"
@@ -16,8 +16,7 @@
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
-#include "gpopt/dsl/CDSLProjMatcher.h"
-#include "gpopt/dsl/CDSLQuantifiedMatcher.h"
+#include "CDSLProjMatcher.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalLeftSemiJoin.h"
 #include "gpopt/operators/CLogicalSelect.h"
@@ -758,7 +757,7 @@ CDSLInSubMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 				FMatchInner(popNode, (*pexprAny)[0], popAny->Pcr(),
 							pmodel) &&
 				FBindOuterAttrs(popNode, (*pexprAny)[1], pmodel) &&
-				pmodel->FSetInSubPred(psymAttrs, CDSLQuantifiedMatcher::PexprComparison(m_mp, pexprAny));
+				pmodel->FSetInSubPred(psymAttrs, CDSLMatchView::PexprQuantifiedComparison(m_mp, pexprAny));
 			if (fMatched && typed)
 			{
 				// Retain the native selected value for IN targets as well as the

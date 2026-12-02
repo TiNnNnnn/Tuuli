@@ -1,7 +1,7 @@
 //---------------------------------------------------------------------------
 //	MONSOON DSL rule engine
 //---------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLUnionMatcher.h"
+#include "CDSLUnionMatcher.h"
 
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"

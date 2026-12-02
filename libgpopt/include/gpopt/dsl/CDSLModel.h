@@ -24,10 +24,6 @@
 //		  * Equality-class checking (WeTune TableEq/AttrsEq/...) is done by the
 //		    engine's Check phase by comparing the artifacts two symbols in the
 //		    same class are bound to (pointer / colref identity).
-//
-//		PHASE 1: this is the data structure only. The engine's Match/Check/
-//		Instantiate that populate and consume it are stubbed; they are filled in
-//		in phase 2.
 //---------------------------------------------------------------------------
 #ifndef GPOPT_CDSLModel_H
 #define GPOPT_CDSLModel_H

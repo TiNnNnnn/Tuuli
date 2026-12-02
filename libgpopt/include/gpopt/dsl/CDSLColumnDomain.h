@@ -6,12 +6,25 @@
 
 namespace gpopt
 {
+class CDSLOp;
 class CExpression;
 class CDSLColumnDomain
 {
 public:
 	// Consumes target and preserves the paths of its relational inputs.
 	static CExpression *PexprRestoreJoinKeys(CMemoryPool *mp, CExpression *source, CExpression *target);
+	// Parameters, when supplied from the source scope, belong to the left environment.
+	static BOOL FJoinDependencies(
+		CMemoryPool *mp, CExpression *pexprPred, CExpression *pexprLeft,
+		CExpression *pexprRight, CColRefArray **ppdrgpcrLeft,
+		CColRefArray **ppdrgpcrRight, const CColRefSet *parameters = nullptr);
+
+	// Owned exact dependency partition for matching and target validation.
+	static CColRefArray *PdrgpcrFilterDependencies(CMemoryPool *mp,
+										   const CDSLOp *filter,
+										   CExpression *predicate,
+										   CExpression *child, ULONG symbol);
+
 	// Owned domain of a bound relation or an explicit attribute/schema vector.
 	static CColRefSet *PcrsBinding(CMemoryPool *mp, CRefCount *binding);
 	static BOOL FObservable(const CColRef *column);

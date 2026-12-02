@@ -22,6 +22,7 @@
 
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLRule.h"
+#include "gpopt/dsl/ir/CDSLOpTraversal.h"
 #include "gpopt/dsl/CDSLRuleLoader.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
 
@@ -56,6 +57,33 @@ FRoundTrips(CMemoryPool *mp, const CHAR *sz_dsl)
 	// build expected wide string from sz_dsl
 	CWStringConst expected(mp, sz_dsl);
 	return str.Equals(&expected);
+}
+
+GPOS_RESULT
+EresOpTraversal()
+{
+	CAutoMemoryPool amp;
+	CDSLRule *rule = Parse(amp.Pmp(),
+		"Union(Input<t0>,Input<t1>)|Input<t2>|t2 := t0");
+	if (nullptr == rule)
+		return GPOS_FAILED;
+	const CDSLOp *root = rule->PfragSrc()->PopRoot();
+	const CDSLOp *expected[] = {root, (*root)[0], (*root)[1]};
+	const auto check = [&](const CDSLOp *stop, ULONG count) {
+		ULONG visited = 0;
+		BOOL ordered = true;
+		const BOOL found = dslir::FAnyOp(root, [&](const CDSLOp &node) {
+			ordered = ordered && visited < GPOS_ARRAY_SIZE(expected) &&
+					  expected[visited] == &node;
+			++visited;
+			return &node == stop;
+		});
+		return ordered && visited == count && found == (nullptr != stop);
+	};
+	const BOOL valid = check(root, 1) && check((*root)[0], 2) &&
+		check((*root)[1], 3) && check(nullptr, 3);
+	rule->Release();
+	return valid ? GPOS_OK : GPOS_FAILED;
 }
 
 GPOS_RESULT
@@ -731,6 +759,7 @@ GPOS_RESULT
 CDSLParserTest::EresUnittest()
 {
 	CUnittest rgut[] = {
+		GPOS_UNITTEST_FUNC(EresOpTraversal),
 		GPOS_UNITTEST_FUNC(EresSurfaceEquality),
 		GPOS_UNITTEST_FUNC(EresInlineExpressions),
 		GPOS_UNITTEST_FUNC(EresExpressionBindings),

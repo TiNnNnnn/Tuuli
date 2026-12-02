@@ -2,6 +2,7 @@
 // MONSOON DSL rule engine — CDSLInstantiatorJoin.cpp
 // Join/Apply builders and their captured predicate/subquery metadata.
 //---------------------------------------------------------------------------
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
 
@@ -12,9 +13,7 @@
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
-#include "gpopt/dsl/CDSLJoinMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
-#include "gpopt/dsl/CDSLQuantifiedMatcher.h"
 #include "gpopt/operators/CLogicalInnerJoin.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalInnerApply.h"
@@ -111,7 +110,7 @@ CDSLInstantiator::PexprBuildBind(const CDSLOp *pop, const CDSLModel *model) cons
 			value->Release();
 			return nullptr;
 		}
-		CExpression *comparison = CDSLQuantifiedMatcher::PexprComparison(m_mp, value);
+		CExpression *comparison = CDSLMatchView::PexprQuantifiedComparison(m_mp, value);
 		CExpression *query = (*value)[0];
 		query->AddRef();
 		auto *items = GPOS_NEW(m_mp) CExpressionArray(m_mp);
@@ -503,7 +502,7 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 		// Validate each scope after remapping. A correct union does not imply
 		// correct left/right partitions, and target inputs can be reordered.
 		CColRefArray *actual[2] = {nullptr, nullptr};
-		BOOL valid = CDSLJoinMatcher::FDerivePredicateDependencies(
+		BOOL valid = CDSLColumnDomain::FJoinDependencies(
 			m_mp, predicate, pexprLeft, pexprRight, &actual[0], &actual[1], nullptr);
 		CExpression *children[2] = {pexprLeft, pexprRight};
 		for (ULONG i = 0; valid && i < 2; i++)

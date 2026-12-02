@@ -2,6 +2,7 @@
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/base/CKeyCollection.h"
+#include "gpopt/dsl/CDSLRule.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/operators/CPredicateUtils.h"
@@ -10,6 +11,72 @@
 #include "gpopt/operators/CScalarProjectList.h"
 
 using namespace gpopt;
+
+// Materialize one Filter dependency vector using the same definition during
+// candidate selection and final binding. The legacy two-symbol form has one
+// vector containing every used column. The extended form partitions that set
+// by whether the column is produced by the Filter's relational child.
+CColRefArray *
+CDSLColumnDomain::PdrgpcrFilterDependencies(CMemoryPool *mp, const CDSLOp *popFilter,
+										 CExpression *pexprPredicate,
+										 CExpression *pexprBase, ULONG ulSymbol)
+{
+	GPOS_ASSERT(nullptr != popFilter && EdslopFilter == popFilter->Edslop());
+	GPOS_ASSERT(nullptr != pexprPredicate && nullptr != pexprBase);
+	CDSLSymbolArray *pdrgpsym = popFilter->Pdrgpsym();
+	GPOS_ASSERT(nullptr != pdrgpsym &&
+				(2 == pdrgpsym->Size() || 3 == pdrgpsym->Size()));
+	GPOS_ASSERT(0 < ulSymbol && ulSymbol < pdrgpsym->Size());
+
+	CColRefArray *pdrgpcrUsed =
+		pexprPredicate->DeriveUsedColumns()->Pdrgpcr(mp);
+	if (2 == pdrgpsym->Size())
+	{
+		return pdrgpcrUsed;
+	}
+
+	CColRefSet *pcrsLocal = pexprBase->DeriveOutputColumns();
+	CColRefArray *pdrgpcrDeps = GPOS_NEW(mp) CColRefArray(mp);
+	for (ULONG ul = 0; ul < pdrgpcrUsed->Size(); ul++)
+	{
+		CColRef *pcr = (*pdrgpcrUsed)[ul];
+		const BOOL fLocal = pcrsLocal->FMember(pcr);
+		if ((1 == ulSymbol && fLocal) || (2 == ulSymbol && !fLocal))
+		{
+			pdrgpcrDeps->Append(pcr);
+		}
+	}
+	pdrgpcrUsed->Release();
+	return pdrgpcrDeps;
+}
+
+// Derive exact left/right dependency vectors. Outside columns require an
+// explicit ambient parameter scope.
+BOOL
+CDSLColumnDomain::FJoinDependencies(
+	CMemoryPool *mp, CExpression *pexprPred, CExpression *pexprLeft,
+	CExpression *pexprRight, CColRefArray **ppdrgpcrLeft,
+	CColRefArray **ppdrgpcrRight, const CColRefSet *parameters)
+{
+	CColRefSet *pcrsUsed = pexprPred->DeriveUsedColumns();
+	CColRefSet *pcrsLeft = GPOS_NEW(mp) CColRefSet(mp, *pexprLeft->DeriveOutputColumns());
+	if (nullptr != parameters) pcrsLeft->Union(parameters);
+	pcrsLeft->Intersection(pcrsUsed);
+	CColRefSet *pcrsRight = GPOS_NEW(mp) CColRefSet(mp, *pcrsUsed);
+	pcrsRight->Intersection(pexprRight->DeriveOutputColumns());
+	CColRefSet *pcrsDeclared = GPOS_NEW(mp) CColRefSet(mp, *pcrsLeft);
+	pcrsDeclared->Union(pcrsRight);
+	const BOOL fExact = pcrsDeclared->Equals(pcrsUsed) &&
+		(nullptr == parameters ||
+		 (parameters->IsDisjoint(pexprLeft->DeriveOutputColumns()) &&
+		  parameters->IsDisjoint(pexprRight->DeriveOutputColumns())));
+	*ppdrgpcrLeft = pcrsLeft->Pdrgpcr(mp);
+	*ppdrgpcrRight = pcrsRight->Pdrgpcr(mp);
+	pcrsDeclared->Release();
+	pcrsLeft->Release();
+	pcrsRight->Release();
+	return fExact;
+}
 
 CColRefSet *
 CDSLColumnDomain::PcrsBinding(CMemoryPool *mp, CRefCount *binding)

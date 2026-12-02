@@ -1,6 +1,7 @@
 //---------------------------------------------------------------------------
 // Tests for generic ANY / ALL DSL matching and instantiation.
 //---------------------------------------------------------------------------
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "unittest/gpopt/dsl/CDSLQuantifiedTest.h"
 
 #include "gpos/memory/CAutoMemoryPool.h"
@@ -15,12 +16,10 @@
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
-#include "gpopt/dsl/CDSLJoinMatcher.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/dsl/CDSLPlanTemplate.h"
-#include "gpopt/dsl/CDSLQuantifiedMatcher.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
@@ -497,7 +496,7 @@ EresRelationalToScalarQuantifier()
 		expected->AddRef();
 		if (post_apply)
 		{
-			CExpression *comparison = CDSLQuantifiedMatcher::PexprComparison(mp, (*source)[1]);
+			CExpression *comparison = CDSLMatchView::PexprQuantifiedComparison(mp, (*source)[1]);
 			if (all && !correlated)
 			{
 				CExpression *inverse = CDSLMatchView::PexprInverseComparison(mp, comparison);
@@ -1757,7 +1756,7 @@ CDSLQuantifiedTest::EresUnittest_TypedQuantifiedBindings()
 				CExpressionArray *arguments = GPOS_NEW(mp) CExpressionArray(mp);
 				(*quantified)[1]->AddRef();
 				arguments->Append((*quantified)[1]);
-				CExpression *head = CDSLQuantifiedMatcher::PexprComparison(mp, quantified);
+				CExpression *head = CDSLMatchView::PexprQuantifiedComparison(mp, quantified);
 				GPOS_ASSERT(!CDSLMatchView::FQuantifiedInputs(quantified, outer, arguments, CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr()));
 				GPOS_ASSERT(!CDSLMatchView::FQuantifiedInputs(head, outer, arguments, CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr()));
 				// Even an available output cannot be substituted at another type
@@ -2332,7 +2331,7 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedProjectQuantified()
 		unscoped->Release();
 		CExpression *other_left = fix.PexprLogicalGet("different_left", 1);
 		CColRefArray *deps_left = nullptr, *deps_right = nullptr;
-		const BOOL scopes_valid = CDSLJoinMatcher::FDerivePredicateDependencies(
+		const BOOL scopes_valid = CDSLColumnDomain::FJoinDependencies(
 			mp, (*pexprApply)[2], other_left, (*pexprApply)[1],
 			&deps_left, &deps_right, pmodel->PcrsSourceOuter());
 		// A missing local column cannot be relabeled as an enclosing parameter.

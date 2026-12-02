@@ -26,7 +26,7 @@
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 
 #include "DSLRuleLexer.h"
-#include "parse/CDSLRuleBindings.h"
+#include "CDSLRuleBindings.h"
 #include "antlr4-runtime.h"
 
 using namespace gpopt;

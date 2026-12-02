@@ -3,6 +3,7 @@
 
 #include <unordered_set>
 
+#include "gpopt/dsl/ir/CDSLOpTraversal.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 
 namespace gpopt::dslparser
@@ -12,25 +13,14 @@ namespace
 BOOL
 FOpContainsSymbol(const CDSLOp *op, const CDSLSymbol *symbol)
 {
-	if (nullptr == op || nullptr == symbol)
-	{
+	if (nullptr == symbol)
 		return false;
-	}
-	for (ULONG ul = 0; ul < op->Pdrgpsym()->Size(); ul++)
-	{
-		if ((*op->Pdrgpsym())[ul] == symbol)
-		{
-			return true;
-		}
-	}
-	for (ULONG ul = 0; ul < op->Pdrgpchild()->Size(); ul++)
-	{
-		if (FOpContainsSymbol((*op->Pdrgpchild())[ul], symbol))
-		{
-			return true;
-		}
-	}
-	return false;
+	return dslir::FAnyOp(op, [symbol](const CDSLOp &node) {
+		const auto *ports = node.Pdrgpsym();
+		for (ULONG i = 0; i < ports->Size(); ++i)
+			if ((*ports)[i] == symbol) return true;
+		return false;
+	});
 }
 
 // These checks consume their operands after binding resolution.

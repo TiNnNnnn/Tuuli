@@ -11,7 +11,7 @@
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLRuleEngine.h"
 
-#include "engine/CDSLRuleTrace.h"
+#include "CDSLRuleTrace.h"
 
 #include "gpos/common/CWallClock.h"
 #include "gpos/memory/CMemoryPoolManager.h"

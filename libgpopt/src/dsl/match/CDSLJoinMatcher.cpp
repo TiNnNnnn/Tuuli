@@ -9,7 +9,8 @@
 //		the SEMANTICS of WeTune's join match: bind the equi-join key columns to the
 //		two <a> symbols, keep non-equi conjuncts as residual, recurse both children.
 //---------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLJoinMatcher.h"
+#include "gpopt/dsl/CDSLColumnDomain.h"
+#include "CDSLJoinMatcher.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
@@ -44,34 +45,6 @@
 #include "gpopt/operators/CPredicateUtils.h"
 
 using namespace gpopt;
-
-// Derive exact left/right dependency vectors. Outside columns require an
-// explicit ambient parameter scope.
-BOOL
-CDSLJoinMatcher::FDerivePredicateDependencies(
-	CMemoryPool *mp, CExpression *pexprPred, CExpression *pexprLeft,
-	CExpression *pexprRight, CColRefArray **ppdrgpcrLeft,
-	CColRefArray **ppdrgpcrRight, const CColRefSet *parameters)
-{
-	CColRefSet *pcrsUsed = pexprPred->DeriveUsedColumns();
-	CColRefSet *pcrsLeft = GPOS_NEW(mp) CColRefSet(mp, *pexprLeft->DeriveOutputColumns());
-	if (nullptr != parameters) pcrsLeft->Union(parameters);
-	pcrsLeft->Intersection(pcrsUsed);
-	CColRefSet *pcrsRight = GPOS_NEW(mp) CColRefSet(mp, *pcrsUsed);
-	pcrsRight->Intersection(pexprRight->DeriveOutputColumns());
-	CColRefSet *pcrsDeclared = GPOS_NEW(mp) CColRefSet(mp, *pcrsLeft);
-	pcrsDeclared->Union(pcrsRight);
-	const BOOL fExact = pcrsDeclared->Equals(pcrsUsed) &&
-		(nullptr == parameters ||
-		 (parameters->IsDisjoint(pexprLeft->DeriveOutputColumns()) &&
-		  parameters->IsDisjoint(pexprRight->DeriveOutputColumns())));
-	*ppdrgpcrLeft = pcrsLeft->Pdrgpcr(mp);
-	*ppdrgpcrRight = pcrsRight->Pdrgpcr(mp);
-	pcrsDeclared->Release();
-	pcrsLeft->Release();
-	pcrsRight->Release();
-	return fExact;
-}
 
 namespace
 {
@@ -801,10 +774,10 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 		CColRefArray *pdrgpcrComparisonRight = nullptr;
 		CColRefArray *pdrgpcrQualifierLeft = nullptr;
 		CColRefArray *pdrgpcrQualifierRight = nullptr;
-		const BOOL fComparisonDeps = FDerivePredicateDependencies(
+		const BOOL fComparisonDeps = CDSLColumnDomain::FJoinDependencies(
 			m_mp, pexprComparison, (*pexprJoin)[0], (*pexprJoin)[1],
 			&pdrgpcrComparisonLeft, &pdrgpcrComparisonRight);
-		const BOOL fQualifierDeps = FDerivePredicateDependencies(
+		const BOOL fQualifierDeps = CDSLColumnDomain::FJoinDependencies(
 			m_mp, pexprQualifier, (*pexprJoin)[0], (*pexprJoin)[1],
 			&pdrgpcrQualifierLeft, &pdrgpcrQualifierRight);
 
@@ -852,7 +825,7 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 		}
 		CColRefArray *pdrgpcrLeftDeps = nullptr;
 		CColRefArray *pdrgpcrRightDeps = nullptr;
-		const BOOL fDependenciesExact = FDerivePredicateDependencies(
+		const BOOL fDependenciesExact = CDSLColumnDomain::FJoinDependencies(
 			m_mp, pexprPred, (*pexprJoin)[0], (*pexprJoin)[1],
 			&pdrgpcrLeftDeps, &pdrgpcrRightDeps);
 
