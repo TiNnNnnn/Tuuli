@@ -1,0 +1,40 @@
+{
+  "description": "Both referring key ranges imply their corresponding conjuncts on the referred side",
+  "plans": [
+    {
+      "name": "off",
+      "dsl": false,
+      "outer_join_reduction": false,
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "on",
+      "xform_trace": false,
+      "trace": true,
+      "policy": "isolate_reference_left_join.policy",
+      "outer_join_reduction": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"6bd91f27930d4267\""
+      ]
+    }
+  ],
+  "rows": {
+    "policy": "isolate_reference_left_join.policy",
+    "outer_join_reduction": false,
+    "output": [
+      "10,100,10",
+      "20,200,20"
+    ],
+    "postgres_output": [
+      "10,100,10",
+      "20,200,20"
+    ],
+    "off_output": [
+      "10,100,10",
+      "20,200,20"
+    ]
+  }
+}
