@@ -111,7 +111,7 @@ CDSLRuleEngine::PdecisionEvaluateDirect(CMemoryPool *mp,
 	CExpression *pexprTarget = CDSLInstantiator(mp).PexprInstantiate(
 		prule, pmodel, fTrace ? &inputOrigins : nullptr, &pending);
 	if (nullptr != pexprTarget && nullptr != pexpr->Pgexpr() &&
-		prule->Pexprdefs()->FHasBindings())
+		prule->FUsesTypedBindings())
 	{
 		pexprTarget = CDSLColumnDomain::PexprRestoreJoinKeys(mp, pexpr, pexprTarget);
 	}

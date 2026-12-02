@@ -15,6 +15,8 @@
 
 #include <string>
 
+#include "gpos/common/CAutoRef.h"
+
 #include "gpos/io/COstreamString.h"
 #include "gpos/memory/CAutoMemoryPool.h"
 #include "gpos/string/CWStringDynamic.h"
@@ -84,6 +86,49 @@ EresOpTraversal()
 		check((*root)[1], 3) && check(nullptr, 3);
 	rule->Release();
 	return valid ? GPOS_OK : GPOS_FAILED;
+}
+
+GPOS_RESULT
+EresVersionedLibrary()
+{
+	CAutoMemoryPool amp;
+	auto *mp = amp.Pmp();
+	CWStringDynamic errors(mp);
+	const char *v1 = "Filter<p0 a0>(Input<t0>)|Input<t1>|TableEq(t1,t0)";
+	const char *v2 = "Filter<Not(p0) a0>(Input<t0>)|Input<t1>|t1 := t0";
+	const char *mixed = "Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|"
+						"TableEq(t1,t0);p1 := p0;a1 := a0";
+	for (auto syntax : {EDslSyntax::Compat, EDslSyntax::V1, EDslSyntax::V2})
+	{
+		for (auto text : {v1, v2, mixed})
+		{
+			CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, text, nullptr, &errors, syntax));
+			const bool valid = syntax == EDslSyntax::Compat ||
+				(syntax == EDslSyntax::V1 && text == v1) || (syntax == EDslSyntax::V2 && text == v2);
+			if (valid != (nullptr != rule.Value()) || (valid && rule->FUsesTypedBindings() != (text != v1)))
+				return GPOS_FAILED;
+		}
+	}
+	// Unbound targets, old operator aliases and old constructors must stay out of strict v2.
+	for (auto text : {"Input<t0>|Input<t1>", "SimpleFilter<p0 a0>(Input<t0>)|Input<t1>|t1 := t0",
+			"Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|t1 := t0;a1 := a0;PredicateNot(p1,p0)"})
+	{
+		CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, text, nullptr, &errors, EDslSyntax::V2));
+		if (nullptr != rule.Value() || 0 == errors.Length()) return GPOS_FAILED;
+	}
+	const std::string library = std::string("# syntax: v1\n") + v1 + "\n# syntax: v2\n" + v2;
+	CDSLRuleLoader::SLoadStats stats;
+	CAutoRef<CDSLRuleArray> rules(CDSLRuleLoader::PdrgpdslruleLoadBuffer(mp, library.c_str(), true, &stats, &errors));
+	if (nullptr == rules.Value() || 2 != stats.ul_admitted || 0 != stats.ul_failed ||
+		(*rules.Value())[0]->FUsesTypedBindings() || !(*rules.Value())[1]->FUsesTypedBindings() ||
+		4 != (*rules.Value())[1]->UlSourceLine()) return GPOS_FAILED;
+	for (const auto &invalid : {library, std::string("# syntax: v3")})
+	{
+		CAutoRef<CDSLRuleArray> rejected(CDSLRuleLoader::PdrgpdslruleLoadBuffer(
+			mp, invalid.c_str(), true, &stats, &errors, EDslSyntax::V1));
+		if (nullptr != rejected.Value() || 1 != stats.ul_failed || 0 != stats.ul_admitted) return GPOS_FAILED;
+	}
+	return GPOS_OK;
 }
 
 GPOS_RESULT
@@ -760,6 +805,7 @@ CDSLParserTest::EresUnittest()
 {
 	CUnittest rgut[] = {
 		GPOS_UNITTEST_FUNC(EresOpTraversal),
+		GPOS_UNITTEST_FUNC(EresVersionedLibrary),
 		GPOS_UNITTEST_FUNC(EresSurfaceEquality),
 		GPOS_UNITTEST_FUNC(EresInlineExpressions),
 		GPOS_UNITTEST_FUNC(EresExpressionBindings),

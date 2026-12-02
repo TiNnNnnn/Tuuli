@@ -546,7 +546,7 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 		residual->Release();
 		pexprTargetPred = complete;
 	}
-	if (m_prule->Pexprdefs()->FHasBindings() && fPredicateOnly &&
+	if (m_prule->FUsesTypedBindings() && fPredicateOnly &&
 		!validScopes(pexprTargetPred, 0))
 	{
 		pexprTargetPred->Release();
@@ -581,7 +581,7 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 			pexprSourceQualifier, pmodel);
 		CRefCount::SafeRelease(pexprSourceQualifier);
 		if (nullptr == pexprTargetQualifier ||
-			(m_prule->Pexprdefs()->FHasBindings() &&
+			(m_prule->FUsesTypedBindings() &&
 			 !validScopes(pexprTargetQualifier, 3)))
 		{
 			CRefCount::SafeRelease(pexprTargetQualifier);
@@ -604,7 +604,7 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 
 	// Check the complete ON, including a separately reconstructed NOT IN
 	// qualifier. Dependency partitions alone do not certify row-level scope.
-	if (m_prule->Pexprdefs()->FHasBindings() &&
+	if (m_prule->FUsesTypedBindings() &&
 		!CDSLExprListUtils::FRowScalar(pexprTargetPred))
 	{
 		CRefCount::SafeRelease(pexprNotInComparison);
@@ -617,9 +617,9 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 	// build the join operator the TARGET names.
 	COperator *popJoin = nullptr;
 	if (fInnerApply || fLeftOuterApply ||
-		(m_prule->Pexprdefs()->FHasBindings() && (fSemiApply || fAntiApply)))
+		(m_prule->FUsesTypedBindings() && (fSemiApply || fAntiApply)))
 	{
-		const BOOL bindings = m_prule->Pexprdefs()->FHasBindings();
+		const BOOL bindings = m_prule->FUsesTypedBindings();
 		CExpression *pexprCarrier = bindings ? nullptr :
 			pmodel->PexprApplyCarrier(PsymResolve((*pdrgpsym)[0]));
 		BOOL hasSourceCarrier = false;

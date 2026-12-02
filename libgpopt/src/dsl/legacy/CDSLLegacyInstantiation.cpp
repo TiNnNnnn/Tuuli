@@ -1,47 +1,12 @@
 //---------------------------------------------------------------------------
-// MONSOON DSL rule engine — CDSLInstantiatorLegacy.cpp
+// MONSOON DSL rule engine — CDSLLegacyInstantiation.cpp
 // Compatibility helpers for legacy column bindings and IN predicates.
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLInstantiator.h"
-#include "CDSLInstantiatorUtils.h"
 
 #include "gpopt/dsl/CDSLExprListUtils.h"
 
 using namespace gpopt;
-
-namespace gpopt
-{
-namespace dslinstantiator
-{
-// Find the only source InSub node whose predicate was bound by the matcher.
-// A direct target-to-source AttrsEq lookup is preferred by the caller; this
-// conservative fallback supports proven rewrites which move IN across an
-// equality join and therefore name the other join-key attrs on the target.
-const CDSLOp *
-PopOnlyBoundInSub(const CDSLOp *pop, const CDSLModel *pmodel,
-				  ULONG *pulMatches)
-{
-	const CDSLOp *popFound = nullptr;
-	if (EdslopInSubFilter == pop->Edslop() && nullptr != pop->Pdrgpsym() &&
-		(1 == pop->Pdrgpsym()->Size() || 5 == pop->Pdrgpsym()->Size()) &&
-		nullptr != pmodel->PexprInSubPred((*pop->Pdrgpsym())[0]))
-	{
-		(*pulMatches)++;
-		popFound = pop;
-	}
-	for (ULONG ul = 0; ul < pop->UlChildren(); ul++)
-	{
-		const CDSLOp *popChild =
-			PopOnlyBoundInSub((*pop)[ul], pmodel, pulMatches);
-		if (nullptr != popChild)
-		{
-			popFound = popChild;
-		}
-	}
-	return popFound;
-}
-}  // namespace dslinstantiator
-}  // namespace gpopt
 
 CColRefArray *
 CDSLInstantiator::PdrgpcrFromLegacyEquality(const CDSLSymbol *psym,
@@ -170,4 +135,47 @@ CDSLInstantiator::PexprResolveLegacyExpr(const CDSLSymbol *psym, const CDSLModel
 	CRefCount::SafeRelease(pexprLeft);
 	CRefCount::SafeRelease(pexprRight);
 	return pexprResult;
+}
+
+BOOL
+CDSLInstantiator::FBindLegacyAliases(const CDSLRule *prule)
+{
+	CDSLConstraintArray *pdrgpcon = prule->Pdrgpcon();
+	const ULONG ulCon = pdrgpcon->Size();
+	BOOL fChanged = false;
+	for (ULONG ul = 0; ul < ulCon; ul++)
+	{
+		const CDSLConstraint *pcon = (*pdrgpcon)[ul];
+		if (EdslsymSentinel == CDSLConstraintKindTable::EsymkindEquality(pcon->Edslcon()))
+		{
+			continue;
+		}
+
+		CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
+		if (2 != pdrgpsym->Size())
+		{
+			continue;
+		}
+		for (ULONG side = 0; side < 2; side++)
+		{
+			CDSLSymbol *psymTgt = (*pdrgpsym)[side];
+			CDSLSymbol *psymPeer = (*pdrgpsym)[1 - side];
+			if (EdslsideTarget != psymTgt->Eside() ||
+				nullptr != m_phmAlias->Find(psymTgt))
+			{
+				continue;
+			}
+			CDSLSymbol *psymSrc = EdslsideSource == psymPeer->Eside()
+				? psymPeer
+				: m_phmAlias->Find(psymPeer);
+			if (nullptr != psymSrc && EdslsideSource == psymSrc->Eside())
+			{
+				BOOL fOk = m_phmAlias->Insert(psymTgt, psymSrc);
+				GPOS_ASSERT(fOk);
+				(void) fOk;
+				fChanged = true;
+			}
+		}
+	}
+	return fChanged;
 }

@@ -201,6 +201,7 @@ public:
 class CDSLRule : public CRefCount
 {
 private:
+	EDslSyntax m_syntax;
 	CDSLFragment *m_pfrag_src;			 // owned
 	CDSLFragment *m_pfrag_tgt;			 // owned
 	CDSLConstraintArray *m_pdrgpcon;	 // owned
@@ -214,10 +215,12 @@ public:
 
 	CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src, CDSLFragment *pfrag_tgt,
 			 CDSLConstraintArray *pdrgpcon, const CHAR *sz_verdict,
-			 CDSLExpressionDefinitions *definitions = nullptr);
+			 CDSLExpressionDefinitions *definitions = nullptr, EDslSyntax syntax = EDslSyntax::Compat);
 
 	~CDSLRule() override;
 
+	EDslSyntax Syntax() const { return m_syntax; }
+	BOOL FUsesTypedBindings() const { return EDslSyntax::V2 == m_syntax; }
 	CDSLFragment *PfragSrc() const { return m_pfrag_src; }
 	CDSLFragment *PfragTgt() const { return m_pfrag_tgt; }
 	CDSLConstraintArray *Pdrgpcon() const { return m_pdrgpcon; }

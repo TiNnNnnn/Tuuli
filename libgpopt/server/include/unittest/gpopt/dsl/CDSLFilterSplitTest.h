@@ -5,7 +5,7 @@
 //		CDSLFilterSplitTest.h
 //
 //	@doc:
-//		Tests for the Filter-chain <-> conjunctive-Select matcher (CDSLFilterMatcher,
+//		Tests for the Filter-chain <-> conjunctive-Select matcher (CDSLLegacyFilterMatcher,
 //		task #25) — the hardest part of stage ①. Migrates the SEMANTICS of WeTune
 //		FilterChainTest / FilterAssignmentTest / FilterMatchTest
 //		(docs/WETUNE_TEST_MIGRATION.md §3): conjunct flatten, 1:1 exact match,

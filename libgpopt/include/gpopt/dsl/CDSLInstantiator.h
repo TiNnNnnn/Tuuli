@@ -115,6 +115,7 @@ private:
 
 	// populate m_phmAlias from the rule's equality constraints. An *Eq(x,y) links
 	// x and y; whichever side was declared on the target aliases the other.
+	BOOL FBindLegacyAliases(const CDSLRule *prule);
 	void BuildAliasMap(const CDSLRule *prule);
 	BOOL FPrepareSharedInputs(const CDSLRule *prule,
 						  const CDSLModel *pmodel);
@@ -189,11 +190,8 @@ private:
 	CExpression *PexprBuildNulls(const CDSLSymbol *symbol, CColRefArray *columns,
 								 const CDSLSymbol *outputAttrs = nullptr) const;
 
-	// Find the source Filter that owns psymPred, then copy its bound predicate
-	// while remapping source Filter attrs to the target Filter attrs. Returns
-	// NULL when the vectors are incompatible.
-	const CDSLOp *PopSourceFilterForPredicate(
-		const CDSLOp *pop, const CDSLSymbol *psymPred) const;
+	CExpression *PexprLegacyFilterPredicate(const CDSLSymbolArray *target, const CDSLSymbol *source,
+											CExpression *predicate, const CDSLModel *model) const;
 	CExpression *PexprBuildFilterPredicate(const CDSLOp *popFilter,
 										 const CDSLModel *pmodel) const;
 	CExpression *PexprBuildFilterCarrier(const CDSLOp *popFilter,
@@ -248,6 +246,7 @@ private:
 
 	// Flatten a target Filter chain into one Select whose conjunction contains
 	// each target predicate plus matcher residuals exactly once.
+	CExpression *PexprBuildLegacyFilter(const CDSLOp *pop, const CDSLModel *pmodel) const;
 	CExpression *PexprBuildFilter(const CDSLOp *pop,
 								  const CDSLModel *pmodel) const;
 

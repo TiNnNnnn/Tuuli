@@ -12,6 +12,8 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLEnums.h"
 
+#include "../legacy/CDSLLegacySyntax.h"
+
 #include "gpos/common/clibwrapper.h"
 
 using namespace gpopt;
@@ -450,7 +452,7 @@ CDSLOpKindTable::FSourceRootDispatchSupported(EDslOpKind edslop,
 EDslOpKind
 CDSLOpKindTable::Parse(const CHAR *sz_token, BOOL *pfStar,
 					   EDslSortDir *pedslsort,
-					   EDslAggFuncKind *pedslaggfunc)
+					   EDslAggFuncKind *pedslaggfunc, EDslSyntax syntax)
 {
 	GPOS_ASSERT(nullptr != sz_token);
 	*pfStar = false;
@@ -468,114 +470,55 @@ CDSLOpKindTable::Parse(const CHAR *sz_token, BOOL *pfStar,
 		rgch[ul_len - 1] = '\0';
 	}
 
-	// Alias resolution, mirroring WeTune OpKind.parse (case labels).
-	struct SAlias
+	EDslOpKind kind = EdslopSentinel;
+	EDslSortDir sort = EdslsortNone;
+	for (const auto &op : rg_op_desc)
 	{
-		const CHAR *sz;
-		EDslOpKind edslop;
-		EDslSortDir edslsort;
-	};
-	static const SAlias rg_alias[] = {
-		{"Input", EdslopInput, EdslsortNone},
-		{"CTEConsumer", EdslopCTEConsumer, EdslsortNone},
-		{"CTEAnchor", EdslopCTEAnchor, EdslsortNone},
-		{"Empty", EdslopEmpty, EdslsortNone},
-		{"InnerJoin", EdslopInnerJoin, EdslsortNone},
-		{"LeftJoin", EdslopLeftJoin, EdslsortNone},
-		{"FullJoin", EdslopFullJoin, EdslsortNone},
-		{"FullOuterJoin", EdslopFullJoin, EdslsortNone},
-		{"SemiJoin", EdslopSemiJoin, EdslsortNone},
-		{"LeftSemiJoin", EdslopSemiJoin, EdslsortNone},
-		{"SemiApply", EdslopSemiApply, EdslsortNone},
-		{"LeftSemiApply", EdslopSemiApply, EdslsortNone},
-		{"AntiJoin", EdslopAntiJoin, EdslsortNone},
-		{"LeftAntiSemiJoin", EdslopAntiJoin, EdslsortNone},
-		{"AntiApply", EdslopAntiApply, EdslsortNone},
-		{"LeftAntiSemiApply", EdslopAntiApply, EdslsortNone},
-		{"AntiJoinNotIn", EdslopAntiJoinNotIn, EdslsortNone},
-		{"LeftAntiSemiJoinNotIn", EdslopAntiJoinNotIn, EdslsortNone},
-		{"AntiApplyNotIn", EdslopAntiApplyNotIn, EdslsortNone},
-		{"LeftAntiSemiApplyNotIn", EdslopAntiApplyNotIn, EdslsortNone},
-		{"InnerApply", EdslopInnerApply, EdslsortNone},
-		{"LeftApply", EdslopLeftOuterApply, EdslsortNone},
-		{"LeftOuterApply", EdslopLeftOuterApply, EdslsortNone},
-		{"Filter", EdslopFilter, EdslsortNone},
-		{"PlainFilter", EdslopFilter, EdslsortNone},
-		{"SimpleFilter", EdslopFilter, EdslsortNone},
-		{"InSubFilter", EdslopInSubFilter, EdslsortNone},
-		{"SubqueryFilter", EdslopInSubFilter, EdslsortNone},
-		{"InSub", EdslopInSubFilter, EdslsortNone},
-		{"Exists", EdslopExists, EdslsortNone},
-		{"ExistsFilter", EdslopExists, EdslsortNone},
-		{"NotExists", EdslopNotExists, EdslsortNone},
-		{"NotExistsFilter", EdslopNotExists, EdslsortNone},
-		{"Any", EdslopAny, EdslsortNone},
-		{"AnyFilter", EdslopAny, EdslsortNone},
-		{"All", EdslopAll, EdslsortNone},
-		{"AllFilter", EdslopAll, EdslsortNone},
-		{"Proj", EdslopProj, EdslsortNone},
-		{"Compute", EdslopCompute, EdslsortNone},
-		{"Bind", EdslopBind, EdslsortNone},
-		{"Agg", EdslopAgg, EdslsortNone},
-		{"Agg_sum", EdslopAgg, EdslsortNone},
-		{"Agg_average", EdslopAgg, EdslsortNone},
-		{"Agg_count", EdslopAgg, EdslsortNone},
-		{"Agg_max", EdslopAgg, EdslsortNone},
-		{"Agg_min", EdslopAgg, EdslsortNone},
-		{"Union", EdslopUnion, EdslsortNone},
-		{"Intersect", EdslopIntersect, EdslsortNone},
-		{"Except", EdslopExcept, EdslsortNone},
-		{"Limit", EdslopLimit, EdslsortNone},
-		{"Sort", EdslopSort, EdslsortNone},
-		{"SortAsc", EdslopSort, EdslsortAsc},
-		{"SortDesc", EdslopSort, EdslsortDesc},
-		{"SortBy", EdslopSort, EdslsortSpec},
-		{"WindowRows", EdslopWindowRows, EdslsortNone},
-		{"Window", EdslopWindowFrame, EdslsortNone},
-		{"RowNumber", EdslopRowNumber, EdslsortNone},
-		{"MaxOneRow", EdslopMaxOneRow, EdslsortNone},
-		{"AssertMaxOneRow", EdslopAssertMaxOneRow, EdslsortNone},
-	};
-	for (ULONG ul = 0; ul < GPOS_ARRAY_SIZE(rg_alias); ul++)
-	{
-		if (0 == clib::Strcmp(rgch, rg_alias[ul].sz))
+		if (0 == clib::Strcmp(rgch, op.sz_name))
 		{
-			if (0 == clib::Strcmp(rgch, "Agg_sum"))
-			{
-				*pedslaggfunc = EdslaggfuncSum;
-			}
-			else if (0 == clib::Strcmp(rgch, "Agg_average"))
-			{
-				*pedslaggfunc = EdslaggfuncAverage;
-			}
-			else if (0 == clib::Strcmp(rgch, "Agg_count"))
-			{
-				*pedslaggfunc = EdslaggfuncCount;
-			}
-			else if (0 == clib::Strcmp(rgch, "Agg_max"))
-			{
-				*pedslaggfunc = EdslaggfuncMax;
-			}
-			else if (0 == clib::Strcmp(rgch, "Agg_min"))
-			{
-				*pedslaggfunc = EdslaggfuncMin;
-			}
-
-			// '*' marks DISTINCT for projections, set operations, and COUNT.
-			if (*pfStar && EdslopProj != rg_alias[ul].edslop &&
-				EdslopUnion != rg_alias[ul].edslop &&
-				EdslopIntersect != rg_alias[ul].edslop &&
-				EdslopExcept != rg_alias[ul].edslop &&
-				!(EdslopAgg == rg_alias[ul].edslop &&
-				  EdslaggfuncCount == *pedslaggfunc))
-			{
-				return EdslopSentinel;
-			}
-			*pedslsort = rg_alias[ul].edslsort;
-			return rg_alias[ul].edslop;
+			kind = op.edslop;
+			break;
 		}
 	}
-	return EdslopSentinel;
+	if (EdslopSentinel == kind)
+	{
+		static const struct
+		{
+			const CHAR *name;
+			EDslOpKind kind;
+			EDslSortDir sort;
+			EDslAggFuncKind func;
+		} variants[] = {
+			{"SortAsc", EdslopSort, EdslsortAsc, EdslaggfuncUnknown},
+			{"SortDesc", EdslopSort, EdslsortDesc, EdslaggfuncUnknown},
+			{"SortBy", EdslopSort, EdslsortSpec, EdslaggfuncUnknown},
+			{"Agg_sum", EdslopAgg, EdslsortNone, EdslaggfuncSum},
+			{"Agg_average", EdslopAgg, EdslsortNone, EdslaggfuncAverage},
+			{"Agg_count", EdslopAgg, EdslsortNone, EdslaggfuncCount},
+			{"Agg_max", EdslopAgg, EdslsortNone, EdslaggfuncMax},
+			{"Agg_min", EdslopAgg, EdslsortNone, EdslaggfuncMin},
+		};
+		for (const auto &variant : variants)
+		{
+			if (0 == clib::Strcmp(rgch, variant.name))
+			{
+				kind = variant.kind;
+				sort = variant.sort;
+				*pedslaggfunc = variant.func;
+				break;
+			}
+		}
+	}
+	if (EdslopSentinel == kind && EDslSyntax::V2 != syntax)
+		kind = dsllegacy::EdslopAlias(rgch);
+	if (*pfStar && EdslopProj != kind && EdslopUnion != kind &&
+		EdslopIntersect != kind && EdslopExcept != kind &&
+		EdslaggfuncCount != *pedslaggfunc)
+	{
+		return EdslopSentinel;
+	}
+	*pedslsort = sort;
+	return kind;
 }
 
 const CHAR *

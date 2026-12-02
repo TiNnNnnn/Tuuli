@@ -8,7 +8,6 @@
 //		Implementation of the generic recursive matcher (see CDSLMatcher.h).
 //		Mirrors WeTune Match.matchOne's dispatch skeleton.
 //---------------------------------------------------------------------------
-#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 
@@ -24,7 +23,6 @@
 #include "CDSLExistsMatcher.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
-#include "CDSLFilterMatcher.h"
 #include "CDSLInSubMatcher.h"
 #include "CDSLJoinMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -546,7 +544,7 @@ BOOL
 CDSLMatcher::FMatchExpression(const CDSLSymbol *symbol, CExpression *expression,
 							 CDSLModel *model) const
 {
-	if (nullptr != m_prule && m_prule->Pexprdefs()->FHasBindings())
+	if (nullptr != m_prule && m_prule->FUsesTypedBindings())
 	{
 		return FMatchExpressionBinding(m_mp, m_prule, symbol, expression, model);
 	}
@@ -574,7 +572,7 @@ CDSLMatcher::FMatchSortView(const CDSLOp *popSort,
 	// The typed source contract requires keys in this input's row schema.
 	// Checking only the rebuilt target misses eliminating rewrites. Preserve
 	// the legacy attribute-only matcher's domain until its rules are migrated.
-	if (nullptr != m_prule && m_prule->Pexprdefs()->FHasBindings())
+	if (nullptr != m_prule && m_prule->FUsesTypedBindings())
 		for (ULONG i = 0; i < pos->UlSortColumns(); ++i)
 			if (!pexprChild->DeriveOutputColumns()->FMember(pos->Pcr(i)))
 				return false;
@@ -972,58 +970,8 @@ CDSLMatcher::FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 		}
 	}
 
-	// Filter chain: a DSL single-predicate Filter (chain) matches ONE ORCA
-	// CLogicalSelect whose conjunctive predicate is split into a conjunct set.
-	// Delegated to the filter matcher, which recurses the chain's base op back
-	// into this matcher (see CDSLFilterMatcher). This is the hardest mismatch
-	// (doc §2) and is why Filter does not go through the generic child recursion.
 	if (EdslopFilter == pop->Edslop())
-	{
-		if (nullptr != m_prule && m_prule->Pexprdefs()->FHasMatchBindings() &&
-			COperator::EopLogicalInnerJoin == pexpr->Pop()->Eopid())
-		{
-			CExpression *view = CDSLMatchView::PexprCorrelatedInnerJoinFilter(
-				m_mp, pexpr, true /*complete predicate*/);
-			if (nullptr == view) return false;
-			const BOOL matched = FMatch(pop, view, pmodel);
-			view->Release();
-			return matched;
-		}
-		if (nullptr != m_prule &&
-			m_prule->Pexprdefs()->FHasBindings() &&
-			(m_prule->Pexprdefs()->FHasMatchBindings() ||
-			 COperator::EopLogicalSelect == pexpr->Pop()->Eopid()))
-		{
-			// Oriented scalar patterns match the actual tree. In particular,
-			// do not split/reorder predicates through the legacy filter views.
-			// Target-only bindings also admit non-Select carriers through the existing
-			// views below, but a live Select retains its typed, complete predicate.
-			CDSLSymbolArray *symbols = pop->Pdrgpsym();
-			if (COperator::EopLogicalSelect != pexpr->Pop()->Eopid() ||
-				2 != pexpr->Arity() ||
-				(2 != symbols->Size() && 3 != symbols->Size()) ||
-				!CDSLExprListUtils::FRowScalar((*pexpr)[1]) ||
-				(2 == symbols->Size() &&
-				 !(*pexpr)[0]->DeriveOutputColumns()->ContainsAll(
-					 (*pexpr)[1]->DeriveUsedColumns())))
-			{
-				return false;
-			}
-			for (ULONG i = 1; i < symbols->Size(); i++)
-			{
-				CColRefArray *columns = CDSLColumnDomain::PdrgpcrFilterDependencies(
-					m_mp, pop, (*pexpr)[1], (*pexpr)[0], i);
-				const BOOL bound = pmodel->FBind((*symbols)[i], columns);
-				columns->Release();
-				if (!bound)
-					return false;
-			}
-			return FMatchPredicate((*symbols)[0], (*pexpr)[1], pmodel) &&
-				FMatch((*pop)[0], (*pexpr)[0], pmodel);
-		}
-		CDSLFilterMatcher fm(m_mp, this, m_prule);
-		return fm.FMatch(pop, pexpr, pmodel);
-	}
+		return FMatchFilter(pop, pexpr, pmodel);
 
 	// Proj<a s>: bind the projected-column symbols against the live
 	// CLogicalProject's project list, then recurse the relational child. Like
@@ -1039,7 +987,7 @@ CDSLMatcher::FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 	{
 		if (pop->FDistinct())
 		{
-			if (nullptr != m_prule && m_prule->Pexprdefs()->FHasBindings())
+			if (nullptr != m_prule && m_prule->FUsesTypedBindings())
 			{
 				CDSLProjMatcher pm(m_mp, this);
 				return pm.FMatchDistinct(pop, pexpr, pmodel);

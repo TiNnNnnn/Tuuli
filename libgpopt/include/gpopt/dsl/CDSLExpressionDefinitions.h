@@ -85,6 +85,10 @@ private:
 		CDynamicPtrArray<const CDefinition, CleanupNULL>;
 	using CDefinitionArray = CDynamicPtrArray<CDefinition, CleanupDelete>;
 
+	void ImportLegacyDefinitions(CMemoryPool *mp, const CDSLConstraintArray *constraints);
+
+	BOOL m_hasLegacyEqualities = false;
+	BOOL m_hasLegacyLists = false;
 	CDefinitionIndex *m_pdrgpdefByOutput;
 	CDefinitionArray *m_pdrgpdefDefinitions;
 
@@ -115,6 +119,8 @@ public:
 	BOOL FAppendBinding(CMemoryPool *mp, EDslExpressionKind kind,
 						EBinding binding, const CDSLSymbolArray *symbols);
 	BOOL FHasBindings() const;
+	BOOL FHasLegacyEqualities() const { return m_hasLegacyEqualities; }
+	BOOL FHasLegacyLists() const { return m_hasLegacyLists; }
 	// Only source-side structure restricts matching views; target builders do not.
 	BOOL FHasMatchBindings() const;
 	// Public constructors only; legacy constraints have different signatures.
@@ -133,7 +139,7 @@ public:
 	void OsPrintBindings(IOstream &os, BOOL separator) const;
 
 	// Reject duplicate definitions and cycles before a rule is admitted.
-	static BOOL FValidate(const CDSLConstraintArray *pdrgpcon);
+	static BOOL FValidLegacyDefinitions(const CDSLConstraintArray *pdrgpcon);
 };
 }  // namespace gpopt
 

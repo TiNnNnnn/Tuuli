@@ -43,7 +43,7 @@ public:
 	// sz_verdict (may be NULL) is stored as proof metadata on the rule.
 	static CDSLRule *PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 								   const CHAR *sz_verdict,
-								   CWStringDynamic *pstrErr);
+								   CWStringDynamic *pstrErr, EDslSyntax syntax = EDslSyntax::Compat);
 };
 }  // namespace gpopt
 

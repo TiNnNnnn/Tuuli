@@ -571,7 +571,7 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 	const BOOL fPredicateApply =
 		fSemiApply || fAntiApply || fAntiApplyNotIn || fInnerApply ||
 		fLeftOuterApply;
-	const BOOL bindings = nullptr != m_prule && m_prule->Pexprdefs()->FHasBindings();
+	const BOOL bindings = nullptr != m_prule && m_prule->FUsesTypedBindings();
 	// IN carriers can hide the comparison inside their inner tree. Structural
 	// source patterns need the literal Apply. Target-only construction does not
 	// change source capture and must preserve the complete-predicate view.
@@ -582,7 +582,7 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 	if (fInnerApply &&
 		COperator::EopLogicalSelect == pexprJoin->Pop()->Eopid())
 	{
-		return (nullptr == m_prule || !m_prule->Pexprdefs()->FHasBindings()) &&
+		return (nullptr == m_prule || !m_prule->FUsesTypedBindings()) &&
 			FMatchScalarSubquerySelect(popJoin, pexprJoin, pmodel);
 	}
 	COperator::EOperatorId eopidExpected = COperator::EopLogicalLeftOuterJoin;

@@ -112,7 +112,8 @@ CDSLInstantiator::PdrgpcrResolveCols(const CDSLSymbol *psym,
 	if (nullptr != definition)
 		return PdrgpcrFromColumnConstraint(definition, psym, pmodel, ulDepth);
 	if (rankOutput || nullptr != binding)
-		return PdrgpcrFromLegacyEquality(psym, pmodel, ulDepth);
+		return m_prule->Pexprdefs()->FHasLegacyEqualities()
+			? PdrgpcrFromLegacyEquality(psym, pmodel, ulDepth) : nullptr;
 	const auto findBind = [&](const auto &self, const CDSLOp *op) -> const CDSLOp * {
 		if (EdslopBind == op->Edslop() && (*op->Pdrgpsym())[1] == psym) return op;
 		for (ULONG i = 0; i < op->UlChildren(); ++i)
@@ -138,7 +139,10 @@ CDSLInstantiator::PdrgpcrResolveCols(const CDSLSymbol *psym,
 		columns->Append(column);
 		return PdrgpcrCacheColumns(psym, columns);
 	}
-	return PdrgpcrFromLegacyEquality(psym, pmodel, ulDepth, implicit);
+	if (m_prule->Pexprdefs()->FHasLegacyEqualities())
+		return PdrgpcrFromLegacyEquality(psym, pmodel, ulDepth, implicit);
+	if (nullptr != implicit) *implicit = EdslsideTarget == psym->Eside();
+	return nullptr;
 }
 
 CColRefArray *

@@ -21,12 +21,13 @@
 #include <exception>
 #include <sstream>
 #include <string>
-#include <unordered_set>
 
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 
 #include "DSLRuleLexer.h"
 #include "CDSLRuleBindings.h"
+#include "../legacy/CDSLLegacyParser.h"
+#include "../legacy/CDSLLegacySyntax.h"
 #include "antlr4-runtime.h"
 
 using namespace gpopt;
@@ -79,6 +80,13 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 	// output columns from schema - groupByAttrs.
 	const BOOL fLegacyAgg = EdslopAgg == edslop && 5 == ul_given;
 	const BOOL fSelectList = EdslopProj == edslop && 3 == ul_given;
+	if ((fLegacyAgg && EDslSyntax::V2 == bctx.syntax) ||
+		(fSelectList && EDslSyntax::V1 == bctx.syntax))
+	{
+		bctx.Fail(fLegacyAgg ? "DSL v2 Agg requires aggregate output attributes" :
+							   "explicit Proj lists require DSL v2");
+		return nullptr;
+	}
 	bctx.has_select_list |= fSelectList;
 	// A Join may bind a complete predicate (<p a a>), or
 	// equality keys followed by optional output and/or residual bindings. Keep
@@ -147,7 +155,14 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 	CDSLSymbolArray *pdrgpsym = GPOS_NEW(mp) CDSLSymbolArray(mp);
 	for (ULONG ul = 0; ul < ul_given; ul++)
 	{
-		std::string name = symlist_ctx->term(ul)->SYMBOL()->getText();
+		const auto name_token = symlist_ctx->term(ul)->SYMBOL();
+		if (nullptr == name_token)
+		{
+			bctx.Fail("inline expressions require DSL v2");
+			pdrgpsym->Release();
+			return nullptr;
+		}
+		std::string name = name_token->getText();
 		const BOOL fValidNotInSymbol = !fAntiJoinNotIn ||
 			(3 == ul_given ? (0 == ul ? 'p' : 'a')
 						   : ((0 == ul || 3 == ul) ? 'p' : 'a')) == name[0];
@@ -243,7 +258,7 @@ PopBuild(SBuildCtx &bctx, dsl::DSLRuleParser::OpContext *op_ctx, EDslSide eside,
 	EDslSortDir edslsort = EdslsortNone;
 	EDslAggFuncKind edslaggfunc = EdslaggfuncUnknown;
 	EDslOpKind edslop = CDSLOpKindTable::Parse(token.c_str(), &fStar, &edslsort,
-											  &edslaggfunc);
+											  &edslaggfunc, bctx.syntax);
 	if (EdslopSentinel == edslop)
 	{
 		bctx.Fail("unknown operator: " + token);
@@ -354,32 +369,14 @@ PdrgpconBuild(SBuildCtx &bctx,
 		std::string cname = con_ctx->ID()->getText();
 		std::vector<antlr4::tree::TerminalNode *> syms = con_ctx->SYMBOL();
 		EDslConstraintKind edslcon = CDSLConstraintKindTable::Parse(cname.c_str());
-		if ("Eq" == cname)
+		if (EDslSyntax::V2 == bctx.syntax && dsllegacy::FConstraint(cname.c_str(), edslcon))
 		{
-			if (2 != syms.size())
-			{
-				bctx.Fail("Eq expects two symbols");
-				pdrgpcon->Release();
-				return nullptr;
-			}
-			const auto left = bctx.symtab.find(syms[0]->getText());
-			const auto right = bctx.symtab.find(syms[1]->getText());
-			if (left == bctx.symtab.end() || right == bctx.symtab.end() ||
-				left->second->Esymkind() != right->second->Esymkind())
-			{
-				bctx.Fail("Eq expects two declared symbols of the same type");
-				pdrgpcon->Release();
-				return nullptr;
-			}
-			edslcon = CDSLConstraintKindTable::EdslconEquality(
-				left->second->Esymkind());
-			if (EdslconSentinel == edslcon)
-			{
-				bctx.Fail("Eq is not implemented for this symbol type");
-				pdrgpcon->Release();
-				return nullptr;
-			}
+			bctx.Fail("legacy constraint is unavailable in DSL v2: " + cname);
+			pdrgpcon->Release();
+			return nullptr;
 		}
+		if ("Eq" == cname)
+			edslcon = dsllegacy::EdslconEquality(bctx, con_ctx);
 		if (EdslconSentinel == edslcon)
 		{
 			bctx.Fail("unknown constraint: " + cname);
@@ -707,7 +704,7 @@ PdrgpconBuild(SBuildCtx &bctx,
 		pdrgpcon->Append(GPOS_NEW(mp) CDSLConstraint(
 			mp, edslcon, pdrgpsym, "Eq" == cname));
 	}
-	if (!CDSLExpressionDefinitions::FValidate(pdrgpcon))
+	if (EDslSyntax::V2 != bctx.syntax && !CDSLExpressionDefinitions::FValidLegacyDefinitions(pdrgpcon))
 	{
 		bctx.Fail("invalid or cyclic expression definition graph");
 		pdrgpcon->Release();
@@ -716,82 +713,17 @@ PdrgpconBuild(SBuildCtx &bctx,
 	return pdrgpcon;
 }
 
-// Lower surface syntax only. Matching direction, types, scope, constructor
-// support and proof/runtime semantics remain owned by the binding pipeline.
-std::string
-LowerInlineTerm(dsl::DSLRuleParser::TermContext *term, BOOL source,
-				std::unordered_set<std::string> &names, ULONG &next,
-				std::vector<std::string> &bindings)
-{
-	if (nullptr != term->SYMBOL())
-		return term->SYMBOL()->getText();
-	std::string output;
-	do
-	{
-		output = "p" + std::to_string(next++);
-	} while (!names.insert(output).second);
-	// Source capture declarations follow the pattern root before its children;
-	// target definitions follow their operands. Preserve existing named-rule IDs.
-	const size_t slot = bindings.size();
-	if (source)
-		bindings.emplace_back();
-	std::string call = term->ID()->getText() + "(";
-	for (auto *operand : term->term())
-	{
-		if (call.back() != '(')
-			call += ',';
-		call += LowerInlineTerm(operand, source, names, next, bindings);
-	}
-	call += ')';
-	if (source)
-		bindings[slot] = call + " := " + output;
-	else
-		bindings.push_back(output + " := " + call);
-	return output;
-}
-
-std::string
-LowerInlineOp(dsl::DSLRuleParser::OpContext *op, BOOL source,
-			  std::unordered_set<std::string> &names, ULONG &next,
-			  std::vector<std::string> &bindings)
-{
-	std::string result = op->ID()->getText();
-	if (nullptr != op->STAR())
-		result += '*';
-	if (nullptr != op->symlist())
-	{
-		result += '<';
-		for (auto *term : op->symlist()->term())
-		{
-			if (result.back() != '<')
-				result += ' ';
-			result += LowerInlineTerm(term, source, names, next, bindings);
-		}
-		result += '>';
-	}
-	if (!op->op().empty())
-	{
-		result += '(';
-		for (auto *child : op->op())
-		{
-			if (result.back() != '(')
-				result += ',';
-			result += LowerInlineOp(child, source, names, next, bindings);
-		}
-		result += ')';
-	}
-	return result;
-}
 }  // namespace
 
 CDSLRule *
 CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
-							  const CHAR *sz_verdict, CWStringDynamic *pstrErr)
+							  const CHAR *sz_verdict, CWStringDynamic *pstrErr, EDslSyntax syntax)
 {
 	GPOS_ASSERT(nullptr != sz_dsl);
 
 	SBuildCtx bctx;
 	bctx.mp = mp;
+	bctx.syntax = syntax;
 
 	CDSLRule *pdslrule = nullptr;
 	std::string fatal;
@@ -817,37 +749,18 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 			fatal = "syntax error: " + lex_errs.m_errs +
 					(parse_errs.m_errs.empty() ? "" : (" " + parse_errs.m_errs));
 		}
+		else if (EDslSyntax::V1 == syntax && nullptr != tree->constraints() &&
+				 !tree->constraints()->binding().empty())
+		{
+			fatal = "typed expression bindings require DSL v2";
+		}
 		else
 		{
-			std::unordered_set<std::string> names;
-			for (auto *token : tokens.getTokens())
-				if (dsl::DSLRuleParser::SYMBOL == token->getType())
-					names.insert(token->getText());
-			ULONG next = 0;
-			std::vector<std::string> bindings;
-			const std::string source = LowerInlineOp(
-				tree->frag(0)->op(), true, names, next, bindings);
-			const size_t sourceBindings = bindings.size();
-			const std::string target = LowerInlineOp(
-				tree->frag(1)->op(), false, names, next, bindings);
-			if (!bindings.empty())
+			if (EDslSyntax::V1 != syntax)
 			{
-				std::string lowered = source + "|" + target + "|";
-				for (size_t i = 0; i <= bindings.size(); i++)
-				{
-					if (i == sourceBindings && nullptr != tree->constraints())
-					{
-						if (lowered.back() != '|')
-							lowered += ';';
-						lowered += tree->constraints()->getText();
-					}
-					if (i == bindings.size())
-						break;
-					if (lowered.back() != '|')
-						lowered += ';';
-					lowered += bindings[i];
-				}
-				return PdslruleParse(mp, lowered.c_str(), sz_verdict, pstrErr);
+				const auto lowered = LowerInlineRule(tree, tokens);
+				if (!lowered.empty())
+					return PdslruleParse(mp, lowered.c_str(), sz_verdict, pstrErr, syntax);
 			}
 			// grammar guarantees exactly two fragments (source, target)
 			std::vector<dsl::DSLRuleParser::FragContext *> frags = tree->frag();
@@ -866,8 +779,8 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 				pfrag_tgt = PfragBuild(bctx, frags[1], EdslsideTarget);
 			}
 			if (nullptr != pfrag_tgt && bctx.err.empty() &&
-				FDeclareBindings(bctx, tree->constraints(), pfrag_src,
-								 pfrag_tgt))
+				(EDslSyntax::V1 == syntax ||
+				 FDeclareBindings(bctx, tree->constraints(), pfrag_src, pfrag_tgt)))
 			{
 				pdrgpcon = PdrgpconBuild(bctx, tree->constraints(),
 										 pfrag_tgt->Pdrgpsym());
@@ -876,8 +789,8 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 			if (nullptr != pdrgpcon)
 			{
 				definitions =
-					GPOS_NEW(mp) CDSLExpressionDefinitions(mp, pdrgpcon);
-				if (!FBuildBindings(bctx, tree->constraints(), pfrag_src,
+					GPOS_NEW(mp) CDSLExpressionDefinitions(mp, EDslSyntax::V2 == syntax ? nullptr : pdrgpcon);
+				if (EDslSyntax::V1 != syntax && !FBuildBindings(bctx, tree->constraints(), pfrag_src,
 									pfrag_tgt, sourceSymbols, pdrgpcon,
 									definitions))
 				{
@@ -891,7 +804,7 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 			{
 				pdslrule =
 					GPOS_NEW(mp) CDSLRule(mp, pfrag_src, pfrag_tgt, pdrgpcon,
-										  sz_verdict, definitions);
+										  sz_verdict, definitions, syntax);
 			}
 			else
 			{

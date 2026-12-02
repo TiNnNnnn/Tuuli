@@ -56,12 +56,12 @@ CDSLInstantiator::FMaterializeConstraintBindings(
 	GPOS_ASSERT(nullptr != pcon);
 	GPOS_ASSERT(nullptr != pmodel);
 	const BOOL consuming = EdslconPredicateNullRejecting == pcon->Edslcon() ||
-		(prule->Pexprdefs()->FHasBindings() &&
+		(prule->FUsesTypedBindings() &&
 		 (EdslconAttrsSub == pcon->Edslcon() || EdslconUnique == pcon->Edslcon() ||
 		  EdslconDepsDisjoint == pcon->Edslcon() ||
 		  EdslconAttrsNonEmpty == pcon->Edslcon() ||
 		  EdslconCorrelationEquality == pcon->Edslcon()));
-	const BOOL partition = prule->Pexprdefs()->FHasBindings() &&
+	const BOOL partition = prule->FUsesTypedBindings() &&
 		EdslconPredicateDomainSplit == pcon->Edslcon();
 	const BOOL fPredicateDerivation = EdslconPredicateAnd == pcon->Edslcon();
 	if (before_check && !consuming &&
@@ -252,7 +252,7 @@ CDSLInstantiator::FMaterializeConstraintBindings(
 		if (before_check && !consuming &&
 			(partition ? EdslsymSentinel != esymkind :
 			 ((0 == ul && PsymResolve(psym) == psym) ||
-			  (0 < ul && !prule->Pexprdefs()->FHasBindings())))) continue;
+			  (0 < ul && !prule->FUsesTypedBindings())))) continue;
 		if (EdslconAttrsIntersect == pcon->Edslcon() && 0 == ul)
 		{
 			esymkind = (*pdrgpsym)[0]->Esymkind();
@@ -358,46 +358,10 @@ CDSLInstantiator::FMaterializeConstraintBindings(
 void
 CDSLInstantiator::BuildAliasMap(const CDSLRule *prule)
 {
-	CDSLConstraintArray *pdrgpcon = prule->Pdrgpcon();
-	const ULONG ulCon = pdrgpcon->Size();
 	BOOL fChanged = true;
 	while (fChanged)
 	{
-		fChanged = false;
-		for (ULONG ul = 0; ul < ulCon; ul++)
-		{
-			const CDSLConstraint *pcon = (*pdrgpcon)[ul];
-			if (EdslsymSentinel == CDSLConstraintKindTable::EsymkindEquality(pcon->Edslcon()))
-			{
-				continue;
-			}
-
-			CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
-			if (2 != pdrgpsym->Size())
-			{
-				continue;
-			}
-			for (ULONG side = 0; side < 2; side++)
-			{
-				CDSLSymbol *psymTgt = (*pdrgpsym)[side];
-				CDSLSymbol *psymPeer = (*pdrgpsym)[1 - side];
-				if (EdslsideTarget != psymTgt->Eside() ||
-					nullptr != m_phmAlias->Find(psymTgt))
-				{
-					continue;
-				}
-				CDSLSymbol *psymSrc = EdslsideSource == psymPeer->Eside()
-					? psymPeer
-					: m_phmAlias->Find(psymPeer);
-				if (nullptr != psymSrc && EdslsideSource == psymSrc->Eside())
-				{
-					BOOL fOk = m_phmAlias->Insert(psymTgt, psymSrc);
-					GPOS_ASSERT(fOk);
-					(void) fOk;
-					fChanged = true;
-				}
-			}
-		}
+		fChanged = prule->Pexprdefs()->FHasLegacyEqualities() && FBindLegacyAliases(prule);
 		// Metadata references select the original capture, including the full
 		// projection artifact keyed by its schema. Resolve chains here so every
 		// consumer sees the same source; do not turn constructed predicates into aliases.
@@ -513,7 +477,7 @@ CDSLInstantiator::PexprResolveScalar(const CDSLSymbol *psym,
 	CExpression *pexpr = pmodel->PexprScalar(psymResolved);
 	if (nullptr != pexpr)
 	{
-		if (nullptr != m_prule && m_prule->Pexprdefs()->FHasBindings() &&
+		if (nullptr != m_prule && m_prule->FUsesTypedBindings() &&
 			!CDSLMatchView::FScalarValue(pexpr)) return nullptr;
 		pexpr->AddRef();
 		return pexpr;
@@ -765,5 +729,6 @@ CDSLInstantiator::PexprResolveExpr(const CDSLSymbol *psym,
 		return GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), items);
 	}
 
-	return PexprResolveLegacyExpr(psym, pmodel, ulDepth);
+	return m_prule->Pexprdefs()->FHasLegacyLists()
+		? PexprResolveLegacyExpr(psym, pmodel, ulDepth) : nullptr;
 }

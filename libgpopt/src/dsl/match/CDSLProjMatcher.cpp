@@ -56,7 +56,7 @@ CDSLProjMatcher::FMatchCompute(const CDSLOp *popCompute,
 	CDSLSymbolArray *pdrgpsym = popCompute->Pdrgpsym();
 	CExpression *pexprList = (*pexprProject)[1];
 	const BOOL exact = nullptr != m_pmatcher->Prule() &&
-		m_pmatcher->Prule()->Pexprdefs()->FHasBindings();
+		m_pmatcher->Prule()->FUsesTypedBindings();
 	// Fresh outputs and no sibling dependencies. Outer references are allowed,
 	// but construction must retain their original scope. SRFs are not Compute.
 	if (exact && !CDSLExprListUtils::FComputeList(pexprList, (*pexprProject)[0]))
@@ -384,7 +384,7 @@ CDSLProjMatcher::FMatch(const CDSLOp *popProj, CExpression *pexprProject,
 	GPOS_ASSERT(nullptr != pexprProject);
 
 	const BOOL exact = nullptr != m_pmatcher->Prule() &&
-		m_pmatcher->Prule()->Pexprdefs()->FHasBindings();
+		m_pmatcher->Prule()->FUsesTypedBindings();
 	// ORCA represents identity column pruning as required columns. Capture an
 	// explicit identity program for the membership view, not just its column sets.
 	if (exact && (COperator::EopLogicalLeftSemiJoin == pexprProject->Pop()->Eopid() ||
@@ -536,7 +536,7 @@ CDSLProjMatcher::FMatchMembershipInput(const CDSLOp *membership, CExpression *in
 
 	const CDSLOp *inner = (*membership)[1];
 	const BOOL typed = nullptr != m_pmatcher->Prule() &&
-		m_pmatcher->Prule()->Pexprdefs()->FHasBindings();
+		m_pmatcher->Prule()->FUsesTypedBindings();
 	if (EdslopProj != inner->Edslop() || inner->FDistinct())
 	{
 		// A bare typed IN input supplies the key through its single value column.

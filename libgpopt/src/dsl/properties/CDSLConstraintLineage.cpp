@@ -266,7 +266,7 @@ FColArraysSemanticEqual(const CDSLRule *prule, const CDSLModel *pmodel,
 	// Native expression certificates share actual column identities. The
 	// legacy attribute-function view may equate columns from table aliases,
 	// but that does not establish identity in a captured native expression.
-	if (prule->Pexprdefs()->FHasBindings())
+	if (prule->FUsesTypedBindings())
 		return CColRef::Equals(pdrgpcrFirst, pdrgpcrSecond);
 	for (ULONG ul = 0; ul < pdrgpcrFirst->Size(); ul++)
 	{
@@ -669,7 +669,7 @@ CDSLConstraintChecker::FCheckEquality(const CDSLRule *prule,
 			// For canonical bindings, compare the complete captured trees below.
 			// A base-table check alone would incorrectly admit two different
 			// filters; the remapped full-tree comparison preserves that guard.
-			if (pcon->FLegacyEquality() && prule->Pexprdefs()->FHasBindings())
+			if (pcon->FLegacyEquality() && prule->FUsesTypedBindings())
 				return false;
 			BOOL fFirstAmbiguous = false;
 			BOOL fSecondAmbiguous = false;

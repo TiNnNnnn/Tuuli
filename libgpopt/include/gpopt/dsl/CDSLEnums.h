@@ -34,6 +34,9 @@ namespace gpopt
 {
 using namespace gpos;
 
+// Unversioned libraries can contain both historical observations and typed bindings.
+enum class EDslSyntax { Compat, V1, V2 };
+
 // Kind of a DSL symbol. The first six entries mirror the legacy WeTune prefix;
 // Expr is the shared EXPR_LIST kind for an exact scalar expression list.
 // DSL prefix letters (t/a/p/s/f/n/e) are only a naming CONVENTION; the
@@ -308,7 +311,7 @@ public:
 	// On return, *pfStar / *pedslsort report the parsed '*' and Sort direction.
 	static EDslOpKind Parse(const CHAR *sz_token, BOOL *pfStar,
 							EDslSortDir *pedslsort,
-							EDslAggFuncKind *pedslaggfunc);
+							EDslAggFuncKind *pedslaggfunc, EDslSyntax syntax = EDslSyntax::Compat);
 
 	// canonical suffix used after "Agg_"; NULL for Unknown/Sentinel.
 	static const CHAR *SzAggFuncName(EDslAggFuncKind edslaggfunc);

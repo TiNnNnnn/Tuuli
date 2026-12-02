@@ -140,28 +140,6 @@ PexprRebuildComparisons(CMemoryPool *mp, CExpression *pexpr)
 }  // namespace gpopt
 
 const CDSLOp *
-CDSLInstantiator::PopSourceFilterForPredicate(
-	const CDSLOp *pop, const CDSLSymbol *psymPred) const
-{
-	if (EdslopFilter == pop->Edslop() && nullptr != pop->Pdrgpsym() &&
-		(2 == pop->Pdrgpsym()->Size() || 3 == pop->Pdrgpsym()->Size()) &&
-		(*pop->Pdrgpsym())[0] == psymPred)
-	{
-		return pop;
-	}
-	for (ULONG ul = 0; ul < pop->UlChildren(); ul++)
-	{
-		const CDSLOp *popFound =
-			PopSourceFilterForPredicate((*pop)[ul], psymPred);
-		if (nullptr != popFound)
-		{
-			return popFound;
-		}
-	}
-	return nullptr;
-}
-
-const CDSLOp *
 CDSLInstantiator::PopSourceProjForSchema(
 	const CDSLOp *pop, const CDSLSymbol *psymSchema) const
 {

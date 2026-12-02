@@ -13,6 +13,8 @@
 
 #include "CDSLRuleTrace.h"
 
+#include <cstdio>
+
 #include "gpos/common/CWallClock.h"
 #include "gpos/memory/CMemoryPoolManager.h"
 #include "gpos/string/CWStringDynamic.h"
@@ -250,7 +252,7 @@ CDSLRuleEngine::BucketByRoot()
 		}
 		// Inner-join predicate pushdown changes Filter(InnerJoin(...)) into
 		// InnerJoin(..., Select(...), ...) before DSL exploration. Route such
-		// rules to the InnerJoin shell as well; CDSLFilterMatcher performs the
+		// rules to the InnerJoin shell as well; the Filter matcher performs the
 		// full, constraint-guided representation check.
 		if (EdslopFilter == prule->PfragSrc()->PopRoot()->Edslop())
 		{
@@ -323,7 +325,7 @@ CDSLRuleEngine::BucketByRoot()
 //		=> an empty engine (shells no-op), which is the safe default for phase 1.
 //---------------------------------------------------------------------------
 void
-CDSLRuleEngine::Init(const CHAR *szPath)
+CDSLRuleEngine::Init(const CHAR *szPath, EDslSyntax syntax)
 {
 	if (nullptr != m_instance)
 	{
@@ -340,8 +342,10 @@ CDSLRuleEngine::Init(const CHAR *szPath)
 		CWStringDynamic strErrs(mp);
 		//TODO: load the rule from postgresql sytem table instead of from static file.
 		CDSLRuleArray *pdrgprule = CDSLRuleLoader::PdrgpdslruleLoadFile(
-			mp, szPath, true /*fEqOnly*/, &stats, &strErrs);
+			mp, szPath, true /*fEqOnly*/, &stats, &strErrs, syntax);
 
+		if (0 != strErrs.Length())
+			std::fprintf(stderr, "pg_orca: DSL rule library %s: %ls\n", szPath, strErrs.GetBuffer());
 		if (nullptr != pdrgprule)
 		{
 			// move the loaded rules into the engine-owned array
@@ -583,7 +587,7 @@ CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
 		return nullptr;
 	}
 	BOOL missingOutputs = false;
-	if (EdsldecisionReady == pdecision->Status() && prule->Pexprdefs()->FHasBindings())
+	if (EdsldecisionReady == pdecision->Status() && prule->FUsesTypedBindings())
 	{
 		// Preserve actual outputs belonging to the Memo interface: cached group
 		// columns can survive pruning, and alternatives can add pass-through columns.

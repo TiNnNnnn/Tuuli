@@ -246,8 +246,9 @@ CDSLFragment::~CDSLFragment()
 CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 				   CDSLFragment *pfrag_tgt, CDSLConstraintArray *pdrgpcon,
 				   const CHAR *sz_verdict,
-				   CDSLExpressionDefinitions *definitions)
-	: m_pfrag_src(pfrag_src),
+				   CDSLExpressionDefinitions *definitions, EDslSyntax syntax)
+	: m_syntax(syntax),
+	  m_pfrag_src(pfrag_src),
 	  m_pfrag_tgt(pfrag_tgt),
 	  m_pdrgpcon(pdrgpcon),
 	  m_pexprdefs(nullptr),
@@ -260,7 +261,9 @@ CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 	GPOS_ASSERT(nullptr != pdrgpcon);
 	m_pexprdefs = nullptr != definitions
 					  ? definitions
-					  : GPOS_NEW(mp) CDSLExpressionDefinitions(mp, pdrgpcon);
+					  : GPOS_NEW(mp) CDSLExpressionDefinitions(mp, EDslSyntax::V2 == syntax ? nullptr : pdrgpcon);
+	if (EDslSyntax::Compat == syntax)
+		m_syntax = m_pexprdefs->FHasBindings() ? EDslSyntax::V2 : EDslSyntax::V1;
 	if (nullptr != sz_verdict)
 	{
 		m_pstr_verdict = GPOS_NEW(mp) CWStringConst(mp, sz_verdict);
@@ -271,6 +274,7 @@ CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 	// wchar_t storage, whose width and byte order differ between platforms.
 	CWStringDynamic strCanonical(mp);
 	COstreamString os(&strCanonical);
+	if (EDslSyntax::V2 == syntax && !m_pexprdefs->FHasBindings()) os << "v2:";
 	OsPrint(os);
 	const ULONG ulLength = strCanonical.Length();
 	BYTE *pbytes = GPOS_NEW_ARRAY(mp, BYTE, ulLength);

@@ -9,7 +9,7 @@
 //		DSL per line — into an array of validated CDSLRule objects.
 //
 //		Line format:  <source>|<target>|<constraints>?  [<TAB> verdict]
-//		  * blank lines and lines starting with '#' are ignored
+//		  * # syntax: v1|v2|compat selects the dialect for following rules; other comments are ignored
 //		  * an optional TAB-separated trailing field carries the proof verdict
 //		    (e.g. "EQ"); when fEqOnly is set, only verdict=="EQ" rules (or lines
 //		    with no verdict field, treated as trusted) are admitted — mirroring
@@ -53,19 +53,25 @@ public:
 		ULONG ul_failed = 0;	// parse/semantic error
 	};
 
+	// A directive selects the dialect for following lines. An explicitly pinned
+	// caller rejects conflicting declarations. Return false on malformed input.
+	static BOOL FReadSyntaxDirective(const CHAR *line, EDslSyntax requested, EDslSyntax *active);
+
 	// Parse every rule line in an in-memory buffer.
 	static CDSLRuleArray *PdrgpdslruleLoadBuffer(CMemoryPool *mp,
 												 const CHAR *sz_content,
 												 BOOL fEqOnly,
 												 SLoadStats *pstats,
-												 CWStringDynamic *pstrErrs);
+												 CWStringDynamic *pstrErrs,
+		EDslSyntax syntax = EDslSyntax::Compat);
 
 	// Read a file and delegate to PdrgpdslruleLoadBuffer. Returns NULL if the
 	// file cannot be opened (pstrErrs describes the failure).
 	static CDSLRuleArray *PdrgpdslruleLoadFile(CMemoryPool *mp,
 											   const CHAR *sz_path,
 											   BOOL fEqOnly, SLoadStats *pstats,
-											   CWStringDynamic *pstrErrs);
+											   CWStringDynamic *pstrErrs,
+		EDslSyntax syntax = EDslSyntax::Compat);
 };
 }  // namespace gpopt
 

@@ -1,0 +1,39 @@
+{
+  "description": "Match the same Select under the v1 and v2 Filter contracts",
+  "plans": [
+    {
+      "name": "off",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"duplicate\",\"rule_hash\":\"c1c8853a2e98b368\"",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"4ac7f329480c4ad5\""
+      ]
+    },
+    {
+      "name": "on",
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"duplicate\",\"rule_hash\":\"c1c8853a2e98b368\"",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"4ac7f329480c4ad5\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"4ac7f329480c4ad5\""
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "1,2",
+      "1,2"
+    ],
+    "postgres_output": [
+      "1,2",
+      "1,2"
+    ]
+  }
+}

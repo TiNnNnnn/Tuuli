@@ -18,6 +18,8 @@
 #include "gpos/string/CWStringDynamic.h"
 #include "gpos/test/CUnittest.h"
 
+#include "gpos/common/CAutoRef.h"
+#include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/dsl/CDSLRule.h"
@@ -60,6 +62,50 @@ BuildSelectOverAtoms(CDSLTestFixture &fix, ULONG ulCols, ULONG ulAtoms,
 	*ppdrgpcrOut = pdrgpcrOut;
 }
 
+// Match the same two-conjunct Select, then rebuild a target with two Filters.
+// V1 consumes a conjunct and carries the residual. V2 preserves both tree levels.
+static GPOS_RESULT
+EresVersionedFilter()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CExpression *get = nullptr;
+	CExpression *select = nullptr;
+	CColRefArray *columns = nullptr;
+	BuildSelectOverAtoms(fix, 2, 2, &get, &select, &columns);
+	CAutoRef<CExpression> own_get(get);
+	CAutoRef<CExpression> own_select(select);
+	for (auto syntax : {EDslSyntax::V1, EDslSyntax::V2})
+	{
+		const bool typed = syntax == EDslSyntax::V2;
+		const char *rule_text = typed
+			? "Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Filter<p1 a1>(Input<t1>))|"
+			  "t1 := t0;a1 := a0;p1 := p0"
+			: "Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Filter<p1 a1>(Input<t1>))|"
+			  "TableEq(t1,t0);AttrsEq(a1,a0);PredicateEq(p1,p0)";
+		CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, rule_text, nullptr, nullptr, syntax));
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		if (nullptr == rule.Value()) return GPOS_FAILED;
+		const auto *root = rule->PfragSrc()->PopRoot();
+		if (!CDSLMatcher(mp, rule.Value()).FMatch(root, select, model.Value())) return GPOS_FAILED;
+		const auto *bound = model->PexprPred((*root->Pdrgpsym())[0]);
+		const auto *residual = model->PdrgpexprResidual();
+		if (typed != (bound == (*select)[1]) ||
+			(typed ? nullptr != residual : nullptr == residual || 1 != residual->Size()))
+			return GPOS_FAILED;
+
+		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+		if (nullptr == target.Value() || COperator::EopLogicalSelect != target->Pop()->Eopid())
+			return GPOS_FAILED;
+		auto *child = (*target.Value())[0];
+		if (typed != (COperator::EopLogicalSelect == child->Pop()->Eopid())) return GPOS_FAILED;
+		CAutoRef<CExpressionArray> atoms(CPredicateUtils::PdrgpexprConjuncts(mp, (*target.Value())[1]));
+		if (2 != atoms->Size() || (typed && (*child)[1] != bound)) return GPOS_FAILED;
+	}
+	return GPOS_OK;
+}
+
 //---------------------------------------------------------------------------
 //	@function:
 //		CDSLFilterSplitTest::EresUnittest
@@ -68,6 +114,7 @@ GPOS_RESULT
 CDSLFilterSplitTest::EresUnittest()
 {
 	CUnittest rgut[] = {
+		GPOS_UNITTEST_FUNC(EresVersionedFilter),
 		GPOS_UNITTEST_FUNC(
 			CDSLFilterSplitTest::
 				EresUnittest_SingleFilterSplitsAndKeepsResidual),

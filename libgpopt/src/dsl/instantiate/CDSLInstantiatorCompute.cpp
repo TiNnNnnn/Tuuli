@@ -63,12 +63,12 @@ CDSLInstantiator::FProjectListScope(const CDSLSymbol *psymExpr,
 {
 	CColRefSet *available = GPOS_NEW(m_mp) CColRefSet(m_mp);
 	available->Include(pexprChild->DeriveOutputColumns());
-	CExpression *carrier = m_prule->Pexprdefs()->FHasBindings()
+	CExpression *carrier = m_prule->FUsesTypedBindings()
 		? pmodel->PexprProjectListCarrier(psymExpr) : nullptr;
 	BOOL scope_valid = true;
 	// Closed programs need no column scope. Several empty source lists may
 	// have identical metadata without a unique owner.
-	if (nullptr == carrier && m_prule->Pexprdefs()->FHasBindings() &&
+	if (nullptr == carrier && m_prule->FUsesTypedBindings() &&
 		0 != pexprList->DeriveUsedColumns()->Size())
 	{
 		// Item construction need not alias the old list or metadata symbols.
@@ -90,7 +90,7 @@ CDSLInstantiator::FProjectListScope(const CDSLSymbol *psymExpr,
 		available->Include(outer);
 		outer->Release();
 	}
-	else if (m_prule->Pexprdefs()->FHasBindings())
+	else if (m_prule->FUsesTypedBindings())
 	{
 		// A composed list has several source scopes, not one arbitrarily chosen
 		// carrier. Validate each captured list before combining its outer refs.
@@ -236,7 +236,7 @@ CDSLInstantiator::PexprBuildCompute(const CDSLOp *pop,
 	const BOOL scope_valid = FProjectListScope(psymExpr, pmodel, pexprList,
 		pexprChild, pdrgpcrAttrs, pdrgpcrSchema);
 	if (!scope_valid ||
-		(m_prule->Pexprdefs()->FHasBindings() &&
+		(m_prule->FUsesTypedBindings() &&
 		 !CDSLExprListUtils::FComputeList(pexprList, pexprChild)))
 	{
 		pexprChild->Release();

@@ -31,6 +31,40 @@
 using namespace gpopt;
 using namespace gpopt::dslinstantiator;
 
+namespace gpopt
+{
+namespace dslinstantiator
+{
+// Find the only source InSub node whose predicate was bound by the matcher.
+// A direct target-to-source AttrsEq lookup is preferred by the caller; this
+// conservative fallback supports proven rewrites which move IN across an
+// equality join and therefore name the other join-key attrs on the target.
+const CDSLOp *
+PopOnlyBoundInSub(const CDSLOp *pop, const CDSLModel *pmodel,
+				  ULONG *pulMatches)
+{
+	const CDSLOp *popFound = nullptr;
+	if (EdslopInSubFilter == pop->Edslop() && nullptr != pop->Pdrgpsym() &&
+		(1 == pop->Pdrgpsym()->Size() || 5 == pop->Pdrgpsym()->Size()) &&
+		nullptr != pmodel->PexprInSubPred((*pop->Pdrgpsym())[0]))
+	{
+		(*pulMatches)++;
+		popFound = pop;
+	}
+	for (ULONG ul = 0; ul < pop->UlChildren(); ul++)
+	{
+		const CDSLOp *popChild =
+			PopOnlyBoundInSub((*pop)[ul], pmodel, pulMatches);
+		if (nullptr != popChild)
+		{
+			popFound = popChild;
+		}
+	}
+	return popFound;
+}
+}  // namespace dslinstantiator
+}  // namespace gpopt
+
 namespace
 {
 // Find the source quantified node that declared a bound predicate. Target
@@ -151,7 +185,7 @@ CDSLInstantiator::PexprBuildExists(const CDSLOp *pop,
 		return nullptr;
 	}
 
-	if (m_prule->Pexprdefs()->FHasBindings())
+	if (m_prule->FUsesTypedBindings())
 	{
 		// Build the certified tree verbatim. Unnesting and projection removal
 		// are separate rewrites, not implicit expression-binding operations.
@@ -246,7 +280,7 @@ CDSLInstantiator::PexprBuildInSub(const CDSLOp *pop,
 	}
 	// Keyed membership has the same equality/residual construction contract as
 	// Join; only its result operator differs. Keep scalar IN on its own path.
-	if (m_prule->Pexprdefs()->FHasBindings() && 5 == pop->Pdrgpsym()->Size())
+	if (m_prule->FUsesTypedBindings() && 5 == pop->Pdrgpsym()->Size())
 		return PexprBuildJoin(pop, pmodel);
 
 	CExpression *pexprOuter = PexprBuild((*pop)[0], pmodel);
@@ -258,7 +292,7 @@ CDSLInstantiator::PexprBuildInSub(const CDSLOp *pop,
 		return nullptr;
 	}
 
-	if (m_prule->Pexprdefs()->FHasBindings())
+	if (m_prule->FUsesTypedBindings())
 	{
 		const CDSLSymbol *attrs = PsymResolve((*pop->Pdrgpsym())[0]);
 		CExpression *any = pmodel->PexprInSubCarrier(attrs);

@@ -101,7 +101,7 @@ CDSLExistsMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 	// Typed bindings preserve the scalar subquery's demand, including on the
 	// exact native existential carrier checked below. Do not split conjuncts.
 	const CDSLRule *rule = m_pmatcher->Prule();
-	if (nullptr != rule && rule->Pexprdefs()->FHasBindings())
+	if (nullptr != rule && rule->FUsesTypedBindings())
 	{
 		if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid())
 			return 0 == ulSymbols && 2 == pexpr->Arity() &&
@@ -123,7 +123,7 @@ CDSLExistsMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 			COperator::EopLogicalLeftSemiJoin != pexpr->Pop()->Eopid() ||
 			3 != pexpr->Arity() ||
 			0 != pexpr->DeriveOuterReferences()->Size() ||
-			(nullptr != rule && rule->Pexprdefs()->FHasBindings() &&
+			(nullptr != rule && rule->FUsesTypedBindings() &&
 			 !CDSLExprListUtils::FRowScalar((*pexpr)[2])))
 		{
 			return false;

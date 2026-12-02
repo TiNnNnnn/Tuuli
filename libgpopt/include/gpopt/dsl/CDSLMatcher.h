@@ -22,7 +22,7 @@
 //		CDSLMatchView. Per-operator SYMBOL binding and semantic validation remain
 //		delegated to dedicated collaborators (see
 //		docs/WETUNE_ORCA_PER_OP_THREESTAGE.md):
-//		  * Filter <p a>              -> CDSLFilterMatcher   (conjunct split; #25)
+//		  * Filter <p a>              -> versioned Filter matcher
 //		  * InnerJoin/LeftJoin <a a>  -> join-key extraction (#27)
 //		  * Proj <a s> / Agg <a a f s p> -> attrs/schema binding (#27)
 //		These collaborators bind symbols before recursing. The generic fallback
@@ -71,6 +71,8 @@ private:
 
 	BOOL FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 						CDSLModel *pmodel) const;
+
+	BOOL FMatchFilter(const CDSLOp *pop, CExpression *pexpr, CDSLModel *pmodel) const;
 
 	// Input<t>: bind the single table symbol to the whole subtree (any
 	// logical relational subtree qualifies; its specific operator is opaque).

@@ -10,6 +10,12 @@ namespace gpopt::dslparser
 {
 namespace
 {
+auto
+Bindings(dsl::DSLRuleParser::ConstraintsContext *ctx)
+{
+	return ctx ? ctx->binding() : std::vector<dsl::DSLRuleParser::BindingContext *>{};
+}
+
 BOOL
 FOpContainsSymbol(const CDSLOp *op, const CDSLSymbol *symbol)
 {
@@ -146,7 +152,7 @@ BOOL
 FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 				 CDSLFragment *source, CDSLFragment *target)
 {
-	if (nullptr == ctx || ctx->binding().empty())
+	if (EDslSyntax::V2 != bctx.syntax && (nullptr == ctx || ctx->binding().empty()))
 	{
 		if (bctx.has_select_list)
 		{
@@ -164,10 +170,11 @@ FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 	}
 	// Constructor signatures declare types, not symbol-name prefixes. Source
 	// captures precede target terms; references and overloads share inference.
+	const auto bindings = Bindings(ctx);
 	std::vector<dsl::DSLRuleParser::BindingContext *> pending;
 	// Metadata outputs participate in type inference before aliases are declared.
 	std::unordered_map<std::string, EDslSymbolKind> metadataTypes;
-	for (auto *con : ctx->constraint())
+	for (auto *con : ctx ? ctx->constraint() : std::vector<dsl::DSLRuleParser::ConstraintContext *>{})
 	{
 		const auto kind = CDSLConstraintKindTable::Parse(con->ID()->getText().c_str());
 		const auto symbols = con->SYMBOL();
@@ -205,7 +212,7 @@ FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 	};
 	for (BOOL match : {true, false})
 	{
-		for (auto *binding : ctx->binding())
+		for (auto *binding : bindings)
 		{
 			const BOOL isMatch =
 				binding->getStart()->getType() == dsl::DSLRuleParser::ID;
@@ -275,10 +282,11 @@ FBuildBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 			   const CDSLConstraintArray *constraints,
 			   CDSLExpressionDefinitions *definitions)
 {
-	if (nullptr == ctx || ctx->binding().empty())
+	if (EDslSyntax::V2 != bctx.syntax && (nullptr == ctx || ctx->binding().empty()))
 	{
 		return true;
 	}
+	const auto bindings = Bindings(ctx);
 	using Definitions = CDSLExpressionDefinitions;
 	std::unordered_set<const CDSLSymbol *> available;
 	std::unordered_map<const CDSLSymbol *, const CDSLSymbol *> aliases;
@@ -286,7 +294,7 @@ FBuildBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 	std::vector<const CDSLConstraint *> columnChecks;
 	std::vector<const CDSLConstraint *> deferredChecks;
 	std::unordered_set<const CDSLSymbol *> constructed;
-	for (auto *binding : ctx->binding())
+	for (auto *binding : bindings)
 		if (binding->getStart()->getType() != dsl::DSLRuleParser::ID)
 			constructed.insert(bctx.symtab.at(binding->SYMBOL(0)->getText()));
 	for (ULONG i = 0; i < sourceSymbols; i++)
@@ -373,7 +381,7 @@ FBuildBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 			}
 		}
 	}
-	for (auto *binding : ctx->binding())
+	for (auto *binding : bindings)
 	{
 		const BOOL match =
 			binding->getStart()->getType() == dsl::DSLRuleParser::ID;

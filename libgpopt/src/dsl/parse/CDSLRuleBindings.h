@@ -14,6 +14,7 @@ namespace gpopt::dslparser
 struct SBuildCtx
 {
 	CMemoryPool *mp;
+	EDslSyntax syntax;
 	// name -> declared symbol (shared across source & target); the pointer is
 	// borrowed (owned by the op/fragment arrays), valid for the parse duration.
 	std::unordered_map<std::string, CDSLSymbol *> symtab;
@@ -30,6 +31,8 @@ struct SBuildCtx
 		}
 	}
 };
+
+std::string LowerInlineRule(dsl::DSLRuleParser::Rule_Context *tree, antlr4::CommonTokenStream &tokens);
 
 BOOL
 FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,

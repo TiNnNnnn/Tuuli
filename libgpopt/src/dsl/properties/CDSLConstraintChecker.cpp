@@ -1677,13 +1677,13 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 	switch (pcon->Edslcon())
 	{
 			case EdslconAttrsSub:
-				return (!prule->Pexprdefs()->FHasBindings() ||
+				return (!prule->FUsesTypedBindings() ||
 					materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
 					FCheckAttrsSub(pcon, pmodel);
 			case EdslconAttrsEmpty:
 				return FCheckAttrsEmpty(pcon, pmodel);
 		case EdslconAttrsNonEmpty:
-			return (!prule->Pexprdefs()->FHasBindings() ||
+			return (!prule->FUsesTypedBindings() ||
 				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
 				FCheckAttrsNonEmpty(pcon, pmodel);
 		case EdslconOrderEmpty:
@@ -1708,13 +1708,13 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 		case EdslconSchemaUnion:
 			return FCheckAttrsUnion(pcon, pmodel);
 		case EdslconCorrelationEquality:
-			return (!prule->Pexprdefs()->FHasBindings() ||
+			return (!prule->FUsesTypedBindings() ||
 				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
 				FCheckCorrelationEquality(pcon, pmodel);
 		case EdslconMinimalGrouping:
 			return FCheckMinimalGrouping(pcon, pmodel);
 		case EdslconUnique:
-			return (!prule->Pexprdefs()->FHasBindings() ||
+			return (!prule->FUsesTypedBindings() ||
 				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
 				FCheckUnique(pcon, pmodel);
 		case EdslconNotNull:
@@ -1761,7 +1761,7 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 		case EdslconTableShared:
 			return FCheckTableShared(prule, pcon);
 		case EdslconDepsDisjoint:
-			return (!prule->Pexprdefs()->FHasBindings() ||
+			return (!prule->FUsesTypedBindings() ||
 				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
 				FCheckDepsDisjoint(pcon, pmodel);
 		case EdslconExprSplit:
@@ -1816,7 +1816,7 @@ CDSLConstraintChecker::FCheck(const CDSLRule *prule,
 		const BOOL columns =
 			CDSLConstraintKindTable::FColumnDerivation(constraint->Edslcon()) ||
 			EdslconPredicateAnd == constraint->Edslcon() ||
-			(prule->Pexprdefs()->FHasBindings() &&
+			(prule->FUsesTypedBindings() &&
 			 EdslconPredicateDomainSplit == constraint->Edslcon());
 		if ((columns && !materializer.FMaterializeConstraintBindings(prule, constraint, pmodel, true)) ||
 			!FCheckOne(prule, constraint, pmodel, materializer) ||

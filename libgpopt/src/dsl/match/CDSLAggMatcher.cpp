@@ -289,7 +289,7 @@ CDSLAggMatcher::FMatchAggregate(const CDSLOp *popAgg,
 		return false;
 	}
 	const CDSLRule *rule = m_pmatcher->Prule();
-	if (nullptr != rule && rule->Pexprdefs()->FHasBindings())
+	if (nullptr != rule && rule->FUsesTypedBindings())
 	{
 		// The typed Group's ordered SELECT contains grouping columns followed
 		// by fresh aggregate outputs. Set-valued properties alone hide duplicates.

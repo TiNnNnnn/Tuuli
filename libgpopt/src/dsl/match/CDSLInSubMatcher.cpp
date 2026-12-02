@@ -117,7 +117,7 @@ CDSLInSubMatcher::FMatchCorrelatedExists(const CDSLOp *pop,
 							  CDSLModel *pmodel) const
 {
 	const BOOL typed = nullptr != m_pmatcher->Prule() &&
-		m_pmatcher->Prule()->Pexprdefs()->FHasBindings();
+		m_pmatcher->Prule()->FUsesTypedBindings();
 	// Decorrelation changes evaluation demand. Audit the complete predicate,
 	// including ignored SELECT items and any residual conjuncts, before peeling.
 	if (typed && !dslproperties::FQueryDemandInsensitive((*pexpr)[1]))
@@ -318,7 +318,7 @@ CDSLInSubMatcher::FMatchSemiJoin(const CDSLOp *pop, CExpression *pexpr,
 	// and the exact non-equality remainder, matching Join's predicate contract.
 	const BOOL fExtended = 5 == ulSymbols;
 	if (!fExtended && nullptr != m_pmatcher->Prule() &&
-		m_pmatcher->Prule()->Pexprdefs()->FHasBindings())
+		m_pmatcher->Prule()->FUsesTypedBindings())
 	{
 		// A membership key is a value, not the dependency of a cast/expression.
 		// Keep such predicates on the explicit keyed-join contract instead.
@@ -415,7 +415,7 @@ CDSLInSubMatcher::FMatchRoutedCarrier(const CDSLOp *pop,
 	const CDSLRule *prule = m_pmatcher->Prule();
 	// Lifting membership exposes the crossed joins and their siblings to rows
 	// previously rejected by IN. Audit that entire input, not only its predicate.
-	if (nullptr != prule && prule->Pexprdefs()->FHasBindings() &&
+	if (nullptr != prule && prule->FUsesTypedBindings() &&
 		!dslproperties::FQueryDemandInsensitive(pexprRel))
 		return false;
 	CExpression *pexprInSub = nullptr;
@@ -487,7 +487,7 @@ CDSLInSubMatcher::FMatchPushedDownInnerJoin(const CDSLOp *pop,
 									 CDSLModel *pmodel) const
 {
 	const CDSLRule *rule = m_pmatcher->Prule();
-	const BOOL typed = nullptr != rule && rule->Pexprdefs()->FHasBindings();
+	const BOOL typed = nullptr != rule && rule->FUsesTypedBindings();
 	if ((EdslopInnerJoin != (*pop)[0]->Edslop() &&
 		 !(typed && EdslopInput == (*pop)[0]->Edslop())) ||
 		COperator::EopLogicalInnerJoin != pexpr->Pop()->Eopid() ||
@@ -536,7 +536,7 @@ CDSLInSubMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 	}
 	const BOOL fExtended = 5 == pop->Pdrgpsym()->Size();
 	const CDSLRule *rule = m_pmatcher->Prule();
-	const BOOL typed = nullptr != rule && rule->Pexprdefs()->FHasBindings();
+	const BOOL typed = nullptr != rule && rule->FUsesTypedBindings();
 	// Re-expose an origin-tagged EXISTS Apply for both syntaxes. The shared
 	// decoder retains residuals and applies typed demand/scope checks.
 	if (!fExtended && COperator::EopLogicalLeftSemiApply == pexpr->Pop()->Eopid())

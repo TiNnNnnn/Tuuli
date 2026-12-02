@@ -264,7 +264,7 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 			// in the live Select predicate before Select2Apply.  Its production
 			// view is Filter(Apply), so the Apply is not a physical child that the
 			// prefix can inspect yet.  Index the stable Select shell only and leave
-			// the complete Filter/Apply validation to CDSLFilterMatcher.  This is
+			// the complete Filter/Apply validation to the Filter matcher.  This is
 			// the Filter counterpart of the Project(Apply) adapter below.
 			*pfComplete = false;
 			return PnodeExact(
@@ -455,7 +455,7 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 		(EdslopAntiApply == popRoot->Edslop() &&
 		 COperator::EopLogicalLeftAntiSemiCorrelatedApply == eopidBucket);
 	if ((popRoot->Eopid() == eopidBucket || fCorrelatedApply) &&
-		prule->Pexprdefs()->FHasBindings())
+		prule->FUsesTypedBindings())
 	{
 		// Retain literal relational levels, including Filters below both Join
 		// branches, but honor operators with multiple native representations.

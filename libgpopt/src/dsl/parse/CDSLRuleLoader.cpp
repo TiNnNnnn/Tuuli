@@ -56,10 +56,27 @@ CanonicalText(CMemoryPool *mp, const CDSLRule *prule)
 }
 }  // namespace
 
+BOOL
+CDSLRuleLoader::FReadSyntaxDirective(const CHAR *line, EDslSyntax requested, EDslSyntax *active)
+{
+	const std::string text(line);
+	const std::string prefix("# syntax:");
+	if (0 != text.compare(0, prefix.size(), prefix)) return true;
+	const auto version = Trim(text.substr(prefix.size()));
+	EDslSyntax selected;
+	if ("v1" == version) selected = EDslSyntax::V1;
+	else if ("v2" == version) selected = EDslSyntax::V2;
+	else if ("compat" == version) selected = EDslSyntax::Compat;
+	else return false;
+	if (EDslSyntax::Compat != requested && selected != requested) return false;
+	*active = selected;
+	return true;
+}
+
 CDSLRuleArray *
 CDSLRuleLoader::PdrgpdslruleLoadBuffer(CMemoryPool *mp, const CHAR *sz_content,
 									   BOOL fEqOnly, SLoadStats *pstats,
-									   CWStringDynamic *pstrErrs)
+									   CWStringDynamic *pstrErrs, EDslSyntax syntax)
 {
 	GPOS_ASSERT(nullptr != sz_content);
 
@@ -71,12 +88,27 @@ CDSLRuleLoader::PdrgpdslruleLoadBuffer(CMemoryPool *mp, const CHAR *sz_content,
 	std::istringstream iss(sz_content);
 	std::string raw;
 	ULONG ul_lineno = 0;
+	EDslSyntax active = syntax;
 	while (std::getline(iss, raw))
 	{
 		ul_lineno++;
 		std::string line = Trim(raw);
-		if (line.empty() || '#' == line[0])
+		if (line.empty()) continue;
+		if ('#' == line[0])
 		{
+			if (!FReadSyntaxDirective(line.c_str(), syntax, &active))
+			{
+				if (nullptr != pstrErrs)
+					pstrErrs->AppendFormat(GPOS_WSZ_LIT("line %d: unknown or conflicting DSL syntax version"), ul_lineno);
+				if (nullptr != pstats)
+				{
+					stats.ul_admitted = 0;
+					++stats.ul_failed;
+					*pstats = stats;
+				}
+				pdrgpdslrule->Release();
+				return nullptr;
+			}
 			continue;
 		}
 
@@ -101,7 +133,7 @@ CDSLRuleLoader::PdrgpdslruleLoadBuffer(CMemoryPool *mp, const CHAR *sz_content,
 		CWStringDynamic strErr(mp);
 		CDSLRule *pdslrule = CDSLRuleParser::PdslruleParse(
 			mp, dsl.c_str(), verdict.empty() ? nullptr : verdict.c_str(),
-			&strErr);
+			&strErr, active);
 		if (nullptr == pdslrule)
 		{
 			stats.ul_failed++;
@@ -148,7 +180,7 @@ CDSLRuleLoader::PdrgpdslruleLoadBuffer(CMemoryPool *mp, const CHAR *sz_content,
 CDSLRuleArray *
 CDSLRuleLoader::PdrgpdslruleLoadFile(CMemoryPool *mp, const CHAR *sz_path,
 									 BOOL fEqOnly, SLoadStats *pstats,
-									 CWStringDynamic *pstrErrs)
+									 CWStringDynamic *pstrErrs, EDslSyntax syntax)
 {
 	GPOS_ASSERT(nullptr != sz_path);
 
@@ -167,5 +199,5 @@ CDSLRuleLoader::PdrgpdslruleLoadFile(CMemoryPool *mp, const CHAR *sz_path,
 	std::string content = oss.str();
 
 	return PdrgpdslruleLoadBuffer(mp, content.c_str(), fEqOnly, pstats,
-								  pstrErrs);
+								  pstrErrs, syntax);
 }

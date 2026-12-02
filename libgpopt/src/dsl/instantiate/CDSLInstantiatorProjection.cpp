@@ -450,7 +450,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 {
 	if (1 != pop->UlChildren() || nullptr == pop->Pdrgpsym() ||
 		(2 != pop->Pdrgpsym()->Size() &&
-		 !(m_prule->Pexprdefs()->FHasBindings() && 3 == pop->Pdrgpsym()->Size())))
+		 !(m_prule->FUsesTypedBindings() && 3 == pop->Pdrgpsym()->Size())))
 	{
 		return nullptr;
 	}
@@ -466,7 +466,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 	// A captured two-slot Proj* is pure grouping, even when its keys change.
 	// Reuse the common grouping builder and its source-schema restoration.
 	// Explicit SELECT programs and computed captures keep the typed path.
-	const CDSLOp *group_source = m_prule->Pexprdefs()->FHasBindings()
+	const CDSLOp *group_source = m_prule->FUsesTypedBindings()
 		? PopSourceProjForSchema(m_prule->PfragSrc()->PopRoot(), psymSchema) : nullptr;
 	CColRefArray *group_attrs = PdrgpcrResolveCols(psymAttrs, pmodel);
 	CColRefArray *group_schema = PdrgpcrResolveCols(psymSchema, pmodel);
@@ -477,7 +477,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		(pmodel->FVirtualIdentityProj(psymSchema) ||
 		 (psymAttrs == (*group_source->Pdrgpsym())[0] &&
 		  CColRef::Equals(group_attrs, group_schema)));
-	if (m_prule->Pexprdefs()->FHasBindings() && !captured_grouping)
+	if (m_prule->FUsesTypedBindings() && !captured_grouping)
 	{
 		// Captured and rebuilt SELECT programs both carry their own exact
 		// dependencies and ordered output identities.
@@ -1065,7 +1065,7 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 		pcrsExpectedSchema->Size() ==
 			pdrgpcrGroup->Size() + pdrgpcrAggOutputs->Size();
 
-	if (fSchemaValid && m_prule->Pexprdefs()->FHasBindings())
+	if (fSchemaValid && m_prule->FUsesTypedBindings())
 	{
 		// Bindings expose a positional SELECT: keys first, then the aggregate items.
 		fSchemaValid = pdrgpcrSchema->Size() == pcrsExpectedSchema->Size();

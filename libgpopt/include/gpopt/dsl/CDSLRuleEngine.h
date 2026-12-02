@@ -117,7 +117,7 @@ public:
 	// (one rule DSL per line, EQ-only). If szPath is NULL or the file is
 	// missing, the engine initializes EMPTY (no rules) — shells then no-op.
 	// Idempotent: a second call is ignored.
-	static void Init(const CHAR *szPath);
+	static void Init(const CHAR *szPath, EDslSyntax syntax = EDslSyntax::Compat);
 
 	// destroy the global instance (releases the library + its pool)
 	static void Shutdown();

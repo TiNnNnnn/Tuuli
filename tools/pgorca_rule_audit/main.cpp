@@ -458,7 +458,7 @@ LearningIR(const CDSLRule *rule)
 	LearningSymbols symbols;
 	std::ostringstream out;
 	const auto *definitions = rule->Pexprdefs();
-	const BOOL bindings = definitions->FHasBindings();
+	const BOOL bindings = rule->FUsesTypedBindings();
 	out << "{\"schema_version\":" << (bindings ? 2 : 1) << ",\"source\":";
 	WriteLearningOp(out, rule->PfragSrc()->PopRoot(), &symbols);
 	out << ",\"target\":";
@@ -1082,13 +1082,22 @@ AuditFiles(CMemoryPool *mp, SAudit *audit)
 		}
 		std::string raw;
 		unsigned long line_number = 0;
+		EDslSyntax syntax = EDslSyntax::Compat;
 		while (std::getline(input, raw))
 		{
 			line_number++;
 			audit->physical_lines++;
 			std::string line = Trim(raw);
-			if (line.empty() || '#' == line[0])
+			if (line.empty()) continue;
+			if ('#' == line[0])
 			{
+				if (!CDSLRuleLoader::FReadSyntaxDirective(line.c_str(), EDslSyntax::Compat, &syntax))
+				{
+					audit->fatal_error = path.string() + ":" + std::to_string(line_number) +
+						": unknown DSL syntax version";
+					for (const auto &parsed : parsed_rules) parsed.rule->Release();
+					return;
+				}
 				continue;
 			}
 
@@ -1121,7 +1130,7 @@ AuditFiles(CMemoryPool *mp, SAudit *audit)
 			CDSLRule *rule = CDSLRuleParser::PdslruleParse(
 				mp, record.dsl.c_str(),
 				record.verdict.empty() ? nullptr : record.verdict.c_str(),
-				&parse_error);
+				&parse_error, syntax);
 			if (nullptr == rule)
 			{
 				record.status = "parse_failed";

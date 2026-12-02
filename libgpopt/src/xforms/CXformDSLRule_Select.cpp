@@ -101,7 +101,6 @@ CXformDSLRule_Select::Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 	{
 		const CDSLRule *prule = (*pdrgprule)[ul];
 		const CDSLOp *popSrcRoot = prule->PfragSrc()->PopRoot();
-		const CDSLExpressionDefinitions *pexprdefs = prule->Pexprdefs();
 
 		// Subquery-filter operators can match both the translated Select/scalar-
 		// subquery form and the canonical Apply form. Running the same rule in both
@@ -115,7 +114,7 @@ CXformDSLRule_Select::Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 		// assembled from separate atomic rules.
 		// Exact expression bindings retain the scalar subquery tree and cannot
 		// match the Apply view. They must run here even with native unnesting on.
-		if (fNativeSelect2Apply && !pexprdefs->FHasBindings() &&
+		if (fNativeSelect2Apply && !prule->FUsesTypedBindings() &&
 			CDSLOpKindTable::FHasPreUnnestRepresentation(
 				popSrcRoot->Edslop()))
 		{
