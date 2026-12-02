@@ -1,0 +1,122 @@
+{
+  "description": "The external IN rewrite keeps both enclosing equality keys and preserves duplicate output rows when the native Xform is disabled.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+    ],
+    "scope": "IN over a keyed row and a filtered scan correlated on two nullable columns of an enclosing row",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "c1ea878ea6fae653"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_external_semiapply_in_base.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+      ],
+      "alternative": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformDSLRule_InSub"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "xform_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "policy": "isolate_external_semiapply_in_base.policy",
+      "stats_experiment": "external_semiapply_in_composite.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c1ea878ea6fae653",
+          "route_sequence": 6,
+          "operators": [
+            "CLogicalLeftSemiCorrelatedApplyIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [
+          "CXformDSLRule_InSub"
+        ],
+        "forbidden_origins": [
+          "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+    ],
+    "policy": "isolate_external_semiapply_in_base.policy",
+    "output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2",
+      "2,2",
+      "2,2"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2",
+      "2,2",
+      "2,2"
+    ],
+    "off_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2",
+      "2,2",
+      "2,2"
+    ]
+  }
+}

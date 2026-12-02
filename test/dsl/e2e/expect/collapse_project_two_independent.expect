@@ -1,0 +1,247 @@
+{
+  "description": "Two applications of the same rule move different independent projection items into the lower Compute; items that read the lower result remain above it.",
+  "replacement": {
+    "xforms": [
+      "CXformCollapseProject"
+    ],
+    "scope": "Repeated partial fusion of two total deterministic items separated by terms that depend on a lower projection; each step preserves the source output columns.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "60cf84ec874538a1"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\""
+      ],
+      "alternative": [
+        "CXformCollapseProject",
+        "CXformDSLRule_Project"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "stats_experiment": "collapse_project_two_independent_2.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "route_sequence": 2,
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "candidate_sequence": 1
+        }
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "symbols": [
+            {
+              "symbol": "a6",
+              "kind": "a",
+              "bound": true,
+              "columns": [
+                {
+                  "id": 10,
+                  "type": "0.16.1.0",
+                  "typmod": -1
+                }
+              ],
+              "source_paths": [
+                "r/e:0/ExprConcat:1/Item:1"
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformCollapseProject"
+        ]
+      }
+    },
+    {
+      "name": "replacement_second_item",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "stats_experiment": "collapse_project_two_independent_4.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "60cf84ec874538a1",
+          "dst_rule": "60cf84ec874538a1",
+          "src_target_path": "r/0",
+          "dst_binding_path": "r",
+          "src_candidate_sequence": 1,
+          "dst_candidate_sequence": 2,
+          "evidence": "runtime_observed",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted"
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "route_sequence": 4,
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "candidate_sequence": 2
+        }
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "symbols": [
+            {
+              "symbol": "a6",
+              "kind": "a",
+              "bound": true,
+              "columns": [
+                {
+                  "id": 12,
+                  "type": "0.16.1.0",
+                  "typmod": -1
+                }
+              ],
+              "source_paths": [
+                "r/e:0/ExprConcat:1/Item:1"
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformCollapseProject"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "policy": "isolate_compute_prefix_bindings.policy",
+    "output": [
+      "1,f,f,f,t",
+      "2,f,t,f,t",
+      "3,f,t,f,f"
+    ],
+    "postgres_output": [
+      "1,f,f,f,t",
+      "2,f,t,f,t",
+      "3,f,t,f,f"
+    ],
+    "off_output": [
+      "1,f,f,f,t",
+      "2,f,t,f,t",
+      "3,f,t,f,f"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,f,f,f,t",
+        "2,f,t,f,t",
+        "3,f,t,f,f"
+      ],
+      "shadow": [
+        "1,f,f,f,t",
+        "2,f,t,f,t",
+        "3,f,t,f,f"
+      ],
+      "negative": [
+        "1,f,f,f,t",
+        "2,f,t,f,t",
+        "3,f,t,f,f"
+      ],
+      "replacement": [
+        "1,f,f,f,t",
+        "2,f,t,f,t",
+        "3,f,t,f,f"
+      ],
+      "replacement_second_item": [
+        "1,f,f,f,t",
+        "2,f,t,f,t",
+        "3,f,t,f,f"
+      ]
+    }
+  }
+}

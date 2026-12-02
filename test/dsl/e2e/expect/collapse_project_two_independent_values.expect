@@ -1,0 +1,168 @@
+{
+  "description": "Two consecutive applications move different independent projection items over the same three VALUES rows. Each capture checks the exact occurrence at the visible source columns.",
+  "plans": [
+    {
+      "name": "first_item",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "stats_experiment": "collapse_project_two_independent_values_first_item.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "row_interface": "native_outputs",
+        "environment_domain": "GROUPING_BASIS_V1"
+      },
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "route_sequence": 2,
+          "candidate_sequence": 1,
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "symbols": [
+            {
+              "symbol": "a6",
+              "kind": "a",
+              "bound": true,
+              "columns": [
+                {
+                  "id": 4,
+                  "type": "0.16.1.0",
+                  "typmod": -1
+                }
+              ],
+              "source_paths": [
+                "r/e:0/ExprConcat:1/Item:1"
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "second_item",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "stats_experiment": "collapse_project_two_independent_values_second_item.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "row_interface": "native_outputs",
+        "environment_domain": "GROUPING_BASIS_V1"
+      },
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "60cf84ec874538a1",
+          "dst_rule": "60cf84ec874538a1",
+          "src_target_path": "r/0",
+          "dst_binding_path": "r",
+          "src_candidate_sequence": 1,
+          "dst_candidate_sequence": 2,
+          "evidence": "runtime_observed",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "route_sequence": 4,
+          "candidate_sequence": 2,
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "symbols": [
+            {
+              "symbol": "a6",
+              "kind": "a",
+              "bound": true,
+              "columns": [
+                {
+                  "id": 6,
+                  "type": "0.16.1.0",
+                  "typmod": -1
+                }
+              ],
+              "source_paths": [
+                "r/e:0/ExprConcat:1/Item:1"
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "policy": "isolate_compute_prefix_bindings.policy",
+    "output": [
+      "1,f,f,f,t",
+      "2,f,t,f,t",
+      "3,f,t,f,f"
+    ],
+    "postgres_output": [
+      "1,f,f,f,t",
+      "2,f,t,f,t",
+      "3,f,t,f,f"
+    ],
+    "plan_outputs": {
+      "first_item": [
+        "1,f,f,f,t",
+        "2,f,t,f,t",
+        "3,f,t,f,f"
+      ],
+      "second_item": [
+        "1,f,f,f,t",
+        "2,f,t,f,t",
+        "3,f,t,f,f"
+      ]
+    }
+  }
+}

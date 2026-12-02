@@ -1,0 +1,7 @@
+experiment: project-two-items-2
+discover: false
+template_route: 2
+template_fingerprint: ce19a8d602d122b8
+template_root: r
+template_bindings: true
+cardinalities:

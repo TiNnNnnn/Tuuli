@@ -1,0 +1,7 @@
+experiment: external-in-composite
+discover: false
+template_route: 6
+template_fingerprint: 99347a552c21bcd7
+template_root: r
+template_bindings: true
+cardinalities:

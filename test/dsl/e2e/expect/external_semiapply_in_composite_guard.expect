@@ -1,0 +1,41 @@
+{
+  "description": "An inequality on one of two enclosing keys is outside the distinct-witness equality rule. Matching either key alone would change the result.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "policy": "isolate_external_semiapply_in_base.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=c1ea878ea6fae653 status=rejected constraint=CorrelationEquality"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+    ],
+    "policy": "isolate_external_semiapply_in_base.policy",
+    "output": [
+      "1,2",
+      "2,2",
+      "2,2"
+    ],
+    "postgres_output": [
+      "1,2",
+      "2,2",
+      "2,2"
+    ],
+    "off_output": [
+      "1,2",
+      "2,2",
+      "2,2"
+    ]
+  }
+}

@@ -1,0 +1,7 @@
+experiment: collapse_project_two_independent_values_second_item
+discover: false
+template_route: 4
+template_fingerprint: 1d4047aa932773dd
+template_root: r
+template_bindings: true
+cardinalities:
