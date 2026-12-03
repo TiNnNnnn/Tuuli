@@ -3,7 +3,6 @@
 
 #include "gpopt/base/CCastUtils.h"
 #include "gpos/common/CAutoRef.h"
-#include "gpopt/base/CFunctionalDependency.h"
 #include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/CMaxCard.h"
 #include "gpopt/base/CUtils.h"
@@ -388,47 +387,13 @@ CDSLConstraintChecker::FCheckMinimalGrouping(
 		return false;
 	}
 
-	CRefCount *pvalGroup = pmodel->PvalLookup((*pdrgpsym)[0]);
-	CColRefArray *pdrgpcrGroup =
-		dynamic_cast<CColRefArray *>(pvalGroup);
-	CExpression *pexprAgg =
-		pmodel->PexprAggBinding((*pdrgpsym)[1]);
-	if (nullptr == pdrgpcrGroup || nullptr == pexprAgg ||
-		COperator::EopLogicalGbAgg != pexprAgg->Pop()->Eopid())
-	{
-		return false;
-	}
-
-	CLogicalGbAgg *popAgg = CLogicalGbAgg::PopConvert(pexprAgg->Pop());
-	if (!popAgg->FGlobal() || nullptr != popAgg->PdrgpcrMinimal() ||
-		0 == pdrgpcrGroup->Size() ||
-		!CColRef::Equals(popAgg->Pdrgpcr(), pdrgpcrGroup))
-	{
-		return false;
-	}
-
-	CColRefSet *pcrsGroup = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	pcrsGroup->Include(pdrgpcrGroup);
-	CColRefSet *pcrsCovered = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	CColRefSet *pcrsMinimal = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	CFunctionalDependencyArray *pdrgpfd =
-		pexprAgg->DeriveFunctionalDependencies();
-	for (ULONG ul = 0; nullptr != pdrgpfd && ul < pdrgpfd->Size(); ul++)
-	{
-		CFunctionalDependency *pfd = (*pdrgpfd)[ul];
-		if (pfd->FIncluded(pcrsGroup))
-		{
-			pcrsCovered->Include(pfd->PcrsDetermined());
-			pcrsCovered->Include(pfd->PcrsKey());
-			pcrsMinimal->Include(pfd->PcrsKey());
-		}
-	}
-	const BOOL fHolds = pcrsCovered->Equals(pcrsGroup) &&
-		0 < pcrsMinimal->Size();
-	pcrsMinimal->Release();
-	pcrsCovered->Release();
-	pcrsGroup->Release();
-	return fHolds;
+	const auto *schema = (*pdrgpsym)[1];
+	auto *group = pmodel->PexprAggBinding(schema);
+	if (nullptr == group)
+		group = pmodel->PexprVirtualIdentityProj(schema);
+	CAutoRef<CColRefArray> keys(dslproperties::PdrgpcrMinimalGrouping(
+		m_mp, group, dynamic_cast<CColRefArray *>(pmodel->PvalLookup((*pdrgpsym)[0]))));
+	return nullptr != keys.Value();
 }
 
 //---------------------------------------------------------------------------

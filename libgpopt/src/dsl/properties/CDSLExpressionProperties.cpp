@@ -3,6 +3,8 @@
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/base/CColRefSet.h"
+#include "gpopt/base/CFunctionalDependency.h"
+#include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/CDistributionSpecHashed.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
@@ -710,6 +712,42 @@ FBoundInputDemandInsensitive(CMemoryPool *mp, CExpression *input, const CColRefA
 	CAutoRef<CExpression> expanded(binding.PexprExtract(mp, input->Pgexpr(), tree.Value(), nullptr));
 	return expanded.Value() && FQueryDemandInsensitive(globalKeys
 		? CDSLMatchView::PexprDedupInput(expanded.Value(), globalKeys) : expanded.Value());
+}
+
+CColRefArray *
+PdrgpcrMinimalGrouping(CMemoryPool *mp, CExpression *group, const CColRefArray *keys)
+{
+	if (nullptr == keys || 0 == keys->Size() || nullptr == group ||
+		COperator::EopLogicalGbAgg != group->Pop()->Eopid() || 2 != group->Arity())
+		return nullptr;
+	auto *agg = CLogicalGbAgg::PopConvert(group->Pop());
+	if (!agg->FGlobal() || nullptr != agg->PdrgpcrMinimal() ||
+		!CColRef::Equals(agg->Pdrgpcr(), keys) || !FGroupingKeysProvablyErrorFree(agg))
+		return nullptr;
+
+	CAutoRef<CColRefSet> grouping(GPOS_NEW(mp) CColRefSet(mp, keys));
+	if (0 == (*group)[1]->Arity())
+	{
+		// DISTINCT on an input key can already be removed altogether.
+		const auto *input_keys = (*group)[0]->DeriveKeyCollection();
+		if (nullptr != input_keys && input_keys->FKey(grouping.Value(), false))
+			return nullptr;
+	}
+	CAutoRef<CColRefSet> covered(GPOS_NEW(mp) CColRefSet(mp));
+	CAutoRef<CColRefSet> minimal(GPOS_NEW(mp) CColRefSet(mp));
+	const auto *fds = group->DeriveFunctionalDependencies();
+	for (ULONG i = 0; nullptr != fds && i < fds->Size(); ++i)
+	{
+		const auto *fd = (*fds)[i];
+		if (fd->FIncluded(grouping.Value()))
+		{
+			covered->Include(fd->PcrsKey());
+			covered->Include(fd->PcrsDetermined());
+			minimal->Include(fd->PcrsKey());
+		}
+	}
+	return covered->Equals(grouping.Value()) && 0 < minimal->Size()
+		? minimal->Pdrgpcr(mp) : nullptr;
 }
 
 BOOL

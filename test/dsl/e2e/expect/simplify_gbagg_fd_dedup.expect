@@ -1,0 +1,129 @@
+{
+  "description": "Pure grouping on a duplicate-producing join keeps its full keys and acquires the FD determinant",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "Global grouping without aggregate calls over a one-to-many inner join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "75abedfda5e62a1d"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_join.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "75abedfda5e62a1d",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,10",
+      "2,10",
+      "3,20"
+    ],
+    "postgres_output": [
+      "1,10",
+      "2,10",
+      "3,20"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,10",
+        "2,10",
+        "3,20"
+      ],
+      "shadow": [
+        "1,10",
+        "2,10",
+        "3,20"
+      ],
+      "negative": [
+        "1,10",
+        "2,10",
+        "3,20"
+      ],
+      "replacement": [
+        "1,10",
+        "2,10",
+        "3,20"
+      ]
+    }
+  }
+}

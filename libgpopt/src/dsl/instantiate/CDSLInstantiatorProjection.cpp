@@ -384,82 +384,40 @@ gpopt::dslinstantiator::PexprProjectWithoutSelfAliases(CMemoryPool *mp, CExpress
 		mp, GPOS_NEW(mp) CLogicalProject(mp), child, list);
 }
 
-CColRefArray *
-CDSLInstantiator::PdrgpcrMinimalGrouping(
-	const CDSLSymbol *psymGroup, const CDSLSymbol *psymSchema,
-	const CDSLModel *pmodel) const
+CExpression *
+CDSLInstantiator::PexprApplyMinimalGrouping(const CDSLSymbol *attrs,
+	const CDSLSymbol *schema, CExpression *group) const
 {
 	if (nullptr == m_prule)
+		return group;
+	const auto *constraints = m_prule->Pdrgpcon();
+	for (ULONG i = 0; i < constraints->Size(); ++i)
 	{
-		return nullptr;
-	}
-	psymGroup = PsymResolve(psymGroup);
-	psymSchema = PsymResolve(psymSchema);
-	BOOL fDeclared = false;
-	CDSLConstraintArray *pdrgpcon = m_prule->Pdrgpcon();
-	for (ULONG ul = 0; ul < pdrgpcon->Size(); ul++)
-	{
-		const CDSLConstraint *pcon = (*pdrgpcon)[ul];
-		if (EdslconMinimalGrouping != pcon->Edslcon() ||
-			2 != pcon->Pdrgpsym()->Size())
-		{
+		const auto *constraint = (*constraints)[i];
+		const auto *symbols = constraint->Pdrgpsym();
+		if (EdslconMinimalGrouping != constraint->Edslcon() || 2 != symbols->Size() ||
+			PsymResolve((*symbols)[0]) != attrs || PsymResolve((*symbols)[1]) != schema)
 			continue;
-		}
-		if (PsymResolve((*pcon->Pdrgpsym())[0]) == psymGroup &&
-			PsymResolve((*pcon->Pdrgpsym())[1]) == psymSchema)
+		auto *agg = CLogicalGbAgg::PopConvert(group->Pop());
+		auto *keys = agg->Pdrgpcr();
+		auto *minimal = dslproperties::PdrgpcrMinimalGrouping(m_mp, group, keys);
+		if (nullptr == minimal)
 		{
-			if (fDeclared)
-			{
-				return nullptr;
-			}
-			fDeclared = true;
+			group->Release();
+			return nullptr;
 		}
+		keys->AddRef();
+		auto *dqa = agg->PdrgpcrArgDQA();
+		if (nullptr != dqa)
+			dqa->AddRef();
+		auto *op = agg->PopCopyWithAggregateColumns(m_mp, keys, minimal, dqa);
+		(*group)[0]->AddRef();
+		(*group)[1]->AddRef();
+		auto *result = GPOS_NEW(m_mp) CExpression(m_mp, op, (*group)[0], (*group)[1]);
+		group->Release();
+		return result;
 	}
-	if (!fDeclared)
-	{
-		return nullptr;
-	}
-
-	CColRefArray *pdrgpcrGroup = PdrgpcrResolveCols(psymGroup, pmodel);
-	CExpression *pexprAgg = pmodel->PexprAggBinding(psymSchema);
-	if (nullptr == pdrgpcrGroup || nullptr == pexprAgg ||
-		COperator::EopLogicalGbAgg != pexprAgg->Pop()->Eopid())
-	{
-		return nullptr;
-	}
-	CLogicalGbAgg *popAgg = CLogicalGbAgg::PopConvert(pexprAgg->Pop());
-	if (!popAgg->FGlobal() || nullptr != popAgg->PdrgpcrMinimal() ||
-		0 == pdrgpcrGroup->Size() ||
-		!CColRef::Equals(popAgg->Pdrgpcr(), pdrgpcrGroup))
-	{
-		return nullptr;
-	}
-
-	CColRefSet *pcrsGroup = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	pcrsGroup->Include(pdrgpcrGroup);
-	CColRefSet *pcrsCovered = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	CColRefSet *pcrsMinimal = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	CFunctionalDependencyArray *pdrgpfd =
-		pexprAgg->DeriveFunctionalDependencies();
-	for (ULONG ul = 0; nullptr != pdrgpfd && ul < pdrgpfd->Size(); ul++)
-	{
-		CFunctionalDependency *pfd = (*pdrgpfd)[ul];
-		if (pfd->FIncluded(pcrsGroup))
-		{
-			pcrsCovered->Include(pfd->PcrsDetermined());
-			pcrsCovered->Include(pfd->PcrsKey());
-			pcrsMinimal->Include(pfd->PcrsKey());
-		}
-	}
-	CColRefArray *pdrgpcrMinimal = nullptr;
-	if (pcrsCovered->Equals(pcrsGroup) && 0 < pcrsMinimal->Size())
-	{
-		pdrgpcrMinimal = pcrsMinimal->Pdrgpcr(m_mp);
-	}
-	pcrsMinimal->Release();
-	pcrsCovered->Release();
-	pcrsGroup->Release();
-	return pdrgpcrMinimal;
+	return group;
 }
 
 
@@ -895,8 +853,8 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			pcrsGrouping->Release();
 			carrier->Pop()->AddRef();
 			(*carrier)[1]->AddRef();
-			return GPOS_NEW(m_mp) CExpression(m_mp, carrier->Pop(), pexprChild,
-											  (*carrier)[1]);
+			return PexprApplyMinimalGrouping(psymAttrs, psymSchema,
+				GPOS_NEW(m_mp) CExpression(m_mp, carrier->Pop(), pexprChild, (*carrier)[1]));
 		}
 
 		// The rewritten key is already the rule-selected minimal grouping. Keep
@@ -1181,16 +1139,9 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	// Rebuild from the semantic (full) grouping set. Preserve minimal-grouping
 	// metadata only when the target keeps both that set and the relational child;
 	// otherwise it was derived for an old child and may no longer be valid.
-	CColRefArray *pdrgpcrMinimal =
-		PdrgpcrMinimalGrouping(psymGroup, psymSchema, pmodel);
-	if (nullptr != pdrgpcrMinimal && nullptr != groupMap.Value())
-	{
-		CColRefArray *mapped = CUtils::PdrgpcrRemap(m_mp, pdrgpcrMinimal, groupMap.Value(), false);
-		pdrgpcrMinimal->Release();
-		pdrgpcrMinimal = mapped;
-	}
+	CColRefArray *pdrgpcrMinimal = nullptr;
 	CExpression *pexprSourceAgg = pmodel->PexprAggBinding(psymSchema);
-	if (nullptr == pdrgpcrMinimal && nullptr != pexprSourceAgg &&
+	if (nullptr != pexprSourceAgg &&
 		COperator::EopLogicalGbAgg == pexprSourceAgg->Pop()->Eopid())
 	{
 		CLogicalGbAgg *popSourceAgg =
@@ -1233,6 +1184,10 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	}
 	CExpression *pexprResult = GPOS_NEW(m_mp) CExpression(
 		m_mp, popTargetAgg, pexprChild, pexprAggList);
+
+	pexprResult = PexprApplyMinimalGrouping(psymGroup, psymSchema, pexprResult);
+	if (nullptr == pexprResult)
+		return nullptr;
 
 	// HAVING is evaluated on aggregate outputs. Resolve the same typed binding
 	// program as Filter, and reject references outside the constructed schema.

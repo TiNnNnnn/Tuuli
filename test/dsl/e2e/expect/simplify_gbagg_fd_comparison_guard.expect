@@ -1,0 +1,58 @@
+{
+  "description": "Minimal grouping requires a known-safe grouping comparison on every key",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": true,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"75abedfda5e62a1d\""
+      ],
+      "not_contains": [
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]",
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,10",
+      "2,10",
+      "3,20"
+    ],
+    "postgres_output": [
+      "1,10",
+      "2,10",
+      "3,20"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,10",
+        "2,10",
+        "3,20"
+      ],
+      "replacement": [
+        "1,10",
+        "2,10",
+        "3,20"
+      ]
+    }
+  }
+}

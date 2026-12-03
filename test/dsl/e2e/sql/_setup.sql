@@ -144,6 +144,9 @@ INSERT INTO dsl_compute_group VALUES ('a'),('delta'),('delta');
 CREATE TABLE dsl_dqa(empno int PRIMARY KEY, deptno int NOT NULL);
 INSERT INTO dsl_dqa VALUES (1,10),(2,10),(3,20);
 
+CREATE TABLE dsl_fd_numeric(empno int PRIMARY KEY, deptno numeric NOT NULL);
+INSERT INTO dsl_fd_numeric SELECT * FROM dsl_dqa;
+
 CREATE TABLE dsl_fk_parent(id int PRIMARY KEY, payload int NOT NULL);
 CREATE TABLE dsl_notin_tag(id int PRIMARY KEY);
 CREATE TABLE dsl_fk_child(

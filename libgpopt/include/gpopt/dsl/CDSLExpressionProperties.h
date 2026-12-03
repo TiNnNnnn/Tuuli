@@ -14,6 +14,9 @@ class CColRefSet;
 
 namespace dslproperties
 {
+// Returns owned determinant columns for a complete grouping FD.
+CColRefArray *PdrgpcrMinimalGrouping(gpos::CMemoryPool *mp, CExpression *group,
+	const CColRefArray *keys);
 BOOL FCanDiscardGroupingKeys(gpos::CMemoryPool *mp, CExpression *group,
 	const CColRefArray *retained, CExpression *project = nullptr);
 BOOL FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg);
