@@ -60,12 +60,31 @@
         "CXformImplementSetOp"
       ],
       "policy": "isolate_difference2antijoin.policy",
+      "stats_experiment": "difference_zero.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\""
       ],
       "alternative": [
         "CXformDSLRule_Difference"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "bbca236752e2719a",
+          "operators": [
+            "CLogicalDifference",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalConstTableGet",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

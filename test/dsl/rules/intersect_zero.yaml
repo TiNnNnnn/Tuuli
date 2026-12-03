@@ -1,0 +1,6 @@
+experiment: zero-column-set
+discover: false
+template_source_tree: CLogicalIntersect/2 CLogicalGet/0 CLogicalGet/0
+template_root: r
+template_bindings: true
+cardinalities:
