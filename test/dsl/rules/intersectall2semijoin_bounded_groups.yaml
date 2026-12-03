@@ -1,0 +1,6 @@
+experiment: intersectall2semijoin_bounded_groups
+discover: false
+template_source_tree: CLogicalIntersectAll/2 CLogicalGbAgg/2 CLogicalLimit/3 CLogicalInnerJoin/3 CLogicalGet/0 CLogicalGet/0 CScalarConst/0 CScalarConst/0 CScalarConst/0 CScalarProjectList/0 CLogicalConstTableGet/0
+template_root: r
+template_bindings: true
+cardinalities:

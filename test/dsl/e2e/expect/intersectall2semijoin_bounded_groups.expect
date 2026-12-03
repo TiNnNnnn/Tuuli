@@ -1,0 +1,166 @@
+{
+  "description": "A global GROUP BY over a limited cross join bounds INTERSECT ALL occurrence ranks. Projecting away one group key preserves repeated values and NULLs.",
+  "replacement": {
+    "xforms": [
+      "CXformIntersectAll2LeftSemiJoin"
+    ],
+    "scope": "Global keyed grouping without set-returning targets over a child with a proven int8 row bound, including a limited cross join, duplicate output values and NULL groups",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "1c97c09c804a110c"
+    ],
+    "excluded_native_domains": [
+      "Inputs whose ROW_NUMBER positions have no verified int8 bound"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformIntersectAll2LeftSemiJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersectall2semijoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\""
+      ],
+      "alternative": [
+        "CXformIntersectAll2LeftSemiJoin",
+        "CXformDSLRule_IntersectAll"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersectAll2LeftSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "not_contains": [
+        "Xform: CXformIntersectAll2LeftSemiJoin",
+        "Xform: CXformImplementSetOp",
+        "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\""
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersectAll2LeftSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersectall2semijoin.policy",
+      "stats_experiment": "intersectall2semijoin_bounded_groups.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "WindowAgg",
+        "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_IntersectAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "1c97c09c804a110c",
+          "operators": [
+            "CLogicalIntersectAll",
+            "CLogicalGbAgg",
+            "CLogicalLimit",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersectAll2LeftSemiJoin",
+          "CXformImplementSetOp"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersectAll2LeftSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersectall2semijoin.policy",
+    "output": [
+      "1",
+      "1",
+      "2",
+      "2",
+      "<null>",
+      "<null>"
+    ],
+    "postgres_output": [
+      "1",
+      "1",
+      "2",
+      "2",
+      "<null>",
+      "<null>"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "1",
+        "2",
+        "2",
+        "<null>",
+        "<null>"
+      ],
+      "shadow": [
+        "1",
+        "1",
+        "2",
+        "2",
+        "<null>",
+        "<null>"
+      ],
+      "negative": [
+        "1",
+        "1",
+        "2",
+        "2",
+        "<null>",
+        "<null>"
+      ],
+      "replacement": [
+        "1",
+        "1",
+        "2",
+        "2",
+        "<null>",
+        "<null>"
+      ]
+    }
+  }
+}

@@ -104,10 +104,11 @@ FRankPositionsFit(CExpression *input)
 		case COperator::EopLogicalGbAgg:
 		{
 			const auto *agg = CLogicalGbAgg::PopConvert(input->Pop());
-			// A successful global aggregate over one group emits at most one row.
+			// Empty keys produce at most one row. Each nonempty key group
+			// consumes at least one input row and produces at most one row.
 			return agg->FGlobal() && !agg->FGeneratesDuplicates() &&
-				agg->Pdrgpcr()->Size() == 0 && input->Arity() == 2 &&
-				!(*input)[1]->DeriveHasNonScalarFunction();
+				input->Arity() == 2 && !(*input)[1]->DeriveHasNonScalarFunction() &&
+				(agg->Pdrgpcr()->Size() == 0 || FRankPositionsFit((*input)[0]));
 		}
 		case COperator::EopLogicalGet:
 		{
