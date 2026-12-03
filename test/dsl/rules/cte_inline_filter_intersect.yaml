@@ -1,0 +1,6 @@
+experiment: cte_inline_filter_intersect
+discover: false
+template_source_tree: CLogicalSelect/2 CLogicalIntersect/2 CLogicalGet/0 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarConst/0
+template_root: r
+template_bindings: true
+cardinalities:

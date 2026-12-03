@@ -1,0 +1,166 @@
+{
+  "description": "Consumer filter reaches both remapped inputs of INTERSECT",
+  "replacement": {
+    "xforms": [
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "scope": "A total deterministic integer filter on both inputs of an inlined INTERSECT consumer",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0fab0293bf556f94",
+      "98dadd3bb8b99347",
+      "4e33d95a0f415fa4",
+      "9e7233e667eedbe7"
+    ],
+    "excluded_native_domains": [
+      "Other normalization branches and predicates with observable errors or side effects"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "policy": "isolate_cte_filter_distinct_sets.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "not_contains": [
+        "Xform: CXformInlineCTEConsumer\n",
+        "Xform: CXformInlineCTEConsumerUnderSelect\n"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_filter_distinct_sets.policy",
+      "stats_experiment": "cte_inline_filter_intersect.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"98dadd3bb8b99347\"",
+        "\"status\":\"applied\",\"rule_hash\":\"4e33d95a0f415fa4\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\"",
+        "+--CLogicalIndexOnlyGet   Index Name: (\"dsl_insub_inner_pkey\"), Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)",
+        "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "98dadd3bb8b99347",
+          "relation": "input_exposes",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        },
+        {
+          "src_rule": "98dadd3bb8b99347",
+          "dst_rule": "4e33d95a0f415fa4",
+          "relation": "memo_consumes",
+          "src_target_path": "r/1"
+        },
+        {
+          "src_rule": "4e33d95a0f415fa4",
+          "dst_rule": "9e7233e667eedbe7",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "98dadd3bb8b99347",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalIntersect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalIntersect",
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "output": [
+      "3"
+    ],
+    "postgres_output": [
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3"
+      ],
+      "shadow": [
+        "3"
+      ],
+      "negative": [
+        "3"
+      ],
+      "replacement": [
+        "3"
+      ]
+    }
+  }
+}
