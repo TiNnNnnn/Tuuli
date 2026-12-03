@@ -1,5 +1,15 @@
 {
-  "description": "Scalar projection fusion above a set-returning input preserves its rows. This checks execution and Memo provenance; the scalar proof model does not encode ProjectSet.",
+  "description": "Independent scalar projection above a preserved immutable set-valued call. Check native-off provenance, root column streams and PostgreSQL results.",
+  "replacement": {
+    "xforms": [
+      "CXformCollapseProject"
+    ],
+    "scope": "Independent total scalar item above a shared immutable finite set-valued projection; preserves all observed root column streams under the standard scalar runtime.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "60cf84ec874538a1"
+    ]
+  },
   "plans": [
     {
       "name": "native",
@@ -40,6 +50,15 @@
       ],
       "policy": "isolate_compute_prefix_bindings.policy",
       "stats_experiment": "collapse_project_above_projectset.yaml",
+      "native_observation": "project_set_stream",
+      "native_receipt_fields": {
+        "observation": "project_set_stream",
+        "source_expansion": "r/0/0",
+        "target_expansion": "r/0/0/0",
+        "rule_certified": false,
+        "deployment_certified": false,
+        "source_set_calls": 1
+      },
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\"",
         "ProjectSet"
@@ -49,6 +68,25 @@
       ],
       "alternative": [
         "CXformDSLRule_Project"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "source_fingerprint": "1848f9b4b5a788c7",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
       ],
       "rule_binding_matches": [
         {

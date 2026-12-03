@@ -494,11 +494,11 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
             raise ValueError("native receipt checks require a captured source route")
         return 0
     observation = expected.get("native_observation", "exact_tree")
-    if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs"):
+    if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs", "project_set_stream"):
         raise ValueError("unknown native instance observation")
     equivalence = expected.get("native_equivalence_mode", "OUTCOME_EQ")
     if equivalence not in ("OUTCOME_EQ", "BAG_EQ", "BAG_OUTCOME_EQ") or (
-            observation in ("all_source_outputs", "ordered_outcomes", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program") and equivalence != "OUTCOME_EQ") or (
+            observation in ("all_source_outputs", "ordered_outcomes", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "project_set_stream") and equivalence != "OUTCOME_EQ") or (
             observation in ("source_outputs", "dsl_source_outputs", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs") and equivalence != "BAG_OUTCOME_EQ"):
         raise ValueError("unsupported native instance equivalence mode")
     # Reuse the regular expectation validator and the maintained trace reader.
@@ -541,6 +541,10 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
                                 append_output_source=evidence.get("append_output_source"),
                                 reader_startup=evidence.get("reader_startup", False),
                                 hash_join_members=evidence.get("hash_join_members", False))
+        elif observation == "project_set_stream":
+            from native_project_set import check_project_set_observation
+            (path / "rule.txt").write_text(rule + "\n", encoding="utf-8")
+            check_project_set_observation(occurrence["snapshot"], occurrence["target_snapshot"], path)
         elif observation == "closed_group_bag_outcomes":
             from native_group_observation import check_group_observation
             check_group_observation(occurrence["snapshot"], occurrence["target_snapshot"], path)

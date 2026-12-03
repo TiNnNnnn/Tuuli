@@ -544,7 +544,8 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 				<< ",\"function_format\":" << function->FuncFormat()
 				<< ",\"function_variadic\":" << (function->IsFuncVariadic() ? "true" : "false");
 			if (function->ReturnsSet())
-				*out << ",\"function_returns_set\":true";
+				*out << ",\"function_returns_set\":true,\"function_immutable\":"
+					 << (function->EfsGetFunctionStability() == IMDFunction::EfsImmutable ? "true" : "false");
 		}
 		else if (COperator::EopScalarCast == expr->Pop()->Eopid())
 		{

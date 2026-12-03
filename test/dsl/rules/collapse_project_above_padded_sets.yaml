@@ -1,0 +1,6 @@
+experiment: collapse-project-above-padded-sets
+discover: false
+template_fingerprint: d0b961f06e19defe
+template_root: r
+template_bindings: true
+cardinalities:
