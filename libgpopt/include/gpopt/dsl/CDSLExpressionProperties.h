@@ -8,11 +8,13 @@
 namespace gpopt
 {
 class CExpression;
+class CLogicalGbAgg;
 class CColRef;
 class CColRefSet;
 
 namespace dslproperties
 {
+BOOL FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg);
 // Inputs are borrowed. Unknown operators are not evidence of error freedom.
 // aggregateInput must belong to the aggregate's actual relational input.
 BOOL FScalarTreeProvablyErrorFree(CExpression *pexpr,

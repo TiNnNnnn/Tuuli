@@ -1,5 +1,5 @@
 {
-  "description": "Proved quantified DISTINCT elimination: error",
+  "description": "Division in the RHS can fail after an earlier match, so the quantified rule must preserve DISTINCT.",
   "plans": [
     {
       "name": "dsl-off",
@@ -29,14 +29,12 @@
       "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"eb10b9ef484988cc\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"eb10b9ef484988cc\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "Xform: CXformRemoveSubqDistinct"
-      ],
-      "alternative": [
-        "CXformDSLRule_Select"
+        "Xform: CXformRemoveSubqDistinct",
+        "\"status\":\"applied\",\"rule_hash\":\"eb10b9ef484988cc\""
       ]
     }
   ],

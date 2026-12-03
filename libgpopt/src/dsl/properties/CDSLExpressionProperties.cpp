@@ -257,6 +257,19 @@ FSelectionChainRejectsNull(CMemoryPool *mp, CExpression *pexpr,
 }  // namespace
 
 BOOL
+FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg)
+{
+	const CColRefArray *keys = agg->Pdrgpcr();
+	if (nullptr == keys) return false;
+	for (ULONG i = 0; i < keys->Size(); ++i)
+	{
+		IMDId *equality = (*keys)[i]->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq);
+		if (!FComparisonProvablyErrorFree(equality)) return false;
+	}
+	return true;
+}
+
+BOOL
 FNonnegativeLimitBound(CExpression *expr)
 {
 	if (nullptr == expr) return false;
@@ -504,14 +517,12 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 			if (!agg->FGlobal() || 2 != pexpr->Arity() ||
 				!(*pexpr)[0]->Pop()->FLogical() ||
 				COperator::EopScalarProjectList != (*pexpr)[1]->Pop()->Eopid()) return false;
-			const CColRefArray *keys = agg->Pdrgpcr();
-			if (nullptr == keys) return false;
-			for (ULONG i = 0; i < keys->Size(); ++i)
-			{
-				IMDId *equality = (*keys)[i]->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq);
-				if (!IMDId::IsValid(equality) || IMDId::EmdidGeneral != equality->MdidType() ||
-					!FComparisonProvablyErrorFree(equality)) return false;
-			}
+			if (!FGroupingKeysProvablyErrorFree(agg)) return false;
+			// A complete DISTINCT may contain redundant partial stages.
+			if (0 == (*pexpr)[1]->Arity())
+				return FScalarTreeProvablyErrorFree((*pexpr)[1]) &&
+					FRelationalTreeProvablyErrorFree(
+						CDSLMatchView::PexprDedupInput(pexpr), deterministic);
 			return FRelationalTreeProvablyErrorFree((*pexpr)[0], deterministic) &&
 				FScalarTreeProvablyErrorFree((*pexpr)[1], (*pexpr)[0]->DeriveMaxCard()) &&
 				(!deterministic || FScalarTreeProvablyDeterministic((*pexpr)[1]));

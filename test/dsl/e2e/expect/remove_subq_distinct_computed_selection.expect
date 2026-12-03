@@ -4,7 +4,7 @@
     "xforms": [
       "CXformRemoveSubqDistinct"
     ],
-    "scope": "computed single-column ANY over DISTINCT with a separate projected filter column",
+    "scope": "single-column ANY over DISTINCT with separate total, deterministic expressions for the selected and filtered columns",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "08ffb33b51ce9dd6"
@@ -53,7 +53,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"08ffb33b51ce9dd6\"",
-        "\"source_fingerprint\":\"21d76e9740680272\",\"target_fingerprint\":\"035acfefe05074e3\""
+        "\"source_fingerprint\":\"045eec64f9f9e1d2\",\"target_fingerprint\":\"0148dbc959e3c652\""
       ],
       "alternative": [
         "CXformDSLRule_InSub"

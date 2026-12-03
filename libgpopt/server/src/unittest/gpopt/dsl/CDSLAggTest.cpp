@@ -27,6 +27,7 @@
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatcher.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/dsl/CDSLPlanTemplate.h"
@@ -2242,7 +2243,9 @@ CDSLAggTest::EresUnittest_MatchSplitDedupInput()
 		const BOOL fPeel = NestedLocal == test || WiderLocal == test ||
 			SpecializedLocal == test || IdentitySelect == test || IdentityProject == test;
 		CExpression *pexprExpected = fPeel ? pexprGet : pexprLocal;
-		if (pexprExpected != CDSLMatchView::PexprDedupInput(pexprGlobal))
+		if (pexprExpected != CDSLMatchView::PexprDedupInput(pexprGlobal) ||
+			(fPeel && (!dslproperties::FQueryDemandInsensitive(pexprGlobal) ||
+					  dslproperties::FQueryDemandInsensitive(pexprLocal))))
 		{
 			eres = GPOS_FAILED;
 		}

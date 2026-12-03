@@ -156,14 +156,19 @@ CDSLMatchView::PexprDedupInput(CExpression *pexprDedup)
 			((COperator::EopLogicalSelect == partial->Pop()->Eopid() &&
 			  CUtils::FScalarConstTrue((*partial)[1])) ||
 			 (COperator::EopLogicalProject == partial->Pop()->Eopid() &&
-			  0 == (*partial)[1]->Arity())))
+			  COperator::EopScalarProjectList == (*partial)[1]->Pop()->Eopid() &&
+			  0 == (*partial)[1]->Arity() &&
+			  dslproperties::FScalarTreeProvablyErrorFree((*partial)[1]))))
 			partial = (*partial)[0];
 		if ((COperator::EopLogicalGbAgg != partial->Pop()->Eopid() &&
 			 COperator::EopLogicalGbAggDeduplicate != partial->Pop()->Eopid()) ||
 			2 != partial->Arity() || 0 != (*partial)[1]->Arity())
 			break;
 		CLogicalGbAgg *popLocal = CLogicalGbAgg::PopConvert(partial->Pop());
-		if (COperator::EgbaggtypeLocal != popLocal->Egbaggtype())
+		if (COperator::EgbaggtypeLocal != popLocal->Egbaggtype() ||
+			COperator::EopScalarProjectList != (*partial)[1]->Pop()->Eopid() ||
+			!dslproperties::FScalarTreeProvablyErrorFree((*partial)[1]) ||
+			!dslproperties::FGroupingKeysProvablyErrorFree(popLocal))
 		{
 			break;
 		}

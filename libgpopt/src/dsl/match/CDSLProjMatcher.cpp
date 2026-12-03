@@ -535,6 +535,9 @@ CDSLProjMatcher::FMatchMembershipInput(const CDSLOp *membership, CExpression *in
 	if (!supplies_selected(input)) return false;
 
 	const CDSLOp *inner = (*membership)[1];
+	// A membership test can stop early once the blocking DISTINCT is removed.
+	if (EdslopProj == inner->Edslop() && inner->FDistinct() &&
+		!dslproperties::FQueryDemandInsensitive(input)) return false;
 	const BOOL typed = nullptr != m_pmatcher->Prule() &&
 		m_pmatcher->Prule()->FUsesTypedBindings();
 	if (EdslopProj != inner->Edslop() || inner->FDistinct())

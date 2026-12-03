@@ -1,7 +1,6 @@
 experiment: computed-distinct
 discover: false
-template_route: 9
-template_fingerprint: 0825dcc307fbac82
+template_fingerprint: 23561f71301d2660
 template_root: r
 template_bindings: true
 cardinalities:

@@ -1,15 +1,5 @@
 {
-  "description": "ANY DISTINCT retains overflow in a computed selection even with an earlier matching value",
-  "replacement": {
-    "xforms": [
-      "CXformRemoveSubqDistinct"
-    ],
-    "scope": "computed single-column ANY over DISTINCT with a separate projected filter column",
-    "status": "verified_partial_replacement",
-    "dsl_rule_hashes": [
-      "08ffb33b51ce9dd6"
-    ]
-  },
+  "description": "Potentially overflowing RHS projection keeps DISTINCT. Check the native alternative and the SQLSTATE with native removal disabled.",
   "plans": [
     {
       "name": "native",
@@ -20,49 +10,20 @@
       ]
     },
     {
-      "name": "shadow",
-      "trace": true,
-      "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"08ffb33b51ce9dd6\""
-      ],
-      "alternative": [
-        "CXformRemoveSubqDistinct",
-        "CXformDSLRule_InSub"
-      ]
-    },
-    {
-      "name": "negative",
-      "dsl": false,
-      "trace": true,
-      "disable_xforms": [
-        "CXformRemoveSubqDistinct"
-      ],
-      "not_contains": [
-        "Xform: CXformRemoveSubqDistinct"
-      ]
-    },
-    {
-      "name": "replacement",
+      "name": "guard",
       "trace": true,
       "disable_xforms": [
         "CXformRemoveSubqDistinct"
       ],
       "policy": "isolate_remove_subq_distinct_any_pipeline.policy",
       "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"08ffb33b51ce9dd6\""
+      ],
+      "not_contains": [
+        "Xform: CXformRemoveSubqDistinct",
         "\"status\":\"applied\",\"rule_hash\":\"08ffb33b51ce9dd6\""
-      ],
-      "alternative": [
-        "CXformDSLRule_InSub"
-      ],
-      "provenance": {
-        "required_sources": [
-          "dsl"
-        ],
-        "required_origins": [],
-        "forbidden_origins": [
-          "CXformRemoveSubqDistinct"
-        ]
-      }
+      ]
     }
   ],
   "rows": {
