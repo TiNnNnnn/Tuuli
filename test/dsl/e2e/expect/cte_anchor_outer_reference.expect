@@ -1,0 +1,112 @@
+{
+  "description": "Outer references allow a two-consumer CTE anchor to inline with global CTE inlining off",
+  "replacement": {
+    "xforms": [
+      "CXformCTEAnchor2TrivialSelect"
+    ],
+    "scope": "A materialized two-consumer CTE in a correlated scalar subquery with global CTE inlining disabled",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0c1dd9218a99c7d6"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCTEAnchor2Sequence"
+      ],
+      "cte_inlining": false,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformCTEAnchor2TrivialSelect"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_cte_anchor_trivial.policy",
+      "cte_inlining": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0c1dd9218a99c7d6\""
+      ],
+      "alternative": [
+        "CXformCTEAnchor2TrivialSelect",
+        "CXformDSLRule_CTEAnchor"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCTEAnchor2TrivialSelect"
+      ],
+      "cte_inlining": false,
+      "not_contains": [
+        "Xform: CXformCTEAnchor2TrivialSelect\n"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCTEAnchor2TrivialSelect",
+        "CXformCTEAnchor2Sequence"
+      ],
+      "policy": "isolate_cte_anchor_trivial.policy",
+      "cte_inlining": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0c1dd9218a99c7d6\""
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEAnchor"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformCTEAnchor2TrivialSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCTEAnchor2TrivialSelect",
+      "CXformCTEAnchor2Sequence"
+    ],
+    "policy": "isolate_cte_anchor_trivial.policy",
+    "cte_inlining": false,
+    "output": [
+      "1,4",
+      "2,1",
+      "3,1"
+    ],
+    "postgres_output": [
+      "1,4",
+      "2,1",
+      "3,1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,4",
+        "2,1",
+        "3,1"
+      ],
+      "replacement": [
+        "1,4",
+        "2,1",
+        "3,1"
+      ]
+    }
+  }
+}

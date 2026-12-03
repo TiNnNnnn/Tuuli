@@ -17,6 +17,73 @@
       "alternative": [
         "CXformCTEAnchor2Sequence"
       ]
+    },
+    {
+      "name": "native_anchor_inlining_off",
+      "dsl": false,
+      "trace": true,
+      "cte_inlining": false,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformCTEAnchor2TrivialSelect"
+      ]
+    },
+    {
+      "name": "dsl_anchor_inlining_off",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCTEAnchor2TrivialSelect"
+      ],
+      "policy": "isolate_cte_anchor_trivial.policy",
+      "cte_inlining": false,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"0c1dd9218a99c7d6\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"0c1dd9218a99c7d6\""
+      ],
+      "no_alternative": [
+        "CXformDSLRule_CTEAnchor"
+      ]
+    },
+    {
+      "name": "native_anchor_inlining_on",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCTEAnchor2Sequence"
+      ],
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformCTEAnchor2TrivialSelect"
+      ]
+    },
+    {
+      "name": "dsl_anchor_inlining_on",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCTEAnchor2TrivialSelect",
+        "CXformCTEAnchor2Sequence"
+      ],
+      "policy": "isolate_cte_anchor_trivial.policy",
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0c1dd9218a99c7d6\""
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEAnchor"
+      ]
     }
   ],
   "rows": {
@@ -35,6 +102,28 @@
       "1,4",
       "2,1",
       "3,1"
-    ]
+    ],
+    "plan_outputs": {
+      "native_anchor_inlining_off": [
+        "1,4",
+        "2,1",
+        "3,1"
+      ],
+      "dsl_anchor_inlining_off": [
+        "1,4",
+        "2,1",
+        "3,1"
+      ],
+      "native_anchor_inlining_on": [
+        "1,4",
+        "2,1",
+        "3,1"
+      ],
+      "dsl_anchor_inlining_on": [
+        "1,4",
+        "2,1",
+        "3,1"
+      ]
+    }
   }
 }

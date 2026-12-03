@@ -17,6 +17,39 @@
       "alternative": [
         "CXformCTEAnchor2Sequence"
       ]
+    },
+    {
+      "name": "native_anchor_inlining_on",
+      "dsl": false,
+      "trace": true,
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformCTEAnchor2TrivialSelect"
+      ]
+    },
+    {
+      "name": "dsl_anchor_inlining_on",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCTEAnchor2TrivialSelect"
+      ],
+      "policy": "isolate_cte_anchor_trivial.policy",
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"0c1dd9218a99c7d6\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"0c1dd9218a99c7d6\""
+      ],
+      "no_alternative": [
+        "CXformDSLRule_CTEAnchor"
+      ]
     }
   ],
   "rows": {
@@ -31,6 +64,14 @@
     ],
     "postgres_output": [
       "t"
-    ]
+    ],
+    "plan_outputs": {
+      "native_anchor_inlining_on": [
+        "t"
+      ],
+      "dsl_anchor_inlining_on": [
+        "t"
+      ]
+    }
   }
 }
