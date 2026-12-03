@@ -1,0 +1,46 @@
+{
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ],
+      "policy": "isolate_independent_semiapply.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+    ],
+    "policy": "isolate_independent_semiapply.policy",
+    "output": [
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "postgres_output": [
+      "2",
+      "3",
+      "4",
+      "5"
+    ]
+  }
+}

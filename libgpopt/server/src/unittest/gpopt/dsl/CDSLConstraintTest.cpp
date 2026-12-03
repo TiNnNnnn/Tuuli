@@ -164,7 +164,7 @@ EresScalarSubqueryTotality()
 				(*columns)[0]->RetrieveType(), default_type_modifier) : (*columns)[0];
 		CExpression *scalar = GPOS_NEW(mp) CExpression(mp,
 			GPOS_NEW(mp) CScalarSubquery(mp, selected, shape == 5, false), query);
-		const BOOL repeatable = rows <= 1 && shape <= 1;
+		const BOOL repeatable = rows <= 1 && shape <= 2;
 		// LIMIT 1 bounds scalar cardinality even if the chosen row varies.
 		const BOOL errorFree = repeatable || shape == 2;
 		GPOS_UNITTEST_ASSERT(dslproperties::FQueryDemandInsensitive(scalar) == repeatable);

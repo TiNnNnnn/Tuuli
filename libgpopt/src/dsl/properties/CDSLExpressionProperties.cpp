@@ -300,17 +300,29 @@ FIntegerConstant(CExpression *expr, LINT *value)
 	}
 }
 
-BOOL
-FNonnegativeLimitBound(CExpression *expr)
+static BOOL
+FReadLimitBound(CExpression *expr, LINT *bound)
 {
 	if (nullptr == expr) return false;
 	while (COperator::EopScalarCast == expr->Pop()->Eopid())
 	{
 		if (1 != expr->Arity() || !FScalarCastProvablyErrorFree(expr)) return false;
+		// A binary relabel can be total without preserving the integer value.
+		if (bound && CScalarCast::PopConvert(expr->Pop())->IsBinaryCoercible() &&
+			!CScalar::PopConvert(expr->Pop())->MdidType()->Equals(
+				CScalar::PopConvert((*expr)[0]->Pop())->MdidType())) return false;
 		expr = (*expr)[0];
 	}
 	LINT value;
-	return FIntegerConstant(expr, &value) && 0 <= value;
+	if (!FIntegerConstant(expr, &value) || value < 0) return false;
+	if (bound) *bound = value;
+	return true;
+}
+
+BOOL
+FNonnegativeLimitBound(CExpression *expr)
+{
+	return FReadLimitBound(expr, nullptr);
 }
 
 static BOOL
@@ -586,17 +598,22 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 		{
 			// A slice can change demand, so certify the whole child even for LIMIT 0.
 			CDSLMatchView::SOrderLimit view{};
+			const BOOL hasCount = CLogicalLimit::PopConvert(pexpr->Pop())->FHasCount();
+			LINT offset = 0, count = 0;
 			if (!CDSLMatchView::FOrderLimit(pexpr, &view) ||
 				!view.m_pexprChild->Pop()->FLogical() ||
-				!FNonnegativeLimitBound(view.m_pexprOffset) ||
-				(CLogicalLimit::PopConvert(pexpr->Pop())->FHasCount() &&
-				 (deterministic || !FNonnegativeLimitBound(view.m_pexprCount))) ||
+				!FReadLimitBound(view.m_pexprOffset, deterministic ? &offset : nullptr) ||
+				(hasCount && !FReadLimitBound(view.m_pexprCount, deterministic ? &count : nullptr)) ||
 				!FOrderComparisonsProvablyErrorFree(view.m_pos)) return false;
-			// Bag repeatability does not fix row order, even with tied sort keys.
-			// The bound check above has already validated these total casts.
-			CExpression *offset = view.m_pexprOffset;
-			while (COperator::EopScalarCast == offset->Pop()->Eopid()) offset = (*offset)[0];
-			if (deterministic && !CUtils::FScalarConstIntZero(offset)) return false;
+			if (deterministic && (0 != offset || hasCount) && !(hasCount && 0 == count))
+			{
+				// The slice must keep every row or discard every row under any tie order.
+				const ULLONG maximum = view.m_pexprChild->DeriveMaxCard().Ull();
+				if (GPOPT_MAX_CARD == maximum ||
+					(static_cast<ULLONG>(offset) < maximum &&
+					 !(0 == offset && hasCount && static_cast<ULLONG>(count) >= maximum)))
+					return false;
+			}
 			return FRelationalTreeProvablyErrorFree(view.m_pexprChild, deterministic);
 		}
 		case COperator::EopLogicalSequenceProject:
