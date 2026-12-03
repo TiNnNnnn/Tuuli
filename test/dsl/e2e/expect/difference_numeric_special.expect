@@ -1,0 +1,62 @@
+{
+  "description": "NULL-safe EXCEPT hashing on numeric NULL, NaN, infinities, duplicates, and equal decimals at different scales",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Cond: (NOT ("
+      ],
+      "alternative": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_difference2antijoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\"",
+        "Hash Cond: (NOT ("
+      ],
+      "alternative": [
+        "CXformDSLRule_Difference"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifference2LeftAntiSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_difference2antijoin.policy",
+    "output": [
+      "2.5",
+      "Infinity"
+    ],
+    "postgres_output": [
+      "2.5",
+      "Infinity"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2.5",
+        "Infinity"
+      ],
+      "replacement": [
+        "2.5",
+        "Infinity"
+      ]
+    }
+  }
+}

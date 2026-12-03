@@ -20,6 +20,7 @@ extern "C" {
 #include "access/attmap.h"
 #include "access/sysattr.h"
 #include "catalog/pg_collation.h"
+#include "catalog/pg_operator_d.h"
 /* cdb/cdbutil.h not present in PG18 — using compat stubs */
 #include "cdb/cdb_plan_nodes.h"
 /* cdb/cdbvars.h not present in PG18 */
@@ -1670,58 +1671,31 @@ CTranslatorDXLToPlStmt::TranslateDXLLimit(
 	return (Plan *) limit;
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		WrapHashKeyWithCoalesce (file-local helper)
-//
-//	Wrap a hash key expression with COALESCE(expr, typed_zero) so that NULL
-//	inputs produce a non-null hash value.  This is needed for INDF (IS NOT
-//	DISTINCT FROM) hash joins: the inner side uses keep_nulls=false, which
-//	causes NULL keys to be excluded from the hash table via the STRICT opcode.
-//	By replacing NULL with a typed zero we bypass the STRICT early-exit path
-//	while keeping the hash value consistent between inner and outer sides
-//	(both wrap the same way, so NULL on both sides lands in the same bucket).
-//---------------------------------------------------------------------------
+// The hash operator family supplies compatible codes even for cross-type
+// joins. Substitute zero in the hash result, where it is always a valid int4.
 static Expr *
-WrapHashKeyWithCoalesce(Expr *key_expr)
+NullSafeHashKey(Expr *key, Oid hash_func, Oid collation)
 {
-	Oid typeoid = exprType((Node *) key_expr);
-
-	int16 typlen;
-	bool typbyval;
-	gpdb::TypLenByVal(typeoid, &typlen, &typbyval);
-
-	Datum zero_datum;
-	if (typbyval)
-	{
-		zero_datum = (Datum) 0;
-	}
-	else if (typlen > 0)
-	{
-		/* Fixed-length pass-by-reference type: zero-fill a typlen buffer */
-		char *p = (char *) palloc0(typlen);
-		zero_datum = PointerGetDatum(p);
-	}
-	else
-	{
-		/* Variable-length type (typlen == -1): minimal empty varlena */
-		char *p = (char *) palloc0(VARHDRSZ);
-		SET_VARSIZE(p, VARHDRSZ);
-		zero_datum = PointerGetDatum(p);
-	}
-
-	Oid collid = gpdb::TypeCollation(typeoid);
-	Const *zero_const = makeConst(typeoid, -1 /* typmod */, collid,
-								  typlen, zero_datum,
-								  false /* constisnull */, typbyval);
-
+	Expr *hash = (Expr *) makeFuncExpr(hash_func, INT4OID, list_make1(key),
+									   InvalidOid, collation, COERCE_EXPLICIT_CALL);
+	Const *zero = makeConst(INT4OID, -1, InvalidOid, sizeof(int32),
+							Int32GetDatum(0), false, true);
 	CoalesceExpr *coalesce = MakeNode(CoalesceExpr);
-	coalesce->coalescetype = typeoid;
-	coalesce->coalescecollid = collid;
-	coalesce->args = list_make2(key_expr, zero_const);
+	coalesce->coalescetype = INT4OID;
+	coalesce->args = list_make2(hash, zero);
 	coalesce->location = -1;
-
 	return (Expr *) coalesce;
+}
+
+static Expr *
+HashKeyIsNull(Expr *key)
+{
+	NullTest *test = MakeNode(NullTest);
+	test->arg = key;
+	test->nulltesttype = IS_NULL;
+	test->argisrow = false;
+	test->location = -1;
+	return (Expr *) test;
 }
 
 //---------------------------------------------------------------------------
@@ -1953,25 +1927,34 @@ CTranslatorDXLToPlStmt::TranslateDXLHashJoin(
 		GPOS_ASSERT((IsA(clause, OpExpr) || IsA(clause, DistinctExpr)));
 		OpExpr	   *hclause = (OpExpr *) clause;
 
-		hashoperators = gpdb::LAppendOid(hashoperators, hclause->opno);
-		hashcollations = gpdb::LAppendOid(hashcollations, hclause->inputcollid);
-
+		Oid hashop = hclause->opno;
+		Oid collation = hclause->inputcollid;
 		Expr *outer_key = (Expr *) linitial(hclause->args);
 		Expr *inner_key = (Expr *) lsecond(hclause->args);
 
-		if (has_is_not_distinct_from_cond)
+		if (IsA(clause, DistinctExpr))
 		{
-			// Wrap both sides with COALESCE(key, typed_zero) so that NULL
-			// inputs produce a non-null hash value.  Without this, the inner
-			// side (keep_nulls=false for JOIN_ANTI) uses EEOP_HASHDATUM_FIRST_STRICT
-			// which sets isnull=true for NULL keys, causing ExecHashTableInsert
-			// to skip the row.  With COALESCE the input is never NULL, so STRICT
-			// never fires and inner NULL rows enter the hash table.
-			// Both sides use the same wrapping so NULL maps to the same bucket.
-			outer_key = WrapHashKeyWithCoalesce(outer_key);
-			inner_key = WrapHashKeyWithCoalesce(inner_key);
+			Oid outer_func, inner_func;
+			if (get_op_hash_functions(hashop, &outer_func, &inner_func) &&
+				gpdb::FuncStrict(outer_func) && gpdb::FuncStrict(inner_func))
+			{
+				outer_key = NullSafeHashKey(outer_key, outer_func, collation);
+				inner_key = NullSafeHashKey(inner_key, inner_func, collation);
+				hashop = Int4EqualOperator;
+			}
+			else
+			{
+				// The executor skips hash callbacks on NULL. Bucket by
+				// nullness and recheck the original equality in hashclauses.
+				outer_key = HashKeyIsNull(outer_key);
+				inner_key = HashKeyIsNull(inner_key);
+				hashop = BooleanEqualOperator;
+			}
+			collation = InvalidOid;
 		}
 
+		hashoperators = gpdb::LAppendOid(hashoperators, hashop);
+		hashcollations = gpdb::LAppendOid(hashcollations, collation);
 		outer_hashkeys = gpdb::LAppend(outer_hashkeys, outer_key);
 		inner_hashkeys = gpdb::LAppend(inner_hashkeys, inner_key);
 	}

@@ -51,12 +51,11 @@ namespace dslproperties
 namespace
 {
 BOOL
-FComparisonProvablyErrorFree(IMDId *mdid)
+FKeyComparisonProvablyErrorFree(IMDId *mdid)
 {
 	if (!IMDId::IsValid(mdid) || IMDId::EmdidGeneral != mdid->MdidType())
 		return false;
-	// oid.c compares unsigned values directly; strictness alone is not evidence
-	// of totality for an arbitrary catalog operator.
+	// Strictness alone does not establish error freedom for user-defined comparisons.
 	switch (CMDIdGPDB::CastMdid(mdid)->Oid())
 	{
 		case GPDB_OID_EQ_OP:
@@ -69,6 +68,17 @@ FComparisonProvablyErrorFree(IMDId *mdid)
 		default:
 			return CPredicateUtils::FBuiltInComparisonIsVeryStrict(mdid);
 	}
+}
+
+BOOL
+FScalarComparisonProvablyErrorFree(IMDId *mdid)
+{
+	// numeric_eq is total, including on NaN and infinities. This establishes
+	// scalar equality only; removing a grouping key also removes key operations.
+	constexpr OID numeric_eq_op = 1752;
+	return FKeyComparisonProvablyErrorFree(mdid) ||
+		   (IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
+			CMDIdGPDB::CastMdid(mdid)->Oid() == numeric_eq_op);
 }
 
 BOOL
@@ -90,7 +100,7 @@ FOrderComparisonsProvablyErrorFree(const COrderSpec *order)
 			default:
 				return false;
 		}
-		if (!FComparisonProvablyErrorFree(op) ||
+		if (!FKeyComparisonProvablyErrorFree(op) ||
 			(!op->Equals(type->GetMdidForCmpType(IMDType::EcmptL)) &&
 			 !op->Equals(type->GetMdidForCmpType(IMDType::EcmptG)))) return false;
 	}
@@ -267,7 +277,7 @@ FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg)
 	for (ULONG i = 0; i < keys->Size(); ++i)
 	{
 		IMDId *equality = (*keys)[i]->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq);
-		if (!FComparisonProvablyErrorFree(equality)) return false;
+		if (!FKeyComparisonProvablyErrorFree(equality)) return false;
 	}
 	return true;
 }
@@ -326,7 +336,7 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 			// and scalar argument, not just the comparison's function metadata.
 			return 2 == pexpr->Arity() && (*pexpr)[0]->Pop()->FLogical() &&
 				(*pexpr)[1]->Pop()->FScalar() &&
-				FComparisonProvablyErrorFree(
+				FScalarComparisonProvablyErrorFree(
 					CScalarSubqueryQuantified::PopConvert(pexpr->Pop())->MdIdOp()) &&
 				FRelationalTreeProvablyErrorFree((*pexpr)[0]) &&
 				FScalarTreeProvablyErrorFree((*pexpr)[1]);
@@ -335,14 +345,14 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 			// Admit every comparison in ORCA's explicit built-in strict whitelist.
 			// This includes the <>/< <=/> >= operators used by quantified ALL, while
 			// still rejecting user-defined comparisons whose evaluation may throw.
-			if (!FComparisonProvablyErrorFree(
+			if (!FScalarComparisonProvablyErrorFree(
 					static_cast<CScalarCmp *>(pexpr->Pop())->MdIdOp()))
 			{
 				return false;
 			}
 			break;
 		case COperator::EopScalarArrayCmp:
-			if (2 != pexpr->Arity() || !FComparisonProvablyErrorFree(
+			if (2 != pexpr->Arity() || !FScalarComparisonProvablyErrorFree(
 					CScalarArrayCmp::PopConvert(pexpr->Pop())->MdIdOp()))
 				return false;
 			break;
@@ -353,7 +363,7 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 		case COperator::EopScalarNullIf:
 			// NULL handling is total, but the underlying comparison need not
 			// be. Reuse the same built-in whitelist and check both operands.
-			if (!FComparisonProvablyErrorFree(
+			if (!FScalarComparisonProvablyErrorFree(
 					CScalarNullIf::PopConvert(pexpr->Pop())->MdIdOp()))
 			{
 				return false;
@@ -592,7 +602,7 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 					IMDId *equality = CScalarIdent::PopConvert((*keys)[i]->Pop())->Pcr()
 						->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq);
 					if (!IMDId::IsValid(equality) || IMDId::EmdidGeneral != equality->MdidType() ||
-						!FComparisonProvablyErrorFree(equality)) return false;
+						!FKeyComparisonProvablyErrorFree(equality)) return false;
 				}
 			}
 			else if (CDistributionSpec::EdtSingleton != partition->Edt()) return false;

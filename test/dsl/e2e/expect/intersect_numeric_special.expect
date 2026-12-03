@@ -1,0 +1,70 @@
+{
+  "description": "NULL-safe INTERSECT hashing on numeric NULL, NaN, infinities, duplicates, and equal decimals at different scales",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Cond: (NOT ("
+      ],
+      "alternative": [
+        "CXformIntersect2Join"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersect2join.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0b18c35ac61e866c\"",
+        "Hash Cond: (NOT ("
+      ],
+      "alternative": [
+        "CXformDSLRule_Intersect"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersect2Join",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersect2join.policy",
+    "output": [
+      "-Infinity",
+      "1",
+      "NaN",
+      ""
+    ],
+    "postgres_output": [
+      "-Infinity",
+      "1",
+      "NaN",
+      ""
+    ],
+    "plan_outputs": {
+      "native": [
+        "-Infinity",
+        "1",
+        "NaN",
+        ""
+      ],
+      "replacement": [
+        "-Infinity",
+        "1",
+        "NaN",
+        ""
+      ]
+    }
+  }
+}
