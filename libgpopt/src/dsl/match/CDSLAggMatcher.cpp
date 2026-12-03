@@ -9,6 +9,8 @@
 //---------------------------------------------------------------------------
 #include "CDSLAggMatcher.h"
 
+#include "../ir/CDSLAggSymbols.h"
+
 #include "gpos/base.h"
 
 #include "gpopt/base/CKeyCollection.h"
@@ -310,17 +312,11 @@ CDSLAggMatcher::FMatchAggregate(const CDSLOp *popAgg,
 	// grouping columns and intentionally does not copy child-dependent minimal
 	// grouping metadata across a rewrite.
 
-	CDSLSymbolArray *pdrgpsym = popAgg->Pdrgpsym();
-	if (nullptr == pdrgpsym ||
-		(5 != pdrgpsym->Size() && 6 != pdrgpsym->Size()) ||
-		1 != popAgg->UlChildren())
+	dslir::SAggSymbols symbols;
+	if (!dslir::SAggSymbols::FRead(popAgg, &symbols))
 	{
 		return false;
 	}
-	const BOOL fLegacy = 5 == pdrgpsym->Size();
-	const ULONG ulFunc = fLegacy ? 2 : 3;
-	const ULONG ulSchema = fLegacy ? 3 : 4;
-	const ULONG ulHaving = fLegacy ? 4 : 5;
 
 	CColRefArray *pdrgpcrAggOut = GPOS_NEW(m_mp) CColRefArray(m_mp);
 	CColRefSet *pcrsAggInputs = GPOS_NEW(m_mp) CColRefSet(m_mp);
@@ -384,21 +380,21 @@ CDSLAggMatcher::FMatchAggregate(const CDSLOp *popAgg,
 	BOOL fHavingValid =
 		pcrsSchema->ContainsAll(pexprHaving->DeriveUsedColumns());
 	pcrsSchema->Release();
-	BOOL fBound = pmodel->FBind((*pdrgpsym)[0], pdrgpcrGroup) &&
-				  pmodel->FBind((*pdrgpsym)[1], pdrgpcrAggInputs);
-	if (fBound && !fLegacy)
+	BOOL fBound = pmodel->FBind(symbols.group, pdrgpcrGroup) &&
+				  pmodel->FBind(symbols.inputs, pdrgpcrAggInputs);
+	if (fBound && nullptr != symbols.outputs)
 	{
-		fBound = pmodel->FBind((*pdrgpsym)[2], pdrgpcrAggOut);
+		fBound = pmodel->FBind(symbols.outputs, pdrgpcrAggOut);
 	}
 	fBound = fHavingValid && fBound &&
-			 m_pmatcher->FMatchExpression((*pdrgpsym)[ulFunc], pexprAggList, pmodel) &&
-			 pmodel->FBind((*pdrgpsym)[ulSchema], pdrgpcrSchema) &&
-			 m_pmatcher->FMatchPredicate((*pdrgpsym)[ulHaving], pexprHaving, pmodel);
+			 m_pmatcher->FMatchExpression(symbols.functions, pexprAggList, pmodel) &&
+			 pmodel->FBind(symbols.schema, pdrgpcrSchema) &&
+			 m_pmatcher->FMatchPredicate(symbols.having, pexprHaving, pmodel);
 	if (fBound)
 	{
 		pexprAgg->AddRef();
 		fBound = pmodel->FSetAggBinding(
-			(*pdrgpsym)[ulSchema], pexprAgg);
+			symbols.schema, pexprAgg);
 	}
 
 	pdrgpcrGroup->Release();

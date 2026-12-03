@@ -9,6 +9,8 @@
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "CDSLInstantiatorUtils.h"
 
+#include "../ir/CDSLAggSymbols.h"
+
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRef.h"
 #include "gpopt/base/CColRefSet.h"
@@ -944,26 +946,17 @@ CExpression *
 CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 								const CDSLModel *pmodel) const
 {
-	if (1 != pop->UlChildren())
+	dslir::SAggSymbols symbols;
+	if (!dslir::SAggSymbols::FRead(pop, &symbols))
 	{
 		return nullptr;
 	}
-	CDSLSymbolArray *pdrgpsym = pop->Pdrgpsym();
-	if (nullptr == pdrgpsym ||
-		(5 != pdrgpsym->Size() && 6 != pdrgpsym->Size()))
-	{
-		return nullptr;
-	}
-	const BOOL fLegacy = 5 == pdrgpsym->Size();
-	const ULONG ulFunc = fLegacy ? 2 : 3;
-	const ULONG ulSchema = fLegacy ? 3 : 4;
-	const ULONG ulHaving = fLegacy ? 4 : 5;
 
-	const CDSLSymbol *psymGroup = PsymResolve((*pdrgpsym)[0]);
-	const CDSLSymbol *psymAggInputs = PsymResolve((*pdrgpsym)[1]);
-	const CDSLSymbol *psymFuncs = PsymResolve((*pdrgpsym)[ulFunc]);
-	const CDSLSymbol *psymSchema = PsymResolve((*pdrgpsym)[ulSchema]);
-	const CDSLSymbol *psymHaving = PsymResolve((*pdrgpsym)[ulHaving]);
+	const CDSLSymbol *psymGroup = PsymResolve(symbols.group);
+	const CDSLSymbol *psymAggInputs = PsymResolve(symbols.inputs);
+	const CDSLSymbol *psymFuncs = PsymResolve(symbols.functions);
+	const CDSLSymbol *psymSchema = PsymResolve(symbols.schema);
+	const CDSLSymbol *psymHaving = PsymResolve(symbols.having);
 
 	CColRefArray *pdrgpcrGroup =
 		PdrgpcrResolveCols(psymGroup, pmodel);
@@ -979,50 +972,28 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 		return nullptr;
 	}
 
-	// The repository's established Agg<a a f s p> format has no explicit
-	// aggregate-output symbol. In a GbAgg schema, grouping columns are passed
-	// through and every remaining schema column is defined by one aggregate
-	// project element, so recover the output array as schema - groupByAttrs.
-	CColRefArray *pdrgpcrAggOutputs = nullptr;
-	BOOL fOwnAggOutputs = false;
-	if (fLegacy)
+	// The five-operand form lists aggregate outputs only in its ordered schema.
+	CAutoRef<CColRefArray> inferredOutputs;
+	CColRefArray *pdrgpcrAggOutputs;
+	if (nullptr == symbols.outputs)
 	{
-		fOwnAggOutputs = true;
-		pdrgpcrAggOutputs = GPOS_NEW(m_mp) CColRefArray(m_mp);
-		CColRefSet *pcrsGroup = GPOS_NEW(m_mp) CColRefSet(m_mp);
-		pcrsGroup->Include(pdrgpcrGroup);
-		for (ULONG ul = 0; ul < pdrgpcrSchema->Size(); ul++)
-		{
-			CColRef *pcr = (*pdrgpcrSchema)[ul];
-			if (!pcrsGroup->FMember(pcr))
-			{
-				pdrgpcrAggOutputs->Append(pcr);
-			}
-		}
-		pcrsGroup->Release();
+		CAutoRef<CColRefSet> grouping(GPOS_NEW(m_mp) CColRefSet(m_mp, pdrgpcrGroup));
+		inferredOutputs = CUtils::PdrgpcrExcludeColumns(m_mp, pdrgpcrSchema, grouping.Value());
+		pdrgpcrAggOutputs = inferredOutputs.Value();
 	}
 	else
 	{
-		const CDSLSymbol *psymAggOutputs = PsymResolve((*pdrgpsym)[2]);
-		pdrgpcrAggOutputs = PdrgpcrResolveCols(psymAggOutputs, pmodel);
+		pdrgpcrAggOutputs = PdrgpcrResolveCols(PsymResolve(symbols.outputs), pmodel);
 	}
 	if (nullptr == pdrgpcrAggOutputs ||
 		pdrgpcrAggOutputs->Size() != pdrgpexprFuncs->Size())
 	{
-		if (fOwnAggOutputs)
-		{
-			pdrgpcrAggOutputs->Release();
-		}
 		return nullptr;
 	}
 
 	CExpression *pexprChild = PexprBuild((*pop)[0], pmodel);
 	if (nullptr == pexprChild)
 	{
-		if (fOwnAggOutputs)
-		{
-			pdrgpcrAggOutputs->Release();
-		}
 		return nullptr;
 	}
 
@@ -1034,6 +1005,8 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	{
 		CExpression *pexprFunc = (*pdrgpexprFuncs)[ul];
 		if (COperator::EopScalarAggFunc != pexprFunc->Pop()->Eopid() ||
+			!(*pdrgpcrAggOutputs)[ul]->RetrieveType()->MDId()->Equals(
+				CScalarAggFunc::PopConvert(pexprFunc->Pop())->MdidType()) ||
 			!CDSLMatchView::FAggFuncMatches(
 				m_mp, pop->Edslaggfunc(),
 				CScalarAggFunc::PopConvert(pexprFunc->Pop())))
@@ -1041,10 +1014,6 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 			pcrsGroup->Release();
 			pcrsFuncInputs->Release();
 			pexprChild->Release();
-			if (fOwnAggOutputs)
-			{
-				pdrgpcrAggOutputs->Release();
-			}
 			return nullptr;
 		}
 		pcrsFuncInputs->Include(pexprFunc->DeriveUsedColumns());
@@ -1124,10 +1093,6 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	if (!fInputsValid || !fSchemaValid || !fColumnsValid)
 	{
 		pexprChild->Release();
-		if (fOwnAggOutputs)
-		{
-			pdrgpcrAggOutputs->Release();
-		}
 		return nullptr;
 	}
 
@@ -1217,7 +1182,6 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	{
 		CRefCount::SafeRelease(pexprHaving);
 		pexprResult->Release();
-		if (fOwnAggOutputs) pdrgpcrAggOutputs->Release();
 		return nullptr;
 	}
 	if (!CUtils::FScalarConstTrue(pexprHaving))
@@ -1229,10 +1193,6 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	else
 	{
 		pexprHaving->Release();
-	}
-	if (fOwnAggOutputs)
-	{
-		pdrgpcrAggOutputs->Release();
 	}
 	return pexprResult;
 }

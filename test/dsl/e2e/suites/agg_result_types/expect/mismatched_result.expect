@@ -1,0 +1,28 @@
+{
+  "description": "Reject a target aggregate whose declared output type differs from the substituted function result.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"88d85696db344d11\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"88d85696db344d11\""
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "1,2",
+      "2,2",
+      ",3"
+    ],
+    "postgres_output": [
+      "1,2",
+      "2,2",
+      ",3"
+    ]
+  }
+}
