@@ -1,0 +1,128 @@
+{
+  "description": "MIN and HAVING over a nullable composite foreign key with reversed equality order.",
+  "replacement": {
+    "xforms": [
+      "CXformPushGbWithHavingBelowJoin"
+    ],
+    "scope": "The complete grouping contains both foreign-key columns; integer MIN is computed on the referring side and HAVING removes one group.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "9c6b59c917ddb18a"
+    ],
+    "excluded_native_domains": [
+      "Unbounded COUNT and other potentially throwing aggregate functions"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformPushGbWithHavingBelowJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_push_gb_min_fk.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"9c6b59c917ddb18a\""
+      ],
+      "alternative": [
+        "CXformPushGbWithHavingBelowJoin",
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbWithHavingBelowJoin",
+        "CXformPushGbBelowJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformPushGbWithHavingBelowJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "xform_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbWithHavingBelowJoin",
+        "CXformPushGbBelowJoin"
+      ],
+      "policy": "isolate_push_gb_min_fk.policy",
+      "stats_experiment": "push_gb_composite_having.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"9c6b59c917ddb18a\"",
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "9c6b59c917ddb18a",
+          "source_fingerprint": "27fc36b2881dc251",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformPushGbWithHavingBelowJoin",
+          "CXformPushGbBelowJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbWithHavingBelowJoin",
+      "CXformPushGbBelowJoin"
+    ],
+    "policy": "isolate_push_gb_min_fk.policy",
+    "output": [
+      "20,200,3"
+    ],
+    "postgres_output": [
+      "20,200,3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "20,200,3"
+      ],
+      "shadow": [
+        "20,200,3"
+      ],
+      "negative": [
+        "20,200,3"
+      ],
+      "replacement": [
+        "20,200,3"
+      ]
+    }
+  }
+}

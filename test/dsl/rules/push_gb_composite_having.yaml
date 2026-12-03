@@ -1,0 +1,6 @@
+experiment: composite-fk-having
+discover: false
+template_fingerprint: 27fc36b2881dc251
+template_root: r
+template_bindings: true
+cardinalities:
