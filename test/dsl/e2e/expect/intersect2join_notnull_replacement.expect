@@ -4,10 +4,13 @@
     "xforms": [
       "CXformIntersect2Join"
     ],
-    "scope": "Intersect distinct over equally typed ordered input rows, including nullable composite rows",
-    "status": "verified_full_replacement",
+    "scope": "Full-row deduplication after the join over non-null integer rows",
+    "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "0b18c35ac61e866c"
+    ],
+    "excluded_native_domains": [
+      "Deduplicating each input before joining on the intersection keys"
     ]
   },
   "plans": [
@@ -46,7 +49,8 @@
       "name": "replacement",
       "trace": true,
       "disable_xforms": [
-        "CXformIntersect2Join"
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
       ],
       "policy": "isolate_intersect2join.policy",
       "contains": [
@@ -68,7 +72,8 @@
   ],
   "rows": {
     "disable_xforms": [
-      "CXformIntersect2Join"
+      "CXformIntersect2Join",
+      "CXformImplementSetOp"
     ],
     "policy": "isolate_intersect2join.policy",
     "output": [
