@@ -1,0 +1,134 @@
+{
+  "description": "The mixed-scope IN joins on the immediate status and membership key, and filters the grouped witnesses on the enclosing sequence.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+    ],
+    "scope": "Positive IN on a unique left input with a right filter reading both its immediate left row and the enclosing row.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "c1ea878ea6fae653"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ],
+      "alternative": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ],
+      "policy": "isolate_external_semiapply_in_base.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+      ],
+      "alternative": [
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformDSLRule_InSub"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "xform_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "policy": "isolate_external_semiapply_in_base.policy",
+      "stats_experiment": "external_semiapply_in_mixed_frames.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c1ea878ea6fae653",
+          "source_fingerprint": "87d59ef234c9df2c",
+          "operators": [
+            "CLogicalLeftSemiCorrelatedApplyIn",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [
+          "CXformDSLRule_InSub"
+        ],
+        "forbidden_origins": [
+          "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+          "CXformLeftSemiApplyIn2LeftSemiJoin",
+          "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+    ],
+    "policy": "isolate_external_semiapply_in_base.policy",
+    "output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      ",3"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      ",3"
+    ],
+    "off_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      ",3"
+    ]
+  }
+}

@@ -1,0 +1,60 @@
+{
+  "description": "A range condition on an enclosing column can accept multiple grouped witnesses for one left row. The equality-witness rewrite rejects it even with a separate immediate equality.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "policy": "isolate_external_semiapply_in_base.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=c1ea878ea6fae653 status=rejected constraint=CorrelationEquality"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+    ],
+    "policy": "isolate_external_semiapply_in_base.policy",
+    "output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ],
+    "postgres_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ],
+    "off_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ]
+  }
+}

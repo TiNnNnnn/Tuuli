@@ -1,0 +1,6 @@
+experiment: mixed-scope-in
+discover: false
+template_fingerprint: 87d59ef234c9df2c
+template_root: r
+template_bindings: true
+cardinalities:
