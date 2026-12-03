@@ -1,0 +1,48 @@
+{
+  "description": "The nullable foreign-key row is removed by the join before the failing aggregate argument can run.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbWithHavingBelowJoin",
+        "CXformPushGbBelowJoin"
+      ],
+      "policy": "isolate_push_gb_min_fk.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"9c6b59c917ddb18a\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"9c6b59c917ddb18a\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbWithHavingBelowJoin",
+      "CXformPushGbBelowJoin"
+    ],
+    "policy": "isolate_push_gb_min_fk.policy",
+    "output": [
+      "10,100,2",
+      "20,200,6"
+    ],
+    "postgres_output": [
+      "10,100,2",
+      "20,200,6"
+    ],
+    "off_output": [
+      "10,100,2",
+      "20,200,6"
+    ],
+    "plan_outputs": {
+      "guard": [
+        "10,100,2",
+        "20,200,6"
+      ]
+    }
+  }
+}

@@ -39,6 +39,7 @@
       "dsl": false,
       "trace": true,
       "disable_xforms": [
+        "CXformPushGbBelowJoin",
         "CXformPushGbWithHavingBelowJoin"
       ],
       "not_contains": [
@@ -47,11 +48,15 @@
     },
     {
       "name": "replacement",
-      "xform_trace": false,
+      "xform_trace": true,
       "trace": true,
       "disable_xforms": [
+        "CXformPushGbBelowJoin",
         "CXformPushGbWithHavingBelowJoin"
       ],
+      "stats_experiment": "push_gb_residual_having.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"c4d2ca75e10dc4e0\"",
         "Optimizer: pg_orca"
@@ -59,12 +64,34 @@
       "not_contains": [
         "Falling back to Postgres"
       ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c4d2ca75e10dc4e0",
+          "source_fingerprint": "8df46267c1d589c0",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
       "provenance": {
         "required_sources": [
           "dsl"
         ],
         "required_origins": [],
         "forbidden_origins": [
+          "CXformPushGbBelowJoin",
           "CXformPushGbWithHavingBelowJoin"
         ]
       }
@@ -72,6 +99,7 @@
   ],
   "rows": {
     "disable_xforms": [
+      "CXformPushGbBelowJoin",
       "CXformPushGbWithHavingBelowJoin"
     ],
     "output": [
@@ -83,6 +111,28 @@
       "10,1,1",
       "10,2,2",
       "20,3,3"
-    ]
+    ],
+    "plan_outputs": {
+      "native": [
+        "10,1,1",
+        "10,2,2",
+        "20,3,3"
+      ],
+      "shadow": [
+        "10,1,1",
+        "10,2,2",
+        "20,3,3"
+      ],
+      "negative": [
+        "10,1,1",
+        "10,2,2",
+        "20,3,3"
+      ],
+      "replacement": [
+        "10,1,1",
+        "10,2,2",
+        "20,3,3"
+      ]
+    }
   }
 }

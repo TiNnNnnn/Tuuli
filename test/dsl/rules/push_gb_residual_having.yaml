@@ -1,0 +1,6 @@
+experiment: residual-having
+discover: false
+template_fingerprint: 8df46267c1d589c0
+template_root: r
+template_bindings: true
+cardinalities:
