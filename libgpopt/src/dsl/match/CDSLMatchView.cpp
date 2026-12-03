@@ -143,8 +143,12 @@ CDSLMatchView::PexprDedupInput(CExpression *pexprDedup)
 	GPOS_ASSERT(0 == (*pexprDedup)[1]->Arity());
 	CLogicalGbAgg *popGlobal = CLogicalGbAgg::PopConvert(pexprDedup->Pop());
 	GPOS_ASSERT(popGlobal->FGlobal());
-	CColRefArray *pdrgpcrGroup = popGlobal->Pdrgpcr();
-	CExpression *pexprInput = (*pexprDedup)[0];
+	return PexprDedupInput((*pexprDedup)[0], popGlobal->Pdrgpcr());
+}
+
+CExpression *
+CDSLMatchView::PexprDedupInput(CExpression *pexprInput, const CColRefArray *pdrgpcrGroup)
+{
 	while (0 < pdrgpcrGroup->Size())
 	{
 		CExpression *partial = pexprInput;

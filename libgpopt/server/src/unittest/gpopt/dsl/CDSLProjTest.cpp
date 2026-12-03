@@ -15,6 +15,7 @@
 #include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/xforms/CXformCollapseGbAgg.h"
 #include "gpopt/xforms/CXformSimplifyGbAgg.h"
+#include "gpopt/xforms/CXformSplitGbAgg.h"
 
 #include "gpos/base.h"
 #include "gpos/common/CAutoRef.h"
@@ -2360,15 +2361,21 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 		collapse->Transform(context.Value(), native.Value(), source);
 		CExpression *reference = native->PexprNext();
 		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
-		if (nullptr == reference ||
+		if (nullptr == reference || COperator::EopLogicalSelect != (*reference)[0]->Pop()->Eopid() ||
+			(*(*reference)[0])[0] != child || !CUtils::FScalarConstTrue((*(*reference)[0])[1]) ||
 			!CDSLMatcher(mp, prule).FMatch(prule->PfragSrc()->PopRoot(), source, model.Value()) ||
 			!checker.FCheck(prule, model.Value()))
 			return false;
 		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(prule, model.Value()));
 		if (nullptr == target.Value() || !target->Pop()->Matches(reference->Pop()) ||
-			2 != target->Arity() || (*target.Value())[0] != child ||
+			2 != target->Arity() ||
 			!reference->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()))
 			return false;
+		CExpression *actual = (*target.Value())[0];
+		if (COperator::EopLogicalSelect == actual->Pop()->Eopid() &&
+			2 == actual->Arity() && CUtils::FScalarConstTrue((*actual)[1]))
+			actual = (*actual)[0];
+		if (actual != child) return false;
 		for (CExpression *candidate : {reference, target.Value()})
 		{
 			CExpressionHandle handle(mp);
@@ -2379,6 +2386,21 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 		return true;
 	};
 	GPOS_RESULT eres = check(pexprOuter, pexprGet, CXform::ExfpHigh) ? GPOS_OK : GPOS_FAILED;
+
+	// Collapse must retain the real partial stage produced by native splitting.
+	CAutoRef<CXformSplitGbAgg> split(GPOS_NEW(mp) CXformSplitGbAgg(mp));
+	CAutoRef<CXformResult> stages(GPOS_NEW(mp) CXformResult(mp));
+	split->Transform(context.Value(), stages.Value(), pexprInner);
+	CExpression *finalizer = stages->PexprNext();
+	GPOS_UNITTEST_ASSERT(nullptr != finalizer);
+	CExpression *local = (*finalizer)[0];
+	GPOS_UNITTEST_ASSERT(COperator::EgbaggtypeLocal == CLogicalGbAgg::PopConvert(local->Pop())->Egbaggtype());
+	for (auto *keys : {pdrgpcrInner, pdrgpcrOuter})
+	{
+		CAutoRef<CExpression> staged(fix.PexprLogicalGbAgg(finalizer, keys));
+		if (!check(staged.Value(), local, CXform::ExfpHigh))
+			eres = GPOS_FAILED;
+	}
 
 	// With a known proper minimal key, both candidates must keep it.
 	pdrgpcrInner->AddRef();

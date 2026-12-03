@@ -589,9 +589,8 @@ CDSLProjMatcher::FMatchDistinct(const CDSLOp *pop, CExpression *group,
 	const auto *slots = (*pop)[0]->Pdrgpsym();
 	CExpression *project = typed && 3 == slots->Size()
 		? model->PexprProjectListCarrier((*slots)[2]) : nullptr;
-	return dslproperties::FCanDiscardGroupingKeys(m_mp,
-		CLogicalGbAgg::PopConvert(inner->Pop()), CLogicalGbAgg::PopConvert(group->Pop())->Pdrgpcr(),
-		nullptr == project ? (*inner)[0] : (*project)[0]);
+	return dslproperties::FCanDiscardGroupingKeys(m_mp, inner,
+		CLogicalGbAgg::PopConvert(group->Pop())->Pdrgpcr(), project);
 }
 
 BOOL

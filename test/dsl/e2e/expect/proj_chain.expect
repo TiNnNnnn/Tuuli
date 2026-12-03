@@ -43,13 +43,31 @@
     },
     {
       "name": "replacement",
-      "xform_trace": false,
       "trace": true,
       "disable_xforms": [
         "CXformCollapseGbAgg"
       ],
+      "policy": "isolate_collapse_gbagg.policy",
+      "stats_experiment": "collapse_gbagg_partial_input.yaml",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "d0edd1db3ce9b8a8",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGbAgg",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

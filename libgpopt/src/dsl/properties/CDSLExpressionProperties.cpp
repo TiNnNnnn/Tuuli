@@ -690,26 +690,30 @@ FQueryDemandInsensitive(CExpression *pexpr)
 }
 
 static BOOL
-FBoundInputDemandInsensitive(CMemoryPool *mp, CExpression *input)
+FBoundInputDemandInsensitive(CMemoryPool *mp, CExpression *input, const CColRefArray *globalKeys = nullptr)
 {
+	if (globalKeys) input = CDSLMatchView::PexprDedupInput(input, globalKeys);
 	if (FQueryDemandInsensitive(input)) return true;
 	if (nullptr == input->Pgexpr() || 0 != input->Arity()) return false;
 	CBinding binding;
 	CAutoRef<CExpression> tree(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CPatternTree(mp)));
 	CAutoRef<CExpression> expanded(binding.PexprExtract(mp, input->Pgexpr(), tree.Value(), nullptr));
-	return FQueryDemandInsensitive(expanded.Value());
+	return expanded.Value() && FQueryDemandInsensitive(globalKeys
+		? CDSLMatchView::PexprDedupInput(expanded.Value(), globalKeys) : expanded.Value());
 }
 
 BOOL
-FCanDiscardGroupingKeys(CMemoryPool *mp, const CLogicalGbAgg *agg,
-						const CColRefArray *retained, CExpression *input)
+FCanDiscardGroupingKeys(CMemoryPool *mp, CExpression *group,
+						const CColRefArray *retained, CExpression *project)
 {
+	const auto *agg = CLogicalGbAgg::PopConvert(group->Pop());
 	if (!FGroupingKeysProvablyErrorFree(agg)) return false;
 	// A discarded grouping key can be the only consumer of a throwing or
 	// volatile computation. Do not let column pruning erase its evaluation.
 	for (ULONG i = 0; i < agg->Pdrgpcr()->Size(); ++i)
 		if (gpos::ulong_max == retained->IndexOf((*agg->Pdrgpcr())[i]))
-			return FBoundInputDemandInsensitive(mp, input);
+			return project ? FBoundInputDemandInsensitive(mp, (*project)[0])
+				: FBoundInputDemandInsensitive(mp, (*group)[0], agg->Pdrgpcr());
 	return true;
 }
 

@@ -133,7 +133,7 @@ CXformCollapseGbAgg::Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 	pcrsTopGrpCols->Release();
 	pcrsBottomGrpCols->Release();
 	if (!fKeysAvailable || !dslproperties::FCanDiscardGroupingKeys(
-			mp, popBottomGbAgg, popTopGbAgg->Pdrgpcr(), pexprChild))
+			mp, pexprRelational, popTopGbAgg->Pdrgpcr()))
 	{
 		return;
 	}

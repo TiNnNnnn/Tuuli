@@ -147,6 +147,7 @@ public:
 	// Return the borrowed logical input of a pure Global dedup, skipping only
 	// compatible, function-free Local dedup stages. Never changes memo members.
 	static CExpression *PexprDedupInput(CExpression *pexprDedup);
+	static CExpression *PexprDedupInput(CExpression *input, const CColRefArray *globalKeys);
 
 	// Recognize the memo-safe identity marker Select(pure-global-dedup, TRUE).
 	// The returned expression and grouping array are non-owning.

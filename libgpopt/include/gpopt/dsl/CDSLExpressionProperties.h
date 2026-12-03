@@ -14,8 +14,8 @@ class CColRefSet;
 
 namespace dslproperties
 {
-BOOL FCanDiscardGroupingKeys(gpos::CMemoryPool *mp, const CLogicalGbAgg *grouping,
-	const CColRefArray *retained, CExpression *input);
+BOOL FCanDiscardGroupingKeys(gpos::CMemoryPool *mp, CExpression *group,
+	const CColRefArray *retained, CExpression *project = nullptr);
 BOOL FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg);
 // Inputs are borrowed. Unknown operators are not evidence of error freedom.
 // aggregateInput must belong to the aggregate's actual relational input.

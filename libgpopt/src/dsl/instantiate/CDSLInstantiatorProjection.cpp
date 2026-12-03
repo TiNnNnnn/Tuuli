@@ -84,26 +84,30 @@ FSameGlobalDedup(CMemoryPool *mp, CExpression *expression,
 
 // Removing pure grouping layers changes multiplicities, but preserves all
 // tuples of the surviving keys, including functional dependencies among them.
-BOOL
-FCanReuseGrouping(CExpression *source, CExpression *child, CColRefArray *keys)
+CExpression *
+PexprGroupingInput(CExpression *source, CExpression *child, CColRefArray *keys)
 {
 	if (nullptr == source || COperator::EopLogicalGbAgg != source->Pop()->Eopid() ||
 		2 != source->Arity() || 0 != (*source)[1]->Arity())
-		return false;
+		return nullptr;
 	const auto *agg = CLogicalGbAgg::PopConvert(source->Pop());
 	if (!agg->FGlobal() || !CColRef::Equals(agg->Pdrgpcr(), keys))
-		return false;
+		return nullptr;
 	CExpression *input = CDSLMatchView::PexprDedupInput(source);
+	const BOOL unsplitOuter = input == (*source)[0];
 	while (input != child)
 	{
 		if (COperator::EopLogicalGbAgg != input->Pop()->Eopid() ||
 			2 != input->Arity() || 0 != (*input)[1]->Arity() ||
 			!CLogicalGbAgg::PopConvert(input->Pop())->FGlobal() ||
 			!FColSetContainsArray(input->DeriveOutputColumns(), keys))
-			return false;
+			return nullptr;
+		CExpression *stage = (*input)[0];
 		input = CDSLMatchView::PexprDedupInput(input);
+		// Keep the actual input of the removed Global, including its partial stage.
+		if (input == child) return unsplitOuter ? stage : child;
 	}
-	return true;
+	return child;
 }
 
 // A project list made exclusively of column references can be deduplicated on
@@ -847,11 +851,11 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			}
 		}
 
-		const BOOL reuse = captured_grouping && CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema) &&
-			FCanReuseGrouping(carrier, pexprChild, pdrgpcrAttrs);
+		CExpression *groupingInput = captured_grouping && CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema)
+			? PexprGroupingInput(carrier, pexprChild, pdrgpcrAttrs) : nullptr;
 		// An unchanged input can supply an already-canonical DISTINCT. When
 		// removing an intervening group, keep the captured outer operator instead.
-		if ((!reuse || (*carrier)[0] == pexprChild) &&
+		if ((nullptr == groupingInput || (*carrier)[0] == pexprChild) &&
 			FSameGlobalDedup(m_mp, pexprChild, pdrgpcrAttrs) &&
 			FColSetContainsArray(pexprChild->DeriveOutputColumns(), pdrgpcrSchema))
 		{
@@ -859,8 +863,16 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			return pexprChild;
 		}
 
-		if (reuse)
+		if (nullptr != groupingInput)
 		{
+			if (groupingInput != pexprChild)
+			{
+				// Reuse the native Memo shape so the two routes share one staged alternative.
+				groupingInput->AddRef();
+				pexprChild->Release();
+				pexprChild = CUtils::PexprLogicalSelect(m_mp, groupingInput,
+					CUtils::PexprScalarConstBool(m_mp, true));
+			}
 			pcrsGrouping->Release();
 			carrier->Pop()->AddRef();
 			(*carrier)[1]->AddRef();
