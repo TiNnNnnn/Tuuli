@@ -1,0 +1,6 @@
+experiment: immediate-in-aggregate-key-expansion
+discover: false
+template_fingerprint: 578351a585592616
+template_root: r
+template_bindings: true
+cardinalities:

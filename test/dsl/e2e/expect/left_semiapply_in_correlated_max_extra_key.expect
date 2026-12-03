@@ -1,0 +1,136 @@
+{
+  "description": "Grouped MAX and HAVING in a directly correlated IN preserve outer duplicate rows after adding the missing correlation column to the grouping keys.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin"
+    ],
+    "scope": "Positive IN over a nonempty grouping list with a safe MAX and local HAVING, where the right correlation column is absent from the original GROUP BY.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "4fcc49fec25dcb37"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "alternative": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "policy": "isolate_group_semiapply_expand.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+      ],
+      "alternative": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformDSLRule_InSub"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyIn2LeftSemiJoin\n",
+        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+      ],
+      "policy": "isolate_group_semiapply_expand.policy",
+      "stats_experiment": "left_semiapply_in_correlated_max_extra_key.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+      ],
+      "alternative": [
+        "CXformDSLRule_InSub"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4fcc49fec25dcb37",
+          "source_fingerprint": "578351a585592616",
+          "operators": [
+            "CLogicalLeftSemiCorrelatedApplyIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [
+          "CXformDSLRule_InSub"
+        ],
+        "forbidden_origins": [
+          "CXformLeftSemiApplyIn2LeftSemiJoin",
+          "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+          "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin"
+    ],
+    "policy": "isolate_group_semiapply_expand.policy",
+    "output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2"
+    ],
+    "off_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "1,2"
+    ]
+  }
+}
