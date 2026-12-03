@@ -1,5 +1,18 @@
 {
   "description": "Repeated positions on different columns retain every NULL-safe equality when INTERSECT groups its inputs",
+  "replacement": {
+    "xforms": [
+      "CXformIntersect2Join"
+    ],
+    "scope": "Nullable integer inputs where the two INTERSECT branches repeat different column positions",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "33db04f31d749c40"
+    ],
+    "excluded_native_domains": [
+      "Zero-column inputs and other comparison types"
+    ]
+  },
   "plans": [
     {
       "name": "native",
@@ -16,6 +29,29 @@
       ]
     },
     {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_intersect2join_preaggregate.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"33db04f31d749c40\""
+      ],
+      "alternative": [
+        "CXformIntersect2Join",
+        "CXformDSLRule_Intersect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join"
+      ],
+      "not_contains": [
+        "Xform: CXformIntersect2Join"
+      ]
+    },
+    {
       "name": "replacement",
       "trace": true,
       "disable_xforms": [
@@ -23,13 +59,46 @@
         "CXformImplementSetOp"
       ],
       "policy": "isolate_intersect2join_preaggregate.policy",
+      "stats_experiment": "intersect_project_source_route.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"33db04f31d749c40\""
       ],
       "alternative": [
         "CXformDSLRule_Intersect"
-      ]
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "33db04f31d749c40",
+          "route_sequence": 2,
+          "operators": [
+            "CLogicalIntersect",
+            "CLogicalProject",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalProject",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersect2Join"
+        ]
+      }
     }
   ],
   "rows": {
@@ -48,6 +117,14 @@
     ],
     "plan_outputs": {
       "native": [
+        "1,1,1",
+        "2,2,2"
+      ],
+      "shadow": [
+        "1,1,1",
+        "2,2,2"
+      ],
+      "negative": [
         "1,1,1",
         "2,2,2"
       ],

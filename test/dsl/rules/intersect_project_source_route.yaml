@@ -1,0 +1,6 @@
+experiment: set-join-source-route
+discover: false
+template_source_tree: CLogicalIntersect/2 CLogicalProject/2 CLogicalGet/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarIdent/0 CLogicalGet/0
+template_root: r
+template_bindings: true
+cardinalities:
