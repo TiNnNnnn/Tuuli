@@ -910,6 +910,32 @@ CDSLMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 }
 
 BOOL
+CDSLMatcher::FMatchSource(CExpression *source, CDSLModel **model)
+{
+	const CDSLOp *root = m_prule->PfragSrc()->PopRoot();
+	*model = GPOS_NEW(m_mp) CDSLModel(m_mp, source->Pgexpr());
+	m_failedContextFilter = nullptr;
+	if (FMatch(root, source, *model))
+		return true;
+	if (nullptr == m_failedContextFilter)
+		return false;
+
+	// Keep successful bindings in their original order. Retry the conflicting
+	// Filter once, in a fresh model so failed captures and carriers cannot leak.
+	CDSLMatcher retry(m_mp, m_prule);
+	retry.m_inputFirstFilter = m_failedContextFilter;
+	CDSLModel *alternative = GPOS_NEW(m_mp) CDSLModel(m_mp, source->Pgexpr());
+	if (!retry.FMatch(root, source, alternative))
+	{
+		alternative->Release();
+		return false;
+	}
+	(*model)->Release();
+	*model = alternative;
+	return true;
+}
+
+BOOL
 CDSLMatcher::FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 							CDSLModel *pmodel) const
 {

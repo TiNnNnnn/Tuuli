@@ -1871,15 +1871,15 @@ CDSLPlanTemplate::FSlice(
 			">|" + target + " := " + SymbolText(mp, (*input->Pdrgpsym())[0]);
 		CWStringDynamic parse_error(mp);
 		CDSLRule *rule = CDSLRuleParser::PdslruleParse(mp, carrier.c_str(), nullptr, &parse_error);
-		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
+		CDSLModel *model = nullptr;
 		CDSLMatcher matcher(mp, rule);
 		const BOOL matched = nullptr != rule &&
-			matcher.FMatch(rule->PfragSrc()->PopRoot(), root, model);
+			matcher.FMatchSource(root, &model);
 		if (matched && nullptr != source_bindings)
 		{
 			*source_bindings = MatchedSourceBindings(rule, model);
 		}
-		model->Release();
+		CRefCount::SafeRelease(model);
 		CRefCount::SafeRelease(rule);
 		source->Release();
 		if (!matched)

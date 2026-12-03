@@ -1,0 +1,80 @@
+{
+  "description": "A projected alias can be the second column reference in the consumer filter",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "all_replacements",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "stats_experiment": "cte_union_filter_mixed_source.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"b5e2f13ecac807ac\""
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "b5e2f13ecac807ac",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "output": [
+      "2",
+      "3",
+      "3"
+    ],
+    "postgres_output": [
+      "2",
+      "3",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2",
+        "3",
+        "3"
+      ],
+      "all_replacements": [
+        "2",
+        "3",
+        "3"
+      ]
+    }
+  }
+}

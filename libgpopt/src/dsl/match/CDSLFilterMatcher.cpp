@@ -46,6 +46,18 @@ CDSLMatcher::FMatchFilter(const CDSLOp *pop, CExpression *pexpr, CDSLModel *pmod
 		if (!bound)
 			return false;
 	}
-	return FMatchPredicate((*symbols)[0], (*pexpr)[1], pmodel) &&
-		FMatch((*pop)[0], (*pexpr)[0], pmodel);
+	if (pop == m_inputFirstFilter)
+	{
+		// A predicate occurrence may share its column with the input pattern.
+		return FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
+			FMatchPredicate((*symbols)[0], (*pexpr)[1], pmodel);
+	}
+	if (!FMatchPredicate((*symbols)[0], (*pexpr)[1], pmodel))
+		return false;
+	if (FMatch((*pop)[0], (*pexpr)[0], pmodel))
+		return true;
+	if (nullptr == m_failedContextFilter && EdslopInput != (*pop)[0]->Edslop() &&
+		nullptr != pmodel->PcontextScalar((*symbols)[0]))
+		m_failedContextFilter = pop;
+	return false;
 }

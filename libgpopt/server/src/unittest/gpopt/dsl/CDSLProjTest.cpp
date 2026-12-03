@@ -190,6 +190,62 @@ PexprProjectWithScalar(CMemoryPool *mp, CExpression *pexprChild,
 }
 
 static GPOS_RESULT
+EresFilterContextUsesProjectedColumn()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CDSLRule *rule = PdslruleParseLocal(mp,
+		"Filter<p0 a0>(Compute<e0 a1 s0>(Input<t0>))|"
+		"Compute<e1 a4 s1>(Filter<p1 a5>(Input<t1>))|"
+		"Item(n0,a2,e2) := e0;Item() := e2;Column(a1) := n0;"
+		"Context(n1) := p0;Column(a2) := n1;t1 := t0;e1 := e0;a4 := a1;"
+		"s1 := s0;p1 := Context(p0,n0);a5 := ScalarDeps(p1);AttrsSub(a5,t0);"
+		"OutputAttrs(a6,t0);DepsDisjoint(a6,a2)");
+	GPOS_UNITTEST_ASSERT(nullptr != rule);
+	CColRefArray *columns = nullptr;
+	CExpression *input = fix.PexprLogicalGet("filter_context", 1, &columns);
+	CColRef *original = (*columns)[0];
+	CColRef *alias = fix.PcrCreateInt4("alias");
+	CExpression *project = PexprProjectWithScalar(mp, input, alias,
+		CUtils::PexprScalarIdent(mp, original));
+	auto predicate_for = [&](CColRef *left, CColRef *right) {
+		return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp)
+			CScalarBoolOp(mp, CScalarBoolOp::EboolopOr),
+			fix.PexprEqConst(left, 1), fix.PexprEqConst(right, 2));
+	};
+	GPOS_RESULT result = GPOS_OK;
+	for (CColRef *first : {original, alias})
+		for (CColRef *second : {original, alias})
+		{
+			CExpression *predicate = predicate_for(first, second);
+			CExpression *source = fix.PexprLogicalSelect(project, predicate);
+			CDSLModel *model = nullptr;
+			const BOOL matched = CDSLMatcher(mp, rule).FMatchSource(source, &model);
+			const BOOL accepted = matched && CDSLConstraintChecker(mp).FCheck(rule, model);
+			if (matched != (first == alias || second == alias) ||
+				accepted != ((first == alias) != (second == alias)))
+				result = GPOS_FAILED;
+			if (accepted)
+			{
+				CExpression *target = CDSLInstantiator(mp).PexprInstantiate(rule, model);
+				CExpression *expected = predicate_for(original, original);
+				if (nullptr == target || !(*(*target)[0])[1]->Matches(expected))
+					result = GPOS_FAILED;
+				expected->Release();
+				CRefCount::SafeRelease(target);
+			}
+			model->Release();
+			source->Release();
+			predicate->Release();
+		}
+	project->Release();
+	input->Release();
+	rule->Release();
+	return result;
+}
+
+static GPOS_RESULT
 EresScalarSubqueryCorrelationScope()
 {
 	CAutoMemoryPool amp;
@@ -303,6 +359,7 @@ GPOS_RESULT
 CDSLProjTest::EresUnittest()
 {
 	CUnittest rgut[] = {
+		GPOS_UNITTEST_FUNC(EresFilterContextUsesProjectedColumn),
 		GPOS_UNITTEST_FUNC(EresScalarSubqueryCorrelationScope),
 		GPOS_UNITTEST_FUNC(EresScalarSubqueryDemand),
 		GPOS_UNITTEST_FUNC(

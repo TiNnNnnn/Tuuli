@@ -66,15 +66,15 @@ CDSLRuleEngine::PdecisionEvaluateDirect(CMemoryPool *mp,
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != prule);
 	GPOS_ASSERT(nullptr != pexpr);
-	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp, pexpr->Pgexpr());
+	CDSLModel *pmodel = nullptr;
 	const BOOL fTrace = GPOS_FTRACE(EopttracePrintDSLRule);
 	CWallClock stageTimer(fTrace);
 	// Fingerprints are required by the RBO cycle guard, but computing them for
 	// every rejected Cascades binding would add work to the legacy CBO path.
 	const ULONG ulSourceFingerprint =
 		fFingerprint ? CExpression::HashValue(pexpr) : 0;
-	CDSLMatcher matcher(pmodel->Pmp(), prule);
-	if (!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexpr, pmodel))
+	CDSLMatcher matcher(mp, prule);
+	if (!matcher.FMatchSource(pexpr, &pmodel))
 	{
 		const ULONG ulMatchUs = fTrace ? stageTimer.ElapsedUS() : 0;
 		if (fTrace && matcher.FHasFailure() &&

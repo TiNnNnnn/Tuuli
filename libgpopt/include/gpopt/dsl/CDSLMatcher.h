@@ -68,6 +68,8 @@ private:
 	mutable EDslOpKind m_edslopFailureExpected;
 	mutable const CHAR *m_szFailureActual;
 	mutable BOOL m_fHasFailure;
+	mutable const CDSLOp *m_failedContextFilter = nullptr;
+	const CDSLOp *m_inputFirstFilter = nullptr;
 
 	BOOL FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 						CDSLModel *pmodel) const;
@@ -125,6 +127,9 @@ public:
 	{
 		return m_prule;
 	}
+
+	// Match a complete rule using a fresh owned model, including on rejection.
+	BOOL FMatchSource(CExpression *source, CDSLModel **model);
 
 	// match one DSL op subtree against one live expression, populating pmodel.
 	// Returns true iff the whole subtree matched and every symbol bound
