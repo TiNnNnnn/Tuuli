@@ -1402,6 +1402,18 @@ CDSLConstraintChecker::FCheckCapturedScalarProperties(const CDSLRule *rule,
 	for (ULONG i = 0; i < rule->Pdrgpcon()->Size(); ++i)
 	{
 		const auto *constraint = (*rule->Pdrgpcon())[i];
+		if (EdslconAttrsSub == constraint->Edslcon())
+		{
+			const auto *operands = constraint->Pdrgpsym();
+			const auto *subset = (*operands)[0];
+			const auto *domain = (*operands)[1];
+			// A newly bound subset or domain can rule out this list cut or scalar hole.
+			if ((nullptr == previous->PvalLookup(subset) || nullptr == previous->PvalLookup(domain)) &&
+				nullptr != model->PvalLookup(subset) && nullptr != model->PvalLookup(domain) &&
+				!FCheckAttrsSub(constraint, model))
+				return false;
+			continue;
+		}
 		if (EdslconCorrelationEquality == constraint->Edslcon() ||
 			EdslconDepsDisjoint == constraint->Edslcon() ||
 			EdslconAttrsNonEmpty == constraint->Edslcon())

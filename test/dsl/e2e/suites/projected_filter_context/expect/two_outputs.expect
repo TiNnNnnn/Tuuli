@@ -1,0 +1,84 @@
+{
+  "description": "Both aliases of the same input column can be resolved before the consumer filter reaches the index",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (25)"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "isolated_dsl",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "stats_experiment": "two_outputs.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"82032eac1dee0809\"",
+        "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (25)"
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "82032eac1dee0809",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "output": [
+      "2",
+      "3",
+      "3"
+    ],
+    "postgres_output": [
+      "2",
+      "3",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2",
+        "3",
+        "3"
+      ],
+      "isolated_dsl": [
+        "2",
+        "3",
+        "3"
+      ]
+    }
+  }
+}
