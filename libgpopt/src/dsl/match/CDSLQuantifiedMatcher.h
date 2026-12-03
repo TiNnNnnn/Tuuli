@@ -17,9 +17,8 @@ using namespace gpos;
 class CDSLMatcher;
 
 // Any<p a>(outer, inner) and All<p a>(outer, inner) bind the complete binary
-// comparison to p and its outer dependencies to a. The matcher deliberately
-// does not constrain p to equality, so the same framework represents every
-// SQL quantified comparison supported by ORCA metadata.
+// comparison to p and its outer dependencies to a. The comparison and its
+// operands must tolerate repeated evaluation and changes in visit order.
 class CDSLQuantifiedMatcher
 {
 private:

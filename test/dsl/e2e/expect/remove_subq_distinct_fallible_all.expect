@@ -1,0 +1,38 @@
+{
+  "description": "The outer operand of ALL can throw even with a built-in comparison. Keep DISTINCT and preserve division by zero.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformRemoveSubqDistinct",
+        "CXformSelect2Apply"
+      ],
+      "policy": "isolate_remove_subq_distinct_all_pipeline.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"e8caecf37f4a8a22\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"e8caecf37f4a8a22\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformRemoveSubqDistinct",
+      "CXformSelect2Apply"
+    ],
+    "policy": "isolate_remove_subq_distinct_all_pipeline.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "off_output": [
+      "SQLSTATE 22012"
+    ]
+  }
+}

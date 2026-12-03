@@ -86,7 +86,10 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		CExpression *pexprOuter = CUtils::PexprSafeSelect(
 			m_mp, (*pexpr)[0],
 			CPredicateUtils::PexprConjunction(m_mp, pdrgpexprResidual));
-		BOOL fMatched = m_pmatcher->FMatchPredicate((*pop->Pdrgpsym())[0], pexprCmp, pmodel) &&
+		// Any/All interpret the comparison as a function of the two values.
+		// A volatile or fallible comparison can observe duplicate visits.
+		BOOL fMatched = dslproperties::FQueryDemandInsensitive(pexprCmp) &&
+			m_pmatcher->FMatchPredicate((*pop->Pdrgpsym())[0], pexprCmp, pmodel) &&
 			pmodel->FBind((*pop->Pdrgpsym())[1], pdrgpcrOuter) &&
 			m_pmatcher->FMatch((*pop)[0], pexprOuter, pmodel) &&
 			CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(
@@ -124,6 +127,7 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		return false;
 	}
 	CExpression *comparison = (*pexpr)[2];
+	if (!dslproperties::FQueryDemandInsensitive(comparison)) return false;
 	CAutoRef<CExpression> commuted;
 	if (CUtils::FScalarIdent((*comparison)[0], (*pdrgpcrInner)[0]))
 	{
@@ -155,7 +159,9 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 	pcrsOuterUsed->Exclude((*pexpr)[1]->DeriveOutputColumns());
 	CColRefArray *pdrgpcrOuter = pcrsOuterUsed->Pdrgpcr(m_mp);
 	pcrsOuterUsed->Release();
-	BOOL fMatched = m_pmatcher->FMatchPredicate((*pop->Pdrgpsym())[0], pexprCmp, pmodel) &&
+	BOOL fMatched = (pexprCmp == (*pexpr)[2] ||
+			dslproperties::FQueryDemandInsensitive(pexprCmp)) &&
+		m_pmatcher->FMatchPredicate((*pop->Pdrgpsym())[0], pexprCmp, pmodel) &&
 		pmodel->FBind((*pop->Pdrgpsym())[1], pdrgpcrOuter) &&
 		m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
 		CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(

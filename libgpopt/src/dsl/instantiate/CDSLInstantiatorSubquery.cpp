@@ -669,6 +669,8 @@ CDSLInstantiator::PexprBuildQuantified(const CDSLOp *pop,
 		// subplan. Nested operands need separate lowering before this route;
 		// totality alone does not make them physically implementable here.
 		pexprPred->DeriveHasSubquery() ||
+		(nullptr != pexprConstructed &&
+		 !dslproperties::FQueryDemandInsensitive(pexprPred)) ||
 		!FColSetContainsArray(pexprOuter->DeriveOutputColumns(),
 							 pdrgpcrTargetAttrs))
 	{

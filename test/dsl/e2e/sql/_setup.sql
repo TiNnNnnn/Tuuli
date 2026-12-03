@@ -53,6 +53,9 @@ BEGIN
     RETURN calls % 2 = 0;
 END
 $$;
+CREATE OPERATOR #?= (
+    LEFTARG = int, RIGHTARG = int, FUNCTION = dsl_statement_flag
+);
 
 CREATE FUNCTION dsl_statement_flag_calls() RETURNS int
 LANGUAGE plpgsql VOLATILE AS $$
