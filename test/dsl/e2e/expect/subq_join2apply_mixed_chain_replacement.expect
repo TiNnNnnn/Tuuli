@@ -6,7 +6,7 @@
       "CXformSelect2Apply",
       "CXformSimplifySelectWithSubquery"
     ],
-    "scope": "One scalar and one EXISTS subquery in an inner-join predicate; existential lowering uses explicit bindings, scalar-value lowering retains its legacy definition",
+    "scope": "One scalar and one EXISTS subquery in an inner-join predicate; the scalar-value and existential DSL rules compose through the Memo",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "24b3fadb6375b83f",
@@ -62,6 +62,7 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_subq_join2apply_mixed_direct.policy",
+      "stats_experiment": "subq_join2apply_mixed_chain.yaml",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"24b3fadb6375b83f\"",
@@ -89,10 +90,31 @@
           "scheduler": "cbo",
           "src_rule": "f91ba8ce73b0da11",
           "dst_rule": "c10790cd2aca029b",
-          "target_path": "r"
+          "target_path": "r",
+          "to_captured_candidate": true
         }
       ],
       "alternative": [],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c10790cd2aca029b",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiApply",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
       "provenance": {
         "required_sources": [
           "dsl"

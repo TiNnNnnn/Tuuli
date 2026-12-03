@@ -359,6 +359,11 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 				case COperator::EopScalarSubqueryAll: origin = "all"; break;
 				case COperator::EopScalarSubqueryExists: origin = "exists"; break;
 				case COperator::EopScalarSubqueryNotExists: origin = "not_exists"; break;
+				case COperator::EopSentinel:
+					if (apply->Eopid() == COperator::EopLogicalLeftSemiApply ||
+						apply->Eopid() == COperator::EopLogicalLeftAntiSemiApply)
+						origin = "none";
+					break;
 				default: break;
 			}
 			if (apply->Eopid() == COperator::EopLogicalLeftAntiSemiApply &&
