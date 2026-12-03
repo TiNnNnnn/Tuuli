@@ -1,0 +1,5 @@
+- rule: '*'
+  placement: rbo
+  phase: pre_join
+  effect: changes_join_graph
+  order: bottom_up

@@ -567,16 +567,14 @@ MVDependencies *GetMVDependencies(Oid stat_oid);
 // Caller owns the palloc'd memory in current memcontext.
 struct OrcaFKInfo
 {
+	bool		immediate_equality;
 	Oid			ref_relid;	// referenced relation oid
 	int			nkeys;		// number of columns in FK
 	int16	   *conkey;		// attnos on referencing (local) side
 	int16	   *confkey;	// attnos on referenced side
 };
 
-// Returns List of OrcaFKInfo* describing simple FK constraints on rel_oid
-// (contype = 'f', no WHERE, no DEFERRABLE filter required since we only
-// use the join-cardinality formula which is unaffected by deferral).
-// Returns NIL when the relation has no FKs.
+// Validated foreign keys, with the enforcement semantics needed by logical rewrites.
 List *GetForeignKeyInfo(Oid rel_oid);
 
 // get relation with given oid

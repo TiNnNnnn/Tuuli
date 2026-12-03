@@ -1,0 +1,35 @@
+{
+  "description": "Reversing both join inputs and equality order preserves the composite foreign key and permits join elimination.",
+  "plans": [
+    {
+      "name": "rbo",
+      "native": false,
+      "trace": true,
+      "policy": "rbo.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"ef8a47cbc5fde4d7\""
+      ],
+      "joins": 0
+    }
+  ],
+  "rows": {
+    "native": false,
+    "policy": "rbo.policy",
+    "output": [
+      "1,2",
+      "2,1",
+      "3,5"
+    ],
+    "postgres_output": [
+      "1,2",
+      "2,1",
+      "3,5"
+    ],
+    "off_output": [
+      "1,2",
+      "2,1",
+      "3,5"
+    ]
+  }
+}

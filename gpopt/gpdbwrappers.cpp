@@ -2369,9 +2369,6 @@ gpdb::GetForeignKeyInfo(Oid rel_oid)
 			Form_pg_constraint con = (Form_pg_constraint) GETSTRUCT(tuple);
 			if (con->contype != CONSTRAINT_FOREIGN)
 				continue;
-			/* Skip FKs that haven't been validated or are NOT VALID — PG's
-			 * cost code also requires conenforced && convalidated to avoid
-			 * over-trusting unverified relationships. */
 			if (!con->convalidated)
 				continue;
 
@@ -2395,6 +2392,9 @@ gpdb::GetForeignKeyInfo(Oid rel_oid)
 			int16	   *confkey_src = (int16 *) ARR_DATA_PTR(confkey_arr);
 
 			OrcaFKInfo *info = (OrcaFKInfo *) palloc(sizeof(OrcaFKInfo));
+			// Cost estimates can use deferred relationships. A rewrite requires
+			// an enforced equality reference on every visible row.
+			info->immediate_equality = con->conenforced && !con->condeferrable && !con->conperiod;
 			info->ref_relid = con->confrelid;
 			info->nkeys = nkeys;
 			info->conkey = (int16 *) palloc(sizeof(int16) * nkeys);

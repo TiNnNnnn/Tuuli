@@ -665,7 +665,7 @@ CTranslatorRelcacheToDXL::RetrieveRel(CMemoryPool *mp, CMDAccessor *md_accessor,
 				IMDId *ref_mdid = GPOS_NEW(mp)
 					CMDIdGPDB(IMDId::EmdidRel, info->ref_relid);
 				fk_array->Append(GPOS_NEW(mp) CMDForeignKey(
-					ref_mdid, local_attnos, ref_attnos));
+					ref_mdid, local_attnos, ref_attnos, info->immediate_equality));
 			}
 			// md_rel was just constructed as a CMDRelationGPDB above;
 			// downcast to access the concrete-class setter.

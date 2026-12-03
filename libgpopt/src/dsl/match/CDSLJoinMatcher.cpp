@@ -15,6 +15,7 @@
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 
+#include <utility>
 #include <vector>
 
 #include "gpos/base.h"
@@ -48,25 +49,6 @@ using namespace gpopt;
 
 namespace
 {
-BOOL
-FColArraysEqual(const CColRefArray *pdrgpcrFirst,
-				const CColRefArray *pdrgpcrSecond)
-{
-	if (nullptr == pdrgpcrFirst || nullptr == pdrgpcrSecond ||
-		pdrgpcrFirst->Size() != pdrgpcrSecond->Size())
-	{
-		return false;
-	}
-	for (ULONG ul = 0; ul < pdrgpcrFirst->Size(); ul++)
-	{
-		if ((*pdrgpcrFirst)[ul] != (*pdrgpcrSecond)[ul])
-		{
-			return false;
-		}
-	}
-	return true;
-}
-
 // Repeated source symbols constrain the join directly; legacy AttrsEq peers
 // must agree with that binding and with each other.
 const CColRefArray *
@@ -74,7 +56,7 @@ PdrgpcrExpectedJoinKeys(const CDSLRule *prule, const CDSLSymbol *psymJoin,
 					const CDSLModel *pmodel)
 {
 	const CColRefArray *pdrgpcrExpected = pmodel->PdrgpcrAttrs(psymJoin);
-	if (nullptr == prule)
+	if (nullptr == prule || !prule->Pexprdefs()->FHasLegacyEqualities())
 	{
 		return pdrgpcrExpected;
 	}
@@ -114,7 +96,7 @@ PdrgpcrExpectedJoinKeys(const CDSLRule *prule, const CDSLSymbol *psymJoin,
 			pdrgpcrExpected = pdrgpcrPeer;
 			continue;
 		}
-		if (!FColArraysEqual(pdrgpcrExpected, pdrgpcrPeer))
+		if (!pdrgpcrExpected->Equals(pdrgpcrPeer))
 		{
 			return nullptr;
 		}
@@ -122,102 +104,44 @@ PdrgpcrExpectedJoinKeys(const CDSLRule *prule, const CDSLSymbol *psymJoin,
 	return pdrgpcrExpected;
 }
 
-// An inner join is commutative, but a BottomUp RBO sees only the translator's
-// chosen child order. Already-bound source attrs (typically a surrounding
-// Filter or Proj) tells us which child order the DSL source template expects.
-// Prefer the native order when both are possible; expose the commuted read-only
-// view only when the native orientation is incompatible and the reverse is
-// fully determined by those bindings.
+// A prebound vector orders whole equality pairs. Check both sides together so
+// a commuted join cannot combine the first column of one pair with another.
 BOOL
-FJoinKeyOrientationCompatible(const CColRefArray *pdrgpcrExpectedLeft,
-							  const CColRefArray *pdrgpcrExpectedRight,
-							  const CColRefArray *pdrgpcrLeft,
-							  const CColRefArray *pdrgpcrRight)
+FAlignJoinKeys(const CColRefArray *expectedLeft, const CColRefArray *expectedRight,
+               CColRefArray *left, CColRefArray *right, BOOL reorder)
 {
-	return (nullptr == pdrgpcrExpectedLeft ||
-			FColArraysEqual(pdrgpcrExpectedLeft, pdrgpcrLeft)) &&
-		   (nullptr == pdrgpcrExpectedRight ||
-			FColArraysEqual(pdrgpcrExpectedRight, pdrgpcrRight));
-}
+	const ULONG size = left->Size();
+	GPOS_ASSERT(size == right->Size());
+	if ((nullptr == expectedLeft || expectedLeft->Equals(left)) &&
+		(nullptr == expectedRight || expectedRight->Equals(right)))
+		return true;
+	if ((nullptr != expectedLeft && expectedLeft->Size() != size) ||
+		(nullptr != expectedRight && expectedRight->Size() != size))
+		return false;
 
-// Align the complete key vector with already-bound attrs. A subset would hide
-// conjuncts from the source template; retaining the predicate in the model
-// cannot protect a target that removes the Join.
-void
-AlignJoinKeys(CMemoryPool *mp, const CDSLRule *prule,
-			   const CDSLSymbol *psymLeft, const CDSLSymbol *psymRight,
-			   const CDSLModel *pmodel, CColRefArray **ppdrgpcrLeft,
-			   CColRefArray **ppdrgpcrRight)
-{
-	const CColRefArray *pdrgpcrExpectedLeft =
-		PdrgpcrExpectedJoinKeys(prule, psymLeft, pmodel);
-	const CColRefArray *pdrgpcrExpectedRight =
-		PdrgpcrExpectedJoinKeys(prule, psymRight, pmodel);
-	if (nullptr == pdrgpcrExpectedLeft && nullptr == pdrgpcrExpectedRight)
+	std::vector<BOOL> used(size, false);
+	std::vector<std::pair<CColRef *, CColRef *>> ordered;
+	for (ULONG i = 0; i < size; ++i)
 	{
-		return;
-	}
-	if (nullptr != pdrgpcrExpectedLeft && nullptr != pdrgpcrExpectedRight &&
-		pdrgpcrExpectedLeft->Size() != pdrgpcrExpectedRight->Size())
-	{
-		return;
-	}
-
-	const CColRefArray *pdrgpcrSelector = nullptr != pdrgpcrExpectedLeft
-		? pdrgpcrExpectedLeft
-		: pdrgpcrExpectedRight;
-	if (pdrgpcrSelector->Size() != (*ppdrgpcrLeft)->Size())
-	{
-		return;
-	}
-	CColRefArray *pdrgpcrNarrowLeft = GPOS_NEW(mp) CColRefArray(mp);
-	CColRefArray *pdrgpcrNarrowRight = GPOS_NEW(mp) CColRefArray(mp);
-	std::vector<BOOL> used((*ppdrgpcrLeft)->Size(), false);
-	for (ULONG expected = 0; expected < pdrgpcrSelector->Size(); expected++)
-	{
-		ULONG match = gpos::ulong_max;
-		ULONG matches = 0;
-		for (ULONG candidate = 0; candidate < (*ppdrgpcrLeft)->Size();
-			 candidate++)
+		ULONG match = size;
+		for (ULONG j = 0; j < size; ++j)
 		{
-			if (used[candidate])
-			{
+			if (used[j] || (nullptr != expectedLeft && (*expectedLeft)[i] != (*left)[j]) ||
+				(nullptr != expectedRight && (*expectedRight)[i] != (*right)[j]))
 				continue;
-			}
-			BOOL fMatches = nullptr != pdrgpcrExpectedLeft
-				? (*(*ppdrgpcrLeft))[candidate] ==
-					  (*pdrgpcrExpectedLeft)[expected]
-				: (*(*ppdrgpcrRight))[candidate] ==
-					  (*pdrgpcrExpectedRight)[expected];
-			if (fMatches && nullptr != pdrgpcrExpectedLeft &&
-				nullptr != pdrgpcrExpectedRight)
-			{
-				fMatches = (*(*ppdrgpcrRight))[candidate] ==
-					(*pdrgpcrExpectedRight)[expected];
-			}
-			if (fMatches)
-			{
-				match = candidate;
-				matches++;
-			}
+			if (match != size) return false;
+			match = j;
 		}
-		// An ambiguous subset must be left for the ordinary constraint checker;
-		// choosing an arbitrary equality would make rule order affect semantics.
-		if (1 != matches)
-		{
-			pdrgpcrNarrowLeft->Release();
-			pdrgpcrNarrowRight->Release();
-			return;
-		}
+		if (match == size) return false;
 		used[match] = true;
-		pdrgpcrNarrowLeft->Append((*(*ppdrgpcrLeft))[match]);
-		pdrgpcrNarrowRight->Append((*(*ppdrgpcrRight))[match]);
+		if (reorder) ordered.emplace_back((*left)[match], (*right)[match]);
 	}
-
-	(*ppdrgpcrLeft)->Release();
-	(*ppdrgpcrRight)->Release();
-	*ppdrgpcrLeft = pdrgpcrNarrowLeft;
-	*ppdrgpcrRight = pdrgpcrNarrowRight;
+	for (ULONG i = 0; i < ordered.size(); ++i)
+	{
+		left->Replace(i, ordered[i].first);
+		right->Replace(i, ordered[i].second);
+	}
+	return true;
 }
 
 BOOL
@@ -453,22 +377,6 @@ NarrowEquivalentJoinKeysByConstraints(
 }
 
 }  // namespace
-
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLJoinMatcher::FSplitPredicate
-//---------------------------------------------------------------------------
-BOOL
-CDSLJoinMatcher::FSplitPredicate(CExpression *pexprPred,
-								 CExpression *pexprLeftRel,
-								 CColRefArray *pdrgpcrLeft,
-								 CColRefArray *pdrgpcrRight,
-								 CExpressionArray *pdrgpexprResidual) const
-{
-	return CDSLMatchView::FSplitJoinPredicate(
-		m_mp, pexprPred, pexprLeftRel, pdrgpcrLeft, pdrgpcrRight,
-		pdrgpexprResidual);
-}
 
 //---------------------------------------------------------------------------
 //	@function:
@@ -888,18 +796,12 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 		return false;
 	}
 
+	const auto *expectedLeft = PdrgpcrExpectedJoinKeys(m_prule, psymLeft, pmodel);
+	const auto *expectedRight = PdrgpcrExpectedJoinKeys(m_prule, psymRight, pmodel);
+	const BOOL fDirect = FAlignJoinKeys(expectedLeft, expectedRight, pdrgpcrLeft, pdrgpcrRight, true);
 	if (fInner)
 	{
-		const CColRefArray *pdrgpcrExpectedLeft =
-			PdrgpcrExpectedJoinKeys(m_prule, psymLeft, pmodel);
-		const CColRefArray *pdrgpcrExpectedRight =
-			PdrgpcrExpectedJoinKeys(m_prule, psymRight, pmodel);
-		const BOOL fDirect = FJoinKeyOrientationCompatible(
-			pdrgpcrExpectedLeft, pdrgpcrExpectedRight, pdrgpcrLeft,
-			pdrgpcrRight);
-		const BOOL fReverse = FJoinKeyOrientationCompatible(
-			pdrgpcrExpectedLeft, pdrgpcrExpectedRight, pdrgpcrRight,
-			pdrgpcrLeft);
+		const BOOL fReverse = FAlignJoinKeys(expectedLeft, expectedRight, pdrgpcrRight, pdrgpcrLeft, false);
 		BOOL fUseReverse = !fDirect && fReverse;
 		if (fDirect && fReverse)
 		{
@@ -926,9 +828,11 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 			pdrgpcrLeft = GPOS_NEW(m_mp) CColRefArray(m_mp);
 			pdrgpcrRight = GPOS_NEW(m_mp) CColRefArray(m_mp);
 			pdrgpexprResidual = GPOS_NEW(m_mp) CExpressionArray(m_mp);
-			if (!FSplitPredicate((*pexprJoin)[2], pexprLeftRel,
-							 pdrgpcrLeft, pdrgpcrRight,
-							 pdrgpexprResidual))
+			equalities.Value()->Clear();
+			if (!CDSLMatchView::FSplitJoinPredicate(m_mp, (*pexprJoin)[2], pexprLeftRel,
+					pdrgpcrLeft, pdrgpcrRight, pdrgpexprResidual, equalities.Value()) ||
+				!FAlignJoinKeys(expectedLeft, expectedRight, pdrgpcrLeft, pdrgpcrRight, true) ||
+				((2 == ulSymbols || 4 == ulSymbols) && 0 != pdrgpexprResidual->Size()))
 			{
 				pdrgpcrLeft->Release();
 				pdrgpcrRight->Release();
@@ -937,8 +841,6 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 			}
 		}
 	}
-	AlignJoinKeys(m_mp, m_prule, psymLeft, psymRight, pmodel,
-				   &pdrgpcrLeft, &pdrgpcrRight);
 
 	// recurse both relational children through the generic matcher.
 	if (!m_pmatcher->FMatch((*popJoin)[0], pexprLeftRel, pmodel) ||

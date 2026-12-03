@@ -602,7 +602,7 @@ CDSLConstraintChecker::FCheckReference(const CDSLConstraint *pcon,
 			for (ULONG ul = 0; ul < ulFK && !fHolds; ul++)
 			{
 				const CMDForeignKey *pfk = prel->ForeignKeyAt(ul);
-				if (pfk->RefMdid()->Equals(pmdidRel1) &&
+				if (pfk->IsImmediateEquality() && pfk->RefMdid()->Equals(pmdidRel1) &&
 					FSameAttnoPairs(pfk->LocalAttnos(), pfk->RefAttnos(),
 								   paisLocal, paisRef))
 				{

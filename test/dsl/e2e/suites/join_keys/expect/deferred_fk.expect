@@ -1,0 +1,28 @@
+{
+  "description": "During a transaction the deferred foreign key has no parent for (71,72). Both planners must filter the pending row.",
+  "plans": [
+    {
+      "name": "rbo",
+      "native": false,
+      "trace": true,
+      "analyze": true,
+      "policy": "rbo.policy",
+      "not_contains": [
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"ef8a47cbc5fde4d7\""
+      ]
+    }
+  ],
+  "rows": {
+    "native": false,
+    "policy": "rbo.policy",
+    "output": [
+      "1,2"
+    ],
+    "postgres_output": [
+      "1,2"
+    ],
+    "off_output": [
+      "1,2"
+    ]
+  }
+}

@@ -4,6 +4,7 @@
 #include "../legacy/CDSLLegacyFilterMatcher.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
+#include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/CPredicateUtils.h"
@@ -47,7 +48,7 @@ dslfilter::FDirectEquality(const CDSLRule *prule, EDslConstraintKind edslcon,
 	{
 		return true;
 	}
-	if (nullptr == prule)
+	if (nullptr == prule || !prule->Pexprdefs()->FHasLegacyEqualities())
 	{
 		return false;
 	}

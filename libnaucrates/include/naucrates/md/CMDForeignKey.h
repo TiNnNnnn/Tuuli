@@ -40,15 +40,17 @@ private:
 	// attnos of the FK columns on the referenced side; same length and
 	// 1-to-1 with m_local_attnos
 	IntPtrArray *m_ref_attnos;
+	BOOL m_immediate_equality;
 
 public:
 	CMDForeignKey(const CMDForeignKey &) = delete;
 
 	CMDForeignKey(IMDId *ref_mdid, IntPtrArray *local_attnos,
-				  IntPtrArray *ref_attnos)
+				  IntPtrArray *ref_attnos, BOOL immediate_equality)
 		: m_ref_mdid(ref_mdid),
 		  m_local_attnos(local_attnos),
-		  m_ref_attnos(ref_attnos)
+		  m_ref_attnos(ref_attnos),
+		  m_immediate_equality(immediate_equality)
 	{
 		GPOS_ASSERT(nullptr != ref_mdid);
 		GPOS_ASSERT(nullptr != local_attnos);
@@ -66,6 +68,7 @@ public:
 	IMDId *RefMdid() const { return m_ref_mdid; }
 	const IntPtrArray *LocalAttnos() const { return m_local_attnos; }
 	const IntPtrArray *RefAttnos() const { return m_ref_attnos; }
+	BOOL IsImmediateEquality() const { return m_immediate_equality; }
 	ULONG Nkeys() const { return m_local_attnos->Size(); }
 };
 

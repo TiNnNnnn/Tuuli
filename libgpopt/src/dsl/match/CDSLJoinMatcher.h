@@ -79,16 +79,6 @@ private:
 	// by a source AttrsEq constraint.
 	const CDSLRule *m_prule;
 
-	// split the join predicate's conjuncts into left/right equi-key columns and
-	// residual (non-equi) conjuncts. pexprLeftRel is the left relational child (its
-	// output columns decide which key side each equi column belongs to). Appends
-	// keys to pdrgpcrLeft/pdrgpcrRight (caller-owned) and residuals to
-	// pdrgpexprResidual (caller-owned; each element AddRef'd). Returns false if a
-	// plain-equality conjunct's columns cannot be assigned to exactly one side.
-	BOOL FSplitPredicate(CExpression *pexprPred, CExpression *pexprLeftRel,
-						 CColRefArray *pdrgpcrLeft, CColRefArray *pdrgpcrRight,
-						 CExpressionArray *pdrgpexprResidual) const;
-
 	// Expose a Select predicate containing exactly one scalar single-row
 	// subquery as the InnerApply representation used by ORCA after unnesting.
 	// Other subquery kinds and multiple subqueries fail closed.
