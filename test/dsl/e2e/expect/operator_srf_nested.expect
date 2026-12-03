@@ -1,0 +1,51 @@
+{
+  "description": "A dependent set-valued operator starts a fresh expansion for each row emitted by the inner one.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "ProjectSet"
+      ]
+    },
+    {
+      "name": "dsl",
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "ProjectSet"
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "1,1,1",
+      "1,1,2",
+      "1,2,2",
+      "3,3,3"
+    ],
+    "postgres_output": [
+      "1,1,1",
+      "1,1,2",
+      "1,2,2",
+      "3,3,3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,1",
+        "1,1,2",
+        "1,2,2",
+        "3,3,3"
+      ],
+      "dsl": [
+        "1,1,1",
+        "1,1,2",
+        "1,2,2",
+        "3,3,3"
+      ]
+    }
+  }
+}

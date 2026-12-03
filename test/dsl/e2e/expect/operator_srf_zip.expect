@@ -1,0 +1,55 @@
+{
+  "description": "Set-valued integer and boolean operators at the same level pad the shorter result with NULL.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "ProjectSet"
+      ]
+    },
+    {
+      "name": "dsl",
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "ProjectSet"
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "1,1,f",
+      "1,2,t",
+      "1,,f",
+      "3,3,f",
+      "3,,t"
+    ],
+    "postgres_output": [
+      "1,1,f",
+      "1,2,t",
+      "1,,f",
+      "3,3,f",
+      "3,,t"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,f",
+        "1,2,t",
+        "1,,f",
+        "3,3,f",
+        "3,,t"
+      ],
+      "dsl": [
+        "1,1,f",
+        "1,2,t",
+        "1,,f",
+        "3,3,f",
+        "3,,t"
+      ]
+    }
+  }
+}

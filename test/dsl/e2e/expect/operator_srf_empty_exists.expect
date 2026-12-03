@@ -1,0 +1,40 @@
+{
+  "description": "An empty set-valued operator under NOT EXISTS preserves both the reversed and the NULL input bounds.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "ProjectSet"
+      ]
+    },
+    {
+      "name": "dsl",
+      "contains": [
+        "Optimizer: pg_orca",
+        "ProjectSet"
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "4,f",
+      ",t"
+    ],
+    "postgres_output": [
+      "4,f",
+      ",t"
+    ],
+    "plan_outputs": {
+      "native": [
+        "4,f",
+        ",t"
+      ],
+      "dsl": [
+        "4,f",
+        ",t"
+      ]
+    }
+  }
+}

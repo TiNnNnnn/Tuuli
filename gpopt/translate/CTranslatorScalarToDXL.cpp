@@ -576,6 +576,23 @@ CTranslatorScalarToDXL::TranslateOpExprToDXL(
 
 	const OpExpr *op_expr = (OpExpr *) expr;
 
+	if (op_expr->opretset)
+	{
+		// ProjectSet and the logical cardinality properties recognize set-valued
+		// function calls, including operators whose result type is boolean.
+		FuncExpr call{};
+		call.xpr.type = T_FuncExpr;
+		call.funcid = gpdb::GetOpFunc(op_expr->opno);
+		call.funcresulttype = op_expr->opresulttype;
+		call.funcretset = true;
+		call.funcformat = COERCE_EXPLICIT_CALL;
+		call.funccollid = op_expr->opcollid;
+		call.inputcollid = op_expr->inputcollid;
+		call.args = op_expr->args;
+		call.location = op_expr->location;
+		return TranslateFuncExprToDXL(&call.xpr, var_colid_mapping);
+	}
+
 	// check if this is a scalar comparison
 	CMDIdGPDB *return_type_mdid = GPOS_NEW(m_mp)
 		CMDIdGPDB(IMDId::EmdidGeneral, ((OpExpr *) expr)->opresulttype);

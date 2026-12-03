@@ -1,0 +1,6 @@
+experiment: collapse-project-above-projectset
+discover: false
+template_fingerprint: 1848f9b4b5a788c7
+template_root: r
+template_bindings: true
+cardinalities:

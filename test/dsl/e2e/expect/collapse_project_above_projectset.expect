@@ -1,0 +1,112 @@
+{
+  "description": "Scalar projection fusion above a set-returning input preserves its rows. This checks execution and Memo provenance; the scalar proof model does not encode ProjectSet.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\""
+      ],
+      "alternative": [
+        "CXformCollapseProject",
+        "CXformDSLRule_Project"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "stats_experiment": "collapse_project_above_projectset.yaml",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\"",
+        "ProjectSet"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "symbols": [
+            {
+              "symbol": "t0",
+              "kind": "t",
+              "bound": true,
+              "source_paths": [
+                "r/0/0/t:0"
+              ]
+            },
+            {
+              "symbol": "a6",
+              "kind": "a",
+              "bound": true,
+              "columns": [
+                {
+                  "id": 11,
+                  "type": "0.16.1.0",
+                  "typmod": -1
+                }
+              ],
+              "source_paths": [
+                "r/e:0/ExprConcat:1/Item:1"
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [
+          "CXformDSLRule_Project"
+        ],
+        "forbidden_origins": [
+          "CXformCollapseProject"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "policy": "isolate_compute_prefix_bindings.policy",
+    "output": [
+      "1,1,f,f",
+      "1,2,f,t",
+      "3,3,t,t"
+    ],
+    "postgres_output": [
+      "1,1,f,f",
+      "1,2,f,t",
+      "3,3,t,t"
+    ]
+  }
+}

@@ -124,6 +124,8 @@ public:
 									 false /*fScan*/);
 	}
 
+	BOOL ReturnsSet() const { return m_returns_set; }
+
 	// derive non-scalar function existence
 	BOOL FHasNonScalarFunction(CExpressionHandle &exprhdl) override;
 

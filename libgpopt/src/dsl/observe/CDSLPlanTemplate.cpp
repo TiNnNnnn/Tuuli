@@ -543,6 +543,8 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 			*out << ",\"function_mdid\":" << MetadataId(mp, function->FuncMdId())
 				<< ",\"function_format\":" << function->FuncFormat()
 				<< ",\"function_variadic\":" << (function->IsFuncVariadic() ? "true" : "false");
+			if (function->ReturnsSet())
+				*out << ",\"function_returns_set\":true";
 		}
 		else if (COperator::EopScalarCast == expr->Pop()->Eopid())
 		{
