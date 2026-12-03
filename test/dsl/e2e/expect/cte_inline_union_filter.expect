@@ -8,7 +8,8 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "0fab0293bf556f94",
-      "b42f3d471cd57307"
+      "b42f3d471cd57307",
+      "b5e2f13ecac807ac"
     ],
     "excluded_native_domains": [
       "Other normalization branches and predicates with observable errors or side effects"
@@ -58,6 +59,7 @@
     },
     {
       "name": "replacement",
+      "memo_trace": true,
       "trace": true,
       "disable_xforms": [
         "CXformInlineCTEConsumer",
@@ -70,7 +72,10 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b42f3d471cd57307\""
+        "\"status\":\"applied\",\"rule_hash\":\"b42f3d471cd57307\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b5e2f13ecac807ac\"",
+        "+--CLogicalIndexOnlyGet   Index Name: (\"dsl_insub_inner_pkey\"), Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)",
+        "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
       ],
       "rule_edges": [
         {
@@ -80,6 +85,12 @@
           "relation": "input_exposes",
           "dst_binding_path": "r/0",
           "to_captured_candidate": true
+        },
+        {
+          "src_rule": "b42f3d471cd57307",
+          "dst_rule": "b5e2f13ecac807ac",
+          "relation": "memo_consumes",
+          "src_target_path": "r/1"
         }
       ],
       "alternative": [
@@ -116,6 +127,36 @@
           "CXformInlineCTEConsumerUnderSelect"
         ]
       }
+    },
+    {
+      "name": "alias_binding",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_union_filter.policy",
+      "stats_experiment": "cte_union_filter_alias_source.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "b5e2f13ecac807ac",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
     }
   ],
   "rows": {
@@ -151,6 +192,11 @@
         "3"
       ],
       "replacement": [
+        "2",
+        "3",
+        "3"
+      ],
+      "alias_binding": [
         "2",
         "3",
         "3"

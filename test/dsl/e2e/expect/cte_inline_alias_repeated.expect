@@ -1,0 +1,38 @@
+{
+  "description": "One selected alias occurrence leaves the other outside the child scope",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_union_filter.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"b42f3d471cd57307\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"b5e2f13ecac807ac\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_union_filter.policy",
+    "output": [
+      "2",
+      "3",
+      "3"
+    ],
+    "postgres_output": [
+      "2",
+      "3",
+      "3"
+    ]
+  }
+}
