@@ -1,0 +1,6 @@
+experiment: bounded-count-apply
+discover: false
+template_fingerprint: 1787551f546eb4a0
+template_root: r
+template_bindings: true
+cardinalities:
