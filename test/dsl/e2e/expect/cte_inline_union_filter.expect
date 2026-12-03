@@ -1,0 +1,160 @@
+{
+  "description": "A consumer filter distributes to both branches of its inlined UNION ALL with distinct input column identities",
+  "replacement": {
+    "xforms": [
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "scope": "A nonconstant deterministic, error-free integer predicate on two UNION ALL inputs of an inlinable consumer",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0fab0293bf556f94",
+      "b42f3d471cd57307"
+    ],
+    "excluded_native_domains": [
+      "Other normalization branches and predicates with observable errors or side effects"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "policy": "isolate_cte_union_filter.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "not_contains": [
+        "Xform: CXformInlineCTEConsumer\n",
+        "Xform: CXformInlineCTEConsumerUnderSelect\n"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_union_filter.policy",
+      "stats_experiment": "cte_union_filter_source.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b42f3d471cd57307\""
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "b42f3d471cd57307",
+          "relation": "input_exposes",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "b42f3d471cd57307",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalUnionAll",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_union_filter.policy",
+    "output": [
+      "2",
+      "3",
+      "3"
+    ],
+    "postgres_output": [
+      "2",
+      "3",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2",
+        "3",
+        "3"
+      ],
+      "shadow": [
+        "2",
+        "3",
+        "3"
+      ],
+      "negative": [
+        "2",
+        "3",
+        "3"
+      ],
+      "replacement": [
+        "2",
+        "3",
+        "3"
+      ]
+    }
+  }
+}
