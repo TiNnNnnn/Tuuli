@@ -1,0 +1,6 @@
+experiment: differenceall2antijoin_bounded_having
+discover: false
+template_fingerprint: 8345a249a2d12d4b
+template_root: r
+template_bindings: true
+cardinalities:
