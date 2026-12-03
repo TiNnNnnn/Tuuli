@@ -1,0 +1,35 @@
+{
+  "description": "Requesting one more expanded row evaluates the next input and raises division by zero.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "ProjectSet"
+      ]
+    },
+    {
+      "name": "dsl",
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "ProjectSet"
+      ]
+    }
+  ],
+  "rows": {
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "off_output": [
+      "SQLSTATE 22012"
+    ]
+  }
+}
