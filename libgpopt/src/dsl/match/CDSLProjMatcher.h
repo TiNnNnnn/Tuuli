@@ -97,6 +97,8 @@ private:
 									 CExpression *pexprProject,
 									 CDSLModel *pmodel) const;
 
+	BOOL FMatchDistinctProgram(const CDSLOp *pop, CExpression *group, CDSLModel *model) const;
+
 public:
 	CDSLProjMatcher(const CDSLProjMatcher &) = delete;
 

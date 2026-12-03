@@ -1,0 +1,86 @@
+{
+  "description": "Dropping a computed inner grouping key must preserve division by zero",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "10 / (v - v)"
+      ],
+      "no_alternative": [
+        "CXformCollapseGbAgg"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_collapse_gbagg.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "10 / (v - v)"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+      ],
+      "no_alternative": [
+        "CXformCollapseGbAgg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "10 / (v - v)"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseGbAgg"
+      ],
+      "policy": "isolate_collapse_gbagg.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "10 / (v - v)"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseGbAgg"
+    ],
+    "policy": "isolate_collapse_gbagg.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ],
+      "shadow": [
+        "SQLSTATE 22012"
+      ],
+      "negative": [
+        "SQLSTATE 22012"
+      ],
+      "replacement": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

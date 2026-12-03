@@ -366,13 +366,13 @@ CDSLModel::FSetVirtualIdentityProj(const CDSLSymbol *psymSchema,
 	return fInserted;
 }
 
-BOOL
-CDSLModel::FVirtualIdentityProj(const CDSLSymbol *psymSchema) const
+CExpression *
+CDSLModel::PexprVirtualIdentityProj(const CDSLSymbol *psymSchema) const
 {
 	GPOS_ASSERT(nullptr != psymSchema);
 	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	return nullptr != m_phmVirtualIdentityProj &&
-		   nullptr != m_phmVirtualIdentityProj->Find(psymSchema);
+	return nullptr == m_phmVirtualIdentityProj ? nullptr :
+		m_phmVirtualIdentityProj->Find(psymSchema);
 }
 
 BOOL

@@ -689,21 +689,37 @@ FQueryDemandInsensitive(CExpression *pexpr)
 	return FRelationalTreeProvablyErrorFree(pexpr, true);
 }
 
+static BOOL
+FBoundInputDemandInsensitive(CMemoryPool *mp, CExpression *input)
+{
+	if (FQueryDemandInsensitive(input)) return true;
+	if (nullptr == input->Pgexpr() || 0 != input->Arity()) return false;
+	CBinding binding;
+	CAutoRef<CExpression> tree(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CPatternTree(mp)));
+	CAutoRef<CExpression> expanded(binding.PexprExtract(mp, input->Pgexpr(), tree.Value(), nullptr));
+	return FQueryDemandInsensitive(expanded.Value());
+}
+
+BOOL
+FCanDiscardGroupingKeys(CMemoryPool *mp, const CLogicalGbAgg *agg,
+						const CColRefArray *retained, CExpression *input)
+{
+	if (!FGroupingKeysProvablyErrorFree(agg)) return false;
+	// A discarded grouping key can be the only consumer of a throwing or
+	// volatile computation. Do not let column pruning erase its evaluation.
+	for (ULONG i = 0; i < agg->Pdrgpcr()->Size(); ++i)
+		if (gpos::ulong_max == retained->IndexOf((*agg->Pdrgpcr())[i]))
+			return FBoundInputDemandInsensitive(mp, input);
+	return true;
+}
+
 // Native set-operation patterns bind Memo leaves. Inspect their logical inputs
 // before introducing an existence test that may stop consuming either arm.
 BOOL
 FSetInputsDemandInsensitive(CMemoryPool *mp, CExpression *setop)
 {
-	CBinding binding;
-	CAutoRef<CExpression> tree(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CPatternTree(mp)));
 	for (ULONG i = 0; i < setop->Arity(); ++i)
-	{
-		CExpression *arm = (*setop)[i];
-		if (FQueryDemandInsensitive(arm)) continue;
-		if (nullptr == arm->Pgexpr() || 0 != arm->Arity()) return false;
-		CAutoRef<CExpression> expanded(binding.PexprExtract(mp, arm->Pgexpr(), tree.Value(), nullptr));
-		if (!FQueryDemandInsensitive(expanded.Value())) return false;
-	}
+		if (!FBoundInputDemandInsensitive(mp, (*setop)[i])) return false;
 	return true;
 }
 

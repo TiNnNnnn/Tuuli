@@ -985,18 +985,9 @@ CDSLMatcher::FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 	// bindings use the exact DISTINCT projection adapter instead.
 	if (EdslopProj == pop->Edslop())
 	{
-		if (pop->FDistinct())
-		{
-			if (nullptr != m_prule && m_prule->FUsesTypedBindings())
-			{
-				CDSLProjMatcher pm(m_mp, this);
-				return pm.FMatchDistinct(pop, pexpr, pmodel);
-			}
-			CDSLAggMatcher am(m_mp, this);
-			return am.FMatch(pop, pexpr, pmodel);
-		}
 		CDSLProjMatcher pm(m_mp, this);
-		return pm.FMatch(pop, pexpr, pmodel);
+		return pop->FDistinct() ? pm.FMatchDistinct(pop, pexpr, pmodel)
+								: pm.FMatch(pop, pexpr, pmodel);
 	}
 
 	// Compute<e a s> names ORCA's actual ComputeScalar/LET node. It shares the

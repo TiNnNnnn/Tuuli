@@ -260,13 +260,11 @@ public:
 	// matched. Does NOT transfer ownership.
 	CExpression *PexprProjList(const CDSLSymbol *psymSchema) const;
 
-	// ORCA has no column-pruning logical Project. A Proj(InSub(...)) rule may
-	// therefore be scheduled directly on the equivalent SemiJoin/Apply/Select
-	// group. Record that the source Project was an implicit identity view so
-	// target construction removes only this virtual shell.
+	// Original carrier of an implicit identity Project or a column-only DISTINCT.
+	// The setter takes a reference and the getter borrows the stored expression.
 	BOOL FSetVirtualIdentityProj(const CDSLSymbol *psymSchema,
 								 CExpression *pexprCarrier);
-	BOOL FVirtualIdentityProj(const CDSLSymbol *psymSchema) const;
+	CExpression *PexprVirtualIdentityProj(const CDSLSymbol *psymSchema) const;
 
 	// ORCA can place an unmentioned Sort/Limit shell between Project and its
 	// relational child. Record it by Project schema so target construction can

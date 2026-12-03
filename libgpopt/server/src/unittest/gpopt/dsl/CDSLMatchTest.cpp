@@ -251,10 +251,10 @@ CDSLMatchTest::EresUnittest_ModelOptionalBindings()
 	GPOS_UNITTEST_ASSERT(different == model->PexprJoinPred(right, left, true));
 	GPOS_UNITTEST_ASSERT(value == model->PexprJoinPred(left, right));
 	CDSLSymbol *schema = (*symbols)[5];
-	GPOS_UNITTEST_ASSERT(!model->FVirtualIdentityProj(schema));
+	GPOS_UNITTEST_ASSERT(nullptr == model->PexprVirtualIdentityProj(schema));
 	value->AddRef();
 	GPOS_UNITTEST_ASSERT(model->FSetVirtualIdentityProj(schema, value));
-	GPOS_UNITTEST_ASSERT(model->FVirtualIdentityProj(schema));
+	GPOS_UNITTEST_ASSERT(value == model->PexprVirtualIdentityProj(schema));
 	different->Release();
 	value->Release();
 	model->Release();

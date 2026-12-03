@@ -12,6 +12,9 @@
 #include "unittest/gpopt/dsl/CDSLProjTest.h"
 
 #include "gpopt/operators/CPredicateUtils.h"
+#include "gpopt/operators/CExpressionHandle.h"
+#include "gpopt/xforms/CXformCollapseGbAgg.h"
+#include "gpopt/xforms/CXformSimplifyGbAgg.h"
 
 #include "gpos/base.h"
 #include "gpos/common/CAutoRef.h"
@@ -2333,9 +2336,11 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 		PdslruleParseLocal(mp, GPOPT_DSL_COLLAPSE_DEDUP_RULE);
 	GPOS_ASSERT(nullptr != prule);
 
-	CColRefArray *pdrgpcrInput = nullptr;
-	CExpression *pexprGet = fix.PexprLogicalGet(
-		"collapse_dedup", 3, &pdrgpcrInput, gpos::ulong_max);
+	CColRefArray *pdrgpcrInput = GPOS_NEW(mp) CColRefArray(mp);
+	for (const char *name : {"k", "v", "x"})
+		pdrgpcrInput->Append(fix.PcrCreateInt4(name));
+	CExpression *pexprGet = GPOS_NEW(mp) CExpression(mp,
+		GPOS_NEW(mp) CLogicalConstTableGet(mp, pdrgpcrInput, GPOS_NEW(mp) IDatum2dArray(mp)));
 	CColRefArray *pdrgpcrInner = GPOS_NEW(mp) CColRefArray(mp);
 	pdrgpcrInner->Append((*pdrgpcrInput)[0]);
 	pdrgpcrInner->Append((*pdrgpcrInput)[1]);
@@ -2346,29 +2351,52 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 		fix.PexprLogicalGbAgg(pexprGet, pdrgpcrInner);
 	CExpression *pexprOuter =
 		fix.PexprLogicalGbAgg(pexprInner, pdrgpcrOuter);
-	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
-	CDSLMatcher matcher(mp, prule);
 	CDSLConstraintChecker checker(mp);
-	CDSLInstantiator instantiator(mp);
-	CExpression *pexprTarget = nullptr;
-	GPOS_RESULT eres = GPOS_OK;
-	if (!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprOuter, pmodel) ||
-		!checker.FCheck(prule, pmodel))
-	{
-		eres = GPOS_FAILED;
-	}
-	else
-	{
-		pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-		if (nullptr == pexprTarget ||
-			COperator::EopLogicalGbAgg != pexprTarget->Pop()->Eopid() ||
-			COperator::EopLogicalGbAgg == (*pexprTarget)[0]->Pop()->Eopid() ||
-			!pexprOuter->DeriveOutputColumns()->Equals(
-				pexprTarget->DeriveOutputColumns()))
+	CAutoRef<CXformContext> context(GPOS_NEW(mp) CXformContext(mp));
+	CAutoRef<CXformCollapseGbAgg> collapse(GPOS_NEW(mp) CXformCollapseGbAgg(mp));
+	CAutoRef<CXformSimplifyGbAgg> simplify(GPOS_NEW(mp) CXformSimplifyGbAgg(mp));
+	auto check = [&](CExpression *source, CExpression *child, CXform::EXformPromise expected) {
+		CAutoRef<CXformResult> native(GPOS_NEW(mp) CXformResult(mp));
+		collapse->Transform(context.Value(), native.Value(), source);
+		CExpression *reference = native->PexprNext();
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		if (nullptr == reference ||
+			!CDSLMatcher(mp, prule).FMatch(prule->PfragSrc()->PopRoot(), source, model.Value()) ||
+			!checker.FCheck(prule, model.Value()))
+			return false;
+		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(prule, model.Value()));
+		if (nullptr == target.Value() || !target->Pop()->Matches(reference->Pop()) ||
+			2 != target->Arity() || (*target.Value())[0] != child ||
+			!reference->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()))
+			return false;
+		for (CExpression *candidate : {reference, target.Value()})
 		{
-			eres = GPOS_FAILED;
+			CExpressionHandle handle(mp);
+			handle.Attach(candidate);
+			if (simplify->Exfp(handle) != expected)
+				return false;
 		}
-	}
+		return true;
+	};
+	GPOS_RESULT eres = check(pexprOuter, pexprGet, CXform::ExfpHigh) ? GPOS_OK : GPOS_FAILED;
+
+	// With a known proper minimal key, both candidates must keep it.
+	pdrgpcrInner->AddRef();
+	pdrgpcrOuter->AddRef();
+	pexprInner->AddRef();
+	(*pexprOuter)[1]->AddRef();
+	CAutoRef<CExpression> minimized(GPOS_NEW(mp) CExpression(mp,
+		GPOS_NEW(mp) CLogicalGbAgg(mp, pdrgpcrInner, pdrgpcrOuter, COperator::EgbaggtypeGlobal),
+		pexprInner, (*pexprOuter)[1]));
+	if (!check(minimized.Value(), pexprGet, CXform::ExfpNone))
+		eres = GPOS_FAILED;
+
+	// Three equal grouping sets can have different optimizer metadata.
+	// Collapsing the top pair must leave the top grouping eligible for simplification.
+	CAutoRef<CExpression> middle(fix.PexprLogicalGbAgg(minimized.Value(), pdrgpcrInner));
+	CAutoRef<CExpression> upper(fix.PexprLogicalGbAgg(middle.Value(), pdrgpcrInner));
+	if (!check(upper.Value(), minimized.Value(), CXform::ExfpHigh))
+		eres = GPOS_FAILED;
 
 	// An aggregate function on the inner GbAgg invalidates its Proj* view.
 	CColRef *pcrAgg = fix.PcrCreateInt4("collapse_max");
@@ -2405,10 +2433,8 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 		eres = GPOS_FAILED;
 	}
 
-	CRefCount::SafeRelease(pexprTarget);
 	pmodelLocal->Release();
 	pmodelAgg->Release();
-	pmodel->Release();
 	pexprOuterOverLocal->Release();
 	pexprInnerLocal->Release();
 	pexprOuterOverAgg->Release();

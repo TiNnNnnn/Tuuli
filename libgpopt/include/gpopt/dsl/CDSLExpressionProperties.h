@@ -4,16 +4,18 @@
 
 #include "gpos/base.h"
 #include "gpopt/base/CMaxCard.h"
+#include "gpopt/base/CColRef.h"
 
 namespace gpopt
 {
 class CExpression;
 class CLogicalGbAgg;
-class CColRef;
 class CColRefSet;
 
 namespace dslproperties
 {
+BOOL FCanDiscardGroupingKeys(gpos::CMemoryPool *mp, const CLogicalGbAgg *grouping,
+	const CColRefArray *retained, CExpression *input);
 BOOL FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg);
 // Inputs are borrowed. Unknown operators are not evidence of error freedom.
 // aggregateInput must belong to the aggregate's actual relational input.

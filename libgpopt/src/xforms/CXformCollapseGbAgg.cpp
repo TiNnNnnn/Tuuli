@@ -15,6 +15,7 @@
 #include "gpos/base.h"
 
 #include "gpopt/base/CUtils.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/COperator.h"
 #include "gpopt/operators/CPatternLeaf.h"
@@ -131,7 +132,8 @@ CXformCollapseGbAgg::Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 
 	pcrsTopGrpCols->Release();
 	pcrsBottomGrpCols->Release();
-	if (!fKeysAvailable)
+	if (!fKeysAvailable || !dslproperties::FCanDiscardGroupingKeys(
+			mp, popBottomGbAgg, popTopGbAgg->Pdrgpcr(), pexprChild))
 	{
 		return;
 	}

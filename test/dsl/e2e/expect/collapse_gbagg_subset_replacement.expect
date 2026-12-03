@@ -4,7 +4,7 @@
     "xforms": [
       "CXformCollapseGbAgg"
     ],
-    "scope": "all grouping-subset branches; equal-grouping and aggregate/local guards are covered by companion cases",
+    "scope": "two pure global groups over stored integer columns with a strict subset of the inner keys retained",
     "status": "verified_full_replacement",
     "dsl_rule_hashes": [
       "d0edd1db3ce9b8a8"

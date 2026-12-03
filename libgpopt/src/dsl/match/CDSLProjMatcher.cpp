@@ -569,7 +569,33 @@ CDSLProjMatcher::FMatchMembershipInput(const CDSLOp *membership, CExpression *in
 }
 
 BOOL
-CDSLProjMatcher::FMatchDistinct(const CDSLOp *popProj, CExpression *pexprAgg,
+CDSLProjMatcher::FMatchDistinct(const CDSLOp *pop, CExpression *group,
+								CDSLModel *model) const
+{
+	const BOOL typed = nullptr != m_pmatcher->Prule() && m_pmatcher->Prule()->FUsesTypedBindings();
+	const BOOL matched = typed ? FMatchDistinctProgram(pop, group, model)
+		: CDSLAggMatcher(m_mp, m_pmatcher).FMatch(pop, group, model);
+	if (!matched || 1 != pop->UlChildren() || EdslopProj != (*pop)[0]->Edslop() ||
+		!(*pop)[0]->FDistinct() || COperator::EopLogicalGbAgg != group->Pop()->Eopid() ||
+		2 != group->Arity() || 0 != (*group)[1]->Arity())
+		return matched;
+
+	CExpression *inner = CDSLMatchView::PexprDedupInput(group);
+	if (COperator::EopLogicalGbAgg != inner->Pop()->Eopid() ||
+		2 != inner->Arity() || 0 != (*inner)[1]->Arity())
+		return true;
+	// The proof sees the evaluations in an explicit SELECT program.
+	// Its opaque relational input starts below the captured Project.
+	const auto *slots = (*pop)[0]->Pdrgpsym();
+	CExpression *project = typed && 3 == slots->Size()
+		? model->PexprProjectListCarrier((*slots)[2]) : nullptr;
+	return dslproperties::FCanDiscardGroupingKeys(m_mp,
+		CLogicalGbAgg::PopConvert(inner->Pop()), CLogicalGbAgg::PopConvert(group->Pop())->Pdrgpcr(),
+		nullptr == project ? (*inner)[0] : (*project)[0]);
+}
+
+BOOL
+CDSLProjMatcher::FMatchDistinctProgram(const CDSLOp *popProj, CExpression *pexprAgg,
 								CDSLModel *pmodel) const
 {
 	// Share the column-only SemiJoin identity and aggregate DISTINCT views.

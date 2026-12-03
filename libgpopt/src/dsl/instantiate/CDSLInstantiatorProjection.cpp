@@ -82,6 +82,30 @@ FSameGlobalDedup(CMemoryPool *mp, CExpression *expression,
 		FColArraysSameSet(mp, aggregate->Pdrgpcr(), grouping);
 }
 
+// Removing pure grouping layers changes multiplicities, but preserves all
+// tuples of the surviving keys, including functional dependencies among them.
+BOOL
+FCanReuseGrouping(CExpression *source, CExpression *child, CColRefArray *keys)
+{
+	if (nullptr == source || COperator::EopLogicalGbAgg != source->Pop()->Eopid() ||
+		2 != source->Arity() || 0 != (*source)[1]->Arity())
+		return false;
+	const auto *agg = CLogicalGbAgg::PopConvert(source->Pop());
+	if (!agg->FGlobal() || !CColRef::Equals(agg->Pdrgpcr(), keys))
+		return false;
+	CExpression *input = CDSLMatchView::PexprDedupInput(source);
+	while (input != child)
+	{
+		if (COperator::EopLogicalGbAgg != input->Pop()->Eopid() ||
+			2 != input->Arity() || 0 != (*input)[1]->Arity() ||
+			!CLogicalGbAgg::PopConvert(input->Pop())->FGlobal() ||
+			!FColSetContainsArray(input->DeriveOutputColumns(), keys))
+			return false;
+		input = CDSLMatchView::PexprDedupInput(input);
+	}
+	return true;
+}
+
 // A project list made exclusively of column references can be deduplicated on
 // those referenced columns directly. Besides avoiding a redundant Project, this
 // preserves the dependency columns that existing parents may still require.
@@ -473,11 +497,12 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		? PopSourceProjForSchema(m_prule->PfragSrc()->PopRoot(), psymSchema) : nullptr;
 	CColRefArray *group_attrs = PdrgpcrResolveCols(psymAttrs, pmodel);
 	CColRefArray *group_schema = PdrgpcrResolveCols(psymSchema, pmodel);
+	CExpression *carrier = pmodel->PexprVirtualIdentityProj(psymSchema);
 	const BOOL captured_grouping = nullptr != group_source && pop->FDistinct() &&
 		group_source->FDistinct() && 2 == pop->Pdrgpsym()->Size() &&
 		2 == group_source->Pdrgpsym()->Size() &&
 		nullptr != group_attrs && nullptr != group_schema &&
-		(pmodel->FVirtualIdentityProj(psymSchema) ||
+		(nullptr != carrier ||
 		 (psymAttrs == (*group_source->Pdrgpsym())[0] &&
 		  CColRef::Equals(group_attrs, group_schema)));
 	if (m_prule->FUsesTypedBindings() && !captured_grouping)
@@ -519,7 +544,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		}
 		// Without a captured SELECT program, only an exact ordered column
 		// identity is defined. Never infer a computed value or positional alias.
-		if ((nullptr == source || pmodel->FVirtualIdentityProj(psymSchema)) &&
+		if ((nullptr == source || nullptr != carrier) &&
 			nullptr == list && 2 == pop->Pdrgpsym()->Size() &&
 			nullptr != attrs && nullptr != schema && CColRef::Equals(attrs, schema))
 		{
@@ -562,7 +587,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		}
 		CExpression *project = PexprProjectWithoutSelfAliases(m_mp, pexprChild, list);
 		if (nullptr == project || (!pop->FDistinct() &&
-			!pmodel->FVirtualIdentityProj(psymSchema)))
+			nullptr == carrier))
 			return project;
 		if (0 == (*project)[1]->Arity())
 		{
@@ -586,7 +611,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			project, GPOS_NEW(m_mp) CExpression(m_mp,
 				GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
 	}
-	if (pmodel->FVirtualIdentityProj(psymSchema) && !pop->FDistinct())
+	if (nullptr != carrier && !pop->FDistinct())
 	{
 		CColRefArray *pdrgpcrAttrs =
 			PdrgpcrResolveCols(psymAttrs, pmodel);
@@ -822,14 +847,25 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			}
 		}
 
-		// DISTINCT is idempotent. Reuse an existing pure global dedup with the
-		// same grouping set instead of manufacturing an indefinitely deep chain
-		// when a bottom-up or Cascade rule reaches its own result again.
-		if (FSameGlobalDedup(m_mp, pexprChild, pdrgpcrAttrs) &&
+		const BOOL reuse = captured_grouping && CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema) &&
+			FCanReuseGrouping(carrier, pexprChild, pdrgpcrAttrs);
+		// An unchanged input can supply an already-canonical DISTINCT. When
+		// removing an intervening group, keep the captured outer operator instead.
+		if ((!reuse || (*carrier)[0] == pexprChild) &&
+			FSameGlobalDedup(m_mp, pexprChild, pdrgpcrAttrs) &&
 			FColSetContainsArray(pexprChild->DeriveOutputColumns(), pdrgpcrSchema))
 		{
 			pcrsGrouping->Release();
 			return pexprChild;
+		}
+
+		if (reuse)
+		{
+			pcrsGrouping->Release();
+			carrier->Pop()->AddRef();
+			(*carrier)[1]->AddRef();
+			return GPOS_NEW(m_mp) CExpression(m_mp, carrier->Pop(), pexprChild,
+											  (*carrier)[1]);
 		}
 
 		// The rewritten key is already the rule-selected minimal grouping. Keep

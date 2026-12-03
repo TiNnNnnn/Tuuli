@@ -22,12 +22,14 @@
       "name": "dsl-on",
       "dsl": true,
       "trace": true,
+      "verbose": true,
       "disable_xforms": [
         "CXformCollapseGbAgg"
       ],
       "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca",
+        "Output: (10 / extra)",
         "\"status\":\"applied\",\"rule_hash\":\"d682686f65bb7e54\""
       ],
       "not_contains": [
