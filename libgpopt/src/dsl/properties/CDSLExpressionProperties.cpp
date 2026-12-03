@@ -26,6 +26,9 @@
 #include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarSubqueryQuantified.h"
 #include "gpopt/operators/CScalarWindowFunc.h"
+#include "gpos/common/CAutoRef.h"
+#include "gpopt/operators/CPatternTree.h"
+#include "gpopt/search/CBinding.h"
 #include "gpopt/search/CGroupExpression.h"
 #include "naucrates/base/IDatumInt2.h"
 #include "naucrates/base/IDatumInt4.h"
@@ -684,6 +687,24 @@ BOOL
 FQueryDemandInsensitive(CExpression *pexpr)
 {
 	return FRelationalTreeProvablyErrorFree(pexpr, true);
+}
+
+// Native set-operation patterns bind Memo leaves. Inspect their logical inputs
+// before introducing an existence test that may stop consuming either arm.
+BOOL
+FSetInputsDemandInsensitive(CMemoryPool *mp, CExpression *setop)
+{
+	CBinding binding;
+	CAutoRef<CExpression> tree(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CPatternTree(mp)));
+	for (ULONG i = 0; i < setop->Arity(); ++i)
+	{
+		CExpression *arm = (*setop)[i];
+		if (FQueryDemandInsensitive(arm)) continue;
+		if (nullptr == arm->Pgexpr() || 0 != arm->Arity()) return false;
+		CAutoRef<CExpression> expanded(binding.PexprExtract(mp, arm->Pgexpr(), tree.Value(), nullptr));
+		if (!FQueryDemandInsensitive(expanded.Value())) return false;
+	}
+	return true;
 }
 
 BOOL

@@ -1,0 +1,58 @@
+{
+  "description": "Zero-column EXCEPT observes a later input error even after a matching row",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformDifference2LeftAntiSemiJoin\n"
+      ],
+      "alternative": [
+        "CXformImplementSetOp"
+      ],
+      "no_alternative": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "policy": "isolate_difference2antijoin.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\""
+      ],
+      "alternative": [
+        "CXformImplementSetOp"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifference2LeftAntiSemiJoin"
+    ],
+    "policy": "isolate_difference2antijoin.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ],
+      "replacement": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

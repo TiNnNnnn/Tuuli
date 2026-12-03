@@ -15,6 +15,8 @@
 #include "gpos/base.h"
 
 #include "gpopt/exception.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "gpopt/operators/CExpressionUtils.h"
 #include "gpopt/operators/CLogicalDifference.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiJoin.h"
 #include "gpopt/operators/CPatternMultiLeaf.h"
@@ -72,6 +74,10 @@ CXformDifference2LeftAntiSemiJoin::Transform(CXformContext *pxfctxt,
 	CColRefArray *pdrgpcrOutput = popDifference->PdrgpcrOutput();
 	CColRef2dArray *pdrgpdrgpcrInput = popDifference->PdrgpdrgpcrInput();
 
+	if (0 == pdrgpcrOutput->Size() &&
+		!dslproperties::FSetInputsDemandInsensitive(mp, pexpr))
+		return;
+
 	// generate the scalar condition for the left anti-semi join
 	CExpression *pexprScCond = CUtils::PexprConjINDFCond(mp, pdrgpdrgpcrInput);
 
@@ -100,8 +106,7 @@ CXformDifference2LeftAntiSemiJoin::Transform(CXformContext *pxfctxt,
 	}
 	else
 	{
-		// skip the aggregate operator if output columns is empty
-		pxfres->Add(pexprLASJ);
+		pxfres->Add(CExpressionUtils::PexprDistinctEmptyTuple(mp, pexprLASJ));
 	}
 }
 

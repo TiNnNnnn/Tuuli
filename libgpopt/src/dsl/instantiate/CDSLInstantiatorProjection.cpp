@@ -4,6 +4,7 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "gpopt/operators/CExpressionUtils.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -554,9 +555,8 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			list->Release();
 			// A zero-column DISTINCT returns one empty tuple iff an input exists.
 			// LIMIT can stop reading early, so preserve errors and volatile work.
-			if (0 == pexprChild->DeriveOutputColumns()->Size() &&
-				dslproperties::FQueryDemandInsensitive(pexprChild))
-				return CUtils::PexprLimit(m_mp, pexprChild, 0, 1);
+			if (dslproperties::FQueryDemandInsensitive(pexprChild))
+				return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, pexprChild);
 			pexprChild->Release();
 			return nullptr;
 		}

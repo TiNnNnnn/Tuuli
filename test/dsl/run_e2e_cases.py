@@ -659,6 +659,11 @@ def actual_plan(expected: dict[str, object], output: str) -> dict[str, object]:
             for xform in expected["alternative"]
             if produced_alternative(output, xform)
         ]
+    if "no_alternative" in expected:
+        actual["no_alternative"] = [
+            xform for xform in expected["no_alternative"]
+            if not produced_alternative(output, xform)
+        ]
     if "joins" in expected:
         actual["joins"] = len(JOIN_RE.findall(output))
     if "plan_slice" in expected or "source_binding_matches" in expected:

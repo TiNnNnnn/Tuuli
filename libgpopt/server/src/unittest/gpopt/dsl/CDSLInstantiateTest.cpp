@@ -4004,7 +4004,8 @@ CDSLInstantiateTest::EresUnittest_NullSafeEqBindings()
 		for (ULONG variant = 0; variant < 6; ++variant)
 		{
 			// Cross-type integer equality is available in the metadata catalog.
-			const BOOL comparable = 0 == variant || 5 == variant;
+			const BOOL emptyEquality = 3 == variant && construction->FUsesTypedBindings();
+			const BOOL comparable = 0 == variant || 5 == variant || emptyEquality;
 			CColRefArray *left = GPOS_NEW(mp) CColRefArray(mp);
 			CColRefArray *right = GPOS_NEW(mp) CColRefArray(mp);
 			if (3 != variant)
@@ -4030,7 +4031,8 @@ CDSLInstantiateTest::EresUnittest_NullSafeEqBindings()
 			ok &= (nullptr != predicate) == comparable;
 			if (nullptr != predicate && comparable)
 			{
-				CExpression *expected = CPredicateUtils::PexprINDFConjunction(mp, left, right);
+				CExpression *expected = emptyEquality ? CUtils::PexprScalarConstBool(mp, true) :
+					CPredicateUtils::PexprINDFConjunction(mp, left, right);
 				ok &= predicate->Matches(expected);
 				expected->Release();
 			}

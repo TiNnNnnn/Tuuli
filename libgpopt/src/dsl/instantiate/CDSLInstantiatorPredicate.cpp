@@ -159,6 +159,11 @@ CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
 		{
 			CColRefArray *left = PdrgpcrResolveCols(pdef->PsymOperand(0), pmodel, ulDepth + 1);
 			CColRefArray *right = PdrgpcrResolveCols(pdef->PsymOperand(1), pmodel, ulDepth + 1);
+			// Positional equality of two bound empty vectors is an empty conjunction.
+			if (CDSLExpressionDefinitions::EBuild == pdef->Binding() &&
+				nullptr != left && 0 == left->Size() &&
+				nullptr != right && 0 == right->Size())
+				return CUtils::PexprScalarConstBool(m_mp, true);
 			if (!CDSLMatchView::FNullSafeEqComparableColumns(left, right)) return nullptr;
 			return CPredicateUtils::PexprINDFConjunction(m_mp, left, right);
 		}

@@ -58,6 +58,9 @@ private:
 											 CExpression *pexpr);
 
 public:
+	// Takes ownership of a demand-insensitive input; emit one empty tuple iff it has rows.
+	static CExpression *PexprDistinctEmptyTuple(CMemoryPool *mp, CExpression *input);
+
 	// remove duplicate AND/OR children
 	static CExpression *PexprDedupChildren(CMemoryPool *mp, CExpression *pexpr);
 

@@ -1,0 +1,114 @@
+{
+  "description": "Zero-column INTERSECT over duplicate rows in each of the four input-presence combinations",
+  "replacement": {
+    "xforms": [
+      "CXformIntersect2Join"
+    ],
+    "scope": "Zero-column INTERSECT DISTINCT over total, repeatable scans and filters",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0b18c35ac61e866c"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformIntersect2Join"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_intersect2join.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0b18c35ac61e866c\""
+      ],
+      "alternative": [
+        "CXformIntersect2Join",
+        "CXformDSLRule_Intersect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformImplementSetOp"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersect2join.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0b18c35ac61e866c\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Intersect"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersect2Join"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersect2Join",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersect2join.policy",
+    "output": [
+      "both_empty,0",
+      "both_present,1",
+      "left_empty,0",
+      "right_empty,0"
+    ],
+    "postgres_output": [
+      "both_empty,0",
+      "both_present,1",
+      "left_empty,0",
+      "right_empty,0"
+    ],
+    "plan_outputs": {
+      "native": [
+        "both_empty,0",
+        "both_present,1",
+        "left_empty,0",
+        "right_empty,0"
+      ],
+      "replacement": [
+        "both_empty,0",
+        "both_present,1",
+        "left_empty,0",
+        "right_empty,0"
+      ]
+    }
+  }
+}

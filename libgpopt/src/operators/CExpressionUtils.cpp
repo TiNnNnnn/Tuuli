@@ -16,6 +16,8 @@
 //---------------------------------------------------------------------------
 
 #include "gpopt/operators/CExpressionUtils.h"
+#include "gpopt/operators/CLogicalConstTableGet.h"
+#include "gpopt/operators/CLogicalLeftSemiJoin.h"
 
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CColRefTable.h"
@@ -351,4 +353,21 @@ CExpressionUtils::GetPropConstraintFromSubquery(CMemoryPool *mp,
 	}
 	return GPOS_NEW(mp) CPropConstraint(mp, colRefSetArray, pcnstr);
 }
+
+CExpression *
+CExpressionUtils::PexprDistinctEmptyTuple(CMemoryPool *mp, CExpression *input)
+{
+	if (0 == input->DeriveOutputColumns()->Size())
+		return CUtils::PexprLimit(mp, input, 0, 1);
+
+	// A scan can expose columns that the set operation projects away. A semi
+	// join returns only its left columns and therefore preserves the empty schema.
+	IDatum2dArray *rows = GPOS_NEW(mp) IDatum2dArray(mp);
+	rows->Append(GPOS_NEW(mp) IDatumArray(mp));
+	CExpression *unit = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp)
+		CLogicalConstTableGet(mp, GPOS_NEW(mp) CColRefArray(mp), rows));
+	return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalLeftSemiJoin(mp),
+		unit, input, CUtils::PexprScalarConstBool(mp, true));
+}
+
 // EOF

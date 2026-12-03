@@ -1,0 +1,114 @@
+{
+  "description": "Zero-column EXCEPT over duplicate rows in each of the four input-presence combinations",
+  "replacement": {
+    "xforms": [
+      "CXformDifference2LeftAntiSemiJoin"
+    ],
+    "scope": "Zero-column EXCEPT DISTINCT over total, repeatable scans and filters",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "bbca236752e2719a"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_difference2antijoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\""
+      ],
+      "alternative": [
+        "CXformDifference2LeftAntiSemiJoin",
+        "CXformDSLRule_Difference"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformImplementSetOp"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_difference2antijoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Difference"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifference2LeftAntiSemiJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifference2LeftAntiSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_difference2antijoin.policy",
+    "output": [
+      "both_empty,0",
+      "both_present,0",
+      "left_empty,0",
+      "right_empty,1"
+    ],
+    "postgres_output": [
+      "both_empty,0",
+      "both_present,0",
+      "left_empty,0",
+      "right_empty,1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "both_empty,0",
+        "both_present,0",
+        "left_empty,0",
+        "right_empty,1"
+      ],
+      "replacement": [
+        "both_empty,0",
+        "both_present,0",
+        "left_empty,0",
+        "right_empty,1"
+      ]
+    }
+  }
+}

@@ -16,6 +16,8 @@
 #include "gpopt/base/CColRefComputed.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/exception.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "gpopt/operators/CExpressionUtils.h"
 #include "gpopt/operators/CLogicalInnerJoin.h"
 #include "gpopt/operators/CLogicalIntersect.h"
 #include "gpopt/operators/COperator.h"
@@ -77,6 +79,19 @@ CXformIntersect2Join::Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 	CLogicalIntersect *popIntersect =
 		CLogicalIntersect::PopConvert(pexpr->Pop());
 	CColRef2dArray *pdrgpdrgpcrInput = popIntersect->PdrgpdrgpcrInput();
+
+	if (0 == popIntersect->PdrgpcrOutput()->Size())
+	{
+		if (!dslproperties::FSetInputsDemandInsensitive(mp, pexpr))
+			return;
+		pexprLeftChild->AddRef();
+		pexprRightChild->AddRef();
+		CExpression *pairs = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp)
+			CLogicalInnerJoin(mp), pexprLeftChild, pexprRightChild,
+			CUtils::PexprScalarConstBool(mp, true));
+		pxfres->Add(CExpressionUtils::PexprDistinctEmptyTuple(mp, pairs));
+		return;
+	}
 
 	// construct group by over the left and right expressions
 
