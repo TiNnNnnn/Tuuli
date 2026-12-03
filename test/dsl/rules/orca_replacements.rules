@@ -808,3 +808,6 @@ InnerApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a5 f0 s0 p1>(Filter<p2 a6 a2>(Input<
 # Lift a safe Filter from the preserved input of a left join. Its outer reads must remain visible.
 # FormalSQL source-conditional OUTCOME_EQ, 6d2cde2456cc135f85af5943ac9516bafe496fdf66c04576221642b2b1e31d32.
 LeftJoin<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>),Input<t1>)|Filter<p2 a4 a5>(LeftJoin<p3 a6 a7>(Input<t2>,Input<t3>))|t2 := t0;t3 := t1;p3 := p0;a6 := a0;a7 := a1;p2 := p1;a4 := a2;a5 := a3;AttrsSub(a0,t0);ErrorFree(p1);Deterministic(p1);ErrorFree(p0);Deterministic(p0);ErrorFree(t1);Deterministic(t1)
+
+# Deduplicate both nonempty intersection keys before the NULL-safe inner join.
+Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a5 s1>(InnerJoin<p0 a3 a4>(Proj*<a6 s2>(Input<t2>),Proj*<a7 s3>(Input<t3>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);AttrsNonEmpty(a1);t2 := t0;t3 := t1;a3 := a1;a4 := a2;a5 := a1;s1 := s0;a6 := a1;a7 := a2;SchemaFromAttrs(s2,a6);SchemaFromAttrs(s3,a7);p0 := NullSafeEq(a3,a4);ErrorFree(p0);Deterministic(p0)
