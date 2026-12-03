@@ -1,0 +1,36 @@
+{
+  "description": "Integer division preserves the SQL error from operand error",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"c745c6ecca0cf6c2\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c745c6ecca0cf6c2\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+    ],
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "replacement": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

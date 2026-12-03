@@ -24,6 +24,7 @@
 #include "gpopt/operators/CScalarFunc.h"
 #include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarNullIf.h"
+#include "gpopt/operators/CScalarOp.h"
 #include "gpopt/operators/CScalarSortGroupClause.h"
 #include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarSubqueryQuantified.h"
@@ -284,6 +285,21 @@ FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg)
 	return true;
 }
 
+static BOOL
+FIntegerConstant(CExpression *expr, LINT *value)
+{
+	if (nullptr == expr || COperator::EopScalarConst != expr->Pop()->Eopid()) return false;
+	IDatum *datum = CScalarConst::PopConvert(expr->Pop())->GetDatum();
+	if (datum->IsNull()) return false;
+	switch (datum->GetDatumType())
+	{
+		case IMDType::EtiInt2: *value = dynamic_cast<IDatumInt2 *>(datum)->Value(); return true;
+		case IMDType::EtiInt4: *value = dynamic_cast<IDatumInt4 *>(datum)->Value(); return true;
+		case IMDType::EtiInt8: *value = dynamic_cast<IDatumInt8 *>(datum)->Value(); return true;
+		default: return false;
+	}
+}
+
 BOOL
 FNonnegativeLimitBound(CExpression *expr)
 {
@@ -293,14 +309,35 @@ FNonnegativeLimitBound(CExpression *expr)
 		if (1 != expr->Arity() || !FScalarCastProvablyErrorFree(expr)) return false;
 		expr = (*expr)[0];
 	}
-	if (COperator::EopScalarConst != expr->Pop()->Eopid()) return false;
-	IDatum *datum = CScalarConst::PopConvert(expr->Pop())->GetDatum();
-	if (datum->IsNull()) return false;
-	switch (datum->GetDatumType())
+	LINT value;
+	return FIntegerConstant(expr, &value) && 0 <= value;
+}
+
+static BOOL
+FIntegerDivisionProvablyErrorFree(CExpression *expr)
+{
+	if (2 != expr->Arity()) return false;
+	LINT divisor;
+	if (!FIntegerConstant((*expr)[1], &divisor) || divisor == 0 || divisor == -1)
+		return false;
+	// Only these built-in heads implement signed division with exactly the
+	// zero-divisor and minimum-value / -1 errors (PostgreSQL int.c, int8.c).
+	const BOOL is_operator = COperator::EopScalarOp == expr->Pop()->Eopid();
+	IMDId *head = is_operator ? CScalarOp::PopConvert(expr->Pop())->MdIdOp()
+							  : CScalarFunc::PopConvert(expr->Pop())->FuncMdId();
+	IMDId *type = CScalar::PopConvert((*expr)[1]->Pop())->MdidType();
+	if (!IMDId::IsValid(head) || IMDId::EmdidGeneral != head->MdidType() ||
+		!IMDId::IsValid(type) || IMDId::EmdidGeneral != type->MdidType() ||
+		!(*expr)[0]->Pop()->FScalar() ||
+		!type->Equals(CScalar::PopConvert((*expr)[0]->Pop())->MdidType()) ||
+		!type->Equals(CScalar::PopConvert(expr->Pop())->MdidType()))
+		return false;
+	const OID id = CMDIdGPDB::CastMdid(head)->Oid();
+	switch (CMDIdGPDB::CastMdid(type)->Oid())
 	{
-		case IMDType::EtiInt2: return 0 <= dynamic_cast<IDatumInt2 *>(datum)->Value();
-		case IMDType::EtiInt4: return 0 <= dynamic_cast<IDatumInt4 *>(datum)->Value();
-		case IMDType::EtiInt8: return 0 <= dynamic_cast<IDatumInt8 *>(datum)->Value();
+		case GPDB_INT2: return id == (is_operator ? 527 : 153);
+		case GPDB_INT4: return id == (is_operator ? 528 : 154);
+		case GPDB_INT8: return id == (is_operator ? 687 : 466);
 		default: return false;
 	}
 }
@@ -380,7 +417,10 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 			}
 			break;
 		case COperator::EopScalarFunc:
-			if (!FStringLengthCoercionProvablyErrorFree(pexpr)) return false;
+			if (FStringLengthCoercionProvablyErrorFree(pexpr)) break;
+			[[fallthrough]];
+		case COperator::EopScalarOp:
+			if (!FIntegerDivisionProvablyErrorFree(pexpr)) return false;
 			break;
 		case COperator::EopScalarAggFunc:
 		{

@@ -1,0 +1,131 @@
+{
+  "description": "A total integer quotient inside an independent RHS permits the Apply to Join rewrite",
+  "replacement": {
+    "xforms": [
+      "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+    ],
+    "scope": "Independent right input filtered by integer division with a nonzero constant divisor other than -1",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "65a5256ee2c9513c"
+    ],
+    "excluded_native_domains": [
+      "Unknown divisors, signed division overflow and independently failing operands"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\""
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "stats_experiment": "anti_apply_division.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "65a5256ee2c9513c",
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+    ],
+    "output": [
+      "1",
+      "1",
+      "2",
+      "3"
+    ],
+    "postgres_output": [
+      "1",
+      "1",
+      "2",
+      "3"
+    ],
+    "off_output": [
+      "1",
+      "1",
+      "2",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ],
+      "shadow": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ],
+      "negative": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ],
+      "replacement": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  }
+}

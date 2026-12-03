@@ -1,0 +1,140 @@
+{
+  "description": "A total integer quotient inside an independent RHS permits the Apply to Join rewrite",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+    ],
+    "scope": "Independent right input filtered by integer division with a nonzero constant divisor other than -1",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "c745c6ecca0cf6c2"
+    ],
+    "excluded_native_domains": [
+      "Unknown divisors, signed division overflow and independently failing operands"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c745c6ecca0cf6c2\""
+      ],
+      "alternative": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformDSLRule_Exists"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ],
+      "stats_experiment": "semi_apply_division.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c745c6ecca0cf6c2\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Exists"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c745c6ecca0cf6c2",
+          "operators": [
+            "CLogicalLeftSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+    ],
+    "output": [
+      "1",
+      "1",
+      "2",
+      "3"
+    ],
+    "postgres_output": [
+      "1",
+      "1",
+      "2",
+      "3"
+    ],
+    "off_output": [
+      "1",
+      "1",
+      "2",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ],
+      "shadow": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ],
+      "negative": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ],
+      "replacement": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  }
+}
