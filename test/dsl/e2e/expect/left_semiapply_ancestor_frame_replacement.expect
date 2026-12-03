@@ -1,0 +1,144 @@
+{
+  "description": "Inner EXISTS reads the grandparent key while remaining independent of its immediate left input.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+    ],
+    "scope": "Independent immediate left input with a grandparent key read by the RHS filter; native and DSL both preserve the filter under LeftSemiJoin.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "c83cc9b54086d16c"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_independent_semiapply.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "alternative": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformDSLRule_Exists"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ],
+      "policy": "isolate_independent_semiapply.policy",
+      "stats_experiment": "semi_apply_ancestor_frame.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "GROUPING_BASIS_V1",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Exists"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c83cc9b54086d16c",
+          "operators": [
+            "CLogicalLeftSemiApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "source_fingerprint": "0d4a188100169f42"
+        }
+      ],
+      "rule_binding_matches": [
+        {
+          "rule_hash": "c83cc9b54086d16c",
+          "symbols": [
+            {
+              "symbol": "a2",
+              "kind": "a",
+              "bound": true,
+              "columns": [],
+              "source_paths": [
+                "r/a:2"
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [
+          "CXformDSLRule_Exists"
+        ],
+        "forbidden_origins": [
+          "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+    ],
+    "policy": "isolate_independent_semiapply.policy",
+    "output": [
+      "1",
+      "2"
+    ],
+    "postgres_output": [
+      "1",
+      "2"
+    ],
+    "off_output": [
+      "1",
+      "2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "2"
+      ],
+      "shadow": [
+        "1",
+        "2"
+      ],
+      "negative": [
+        "1",
+        "2"
+      ],
+      "replacement": [
+        "1",
+        "2"
+      ]
+    }
+  }
+}

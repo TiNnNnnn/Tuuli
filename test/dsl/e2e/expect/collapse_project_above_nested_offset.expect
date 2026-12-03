@@ -1,0 +1,132 @@
+{
+  "description": "Scalar projection above nested set expansions with an intermediate computed bound.",
+  "replacement": {
+    "xforms": [
+      "CXformCollapseProject"
+    ],
+    "scope": "Independent total scalar item above two finite immutable set expansions with a computed bound between them.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "60cf84ec874538a1"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\""
+      ],
+      "alternative": [
+        "CXformCollapseProject",
+        "CXformDSLRule_Project"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "policy": "isolate_compute_prefix_bindings.policy",
+      "stats_experiment": "collapse_project_above_nested_offset.yaml",
+      "native_observation": "project_set_stream",
+      "native_receipt_fields": {
+        "observation": "project_set_stream",
+        "source_expansion": "r/0/0",
+        "target_expansion": "r/0/0/0",
+        "rule_certified": false,
+        "deployment_certified": false,
+        "source_set_calls": 1,
+        "source_set_layers": 2,
+        "target_set_layers": 2
+      },
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\"",
+        "ProjectSet"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "60cf84ec874538a1",
+          "source_fingerprint": "0e634901edcc676c",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [
+          "CXformDSLRule_Project"
+        ],
+        "forbidden_origins": [
+          "CXformCollapseProject"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "policy": "isolate_compute_prefix_bindings.policy",
+    "output": [
+      "1,1,2,1,f,f",
+      "1,1,2,2,f,t",
+      "1,2,3,2,f,t",
+      "1,2,3,3,t,t",
+      "3,3,4,3,t,t",
+      "3,3,4,4,t,t"
+    ],
+    "postgres_output": [
+      "1,1,2,1,f,f",
+      "1,1,2,2,f,t",
+      "1,2,3,2,f,t",
+      "1,2,3,3,t,t",
+      "3,3,4,3,t,t",
+      "3,3,4,4,t,t"
+    ]
+  }
+}

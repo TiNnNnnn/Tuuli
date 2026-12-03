@@ -1,0 +1,6 @@
+experiment: collapse-project-above-nested-offset
+discover: false
+template_fingerprint: 0e634901edcc676c
+template_root: r
+template_bindings: true
+cardinalities:
