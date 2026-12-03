@@ -175,10 +175,10 @@ private:
 	// group. Unlike CPatternTree binding this does not enumerate the Cartesian
 	// product below a wildcard whose internal shape is irrelevant to the DSL.
 	static CExpression *PexprRepresentative(CMemoryPool *mp, CGroup *pgroup,
-										 ULONG ulDepth = 0);
+										 ULONG ulDepth = 0, BOOL *firstComplete = nullptr);
 	static CExpression *PexprRepresentative(CMemoryPool *mp,
 										 CGroupExpression *pgexpr,
-										 ULONG ulDepth = 0);
+										 ULONG ulDepth = 0, BOOL *firstComplete = nullptr);
 
 	// Adapter matchers inspect normalized Filter chains. Enumerate DSL-produced
 	// Select alternatives only along that path; all other descendants remain

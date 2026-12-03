@@ -10,8 +10,12 @@
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
+#include "gpopt/operators/CLogicalSetOp.h"
+#include "gpopt/operators/CPatternTree.h"
+#include "gpopt/search/CBinding.h"
 #include "gpopt/search/CGroupExpression.h"
 #include "gpopt/search/CGroupProxy.h"
+#include "gpos/common/CAutoRef.h"
 
 #include <unordered_set>
 
@@ -726,7 +730,7 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp,
 
 CExpression *
 CDSLRulePrefixIndex::PexprRepresentative(CMemoryPool *mp, CGroup *pgroup,
-									 ULONG ulDepth)
+									 ULONG ulDepth, BOOL *firstComplete)
 {
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != pgroup);
@@ -752,18 +756,19 @@ CDSLRulePrefixIndex::PexprRepresentative(CMemoryPool *mp, CGroup *pgroup,
 			}
 			if (!pgexprCurrent->FHasDSLProvenance())
 			{
+				if (firstComplete && pgexpr != pgexprCurrent) *firstComplete = false;
 				pgexpr = pgexprCurrent;
 				break;
 			}
 		}
 	}
 	GPOS_ASSERT(nullptr != pgexpr);
-	return PexprRepresentative(mp, pgexpr, ulDepth);
+	return PexprRepresentative(mp, pgexpr, ulDepth, firstComplete);
 }
 
 CExpression *
 CDSLRulePrefixIndex::PexprRepresentative(CMemoryPool *mp,
-									 CGroupExpression *pgexpr, ULONG ulDepth)
+									 CGroupExpression *pgexpr, ULONG ulDepth, BOOL *firstComplete)
 {
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != pgexpr);
@@ -774,6 +779,7 @@ CDSLRulePrefixIndex::PexprRepresentative(CMemoryPool *mp,
 	// without recursive memo insertion.
 	if (128 <= ulDepth)
 	{
+		if (firstComplete && 0 != pgexpr->Arity()) *firstComplete = false;
 		pgexpr->Pop()->AddRef();
 		return GPOS_NEW(mp) CExpression(mp, pgexpr->Pop(), pgexpr);
 	}
@@ -782,7 +788,7 @@ CDSLRulePrefixIndex::PexprRepresentative(CMemoryPool *mp,
 	for (ULONG ul = 0; ul < pgexpr->Arity(); ul++)
 	{
 		pdrgpexpr->Append(
-			PexprRepresentative(mp, (*pgexpr)[ul], ulDepth + 1));
+			PexprRepresentative(mp, (*pgexpr)[ul], ulDepth + 1, firstComplete));
 	}
 	pgexpr->Pop()->AddRef();
 	return GPOS_NEW(mp) CExpression(mp, pgexpr->Pop(), pgexpr, pdrgpexpr,
@@ -1207,11 +1213,17 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 	// Root-terminal entries are routed/fallback rules without a safe physical
 	// prefix. Do not build their conservative witness after all such rules have
 	// exhausted their configured alternative budget.
+	const auto op = pgexprRoot->Pop()->Eopid();
+	const BOOL emptyDistinct = (COperator::EopLogicalUnion == op ||
+		COperator::EopLogicalIntersect == op || COperator::EopLogicalDifference == op) &&
+		0 == CLogicalSetOp::PopConvert(pgexprRoot->Pop())->PdrgpcrOutput()->Size();
+	BOOL firstComplete = false;
 	if (0 == m_pnodeRoot->m_pdrgpentry->Size() ||
 		FNodeHasAvailableTerminal(m_pnodeRoot))
 	{
+		firstComplete = true;
 		CExpression *pexprRepresentative =
-			PexprRepresentative(mp, pgexprRoot);
+			PexprRepresentative(mp, pgexprRoot, 0, emptyDistinct ? &firstComplete : nullptr);
 		pdrgpexpr->Append(pexprRepresentative);
 		seen.insert(pexprRepresentative);
 	}
@@ -1232,6 +1244,16 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 		pdrgpexpr->Append(pstate->m_pexpr);
 	}
 	pdrgpstate->Release();
+	// Empty-row set rewrites may stop reading early. Also offer the complete
+	// first logical binding used by native demand checks. A preferred or
+	// depth-limited Input can hide the evidence needed to accept that binding.
+	if (emptyDistinct && !firstComplete && FNodeHasAvailableRule(m_pnodeRoot))
+	{
+		CAutoRef<CExpression> pattern(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CPatternTree(mp)));
+		CAutoRef<CExpression> first(CBinding().PexprExtract(mp, pgexprRoot, pattern.Value(), nullptr));
+		if (first.Value() && seen.insert(first.Value()).second)
+			pdrgpexpr->Append(first.Reset());
+	}
 	return pdrgpexpr;
 }
 

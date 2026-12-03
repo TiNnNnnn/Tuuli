@@ -16,6 +16,7 @@
 #include "gpopt/base/CReqdPropRelational.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -23,7 +24,10 @@
 #include "gpopt/dsl/CDSLPlanTemplate.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
 #include "gpopt/dsl/CDSLRuleEngine.h"
+#include "gpopt/dsl/CDSLRulePrefixIndex.h"
 #include "gpopt/dsl/CDSLRewriteDecision.h"
+#include "gpopt/engine/CEngine.h"
+#include "gpopt/search/CBinding.h"
 #include "gpopt/operators/CLogicalCTEAnchor.h"
 #include "gpopt/operators/CLogicalCTEConsumer.h"
 #include "gpopt/operators/CLogicalCTEProducer.h"
@@ -43,6 +47,7 @@
 #include "gpopt/operators/CPhysicalUnion.h"
 #include "gpopt/operators/CPhysicalSetOp.h"
 #include "gpopt/xforms/CXformImplementSetOp.h"
+#include "gpopt/xforms/CXformUnion2UnionAll.h"
 #include "gpopt/xforms/CXformSimplifyGbAgg.h"
 #include "gpopt/xforms/CXformUtils.h"
 #include "gpopt/xforms/CXformPushGbBelowUnion.h"
@@ -685,11 +690,103 @@ EresNativeGroupingSetBindingColumns()
 	return GPOS_OK;
 }
 
+// Both right-hand alternatives are empty. The guard can establish demand
+// safety for the Select, while IntersectAll needs a different proof.
+static GPOS_RESULT
+EresEmptyUnionMemoBindings()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp,
+		"Union*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|"
+		"Proj*<a3 s1>(Union<a4 s2 a5 a6>(Input<t2>,Input<t3>))|"
+		"t2 := t0;t3 := t1;a3 := a0;s1 := s0;a4 := a0;s2 := s0;a5 := a1;a6 := a2"));
+	GPOS_UNITTEST_ASSERT(nullptr != rule.Value());
+	CDSLRulePrefixIndex index(mp);
+	index.Insert(rule.Value(), 0, COperator::EopLogicalUnion);
+	CAutoRef<CXformUnion2UnionAll> native(GPOS_NEW(mp) CXformUnion2UnionAll(mp));
+	CAutoRef<CXformContext> context(GPOS_NEW(mp) CXformContext(mp));
+	CAutoRef<CColRefArray> zero(GPOS_NEW(mp) CColRefArray(mp));
+	CAutoRef<CExpression> empty(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp)
+		CLogicalConstTableGet(mp, GPOS_NEW(mp) CColRefArray(mp), GPOS_NEW(mp) IDatum2dArray(mp))));
+	CAutoRef<CExpression> yes(CUtils::PexprScalarConstBool(mp, true));
+	CAutoRef<CExpression> safe(fix.PexprLogicalSelect(empty.Value(), yes.Value()));
+	CAutoRef<CExpression> opaque(PexprSetOpById(mp, COperator::EopLogicalIntersectAll,
+		empty.Value(), zero.Value(), empty.Value(), zero.Value()));
+	auto check = [&](CEngine &engine, CExpression *right, BOOL nativeReady, BOOL dslReady) -> GPOS_RESULT {
+		CAutoRef<CExpression> source(PexprSetOp(mp, true, empty.Value(), zero.Value(), right, zero.Value()));
+		CGroupExpression *root = CEngine::PgexprFirst(engine.PgroupInsert(
+			nullptr, source.Value(), CXform::ExfInvalid, nullptr, false));
+		CBinding binder;
+		CAutoRef<CExpression> leaf(binder.PexprExtract(mp, root, native->PexprPattern(), nullptr));
+		CAutoRef<CXformResult> results(GPOS_NEW(mp) CXformResult(mp));
+		native->Transform(context.Value(), results.Value(), leaf.Value());
+		GPOS_UNITTEST_ASSERT(results->Pdrgpexpr()->Size() == (nativeReady ? 1UL : 0UL));
+
+		CAutoRef<CExpressionArray> bindings(index.PdrgpexprBindings(mp, root));
+		BOOL sawReady = false, sawRejected = false;
+		for (ULONG i = 0; i < bindings->Size(); ++i)
+		{
+			CExpression *binding = (*bindings.Value())[i];
+			CDSLRewriteDecision *decision = CDSLRuleEngine::Instance()->PdecisionEvaluate(mp, rule.Value(), binding);
+			CExpression *target = decision->PexprTarget();
+			GPOS_UNITTEST_ASSERT((nullptr != target) == dslproperties::FQueryDemandInsensitive((*binding)[1]));
+			if (target)
+			{
+				GPOS_UNITTEST_ASSERT(COperator::EopLogicalLimit == target->Pop()->Eopid() &&
+					(*(*target)[0])[1]->Pgexpr() == (*binding)[1]->Pgexpr());
+				sawReady = true;
+			}
+			else
+				sawRejected = true;
+			GPOS_DELETE(decision);
+		}
+		GPOS_UNITTEST_ASSERT(sawReady == dslReady && sawRejected);
+		return GPOS_OK;
+	};
+	for (BOOL safeFirst : {false, true})
+	{
+		CEngine engine(mp);
+		CExpression *first = safeFirst ? safe.Value() : opaque.Value();
+		CExpression *second = safeFirst ? opaque.Value() : safe.Value();
+		CGroup *group = engine.PgroupInsert(nullptr, first, CXform::ExfInvalid, nullptr, false);
+		GPOS_UNITTEST_ASSERT(group == engine.PgroupInsert(group, second, CXform::ExfInvalid, nullptr, false));
+		GPOS_UNITTEST_ASSERT(GPOS_OK == check(engine, first, safeFirst, true));
+	}
+	// A bounded Input can end before the operator that establishes or prevents safety.
+	for (BOOL provable : {false, true})
+	{
+		CEngine engine(mp);
+		CExpression *right = provable ? empty.Value() : opaque.Value();
+		right->AddRef();
+		for (ULONG i = 0; i < 132; ++i)
+		{
+			CExpression *next = fix.PexprLogicalSelect(right, yes.Value());
+			right->Release();
+			right = next;
+		}
+		CAutoRef<CExpression> arm(right);
+		GPOS_UNITTEST_ASSERT(GPOS_OK == check(engine, right, provable, provable));
+	}
+	// At a deeper group the index prefers the native alternative, although
+	// native leaf expansion starts with the earlier DSL-produced Select.
+	CEngine engine(mp);
+	CGroupExpression *origin = CEngine::PgexprFirst(engine.PgroupInsert(nullptr,
+		empty.Value(), CXform::ExfInvalid, nullptr, false));
+	CGroup *group = engine.PgroupInsert(nullptr, safe.Value(), CXform::ExfDSLRuleSelect, origin, false);
+	GPOS_UNITTEST_ASSERT(group == engine.PgroupInsert(group, opaque.Value(), CXform::ExfInvalid, nullptr, false));
+	CAutoRef<CExpression> nested(PexprSetOp(mp, false, empty.Value(), zero.Value(), safe.Value(), zero.Value()));
+	GPOS_UNITTEST_ASSERT(GPOS_OK == check(engine, nested.Value(), true, true));
+	return GPOS_OK;
+}
+
 GPOS_RESULT
 CDSLUnionTest::EresUnittest()
 {
 	CUnittest rgut[] = {
 		GPOS_UNITTEST_FUNC(EresNativeGroupingSetBindingColumns),
+		GPOS_UNITTEST_FUNC(EresEmptyUnionMemoBindings),
 		GPOS_UNITTEST_FUNC(EresTypedGroupingSetMaps),
 		GPOS_UNITTEST_FUNC(EresExplicitSetOpInputMaps),
 		GPOS_UNITTEST_FUNC(EresTypedOutputColumnProjection),
