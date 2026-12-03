@@ -27,22 +27,22 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"b5e2f13ecac807ac\""
+        "\"status\":\"applied\",\"rule_hash\":\"4e33d95a0f415fa4\""
       ],
       "alternative": [
         "CXformDSLRule_CTEConsumer"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b5e2f13ecac807ac",
+          "rule_hash": "4e33d95a0f415fa4",
           "operators": [
             "CLogicalSelect",
             "CLogicalProject",
             "CLogicalGet"
           ],
           "target_operators": [
-            "CLogicalProject",
             "CLogicalSelect",
+            "CLogicalProject",
             "CLogicalGet"
           ]
         }

@@ -1,20 +1,69 @@
 {
-  "description": "One selected alias occurrence leaves the other outside the child scope",
+  "description": "Resolve repeated consumer aliases before moving the filter below the projection",
   "plans": [
     {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
       "name": "replacement",
+      "memo_trace": true,
       "trace": true,
       "disable_xforms": [
         "CXformInlineCTEConsumer",
         "CXformInlineCTEConsumerUnderSelect"
       ],
       "policy": "isolate_cte_union_filter.policy",
+      "stats_experiment": "cte_union_filter_mixed_source.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"b42f3d471cd57307\""
+        "\"status\":\"applied\",\"rule_hash\":\"b42f3d471cd57307\"",
+        "\"status\":\"applied\",\"rule_hash\":\"4e33d95a0f415fa4\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\"",
+        "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
       ],
-      "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b5e2f13ecac807ac\""
+      "rule_edges": [
+        {
+          "src_rule": "4e33d95a0f415fa4",
+          "dst_rule": "4e33d95a0f415fa4",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        },
+        {
+          "src_rule": "4e33d95a0f415fa4",
+          "dst_rule": "9e7233e667eedbe7",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4e33d95a0f415fa4",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],
@@ -33,6 +82,18 @@
       "2",
       "3",
       "3"
-    ]
+    ],
+    "plan_outputs": {
+      "native": [
+        "2",
+        "3",
+        "3"
+      ],
+      "replacement": [
+        "2",
+        "3",
+        "3"
+      ]
+    }
   }
 }

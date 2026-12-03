@@ -9,7 +9,8 @@
     "dsl_rule_hashes": [
       "0fab0293bf556f94",
       "b42f3d471cd57307",
-      "b5e2f13ecac807ac"
+      "4e33d95a0f415fa4",
+      "9e7233e667eedbe7"
     ],
     "excluded_native_domains": [
       "Other normalization branches and predicates with observable errors or side effects"
@@ -73,7 +74,8 @@
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
         "\"status\":\"applied\",\"rule_hash\":\"b42f3d471cd57307\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b5e2f13ecac807ac\"",
+        "\"status\":\"applied\",\"rule_hash\":\"4e33d95a0f415fa4\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\"",
         "+--CLogicalIndexOnlyGet   Index Name: (\"dsl_insub_inner_pkey\"), Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)",
         "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
       ],
@@ -88,9 +90,15 @@
         },
         {
           "src_rule": "b42f3d471cd57307",
-          "dst_rule": "b5e2f13ecac807ac",
+          "dst_rule": "4e33d95a0f415fa4",
           "relation": "memo_consumes",
           "src_target_path": "r/1"
+        },
+        {
+          "src_rule": "4e33d95a0f415fa4",
+          "dst_rule": "9e7233e667eedbe7",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
         }
       ],
       "alternative": [
@@ -144,15 +152,15 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b5e2f13ecac807ac",
+          "rule_hash": "4e33d95a0f415fa4",
           "operators": [
             "CLogicalSelect",
             "CLogicalProject",
             "CLogicalGet"
           ],
           "target_operators": [
-            "CLogicalProject",
             "CLogicalSelect",
+            "CLogicalProject",
             "CLogicalGet"
           ]
         }

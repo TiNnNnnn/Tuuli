@@ -4,5 +4,7 @@
   enabled: true
 - rule: b42f3d471cd57307
   enabled: true
-- rule: b5e2f13ecac807ac
+- rule: 4e33d95a0f415fa4
+  enabled: true
+- rule: 9e7233e667eedbe7
   enabled: true
