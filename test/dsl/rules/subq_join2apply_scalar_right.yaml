@@ -1,0 +1,5 @@
+experiment: join-subquery
+template_fingerprint: 583f12d12dfd393d
+template_root: r
+template_bindings: true
+cardinalities:

@@ -57,6 +57,7 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_subq_join2apply_any_chain.policy",
+      "stats_experiment": "subq_join2apply_any_chain.yaml",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
@@ -80,10 +81,38 @@
           "dst_binding_path": "r",
           "candidate_status": "ready_cbo",
           "relation": "memo_consumes",
-          "producer_outcome": "memo_inserted"
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
         }
       ],
       "alternative": [],
+      "rule_source_routes": [
+        {
+          "rule_hash": "eb808b80935652d6",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiCorrelatedApplyIn",
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
       "provenance": {
         "required_sources": [
           "dsl"
