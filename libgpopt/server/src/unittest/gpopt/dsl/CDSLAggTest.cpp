@@ -49,6 +49,7 @@
 #include "gpopt/operators/CScalarValuesList.h"
 #include "gpopt/xforms/CXformContext.h"
 #include "gpopt/xforms/CXformResult.h"
+#include "gpopt/xforms/CXformSimplifyGbAgg.h"
 #include "gpopt/xforms/CXformSplitGbAgg.h"
 #include "gpopt/xforms/CXformSplitGbAggDedup.h"
 #include "gpopt/xforms/CXformUtils.h"
@@ -1071,7 +1072,13 @@ CDSLAggTest::EresUnittest_MinimalGroupingMetadata()
 		{
 			CLogicalGbAgg *popTarget =
 				CLogicalGbAgg::PopConvert(pexprTarget->Pop());
-			if (2 != popTarget->Pdrgpcr()->Size() ||
+			CAutoRef<CXformSimplifyGbAgg> simplify(GPOS_NEW(mp) CXformSimplifyGbAgg(mp));
+			CAutoRef<CXformContext> context(GPOS_NEW(mp) CXformContext(mp));
+			CAutoRef<CXformResult> native(GPOS_NEW(mp) CXformResult(mp));
+			simplify->Transform(context.Value(), native.Value(), pexprAgg);
+			CExpression *reference = native->PexprNext();
+			if (nullptr == reference || !reference->Matches(pexprTarget) ||
+				2 != popTarget->Pdrgpcr()->Size() ||
 				nullptr == popTarget->PdrgpcrMinimal() ||
 				1 != popTarget->PdrgpcrMinimal()->Size() ||
 				(*pdrgpcrInput)[0] != (*popTarget->PdrgpcrMinimal())[0])

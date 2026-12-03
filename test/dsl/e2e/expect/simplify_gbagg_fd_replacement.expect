@@ -4,10 +4,13 @@
     "xforms": [
       "CXformSimplifyGbAgg"
     ],
-    "scope": "Full native promise, together with the key-backed pure-dedup companion case",
-    "status": "verified_full_replacement",
+    "scope": "Global aggregation grouped by a primary key and a functionally dependent column",
+    "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "287afc9e6ba3585c"
+      "fae3e1c26267ae26"
+    ],
+    "excluded_native_domains": [
+      "Other grouping keys, correlated aggregate arguments and pure deduplication"
     ]
   },
   "plans": [
@@ -16,14 +19,15 @@
       "dsl": false,
       "trace": true,
       "contains": [
-        "Xform: CXformSimplifyGbAgg"
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
       ]
     },
     {
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"287afc9e6ba3585c\""
+        "\"status\":\"applied\",\"rule_hash\":\"fae3e1c26267ae26\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
@@ -46,11 +50,28 @@
       "disable_xforms": [
         "CXformSimplifyGbAgg"
       ],
+      "stats_experiment": "simplify_gbagg_fd_column.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"287afc9e6ba3585c\""
+        "\"status\":\"applied\",\"rule_hash\":\"fae3e1c26267ae26\"",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
       ],
       "alternative": [
         "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "fae3e1c26267ae26",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [
@@ -76,6 +97,28 @@
       "1,10,10",
       "2,10,10",
       "3,20,20"
-    ]
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,10,10",
+        "2,10,10",
+        "3,20,20"
+      ],
+      "shadow": [
+        "1,10,10",
+        "2,10,10",
+        "3,20,20"
+      ],
+      "negative": [
+        "1,10,10",
+        "2,10,10",
+        "3,20,20"
+      ],
+      "replacement": [
+        "1,10,10",
+        "2,10,10",
+        "3,20,20"
+      ]
+    }
   }
 }

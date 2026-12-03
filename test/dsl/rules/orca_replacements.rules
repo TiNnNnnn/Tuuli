@@ -611,9 +611,9 @@ Proj*<a0 s0>(Union*<a1 s1 a10 a11>(Input<t0>,Input<t1>))|Union*<a2 s2 a12 a13>(P
 # CXformSimplifyGbAgg for real aggregates. MinimalGrouping is an explicit
 # optimizer-property premise: it preserves the full semantic grouping while
 # deriving the smaller child-dependent grouping used by later xforms.
-# FormalSQL/Rocq BAG_EQ: kernel-checked 2026-10-27; certificate d26ffb0bfd199324a54099d6486b6dba876601e776345c80d0816260fad28a7f. Scalar safety
-# premises are explicit so the metadata rewrite cannot hide an evaluation error.
-Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a5 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a1,t0);t1 := t0;a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;MinimalGrouping(a0,s0);ErrorFree(a0);ErrorFree(a1);ErrorFree(f0);ErrorFree(p0);a5 := a4
+# FormalSQL/Rocq BAG_OUTCOME_EQ. The target preserves the complete aggregate call,
+# including its arguments and output column, when adding the FD-backed minimal key.
+Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a5 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a1,t0);t1 := t0;a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;MinimalGrouping(a0,s0);ErrorFree(a0);ErrorFree(a1);ErrorFree(p0);a5 := a4
 
 # Replaces CXformInnerApply2InnerJoinNoCorrelations. InnerApply exposes the
 # exact right-to-left dependency set separately from the scalar predicate's

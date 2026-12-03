@@ -1,0 +1,109 @@
+{
+  "description": "A SUM keeps its argument and output while acquiring the minimal grouping key",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "Global aggregation grouped by a primary key and a functionally dependent column",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "fae3e1c26267ae26"
+    ],
+    "excluded_native_domains": [
+      "Other grouping keys, correlated aggregate arguments and pure deduplication"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"fae3e1c26267ae26\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"fae3e1c26267ae26\"",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]",
+        "CScalarAggFunc (sum ,"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,10,10",
+      "2,10,10",
+      "3,20,20"
+    ],
+    "postgres_output": [
+      "1,10,10",
+      "2,10,10",
+      "3,20,20"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,10,10",
+        "2,10,10",
+        "3,20,20"
+      ],
+      "shadow": [
+        "1,10,10",
+        "2,10,10",
+        "3,20,20"
+      ],
+      "negative": [
+        "1,10,10",
+        "2,10,10",
+        "3,20,20"
+      ],
+      "replacement": [
+        "1,10,10",
+        "2,10,10",
+        "3,20,20"
+      ]
+    }
+  }
+}

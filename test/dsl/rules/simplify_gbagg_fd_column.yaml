@@ -1,0 +1,6 @@
+experiment: fd-metadata
+discover: false
+template_source_tree: CLogicalGbAgg/2 CLogicalGet/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/1 CScalarIdent/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0
+template_root: r
+template_bindings: true
+cardinalities:
