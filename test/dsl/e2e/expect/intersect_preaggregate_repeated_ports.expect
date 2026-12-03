@@ -1,0 +1,60 @@
+{
+  "description": "Repeated positions on different columns retain every NULL-safe equality when INTERSECT groups its inputs",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformIntersect2Join"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersect2join_preaggregate.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"33db04f31d749c40\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Intersect"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersect2Join",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersect2join_preaggregate.policy",
+    "output": [
+      "1,1,1",
+      "2,2,2"
+    ],
+    "postgres_output": [
+      "1,1,1",
+      "2,2,2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,1",
+        "2,2,2"
+      ],
+      "replacement": [
+        "1,1,1",
+        "2,2,2"
+      ]
+    }
+  }
+}

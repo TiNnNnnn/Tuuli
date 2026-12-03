@@ -553,6 +553,20 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			nullptr == list && 2 == pop->Pdrgpsym()->Size() &&
 			nullptr != attrs && nullptr != schema && CColRef::Equals(attrs, schema))
 		{
+			// A grouping key may repeat a column. A scalar list cannot define it twice.
+			if (pop->FDistinct() && CUtils::FHasDuplicates(schema))
+			{
+				if (!FColSetContainsArray(pexprChild->DeriveOutputColumns(), schema))
+				{
+					pexprChild->Release();
+					return nullptr;
+				}
+				if (FSameGlobalDedup(m_mp, pexprChild, schema))
+					return pexprChild;
+				schema->AddRef();
+				return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, pexprChild,
+					GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
+			}
 			CExpressionArray *items = GPOS_NEW(m_mp) CExpressionArray(m_mp);
 			for (ULONG i = 0; i < schema->Size(); ++i)
 				items->Append(CUtils::PexprScalarProjectElement(m_mp, (*schema)[i],
