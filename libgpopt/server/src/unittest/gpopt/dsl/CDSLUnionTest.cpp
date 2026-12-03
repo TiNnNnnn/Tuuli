@@ -43,6 +43,7 @@
 #include "gpopt/operators/CPhysicalUnion.h"
 #include "gpopt/operators/CPhysicalSetOp.h"
 #include "gpopt/xforms/CXformImplementSetOp.h"
+#include "gpopt/xforms/CXformSimplifyGbAgg.h"
 #include "gpopt/xforms/CXformUtils.h"
 #include "gpopt/xforms/CXformPushGbBelowUnion.h"
 #include "gpopt/xforms/CXformPushGbBelowUnionAll.h"
@@ -501,7 +502,13 @@ EresTypedOutputColumnProjection()
 			GPOS_UNITTEST_ASSERT(kinds[k] == (*target)[0]->Pop()->Eopid());
 			GPOS_UNITTEST_ASSERT(FOutputContains(target.Value(), lc));
 			if (distinct)
+			{
 				GPOS_UNITTEST_ASSERT(CColRef::Equals(CLogicalGbAgg::PopConvert(target->Pop())->Pdrgpcr(), lc));
+				CExpressionHandle handle(mp);
+				handle.Attach(target.Value());
+				CAutoRef<CXformSimplifyGbAgg> simplify(GPOS_NEW(mp) CXformSimplifyGbAgg(mp));
+				GPOS_UNITTEST_ASSERT(CXform::ExfpHigh == simplify->Exfp(handle));
+			}
 			else
 				GPOS_UNITTEST_ASSERT(0 == (*target)[1]->Arity());
 		}

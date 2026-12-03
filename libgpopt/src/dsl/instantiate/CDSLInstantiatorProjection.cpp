@@ -19,6 +19,7 @@
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalProject.h"
 #include "gpopt/operators/CLogicalSelect.h"
+#include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CScalarAggFunc.h"
 #include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarProjectElement.h"
@@ -604,15 +605,19 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			return project;
 		if (FSameGlobalDedup(m_mp, project, schema))
 			return project;
-		// Group by SELECT outputs, not its dependencies or pass-through columns.
-		// As in the column-only path, mark the selected grouping so a generated
-		// dedup does not restart the legacy DISTINCT-reduction rewrite cycle.
+		// A set operation binds its full output row, with no claim of minimality.
+		// Leave that key available to SimplifyGbAgg.
 		schema->AddRef();
-		schema->AddRef();
-		return GPOS_NEW(m_mp) CExpression(m_mp,
-			GPOS_NEW(m_mp) CLogicalGbAgg(m_mp, schema, schema,
-				COperator::EgbaggtypeGlobal, false, nullptr),
-			project, GPOS_NEW(m_mp) CExpression(m_mp,
+		CLogicalGbAgg *group = nullptr;
+		if (CUtils::FLogicalSetOp(project->Pop()) &&
+			CColRef::Equals(schema, CLogicalSetOp::PopConvert(project->Pop())->PdrgpcrOutput()))
+			group = GPOS_NEW(m_mp) CLogicalGbAgg(m_mp, schema, COperator::EgbaggtypeGlobal);
+		else
+		{
+			schema->AddRef();
+			group = GPOS_NEW(m_mp) CLogicalGbAgg(m_mp, schema, schema, COperator::EgbaggtypeGlobal);
+		}
+		return GPOS_NEW(m_mp) CExpression(m_mp, group, project, GPOS_NEW(m_mp) CExpression(m_mp,
 				GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
 	}
 	if (nullptr != carrier && !pop->FDistinct())

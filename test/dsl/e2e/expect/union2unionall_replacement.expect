@@ -58,7 +58,8 @@
       ],
       "policy": "isolate_union2unionall.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\"",
+        "Xform: CXformSimplifyGbAgg"
       ],
       "alternative": [
         "CXformDSLRule_Union"
