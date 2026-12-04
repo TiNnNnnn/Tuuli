@@ -25,6 +25,7 @@ public:
 	static GPOS_RESULT EresUnittest_WindowDeferredBinding();
 	static GPOS_RESULT EresUnittest_RowNumberConstructiveTarget();
 	static GPOS_RESULT EresUnittest_MaxOneRowReplacement();
+	static GPOS_RESULT EresUnittest_ScalarCardinalityDecorrelation();
 };
 }  // namespace gpopt
 

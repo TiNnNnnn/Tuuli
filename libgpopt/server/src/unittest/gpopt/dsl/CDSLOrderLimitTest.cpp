@@ -15,6 +15,7 @@
 #include "gpopt/dsl/CDSLPlanTemplate.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
+#include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalAssert.h"
 #include "gpopt/operators/CLogicalMaxOneRow.h"
@@ -24,7 +25,9 @@
 #include "gpopt/operators/CScalarSubqueryExists.h"
 #include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarWindowFunc.h"
+#include "gpopt/xforms/CDecorrelator.h"
 #include "gpopt/xforms/CXformUtils.h"
+#include "naucrates/base/IDatumInt4.h"
 #include "naucrates/md/CMDIdGPDB.h"
 #include "naucrates/md/CMDAggregateGPDB.h"
 #include "naucrates/md/CMDTypeInt4GPDB.h"
@@ -164,6 +167,8 @@ CDSLOrderLimitTest::EresUnittest()
 			CDSLOrderLimitTest::EresUnittest_RowNumberConstructiveTarget),
 		GPOS_UNITTEST_FUNC(
 			CDSLOrderLimitTest::EresUnittest_MaxOneRowReplacement),
+		GPOS_UNITTEST_FUNC(
+			CDSLOrderLimitTest::EresUnittest_ScalarCardinalityDecorrelation),
 	};
 	return CUnittest::EresExecute(rgut, GPOS_ARRAY_SIZE(rgut));
 }
@@ -545,6 +550,74 @@ CDSLOrderLimitTest::EresUnittest_MaxOneRowReplacement()
 	pexprLive->Release();
 	pexprGet->Release();
 	return eres;
+}
+
+GPOS_RESULT
+CDSLOrderLimitTest::EresUnittest_ScalarCardinalityDecorrelation()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CExpression *outer = fix.PexprLogicalGet("outer_input", 1);
+	CColRefArray *columns = GPOS_NEW(mp) CColRefArray(mp);
+	columns->Append(fix.PcrCreateInt4("scalar_value"));
+	IDatum2dArray *rows = GPOS_NEW(mp) IDatum2dArray(mp);
+	for (INT value : {1, 2})
+	{
+		IDatumArray *row = GPOS_NEW(mp) IDatumArray(mp);
+		row->Append(fix.Pmda()->PtMDType<IMDTypeInt4>()->CreateInt4Datum(
+			mp, value, false));
+		rows->Append(row);
+	}
+	CExpression *inner = GPOS_NEW(mp) CExpression(
+		mp, GPOS_NEW(mp) CLogicalConstTableGet(mp, columns, rows));
+	BOOL ok = true;
+	for (BOOL lowered : {false, true})
+	{
+		for (BOOL filter_below : {false, true})
+		{
+			CExpression *equality = fix.PexprEqPred(
+				inner->DeriveOutputColumns()->PcrFirst(),
+				outer->DeriveOutputColumns()->PcrFirst());
+			inner->AddRef();
+			CExpression *child = filter_below
+				? CUtils::PexprLogicalSelect(mp, inner, equality) : inner;
+			CExpression *guard;
+			if (lowered)
+			{
+				guard = CXformUtils::PexprAssertOneRow(mp, child);
+				child->Release();
+			}
+			else
+			{
+				guard = GPOS_NEW(mp) CExpression(
+					mp, GPOS_NEW(mp) CLogicalMaxOneRow(mp), child);
+			}
+			CExpression *query = filter_below
+				? guard : CUtils::PexprLogicalSelect(mp, guard, equality);
+			CExpressionArray *pulled = GPOS_NEW(mp) CExpressionArray(mp);
+			CExpression *result = nullptr;
+			BOOL success = CDecorrelator::FProcess(
+				mp, query, false, &result, pulled, outer->DeriveOutputColumns());
+			if (filter_below)
+			{
+				ok &= !success && nullptr == result && 0 == pulled->Size();
+			}
+			else
+			{
+				ok &= success && result == guard && 1 == pulled->Size() &&
+					  equality == (*pulled)[0];
+			}
+			// Pulling an outer predicate leaves the cardinality check fallible.
+			ok &= !dslproperties::FQueryDemandInsensitive(guard);
+			CRefCount::SafeRelease(result);
+			pulled->Release();
+			query->Release();
+		}
+	}
+	inner->Release();
+	outer->Release();
+	return ok ? GPOS_OK : GPOS_FAILED;
 }
 
 GPOS_RESULT

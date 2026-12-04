@@ -152,6 +152,9 @@ INSERT INTO dsl_fd_numeric VALUES
 
 CREATE TABLE dsl_fd_ts(empno int PRIMARY KEY, stamp_key timestamp);
 INSERT INTO dsl_fd_ts SELECT empno, day_key FROM dsl_fd_numeric;
+INSERT INTO dsl_fd_ts VALUES (8,'2000-01-01 00:00:00.123456');
+CREATE TABLE dsl_fd_time(empno int PRIMARY KEY, time_key time);
+INSERT INTO dsl_fd_time VALUES (1,'08:00'),(2,'12:30'),(3,NULL);
 
 CREATE TABLE dsl_fk_parent(id int PRIMARY KEY, payload int NOT NULL);
 CREATE TABLE dsl_notin_tag(id int PRIMARY KEY);

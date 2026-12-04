@@ -92,6 +92,7 @@ FKeyComparisonProvablyErrorFree(IMDId *mdid)
 
 constexpr OID numeric_eq_op = 1752;
 constexpr OID date_eq_op = 1093;
+constexpr OID timestamp_eq_op = 2060;
 
 BOOL
 FOperatorOid(IMDId *mdid, OID oid)
@@ -310,6 +311,8 @@ FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg)
 		if (oid == GPDB_NUMERIC && FOperatorOid(equality, numeric_eq_op)) continue;
 		// date_ops compares and hashes DateADT as int32, including both infinities.
 		if (oid == GPDB_DATE && FOperatorOid(equality, date_eq_op)) continue;
+		// timestamp_ops compares and hashes stored int64 values without conversion.
+		if (oid == GPDB_TIMESTAMP && FOperatorOid(equality, timestamp_eq_op)) continue;
 		return false;
 	}
 	return true;

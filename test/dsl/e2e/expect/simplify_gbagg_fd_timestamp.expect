@@ -1,0 +1,176 @@
+{
+  "description": "Grouping on a timestamp dependent column can use the determinant for duplicate-producing joins",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "Functional dependency from an integer primary key to a nullable built-in timestamp column",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "75abedfda5e62a1d"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"stamp_key\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"stamp_key\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_join.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "sql_value_outputs",
+        "target_group_partition_theorem": "actual_target_group_partition"
+      },
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",
+        "Grp Cols: [\"empno\" (0), \"stamp_key\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "75abedfda5e62a1d",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "root_column_changes": [
+            {
+              "field": "minimal_grouping_columns",
+              "source": null,
+              "target": [
+                {
+                  "id": 0,
+                  "type": "0.23.1.0",
+                  "typmod": -1
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,2024-01-01 00:00:00",
+      "2,2024-01-01 00:00:00",
+      "3,2024-01-02 00:00:00",
+      "4,infinity",
+      "5,-infinity",
+      "6,",
+      "7,",
+      "8,2000-01-01 00:00:00.123456"
+    ],
+    "postgres_output": [
+      "1,2024-01-01 00:00:00",
+      "2,2024-01-01 00:00:00",
+      "3,2024-01-02 00:00:00",
+      "4,infinity",
+      "5,-infinity",
+      "6,",
+      "7,",
+      "8,2000-01-01 00:00:00.123456"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,2024-01-01 00:00:00",
+        "2,2024-01-01 00:00:00",
+        "3,2024-01-02 00:00:00",
+        "4,infinity",
+        "5,-infinity",
+        "6,",
+        "7,",
+        "8,2000-01-01 00:00:00.123456"
+      ],
+      "shadow": [
+        "1,2024-01-01 00:00:00",
+        "2,2024-01-01 00:00:00",
+        "3,2024-01-02 00:00:00",
+        "4,infinity",
+        "5,-infinity",
+        "6,",
+        "7,",
+        "8,2000-01-01 00:00:00.123456"
+      ],
+      "negative": [
+        "1,2024-01-01 00:00:00",
+        "2,2024-01-01 00:00:00",
+        "3,2024-01-02 00:00:00",
+        "4,infinity",
+        "5,-infinity",
+        "6,",
+        "7,",
+        "8,2000-01-01 00:00:00.123456"
+      ],
+      "replacement": [
+        "1,2024-01-01 00:00:00",
+        "2,2024-01-01 00:00:00",
+        "3,2024-01-02 00:00:00",
+        "4,infinity",
+        "5,-infinity",
+        "6,",
+        "7,",
+        "8,2000-01-01 00:00:00.123456"
+      ]
+    }
+  }
+}
