@@ -1,0 +1,40 @@
+{
+  "description": "A global empty grouping set produces one group on an empty correlated input",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    }
+  ],
+  "rows": {
+    "output": [
+      "1,t,f,f",
+      "2,t,f,f",
+      "3,t,f,f",
+      "4,t,f,f",
+      "5,t,f,f",
+      "6,t,f,f"
+    ],
+    "postgres_output": [
+      "1,t,f,f",
+      "2,t,f,f",
+      "3,t,f,f",
+      "4,t,f,f",
+      "5,t,f,f",
+      "6,t,f,f"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,t,f,f",
+        "2,t,f,f",
+        "3,t,f,f",
+        "4,t,f,f",
+        "5,t,f,f",
+        "6,t,f,f"
+      ]
+    }
+  }
+}

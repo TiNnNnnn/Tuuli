@@ -163,11 +163,10 @@ CExpressionPreprocessor::PexprTrimExistentialSubqueries(CMemoryPool *mp,
 	{
 		CExpression *pexprInner = (*pexpr)[0];
 		if (COperator::EopLogicalGbAgg == pexprInner->Pop()->Eopid() &&
-			0 ==
-				CLogicalGbAgg::PopConvert(pexprInner->Pop())->Pdrgpcr()->Size())
+			CLogicalGbAgg::PopConvert(pexprInner->Pop())->FGlobal() &&
+			0 == CLogicalGbAgg::PopConvert(pexprInner->Pop())->Pdrgpcr()->Size())
 		{
-			GPOS_ASSERT(0 < (*pexprInner)[1]->Arity() &&
-						"Project list of GbAgg is expected to be non-empty");
+			// GROUP BY () produces one group even without aggregate calls.
 			BOOL fValue = true;
 			if (COperator::EopScalarSubqueryNotExists == pop->Eopid())
 			{
@@ -551,7 +550,8 @@ CExpressionPreprocessor::PexprRemoveSuperfluousOuterRefs(CMemoryPool *mp,
 				mp, posNew, popLimit->FGlobal(), popLimit->FHasCount(),
 				popLimit->IsTopLimitUnderDMLorCTAS());
 		}
-		else if (COperator::EopLogicalGbAgg == op_id)
+		else if (COperator::EopLogicalGbAgg == op_id &&
+				 0 < CLogicalGbAgg::PopConvert(pop)->Pdrgpcr()->Size())
 		{
 			CColRefSet *outer_refs = pexpr->DeriveOuterReferences();
 
@@ -559,31 +559,15 @@ CExpressionPreprocessor::PexprRemoveSuperfluousOuterRefs(CMemoryPool *mp,
 			CColRefArray *colref_array = CUtils::PdrgpcrExcludeColumns(
 				mp, popAgg->Pdrgpcr(), outer_refs);
 
-			CExpression *pExprProjList = (*pexpr)[1];
+			CColRefArray *pdrgpcrArgDQA = popAgg->PdrgpcrArgDQA();
+			if (nullptr != pdrgpcrArgDQA)
+			{
+				pdrgpcrArgDQA->AddRef();
+			}
 
-			// It's only valid to remove the outer reference if:
-			// the projection list is NOT empty
-			// or
-			// the outer references are NOT the ONLY Group By column
-			//
-			// For example:
-			// -- Cannot remove t.b from groupby, because this will produce an invalid plan
-			// -- with both groupby list and project list empty, in this case we need to add
-			// -- a project node below the GrbyAgg
-			// select a from t where c in (select distinct t.b from s)
-			//
-			// -- remove t.b from groupby is ok, because there is at least one agg function: count()
-			// select a from t where c in (select count(s.j) from s group by t.b)
-			//
-			// -- remove t.b from groupby is ok, because there is other groupby column s.j
-			// select a from t where c in (select s.j from s group by t.b, s.j)
-			//
-			// -- remove t.b from groupby is ok, because outer reference is a
-			// -- constant for each invocation of subquery
-			// select a from t where c in (select count(s.j) from s group by s.i, t.b)
-			//
-
-			if (0 < pExprProjList->Arity() || 0 < colref_array->Size())
+			// Dropping the last key would turn grouped aggregation on empty input
+			// (no rows) into scalar aggregation (one row), including for COUNT.
+			if (0 < colref_array->Size())
 			{
 				// remove outer refs from the groupby columns list
 				CColRefArray *pdrgpcrMinimal = popAgg->PdrgpcrMinimal();
@@ -593,22 +577,13 @@ CExpressionPreprocessor::PexprRemoveSuperfluousOuterRefs(CMemoryPool *mp,
 						mp, pdrgpcrMinimal, outer_refs);
 				}
 
-				CColRefArray *pdrgpcrArgDQA = popAgg->PdrgpcrArgDQA();
-				if (nullptr != pdrgpcrArgDQA)
-				{
-					pdrgpcrArgDQA->AddRef();
-				}
-
 				pop->Release();
 				pop = popAgg->PopCopyWithAggregateColumns(
 					mp, colref_array, pdrgpcrMinimal, pdrgpcrArgDQA);
 			}
 			else
 			{
-				// grouping_cols has outer references that can't be removed, because
-				// that would make both pExprProjList and grouping_cols empty, which is not allowed.
-				// The solution in this case is to add a project node below that will simply echo
-				// the outer reference, and to use that newly produced ColRef as groupby column.
+				// Materialize outer keys on actual input rows.
 				CExpression *child = (*pexpr)[0];
 				CExpressionArray *grouping_cols_arr =
 					CUtils::PdrgpexprScalarIdents(mp, popAgg->Pdrgpcr());
@@ -643,9 +618,8 @@ CExpressionPreprocessor::PexprRemoveSuperfluousOuterRefs(CMemoryPool *mp,
 					new_grouping_cols->Append(
 						CUtils::PcrFromProjElem((*new_projected_cols)[ul]));
 				}
-				GPOS_ASSERT(nullptr == popAgg->PdrgpcrArgDQA());
 				pop = popAgg->PopCopyWithAggregateColumns(
-					mp, new_grouping_cols, nullptr, nullptr /*no DQA cols*/);
+					mp, new_grouping_cols, nullptr, pdrgpcrArgDQA);
 				// release the previous pop
 				popAgg->Release();
 				popAgg = nullptr;
