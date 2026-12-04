@@ -1,0 +1,141 @@
+{
+  "description": "HAVING aggregates on an empty SELECT list retain their result columns and correlation",
+  "replacement": {
+    "xforms": [
+      "CXformSelect2Apply"
+    ],
+    "scope": "Correlated EXISTS with an empty SELECT list and multiple counts referenced only by HAVING",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "f40e83e7bf4c2bec"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformSelect2Apply"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_select2apply_predicate_exists_direct.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f40e83e7bf4c2bec\""
+      ],
+      "alternative": [
+        "CXformSelect2Apply"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "not_contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_select2apply_predicate_exists_direct.policy",
+      "stats_experiment": "exists_aggregate_having.yaml",
+      "native_observation": "deferred_rule",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f40e83e7bf4c2bec\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f40e83e7bf4c2bec",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSelect2Apply",
+          "CXformSimplifySelectWithSubquery",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSimplifySelectWithSubquery",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_select2apply_predicate_exists_direct.policy",
+    "output": [
+      "3",
+      "5",
+      "6"
+    ],
+    "postgres_output": [
+      "3",
+      "5",
+      "6"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3",
+        "5",
+        "6"
+      ],
+      "shadow": [
+        "3",
+        "5",
+        "6"
+      ],
+      "negative": [
+        "3",
+        "5",
+        "6"
+      ],
+      "replacement": [
+        "3",
+        "5",
+        "6"
+      ]
+    }
+  }
+}

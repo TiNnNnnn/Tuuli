@@ -1,0 +1,6 @@
+experiment: exists_aggregate_having
+discover: false
+template_source_tree: CLogicalSelect/2 CLogicalGet/0 CScalarSubqueryExists/1 CLogicalSelect/2 CLogicalGbAgg/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/3 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/1 CScalarIdent/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarBoolOp/2 CScalarCmp/2 CScalarIdent/0 CScalarConst/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0
+template_root: r
+template_bindings: true
+cardinalities:

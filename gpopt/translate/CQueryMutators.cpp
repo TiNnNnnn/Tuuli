@@ -1040,6 +1040,7 @@ CQueryMutators::NormalizeHaving(CMemoryPool *mp, CMDAccessor *md_accessor,
 	// fix outer references in the qual
 	new_query->jointree->quals =
 		RunExtractAggregatesMutator(derived_table_query->havingQual, &context);
+	derived_table_query->targetList = context.m_lower_table_tlist;
 	derived_table_query->havingQual = nullptr;
 
 	ReassignSortClause(new_query, rte->subquery);
