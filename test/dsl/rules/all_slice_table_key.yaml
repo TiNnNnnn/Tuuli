@@ -1,0 +1,6 @@
+experiment: all_slice_table_key
+discover: false
+template_source_tree: CLogicalLeftAntiSemiCorrelatedApplyNotIn/3 CLogicalGet/0 CLogicalLimit/3 CLogicalGet/0 CScalarConst/0 CScalarConst/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0
+template_root: r
+template_bindings: true
+cardinalities:

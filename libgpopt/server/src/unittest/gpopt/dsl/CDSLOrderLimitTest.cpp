@@ -1180,6 +1180,15 @@ CDSLOrderLimitTest::EresUnittest_SliceObservationContracts()
 	CExpression *partial = PexprLimit(mp, input, complete, true, 1, 2);
 	valid &= dslproperties::FQueryDemandInsensitive(partial);
 	partial->Release();
+	CColRefArray *keyedColumns = nullptr;
+	CExpression *keyed = fix.PexprLogicalGet("slice_key", 2, &keyedColumns, 1);
+	for (ULONG col = 0; col < 2; ++col)
+	{
+		CExpression *slice = PexprLimit(mp, keyed, PosOne(mp, (*keyedColumns)[col], EdslsortAsc), true, 0, 1);
+		valid &= dslproperties::FQueryDemandInsensitive(slice) == (1 == col);
+		slice->Release();
+	}
+	keyed->Release();
 	for (BOOL negativeOffset : {false, true})
 	{
 		CExpression *invalid = PexprLimit(mp, input, GPOS_NEW(mp) COrderSpec(mp),

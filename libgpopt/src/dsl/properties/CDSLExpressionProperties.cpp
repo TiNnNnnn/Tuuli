@@ -615,7 +615,12 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 				{
 					if (view.m_pos->IsEmpty()) return false;
 					CAutoRef<CColRefSet> ordered(view.m_pos->PcrsUsed(COptCtxt::PoctxtFromTLS()->Pmp()));
-					if (!ordered->ContainsAll(view.m_pexprChild->DeriveOutputColumns())) return false;
+					if (!ordered->ContainsAll(view.m_pexprChild->DeriveOutputColumns()))
+					{
+						const CKeyCollection *keys = view.m_pexprChild->DeriveKeyCollection();
+						if (nullptr == keys || !keys->FKey(ordered.Value(), false /* exact match */))
+							return false;
+					}
 				}
 			}
 			return FRelationalTreeProvablyErrorFree(view.m_pexprChild, deterministic);
