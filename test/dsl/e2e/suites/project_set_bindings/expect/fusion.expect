@@ -37,12 +37,10 @@
         "CXformCollapseProject"
       ],
       "stats_experiment": "capture.yaml",
-      "native_observation": "project_set_stream",
+      "native_observation": "project_set_template",
       "native_receipt_fields": {
-        "observation": "project_set_stream",
-        "source_expansion": "r/0",
-        "target_expansion": "r",
-        "source_set_calls": 2,
+        "observation": "project_set_template",
+        "kernel_checked": true,
         "deployment_certified": false
       },
       "contains": [
