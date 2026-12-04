@@ -2166,6 +2166,7 @@ CDSLAggTest::EresUnittest_MatchSplitDedupInput()
 		NestedLocal,
 		SpecializedLocal,
 		WiderLocal,
+		WiderLocalSubquery,
 		GlobalChild,
 		IncompatibleKeys,
 		AggregateFunction,
@@ -2191,6 +2192,18 @@ CDSLAggTest::EresUnittest_MatchSplitDedupInput()
 		if (WiderLocal == test || IncompatibleKeys == test)
 		{
 			pdrgpcrLocal->Append((*pdrgpcrInput)[1]);
+		}
+		if (WiderLocalSubquery == test)
+		{
+			CColRefArray *innerColumns = nullptr;
+			CExpression *inner = fix.PexprLogicalGet("subquery", 1, &innerColumns);
+			CExpression *scalar = GPOS_NEW(mp) CExpression(mp,
+				GPOS_NEW(mp) CScalarSubquery(mp, (*innerColumns)[0], false, false), inner);
+			CColRef *extra = fix.PcrCreateInt4("scalar_result");
+			pexprGet = CUtils::PexprLogicalProject(mp, pexprGet,
+				GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp),
+					CUtils::PexprScalarProjectElement(mp, extra, scalar)), true);
+			pdrgpcrLocal->Append(extra);
 		}
 		CExpression *pexprFunctions =
 			GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp));

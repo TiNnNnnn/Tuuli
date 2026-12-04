@@ -1,0 +1,74 @@
+{
+  "description": "A discarded date grouping key must still report a scalar subquery with multiple rows",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Group Key: a.g, (SubPlan 1)"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_collapse_gbagg.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Group Key: a.g, (SubPlan 1)"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Group Key: a.g, (SubPlan 1)"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseGbAgg"
+      ],
+      "policy": "isolate_collapse_gbagg.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Group Key: a.g, (SubPlan 1)"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseGbAgg"
+    ],
+    "policy": "isolate_collapse_gbagg.policy",
+    "error_sqlstate": "21000",
+    "output": [
+      "SQLSTATE 21000"
+    ],
+    "postgres_output": [
+      "SQLSTATE 21000"
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 21000"
+      ],
+      "shadow": [
+        "SQLSTATE 21000"
+      ],
+      "negative": [
+        "SQLSTATE 21000"
+      ],
+      "replacement": [
+        "SQLSTATE 21000"
+      ]
+    }
+  }
+}

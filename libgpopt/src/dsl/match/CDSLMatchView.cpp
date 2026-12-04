@@ -172,8 +172,7 @@ CDSLMatchView::PexprDedupInput(CExpression *pexprInput, const CColRefArray *pdrg
 		CLogicalGbAgg *popLocal = CLogicalGbAgg::PopConvert(partial->Pop());
 		if (COperator::EgbaggtypeLocal != popLocal->Egbaggtype() ||
 			COperator::EopScalarProjectList != (*partial)[1]->Pop()->Eopid() ||
-			!dslproperties::FScalarTreeProvablyErrorFree((*partial)[1]) ||
-			!dslproperties::FGroupingKeysProvablyErrorFree(popLocal))
+			!dslproperties::FScalarTreeProvablyErrorFree((*partial)[1]))
 		{
 			break;
 		}
@@ -185,6 +184,9 @@ CDSLMatchView::PexprDedupInput(CExpression *pexprInput, const CColRefArray *pdrg
 				return pexprInput;
 			}
 		}
+		if (!dslproperties::FCanDiscardGroupingKeys(COptCtxt::PoctxtFromTLS()->Pmp(),
+				partial, pdrgpcrGroup))
+			return pexprInput;
 		// DISTINCT A (partial DISTINCT B (R)) = DISTINCT A (R), A subset B.
 		// Binding Local as Input would let DSL rebuild Global(Local(...)) and
 		// native aggregate splitting add another Local on every rewrite cycle.

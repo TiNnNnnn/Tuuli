@@ -90,19 +90,21 @@ FKeyComparisonProvablyErrorFree(IMDId *mdid)
 	}
 }
 
+constexpr OID numeric_eq_op = 1752;
+constexpr OID date_eq_op = 1093;
+
 BOOL
-FNumericEquality(IMDId *mdid)
+FOperatorOid(IMDId *mdid, OID oid)
 {
-	constexpr OID numeric_eq_op = 1752;
 	return IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
-		CMDIdGPDB::CastMdid(mdid)->Oid() == numeric_eq_op;
+		CMDIdGPDB::CastMdid(mdid)->Oid() == oid;
 }
 
 BOOL
 FScalarComparisonProvablyErrorFree(IMDId *mdid)
 {
 	return FKeyComparisonProvablyErrorFree(mdid) || FMixedWidthIntegerComparison(mdid) ||
-		FNumericEquality(mdid);
+		FOperatorOid(mdid, numeric_eq_op);
 }
 
 BOOL
@@ -303,9 +305,12 @@ FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg)
 		const IMDType *type = (*keys)[i]->RetrieveType();
 		IMDId *equality = type->GetMdidForCmpType(IMDType::EcmptEq);
 		if (FKeyComparisonProvablyErrorFree(equality)) continue;
-		// PostgreSQL numeric_ops compares and hashes every numeric value, including NaN and infinities.
-		if (!FNumericEquality(equality) || IMDId::EmdidGeneral != type->MDId()->MdidType() ||
-			GPDB_NUMERIC != CMDIdGPDB::CastMdid(type->MDId())->Oid()) return false;
+		if (IMDId::EmdidGeneral != type->MDId()->MdidType()) return false;
+		const OID oid = CMDIdGPDB::CastMdid(type->MDId())->Oid();
+		if (oid == GPDB_NUMERIC && FOperatorOid(equality, numeric_eq_op)) continue;
+		// date_ops compares and hashes DateADT as int32, including both infinities.
+		if (oid == GPDB_DATE && FOperatorOid(equality, date_eq_op)) continue;
+		return false;
 	}
 	return true;
 }
