@@ -1,0 +1,133 @@
+{
+  "description": "Grouping on a numeric dependent column can use the determinant for duplicate-producing joins",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "Functional dependency from an integer primary key to a nullable built-in numeric column",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "75abedfda5e62a1d"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",
+        "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,1.00",
+      "2,1.0",
+      "3,NaN",
+      "4,Infinity",
+      "5,-Infinity",
+      "6,",
+      "7,-123456789012345678901234567890.01"
+    ],
+    "postgres_output": [
+      "1,1.00",
+      "2,1.0",
+      "3,NaN",
+      "4,Infinity",
+      "5,-Infinity",
+      "6,",
+      "7,-123456789012345678901234567890.01"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1.00",
+        "2,1.0",
+        "3,NaN",
+        "4,Infinity",
+        "5,-Infinity",
+        "6,",
+        "7,-123456789012345678901234567890.01"
+      ],
+      "shadow": [
+        "1,1.00",
+        "2,1.0",
+        "3,NaN",
+        "4,Infinity",
+        "5,-Infinity",
+        "6,",
+        "7,-123456789012345678901234567890.01"
+      ],
+      "negative": [
+        "1,1.00",
+        "2,1.0",
+        "3,NaN",
+        "4,Infinity",
+        "5,-Infinity",
+        "6,",
+        "7,-123456789012345678901234567890.01"
+      ],
+      "replacement": [
+        "1,1.00",
+        "2,1.0",
+        "3,NaN",
+        "4,Infinity",
+        "5,-Infinity",
+        "6,",
+        "7,-123456789012345678901234567890.01"
+      ]
+    }
+  }
+}

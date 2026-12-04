@@ -91,13 +91,18 @@ FKeyComparisonProvablyErrorFree(IMDId *mdid)
 }
 
 BOOL
+FNumericEquality(IMDId *mdid)
+{
+	constexpr OID numeric_eq_op = 1752;
+	return IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
+		CMDIdGPDB::CastMdid(mdid)->Oid() == numeric_eq_op;
+}
+
+BOOL
 FScalarComparisonProvablyErrorFree(IMDId *mdid)
 {
-	// numeric_eq is total, including on NaN and infinities.
-	constexpr OID numeric_eq_op = 1752;
 	return FKeyComparisonProvablyErrorFree(mdid) || FMixedWidthIntegerComparison(mdid) ||
-		(IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
-		 CMDIdGPDB::CastMdid(mdid)->Oid() == numeric_eq_op);
+		FNumericEquality(mdid);
 }
 
 BOOL
@@ -295,8 +300,12 @@ FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg)
 	if (nullptr == keys) return false;
 	for (ULONG i = 0; i < keys->Size(); ++i)
 	{
-		IMDId *equality = (*keys)[i]->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq);
-		if (!FKeyComparisonProvablyErrorFree(equality)) return false;
+		const IMDType *type = (*keys)[i]->RetrieveType();
+		IMDId *equality = type->GetMdidForCmpType(IMDType::EcmptEq);
+		if (FKeyComparisonProvablyErrorFree(equality)) continue;
+		// PostgreSQL numeric_ops compares and hashes every numeric value, including NaN and infinities.
+		if (!FNumericEquality(equality) || IMDId::EmdidGeneral != type->MDId()->MdidType() ||
+			GPDB_NUMERIC != CMDIdGPDB::CastMdid(type->MDId())->Oid()) return false;
 	}
 	return true;
 }

@@ -24,6 +24,12 @@
     }
   ],
   "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSimplifySelectWithSubquery",
+      "CXformSubquery2CorrelatedApply",
+      "CXformRemoveSubqDistinct"
+    ],
     "policy": "construct.policy",
     "output": [
       "2",

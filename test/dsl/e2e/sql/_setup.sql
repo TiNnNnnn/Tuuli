@@ -144,8 +144,11 @@ INSERT INTO dsl_compute_group VALUES ('a'),('delta'),('delta');
 CREATE TABLE dsl_dqa(empno int PRIMARY KEY, deptno int NOT NULL);
 INSERT INTO dsl_dqa VALUES (1,10),(2,10),(3,20);
 
-CREATE TABLE dsl_fd_numeric(empno int PRIMARY KEY, deptno numeric NOT NULL);
-INSERT INTO dsl_fd_numeric SELECT * FROM dsl_dqa;
+CREATE TABLE dsl_fd_numeric(empno int PRIMARY KEY, deptno numeric, day_key date);
+INSERT INTO dsl_fd_numeric VALUES
+    (1,1.00,'2024-01-01'), (2,1.0,'2024-01-01'), (3,'NaN','2024-01-02'),
+    (4,'Infinity',NULL), (5,'-Infinity',NULL), (6,NULL,NULL),
+    (7,-123456789012345678901234567890.01,NULL);
 
 CREATE TABLE dsl_fk_parent(id int PRIMARY KEY, payload int NOT NULL);
 CREATE TABLE dsl_notin_tag(id int PRIMARY KEY);
