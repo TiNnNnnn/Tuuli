@@ -1,0 +1,43 @@
+{
+  "description": "A disjunction that reads both the grouping key and MIN output stays above the aggregate.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_filter_group_key.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"037c6bd83e1f388c\"",
+        "\"failed_constraint\":\"AttrsSub\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"037c6bd83e1f388c\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_filter_group_key.policy",
+    "output": [
+      "10,1",
+      "20,2"
+    ],
+    "postgres_output": [
+      "10,1",
+      "20,2"
+    ],
+    "off_output": [
+      "10,1",
+      "20,2"
+    ]
+  }
+}

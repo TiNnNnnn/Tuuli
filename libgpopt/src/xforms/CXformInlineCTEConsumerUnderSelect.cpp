@@ -14,6 +14,7 @@
 #include "gpos/base.h"
 
 #include "gpopt/base/COptCtxt.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/operators/CLogicalCTEConsumer.h"
 #include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/CNormalizer.h"
@@ -109,6 +110,14 @@ CXformInlineCTEConsumerUnderSelect::Transform(CXformContext *pxfctxt,
 
 	CExpression *pexprSelect =
 		CUtils::PexprLogicalSelect(mp, pexprInlinedConsumer, pexprScalar);
+
+	// Pushing this filter into the producer can suppress a failing evaluation.
+	if (!dslproperties::FRelationalTreeProvablyErrorFree(
+			pexprInlinedConsumer, true /*deterministic*/))
+	{
+		pxfres->Add(pexprSelect);
+		return;
+	}
 
 	CExpression *pexprNormalized = CNormalizer::PexprNormalize(mp, pexprSelect);
 	pexprSelect->Release();

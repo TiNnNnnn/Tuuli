@@ -22,6 +22,7 @@
 #include "gpopt/base/CConstraintInterval.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLPolicy.h"
 #include "gpopt/exception.h"
 #include "gpopt/mdcache/CMDAccessor.h"
@@ -1978,6 +1979,14 @@ CExpressionPreprocessor::AddPredsToCTEProducers(CMemoryPool *mp,
 
 		if (0 < ulConsumers && pdrgpexpr->Size() == ulConsumers)
 		{
+			// Reprocessing the restricted producer can skip evaluations needed
+			// by the materialized CTE, including failing aggregate arguments.
+			if (!dslproperties::FRelationalTreeProvablyErrorFree(
+					(*pexprProducer)[0], true /*deterministic*/))
+			{
+				continue;
+			}
+
 			// add new predicate to CTE producer only if all consumers have selection predicates,
 			// for example, in the following query
 			// 'with v as (select * from A) select * from v where a > 5 union select * from v where b > 5'
