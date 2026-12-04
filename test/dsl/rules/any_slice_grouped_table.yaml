@@ -1,0 +1,6 @@
+experiment: any_slice_grouped_table
+discover: false
+template_source_tree: CLogicalLeftSemiCorrelatedApplyIn/3 CLogicalGet/0 CLogicalLimit/3 CLogicalGbAgg/2 CLogicalGet/0 CScalarProjectList/0 CScalarConst/0 CScalarConst/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0
+template_root: r
+template_bindings: true
+cardinalities:
