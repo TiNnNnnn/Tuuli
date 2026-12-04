@@ -91,7 +91,7 @@ using namespace gpopt;
 #define GPOPT_DSL_COLLAPSE_DEDUP_RULE                                  \
 	"Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|"                            \
 	"Proj*<a2 s2>(Input<t1>)|"                                         \
-	"AttrsSub(a0,t0);AttrsSub(a1,s0);t1 := t0;a2 := a1;s2 := s1"
+	"AttrsSub(a1,s0);t1 := t0;a2 := a1;s2 := s1"
 
 #define GPOPT_DSL_COLLAPSE_IDENTITY_PROJECT_RULE                        \
 	"Proj<a0 s0>(Proj<a1 s1>(Input<t0>))|"                              \
@@ -2426,7 +2426,8 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(prule, model.Value()));
 		if (nullptr == target.Value() || !target->Pop()->Matches(reference->Pop()) ||
 			2 != target->Arity() ||
-			!reference->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()))
+			!reference->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()) ||
+			!reference->DeriveOuterReferences()->Equals(target->DeriveOuterReferences()))
 			return false;
 		CExpression *actual = (*target.Value())[0];
 		if (COperator::EopLogicalSelect == actual->Pop()->Eopid() &&
@@ -2443,6 +2444,37 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 		return true;
 	};
 	GPOS_RESULT eres = check(pexprOuter, pexprGet, CXform::ExfpHigh) ? GPOS_OK : GPOS_FAILED;
+
+	CColRef *external = fix.PcrCreateInt4("external");
+	CAutoRef<CColRefArray> mixed(GPOS_NEW(mp) CColRefArray(mp));
+	mixed->Append((*pdrgpcrInput)[0]);
+	mixed->Append(external);
+	CAutoRef<CColRefArray> externalOnly(GPOS_NEW(mp) CColRefArray(mp));
+	externalOnly->Append(external);
+	CAutoRef<CExpression> correlated(fix.PexprLogicalGbAgg(pexprGet, mixed.Value()));
+	for (auto *retained : {pdrgpcrOuter, mixed.Value(), externalOnly.Value()})
+	{
+		CAutoRef<CExpression> top(fix.PexprLogicalGbAgg(correlated.Value(), retained));
+		if (!check(top.Value(), pexprGet, CXform::ExfpHigh))
+			eres = GPOS_FAILED;
+	}
+
+	// Removing the lower group would rebind an outer column to a table column.
+	CAutoRef<CColRefArray> hidden(GPOS_NEW(mp) CColRefArray(mp));
+	hidden->Append((*pdrgpcrInput)[2]);
+	CAutoRef<CExpression> shadowed(fix.PexprLogicalGbAgg(pexprInner, hidden.Value()));
+	CAutoRef<CXformResult> rejected(GPOS_NEW(mp) CXformResult(mp));
+	collapse->Transform(context.Value(), rejected.Value(), shadowed.Value());
+	CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+	if (nullptr != rejected->PexprNext() ||
+		!CDSLMatcher(mp, prule).FMatch(prule->PfragSrc()->PopRoot(), shadowed.Value(), model.Value()) ||
+		checker.FCheck(prule, model.Value()))
+		eres = GPOS_FAILED;
+	else
+	{
+		CAutoRef<CExpression> rebound(CDSLInstantiator(mp).PexprInstantiate(prule, model.Value()));
+		if (nullptr != rebound.Value()) eres = GPOS_FAILED;
+	}
 
 	// Collapse must retain the real partial stage produced by native splitting.
 	CAutoRef<CXformSplitGbAgg> split(GPOS_NEW(mp) CXformSplitGbAgg(mp));

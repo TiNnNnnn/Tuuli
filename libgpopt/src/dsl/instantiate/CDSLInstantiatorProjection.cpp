@@ -100,15 +100,27 @@ PexprGroupingInput(CExpression *source, CExpression *child, CColRefArray *keys)
 	{
 		if (COperator::EopLogicalGbAgg != input->Pop()->Eopid() ||
 			2 != input->Arity() || 0 != (*input)[1]->Arity() ||
-			!CLogicalGbAgg::PopConvert(input->Pop())->FGlobal() ||
-			!FColSetContainsArray(input->DeriveOutputColumns(), keys))
+			!CLogicalGbAgg::PopConvert(input->Pop())->FGlobal())
 			return nullptr;
+		const auto *groupKeys = CLogicalGbAgg::PopConvert(input->Pop())->Pdrgpcr();
+		for (ULONG i = 0; i < keys->Size(); ++i)
+			if (gpos::ulong_max == groupKeys->IndexOf((*keys)[i])) return nullptr;
 		CExpression *stage = (*input)[0];
 		input = CDSLMatchView::PexprDedupInput(input);
 		// Keep the actual input of the removed Global, including its partial stage.
-		if (input == child) return unsplitOuter ? stage : child;
+		if (input == child)
+		{
+			if (unsplitOuter) input = stage;
+			break;
+		}
 	}
-	return child;
+	// Removing a group must preserve the owner of each retained column.
+	const CColRefSet *oldOutputs = (*source)[0]->DeriveOutputColumns();
+	const CColRefSet *newOutputs = input->DeriveOutputColumns();
+	for (ULONG i = 0; i < keys->Size(); ++i)
+		if (oldOutputs->FMember((*keys)[i]) != newOutputs->FMember((*keys)[i]))
+			return nullptr;
+	return input;
 }
 
 // A project list made exclusively of column references can be deduplicated on
@@ -721,8 +733,23 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		CColRefArray *pdrgpcrSchema = pdrgpcrSchemaBound;
 		CExpression *pexprBoundProjectList =
 			pmodel->PexprProjList(psymSchema);
-		const BOOL fMapSetOpPosition = nullptr == pexprBoundProjectList ||
-			FProjectListIsColumnOnly(pexprBoundProjectList);
+		CExpression *groupingInput = nullptr;
+		if (captured_grouping && nullptr != carrier &&
+			COperator::EopLogicalGbAgg == carrier->Pop()->Eopid() &&
+			CColRef::Equals(CLogicalGbAgg::PopConvert(carrier->Pop())->Pdrgpcr(), pdrgpcrAttrs) &&
+			CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema) &&
+			!FColSetContainsArray((*carrier)[0]->DeriveOutputColumns(), pdrgpcrAttrs))
+		{
+			// Outer keys belong to the captured scope and have no SetOp input position.
+			groupingInput = PexprGroupingInput(carrier, pexprChild, pdrgpcrAttrs);
+			if (nullptr == groupingInput)
+			{
+				pexprChild->Release();
+				return nullptr;
+			}
+		}
+		const BOOL fMapSetOpPosition = nullptr == groupingInput &&
+			(nullptr == pexprBoundProjectList || FProjectListIsColumnOnly(pexprBoundProjectList));
 		if (fMapSetOpPosition &&
 			!FColSetContainsArray(pexprChild->DeriveOutputColumns(),
 								  pdrgpcrAttrsBound))
@@ -806,7 +833,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		// the resolved attrs. Requiring attrs == schema rejected precisely these
 		// proven column-substitution rules before they could enter the memo.
 		pcrsGrouping->Include(pdrgpcrAttrs);
-		BOOL fValid = pcrsChild->ContainsAll(pcrsGrouping);
+		BOOL fValid = nullptr != groupingInput || pcrsChild->ContainsAll(pcrsGrouping);
 		if (!fValid)
 		{
 			pcrsGrouping->Release();
@@ -828,8 +855,8 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			}
 		}
 
-		CExpression *groupingInput = captured_grouping && CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema)
-			? PexprGroupingInput(carrier, pexprChild, pdrgpcrAttrs) : nullptr;
+		if (nullptr == groupingInput && captured_grouping && CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema))
+			groupingInput = PexprGroupingInput(carrier, pexprChild, pdrgpcrAttrs);
 		// An unchanged input can supply an already-canonical DISTINCT. When
 		// removing an intervening group, keep the captured outer operator instead.
 		if ((nullptr == groupingInput || (*carrier)[0] == pexprChild) &&
