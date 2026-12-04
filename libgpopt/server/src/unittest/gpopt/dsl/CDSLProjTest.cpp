@@ -45,6 +45,7 @@
 #include "gpopt/operators/CLogicalProject.h"
 #include "gpopt/operators/CScalarBoolOp.h"
 #include "gpopt/operators/CScalarCast.h"
+#include "gpopt/operators/CScalarFunc.h"
 #include "gpopt/operators/CScalarConst.h"
 #include "gpopt/operators/CScalarCoerceViaIO.h"
 #include "gpopt/translate/CTranslatorDXLToExpr.h"
@@ -1948,8 +1949,8 @@ CDSLProjTest::EresUnittest_ComputeSrfNativeDifferential()
 	GPOS_RESULT eres = GPOS_OK;
 	// Two upper elements independently vary SRF/scalar and base/lower-output
 	// dependency. A third ordinary element may move or stay. Cross this with
-	// lower SRF/scalar and an opaque Get/Join Input: 128 cases, both rules.
-	for (ULONG mask = 0; mask < 128; mask++)
+	// lower SRF/scalar, Get/Join input, and an optional fallible scalar.
+	for (ULONG mask = 0; mask < 256; mask++)
 	{
 		CColRefArray *inputCols = nullptr;
 		CExpression *input = fix.PexprLogicalGet("srf_input", 1, &inputCols);
@@ -1989,11 +1990,28 @@ CDSLProjTest::EresUnittest_ComputeSrfNativeDifferential()
 				mp, GPOS_NEW(mp) CScalarProjectElement(mp, fix.PcrCreateInt4("upper_value")),
 				scalar));
 		}
+		CColRef *fallibleCol = nullptr;
+		if (mask & 128)
+		{
+			fallibleCol = fix.PcrCreateInt4("fallible");
+			CExpression *call = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarFunc(mp,
+				GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, 100300 + IMDFunction::EfsImmutable),
+				GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, GPDB_INT4),
+				default_type_modifier, GPOS_NEW(mp) CWStringConst(GPOS_WSZ_LIT("nullary")), 0, false));
+			elements->Append(GPOS_NEW(mp) CExpression(
+				mp, GPOS_NEW(mp) CScalarProjectElement(mp, fallibleCol), call));
+		}
 		lower->AddRef();
 		CExpression *source = GPOS_NEW(mp) CExpression(
 			mp, GPOS_NEW(mp) CLogicalProject(mp), lower,
 			GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), elements));
 		CExpression *native = CUtils::PexprCollapseProjects(mp, source);
+		if (fallibleCol && (mask & 16) && native &&
+			(COperator::EopLogicalProject != (*native)[0]->Pop()->Eopid() ||
+			 !(*native)[1]->DeriveDefinedColumns()->FMember(fallibleCol)))
+		{
+			eres = GPOS_FAILED;
+		}
 		ULONG accepted = 0;
 		for (CDSLRule *rule : rules)
 		{

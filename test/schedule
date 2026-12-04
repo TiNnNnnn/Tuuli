@@ -27,3 +27,4 @@ test: not_in_null_array
 test: not_in_antijoin
 test: rls_security_quals
 test: cte_function_scan_order
+test: project_set_demand

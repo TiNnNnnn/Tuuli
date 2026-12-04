@@ -9,7 +9,7 @@
         "Optimizer: pg_orca",
         "Result\n   ->  ProjectSet"
       ],
-      "alternative": [
+      "no_alternative": [
         "CXformCollapseProject"
       ]
     },

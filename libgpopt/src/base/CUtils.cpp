@@ -25,6 +25,7 @@
 #include "gpopt/base/CDistributionSpecRandom.h"
 #include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/COptCtxt.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/exception.h"
 #include "gpopt/mdcache/CMDAccessorUtils.h"
 #include "gpopt/operators/CExpressionPreprocessor.h"
@@ -4206,7 +4207,10 @@ CUtils::PexprCollapseProjects(CMemoryPool *mp, CExpression *pexpr)
 				ulCollapsableSetReturnFunc++;
 			}
 		}
-		else if (0 == ulIntersect)
+		// ProjectSet evaluates sibling scalars even when its SRFs emit no rows.
+		else if (0 == ulIntersect &&
+				 (!fChildProjElHasSetReturn ||
+				  dslproperties::FQueryDemandInsensitive(pexprPrE)))
 		{
 			pdrgpexprPrElChild->Append(pexprPrE);
 		}

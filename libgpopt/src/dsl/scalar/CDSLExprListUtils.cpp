@@ -2,6 +2,7 @@
 //	MONSOON DSL expression-list algebra
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLExprListUtils.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 
 #include "gpopt/base/CColRefSet.h"
@@ -210,8 +211,9 @@ CDSLExprListUtils::FConcatSafe(CExpression *pexprUpper,
 							   CExpression *pexprLower)
 {
 	return FReorderableProjectList(pexprUpper) && FReorderableProjectList(pexprLower) &&
-		!(pexprUpper->DeriveHasNonScalarFunction() &&
-		  pexprLower->DeriveHasNonScalarFunction());
+		(!pexprLower->DeriveHasNonScalarFunction() ||
+		 (!pexprUpper->DeriveHasNonScalarFunction() &&
+		  dslproperties::FQueryDemandInsensitive(pexprUpper)));
 }
 
 CExpression *
@@ -325,8 +327,9 @@ CDSLExprListUtils::FSplit(CMemoryPool *mp, CExpression *pexprUpper,
 		}
 		pcrsUsed->Release();
 	}
+	const BOOL lowerHasSrf = pexprLower->DeriveHasNonScalarFunction();
 	const BOOL fMoveSrfCohort =
-		!pexprLower->DeriveHasNonScalarFunction() &&
+		!lowerHasSrf &&
 		ulUpperSrf == ulIndependentSrf;
 
 	CExpressionArray *pdrgpexprMoved = GPOS_NEW(mp) CExpressionArray(mp);
@@ -344,10 +347,11 @@ CDSLExprListUtils::FSplit(CMemoryPool *mp, CExpression *pexprUpper,
 		CColRefSet *pcrsUsed = GPOS_NEW(mp)
 			CColRefSet(mp, *pexprElem->DeriveUsedColumns());
 		pcrsUsed->Intersection(pcrsLowerDefined);
-		const BOOL fIndependent = 0 == pcrsUsed->Size();
+		const BOOL movable = 0 == pcrsUsed->Size() &&
+			(!lowerHasSrf || dslproperties::FQueryDemandInsensitive(pexprElem));
 		pcrsUsed->Release();
 		pexprElem->AddRef();
-		(fIndependent ? pdrgpexprMoved : pdrgpexprResidual)->Append(pexprElem);
+		(movable ? pdrgpexprMoved : pdrgpexprResidual)->Append(pexprElem);
 	}
 	pcrsLowerDefined->Release();
 	CExpressionArray *pdrgpexprSrfDest =
