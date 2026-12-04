@@ -122,7 +122,8 @@ FBindingTree(const CDSLOp *op, BOOL source)
 				   0 == op->Pdrgpsym()->Size()) ||
 				  (EdslopFilter == op->Edslop() &&
 				   (2 == op->Pdrgpsym()->Size() || 3 == op->Pdrgpsym()->Size())) ||
-				  (EdslopCompute == op->Edslop() && 3 == op->Pdrgpsym()->Size()) ||
+				  ((EdslopCompute == op->Edslop() || EdslopProjectSet == op->Edslop()) &&
+				   3 == op->Pdrgpsym()->Size()) ||
 				  (EdslopLimit == op->Edslop() && 2 == op->Pdrgpsym()->Size()) ||
 				  (EdslopAgg == op->Edslop() &&
 				   (5 == op->Pdrgpsym()->Size() || 6 == op->Pdrgpsym()->Size())) ||
@@ -154,9 +155,9 @@ FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 {
 	if (EDslSyntax::V2 != bctx.syntax && (nullptr == ctx || ctx->binding().empty()))
 	{
-		if (bctx.has_select_list)
+		if (bctx.requires_typed_list)
 		{
-			bctx.Fail("explicit Proj lists require typed expression bindings");
+			bctx.Fail("explicit projection lists require typed expression bindings");
 			return false;
 		}
 		return true;

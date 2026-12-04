@@ -182,7 +182,7 @@ private:
 	// evaluated lazily from their source operands.
 	CExpression *PexprResolveExpr(const CDSLSymbol *psym,
 								 const CDSLModel *pmodel,
-								 ULONG ulDepth = 0) const;
+								 ULONG ulDepth = 0, BOOL setList = false) const;
 
 	CExpression *PexprBuildNulls(const CDSLSymbol *symbol, CColRefArray *columns,
 								 const CDSLSymbol *outputAttrs = nullptr) const;

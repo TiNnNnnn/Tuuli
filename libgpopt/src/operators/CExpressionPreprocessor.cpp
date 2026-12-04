@@ -3156,13 +3156,12 @@ CExpressionPreprocessor::PexprPreprocessAfterRBO(
 	const BOOL fPreserveLeftJoins =
 		nullptr != policySnapshot &&
 		policySnapshot->FHasCBOSourceOperator(EdslopLeftJoin);
-	const BOOL fPreserveProjectInputs =
-		nullptr != policySnapshot &&
-		(policySnapshot->FHasCBOSourceOperator(EdslopProj) ||
-		 policySnapshot->FHasCBOSourceOperator(EdslopCompute));
 	const BOOL fPreserveProjectLayers =
 		nullptr != policySnapshot &&
-		policySnapshot->FHasCBOSourceOperator(EdslopCompute);
+		(policySnapshot->FHasCBOSourceOperator(EdslopCompute) ||
+		 policySnapshot->FHasCBOSourceOperator(EdslopProjectSet));
+	const BOOL fPreserveProjectInputs = fPreserveProjectLayers ||
+		(nullptr != policySnapshot && policySnapshot->FHasCBOSourceOperator(EdslopProj));
 	CExpression *pexprJoinPruned = nullptr;
 	if (fPreserveLeftJoins)
 	{

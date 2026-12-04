@@ -747,8 +747,10 @@ CanonicalKind(const CExpression *expr, BOOL *distinct)
 	{
 	case COperator::EopLogicalSelect: return EdslopFilter;
 		case COperator::EopLogicalProject:
-			return 2 == expr->Arity() && CDSLExprListUtils::FComputeList((*expr)[1], (*expr)[0])
-				? EdslopCompute : EdslopSentinel;
+			if (2 != expr->Arity()) return EdslopSentinel;
+			if (CDSLExprListUtils::FComputeList((*expr)[1], (*expr)[0])) return EdslopCompute;
+			return CDSLExprListUtils::FSetProjectList((*expr)[1], (*expr)[0])
+				? EdslopProjectSet : EdslopSentinel;
 		case COperator::EopLogicalGbAgg:
 			if (2 == expr->Arity() && 0 == (*expr)[1]->Arity() &&
 				COperator::EgbaggtypeGlobal ==

@@ -1019,7 +1019,7 @@ CDSLMatcher::FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 	// Compute<e a s> names ORCA's actual ComputeScalar/LET node. It shares the
 	// Project shell with Proj, but deliberately bypasses every Proj compatibility
 	// view and captures the complete scalar project list under <e>.
-	if (EdslopCompute == pop->Edslop())
+	if (EdslopCompute == pop->Edslop() || EdslopProjectSet == pop->Edslop())
 	{
 		CDSLProjMatcher pm(m_mp, this);
 		return pm.FMatchCompute(pop, pexpr, pmodel);

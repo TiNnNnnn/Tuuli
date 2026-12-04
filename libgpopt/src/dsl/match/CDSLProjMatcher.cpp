@@ -42,7 +42,8 @@ CDSLProjMatcher::FMatchCompute(const CDSLOp *popCompute,
 							   CDSLModel *pmodel) const
 {
 	GPOS_ASSERT(nullptr != popCompute);
-	GPOS_ASSERT(EdslopCompute == popCompute->Edslop());
+	const BOOL expands = EdslopProjectSet == popCompute->Edslop();
+	GPOS_ASSERT(expands || EdslopCompute == popCompute->Edslop());
 	GPOS_ASSERT(nullptr != pexprProject);
 
 	if (COperator::EopLogicalProject != pexprProject->Pop()->Eopid() ||
@@ -60,7 +61,8 @@ CDSLProjMatcher::FMatchCompute(const CDSLOp *popCompute,
 		m_pmatcher->Prule()->FUsesTypedBindings();
 	// Fresh outputs and no sibling dependencies. Outer references are allowed,
 	// but construction must retain their original scope. SRFs are not Compute.
-	if (exact && !CDSLExprListUtils::FComputeList(pexprList, (*pexprProject)[0]))
+	if (expands ? !CDSLExprListUtils::FSetProjectList(pexprList, (*pexprProject)[0])
+				: exact && !CDSLExprListUtils::FComputeList(pexprList, (*pexprProject)[0]))
 	{
 		return false;
 	}

@@ -103,6 +103,7 @@ enum EDslOpKind
 	EdslopCTEConsumer,	   // source-only reference bound to its inline definition
 	EdslopCTEAnchor,		   // source-only inlinable CTE scope
 	EdslopBind,			   // target-only deferred scalar query binding
+	EdslopProjectSet,       // row expansion by a target list containing SRFs
 	EdslopSentinel
 };
 

@@ -742,6 +742,8 @@ FDeferredColumnsProvablySafe(CExpression *source, const CColRefSet *used,
 	BOOL deterministic)
 {
 	if (nullptr == source || 0 == used->Size()) return true;
+	// A truncated Memo binding can hide the correlated producer of a used column.
+	if (source->Pgexpr() && source->Arity() != source->Pgexpr()->Arity()) return false;
 	const auto id = source->Pop()->Eopid();
 	if (id == COperator::EopLogicalInnerCorrelatedApply ||
 		id == COperator::EopLogicalLeftOuterCorrelatedApply)

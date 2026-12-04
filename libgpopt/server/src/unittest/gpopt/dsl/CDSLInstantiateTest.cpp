@@ -2161,8 +2161,21 @@ CDSLInstantiateTest::EresUnittest_SelectItems()
 		if (0 == shape)
 			ok &= exported == "Compute<e0 a0 s0>(Input<t0>)";
 		if (2 == shape)
-			ok &= CDSLPlanTemplate::FSlice(mp, source, "r", {"r"}, &exported, &error) &&
+		{
+			ok &= sliced && exported == "ProjectSet<e0 a0 s0>(Input<t0>)" &&
+				CDSLPlanTemplate::FSlice(mp, source, "r", {"r"}, &exported, &error) &&
 				exported == "Input<t0>";
+			for (const char *items : {"ExprConcat(Item(),e0)", "ExprConcat(e0,Item())"})
+			{
+				const std::string text = std::string("ProjectSet<e0 a0 s0>(Input<t0>)|ProjectSet<") +
+					items + " a1 s1>(Input<t1>)|t1 := t0;a1 := a0;s1 := s0";
+				CAutoRef<CDSLRule> expansion(PdslruleParseLocal(mp, text.c_str()));
+				if (nullptr == expansion.Value()) return GPOS_FAILED;
+				auto *decision = CDSLRuleEngine::Instance()->PdecisionEvaluate(mp, expansion.Value(), source);
+				ok &= EdsldecisionDuplicate == decision->Status() && decision->PexprTarget()->Matches(source);
+				GPOS_DELETE(decision);
+			}
+		}
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		const BOOL valid = 0 == shape || 5 == shape || 10 == shape || 11 == shape;
 		// An opaque list retains the complete subquery just like its explicit
@@ -2171,7 +2184,7 @@ CDSLInstantiateTest::EresUnittest_SelectItems()
 		const BOOL matched = CDSLMatcher(mp, rule).FMatch(rule->PfragSrc()->PopRoot(), source, model);
 		if (matched != match_valid)
 			GPOS_TRACE_FORMAT("Compute matching domain: shape=%lu", shape);
-		ok &= matched == match_valid && sliced == matched;
+		ok &= matched == match_valid && sliced == (matched || 2 == shape);
 		model->Release();
 		// Probe construction independently: source matching must not be the
 		// only guard for lists assembled by target expressions or other captures.

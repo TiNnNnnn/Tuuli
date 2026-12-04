@@ -19,7 +19,7 @@ struct SBuildCtx
 	// borrowed (owned by the op/fragment arrays), valid for the parse duration.
 	std::unordered_map<std::string, CDSLSymbol *> symtab;
 	ULONG next_id = 0;
-	BOOL has_select_list = false;
+	BOOL requires_typed_list = false;
 	std::string err;
 
 	void

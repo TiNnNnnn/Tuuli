@@ -453,6 +453,7 @@ CDSLInstantiator::PexprBuild(const CDSLOp *pop, const CDSLModel *pmodel) const
 			return PexprBuildFilter(pop, pmodel);
 		case EdslopProj:
 			return PexprBuildProj(pop, pmodel);
+		case EdslopProjectSet:
 		case EdslopCompute:
 			return PexprBuildCompute(pop, pmodel);
 		case EdslopBind:

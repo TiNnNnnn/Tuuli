@@ -100,6 +100,10 @@ EresVersionedLibrary()
 						"TableEq(t1,t0);p1 := p0;a1 := a0";
 	for (auto syntax : {EDslSyntax::Compat, EDslSyntax::V1, EDslSyntax::V2})
 	{
+		const char *expansion = "ProjectSet<e0 a0 s0>(Input<t0>)|Input<t1>|t1 := t0";
+		CAutoRef<CDSLRule> expanded(CDSLRuleParser::PdslruleParse(mp, expansion, nullptr, &errors, syntax));
+		if ((syntax != EDslSyntax::V1) != (nullptr != expanded.Value()) ||
+			(expanded.Value() && !expanded->FUsesTypedBindings())) return GPOS_FAILED;
 		for (auto text : {v1, v2, mixed})
 		{
 			CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, text, nullptr, &errors, syntax));

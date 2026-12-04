@@ -138,6 +138,7 @@ CDSLRulePrefixIndex::FStructurallyExact(const CDSLOp *pop)
 		case EdslopUnion:
 		case EdslopIntersect:
 		case EdslopExcept:
+		case EdslopProjectSet:
 		case EdslopCompute:
 		case EdslopEmpty:
 		case EdslopSemiJoin:

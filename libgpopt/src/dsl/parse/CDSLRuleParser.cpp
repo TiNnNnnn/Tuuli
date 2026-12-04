@@ -87,7 +87,12 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 							   "explicit Proj lists require DSL v2");
 		return nullptr;
 	}
-	bctx.has_select_list |= fSelectList;
+	if (EdslopProjectSet == edslop && EDslSyntax::V1 == bctx.syntax)
+	{
+		bctx.Fail("ProjectSet requires DSL v2");
+		return nullptr;
+	}
+	bctx.requires_typed_list |= fSelectList || EdslopProjectSet == edslop;
 	// A Join may bind a complete predicate (<p a a>), or
 	// equality keys followed by optional output and/or residual bindings. Keep
 	// every historical form wire-compatible.

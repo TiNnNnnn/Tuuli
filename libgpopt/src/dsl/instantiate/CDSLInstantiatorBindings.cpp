@@ -659,7 +659,7 @@ CDSLInstantiator::PexprBuildNulls(const CDSLSymbol *symbol, CColRefArray *column
 CExpression *
 CDSLInstantiator::PexprResolveExpr(const CDSLSymbol *psym,
 								   const CDSLModel *pmodel,
-								   ULONG ulDepth) const
+								   ULONG ulDepth, BOOL setList) const
 {
 	if (nullptr == psym || EdslsymExpr != psym->Esymkind() ||
 		ulDepth > UlBindingDepthLimit())
@@ -681,7 +681,7 @@ CDSLInstantiator::PexprResolveExpr(const CDSLSymbol *psym,
 		if (CDSLExpressionDefinitions::EBuild != binding->Binding())
 			return nullptr;
 		if (EdslexprRef == binding->Edslexpr())
-			return PexprResolveExpr(binding->PsymOperand(0), pmodel, ulDepth + 1);
+			return PexprResolveExpr(binding->PsymOperand(0), pmodel, ulDepth + 1, setList);
 		if (EdslexprContext == binding->Edslexpr())
 			return PexprResolveContext(psym, pmodel, ulDepth);
 		if (EdslexprNulls == binding->Edslexpr())
@@ -690,12 +690,19 @@ CDSLInstantiator::PexprResolveExpr(const CDSLSymbol *psym,
 		}
 		if (EdslexprConcat == binding->Edslexpr())
 		{
-			CExpression *left = PexprResolveExpr(binding->PsymOperand(0), pmodel, ulDepth + 1);
-			CExpression *right = PexprResolveExpr(binding->PsymOperand(1), pmodel, ulDepth + 1);
-			// Typed Compute is row-scalar. Keep SRF cohorts in the legacy adapter;
-			// within this domain the shared constructor preserves list order.
+			CExpression *left = PexprResolveExpr(binding->PsymOperand(0), pmodel, ulDepth + 1, setList);
+			CExpression *right = PexprResolveExpr(binding->PsymOperand(1), pmodel, ulDepth + 1, setList);
 			CExpression *result = nullptr;
-			if (CDSLExprListUtils::FComputeList(left) && CDSLExprListUtils::FComputeList(right))
+			if (setList && CDSLExprListUtils::FTypedProjectList(left) &&
+				CDSLExprListUtils::FTypedProjectList(right))
+			{
+				// SRF siblings advance in positional order, including which error is seen first.
+				auto *items = GPOS_NEW(m_mp) CExpressionArray(m_mp);
+				for (const auto *list : {left, right})
+					if (list->Arity()) CUtils::AddRefAppend(items, list->PdrgPexpr(), 0);
+				result = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), items);
+			}
+			else if (CDSLExprListUtils::FComputeList(left) && CDSLExprListUtils::FComputeList(right))
 				result = CDSLExprListUtils::PexprConcat(m_mp, left, right);
 			CRefCount::SafeRelease(left);
 			CRefCount::SafeRelease(right);
@@ -707,7 +714,7 @@ CDSLInstantiator::PexprResolveExpr(const CDSLSymbol *psym,
 			return GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp));
 		CExpression *value = PexprResolveScalar(binding->PsymOperand(0), pmodel);
 		CColRefArray *output = PdrgpcrResolveCols(binding->PsymOperand(1), pmodel);
-		CExpression *tail = PexprResolveExpr(binding->PsymOperand(2), pmodel, ulDepth + 1);
+		CExpression *tail = PexprResolveExpr(binding->PsymOperand(2), pmodel, ulDepth + 1, setList);
 		if (nullptr == value || nullptr == output || 1 != output->Size() ||
 			nullptr == tail || COperator::EopScalarProjectList != tail->Pop()->Eopid() ||
 			!(*output)[0]->RetrieveType()->MDId()->Equals(CScalar::PopConvert(value->Pop())->MdidType()) ||

@@ -9,8 +9,10 @@
 #include "gpopt/base/CFunctionProp.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/translate/CTranslatorExprToDXLUtils.h"
+#include "gpopt/operators/CScalarFunc.h"
 #include "gpopt/operators/CScalarProjectElement.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/search/CGroupExpression.h"
 
 using namespace gpopt;
 
@@ -204,6 +206,42 @@ CDSLExprListUtils::FComputeList(CExpression *pexpr, CExpression *input)
 	return FTypedProjectList(pexpr) && FRowScalar(pexpr) &&
 		pexpr->DeriveDefinedColumns()->IsDisjoint(pexpr->DeriveUsedColumns()) &&
 		(nullptr == input || input->DeriveOutputColumns()->IsDisjoint(pexpr->DeriveDefinedColumns()));
+}
+
+// The supported expansion keeps calls in target-list order. Local column reads
+// and literals cannot introduce an error on the final, empty ProjectSet round.
+BOOL
+CDSLExprListUtils::FSetProjectList(CExpression *list, CExpression *input)
+{
+	if (!FTypedProjectList(list) || !list->DeriveHasNonScalarFunction() ||
+		!input->DeriveOutputColumns()->ContainsAll(list->DeriveUsedColumns()) ||
+		!input->DeriveOutputColumns()->IsDisjoint(list->DeriveDefinedColumns()))
+		return false;
+	for (ULONG i = 0; i < list->Arity(); ++i)
+	{
+		CExpression *item = (*list)[i];
+		CExpression *value = (*item)[0];
+		if (CScalarProjectElement::PopConvert(item->Pop())->Pcr()->TypeModifier() !=
+			CDSLMatchView::ScalarValueTypeModifier(value)) return false;
+		if (value->Pop()->Eopid() == COperator::EopScalarFunc)
+		{
+			if (value->Pgexpr() && value->Arity() != value->Pgexpr()->Arity()) return false;
+			const auto *call = CScalarFunc::PopConvert(value->Pop());
+			if (!call->ReturnsSet() || 0 != call->FuncFormat() || call->IsFuncVariadic() ||
+				IMDFunction::EfsImmutable != call->EfsGetFunctionStability())
+				return false;
+			for (ULONG j = 0; j < value->Arity(); ++j)
+			{
+				const auto kind = (*value)[j]->Pop()->Eopid();
+				if (kind != COperator::EopScalarIdent && kind != COperator::EopScalarConst)
+					return false;
+			}
+		}
+		else if (value->Pop()->Eopid() != COperator::EopScalarIdent &&
+				 value->Pop()->Eopid() != COperator::EopScalarConst)
+			return false;
+	}
+	return dslproperties::FDeferredColumnsProvablySafe(input, list->DeriveUsedColumns(), true);
 }
 
 BOOL

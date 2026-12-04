@@ -1,0 +1,3 @@
+# syntax: v2
+# Conditional ProjectSet fusion exercised with a captured native instance.
+Compute<e0 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e0,e1) a2 s2>(Input<t1>)|t1 := t0;DepsDisjoint(a0,s1);AttrsUnion(a2,a0,a1);SchemaUnion(s2,s0,s1);ErrorFree(e0);Deterministic(e0)

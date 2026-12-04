@@ -25,7 +25,7 @@ FFindProjectListCarrier(const CDSLOp *source, const CDSLModel *model,
 					CExpression **carrier, const CExpression *captured = nullptr)
 {
 	GPOS_CHECK_STACK_SIZE;
-	const BOOL compute = EdslopCompute == source->Edslop();
+	const BOOL compute = EdslopCompute == source->Edslop() || EdslopProjectSet == source->Edslop();
 	if (compute || (EdslopProj == source->Edslop() &&
 		nullptr != source->Pdrgpsym() && 3 == source->Pdrgpsym()->Size()))
 	{
@@ -171,7 +171,7 @@ CDSLInstantiator::PexprBuildCompute(const CDSLOp *pop,
 	const CDSLSymbol *psymExpr = PsymResolve((*pop->Pdrgpsym())[0]);
 	const CDSLSymbol *psymAttrs = PsymResolve((*pop->Pdrgpsym())[1]);
 	const CDSLSymbol *psymSchema = PsymResolve((*pop->Pdrgpsym())[2]);
-	CExpression *pexprList = PexprResolveExpr(psymExpr, pmodel);
+	CExpression *pexprList = PexprResolveExpr(psymExpr, pmodel, 0, EdslopProjectSet == pop->Edslop());
 	BOOL implicitAttrs = false, implicitSchema = false;
 	CColRefArray *pdrgpcrAttrs =
 		PdrgpcrResolveCols(psymAttrs, pmodel, 0, &implicitAttrs);
@@ -236,8 +236,8 @@ CDSLInstantiator::PexprBuildCompute(const CDSLOp *pop,
 	const BOOL scope_valid = FProjectListScope(psymExpr, pmodel, pexprList,
 		pexprChild, pdrgpcrAttrs, pdrgpcrSchema);
 	if (!scope_valid ||
-		(m_prule->FUsesTypedBindings() &&
-		 !CDSLExprListUtils::FComputeList(pexprList, pexprChild)))
+		(EdslopProjectSet == pop->Edslop() ? !CDSLExprListUtils::FSetProjectList(pexprList, pexprChild)
+		 : m_prule->FUsesTypedBindings() && !CDSLExprListUtils::FComputeList(pexprList, pexprChild)))
 	{
 		pexprChild->Release();
 		if (fOwnAttrs)

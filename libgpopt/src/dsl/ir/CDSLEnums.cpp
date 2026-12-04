@@ -139,6 +139,7 @@ const SDslOpDesc rg_op_desc[] = {
 	{EdslopCTEConsumer, "CTEConsumer", 0, 1, {EdslsymTable}},
 	{EdslopCTEAnchor, "CTEAnchor", 1, 0, {}},
 	{EdslopBind, "Bind", 1, 2, {EdslsymScalar, EdslsymAttrs}},
+	{EdslopProjectSet, "ProjectSet", 1, 3, {EdslsymExpr, EdslsymAttrs, EdslsymSchema}},
 };
 
 const ULONG ul_num_ops = GPOS_ARRAY_SIZE(rg_op_desc);
@@ -263,6 +264,7 @@ CDSLOpKindTable::Eopid(EDslOpKind edslop, BOOL fDistinct)
 			// (grouping = projected cols, empty agg list); plain Proj => Project.
 			return fDistinct ? COperator::EopLogicalGbAgg
 							 : COperator::EopLogicalProject;
+		case EdslopProjectSet:
 		case EdslopCompute:
 			return COperator::EopLogicalProject;
 		case EdslopInnerJoin:
@@ -369,6 +371,7 @@ CDSLOpKindTable::FMatcherSupported(EDslOpKind edslop)
 		case EdslopExcept:
 		case EdslopSort:
 		case EdslopLimit:
+		case EdslopProjectSet:
 		case EdslopCompute:
 		case EdslopEmpty:
 		case EdslopSemiJoin:
@@ -416,6 +419,7 @@ CDSLOpKindTable::FInstantiatorSupported(EDslOpKind edslop)
 		case EdslopExcept:
 		case EdslopSort:
 		case EdslopLimit:
+		case EdslopProjectSet:
 		case EdslopCompute:
 		case EdslopEmpty:
 		case EdslopSemiJoin:
