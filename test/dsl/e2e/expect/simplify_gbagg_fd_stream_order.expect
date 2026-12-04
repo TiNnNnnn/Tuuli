@@ -1,0 +1,158 @@
+{
+  "description": "Stream aggregation reuses input ordered by the determinant and still groups by both output columns",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "Input ordered by an integer primary key before a finite limit, with a dependent numeric column on a duplicate-producing join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "75abedfda5e62a1d"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformGbAgg2HashAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "GroupAggregate",
+        "Group Key: d.empno, d.deptno",
+        "Sort Key: d.empno\n"
+      ],
+      "not_contains": [
+        "Sort Key: d.empno, d.deptno"
+      ]
+    },
+    {
+      "name": "shadow",
+      "dsl": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformGbAgg2HashAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "GroupAggregate",
+        "Group Key: d.empno, d.deptno",
+        "Sort Key: d.empno\n"
+      ],
+      "not_contains": [
+        "Sort Key: d.empno, d.deptno"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformGbAgg2HashAgg",
+        "CXformSimplifyGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "GroupAggregate",
+        "Group Key: d.empno, d.deptno",
+        "Sort Key: d.empno\n",
+        "Sort Key: d.empno, d.deptno"
+      ]
+    },
+    {
+      "name": "replacement",
+      "dsl": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformGbAgg2HashAgg",
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_join.yaml",
+      "contains": [
+        "Optimizer: pg_orca",
+        "GroupAggregate",
+        "Group Key: d.empno, d.deptno",
+        "Sort Key: d.empno\n",
+        "\"selected_plan_cbo_dsl_rules\":{\"75abedfda5e62a1d\":1}"
+      ],
+      "not_contains": [
+        "Sort Key: d.empno, d.deptno"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,1.00",
+      "2,1.0",
+      "3,NaN",
+      "4,Infinity",
+      "5,-Infinity",
+      "6,",
+      "7,-123456789012345678901234567890.01"
+    ],
+    "postgres_output": [
+      "1,1.00",
+      "2,1.0",
+      "3,NaN",
+      "4,Infinity",
+      "5,-Infinity",
+      "6,",
+      "7,-123456789012345678901234567890.01"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1.00",
+        "2,1.0",
+        "3,NaN",
+        "4,Infinity",
+        "5,-Infinity",
+        "6,",
+        "7,-123456789012345678901234567890.01"
+      ],
+      "shadow": [
+        "1,1.00",
+        "2,1.0",
+        "3,NaN",
+        "4,Infinity",
+        "5,-Infinity",
+        "6,",
+        "7,-123456789012345678901234567890.01"
+      ],
+      "negative": [
+        "1,1.00",
+        "2,1.0",
+        "3,NaN",
+        "4,Infinity",
+        "5,-Infinity",
+        "6,",
+        "7,-123456789012345678901234567890.01"
+      ],
+      "replacement": [
+        "1,1.00",
+        "2,1.0",
+        "3,NaN",
+        "4,Infinity",
+        "5,-Infinity",
+        "6,",
+        "7,-123456789012345678901234567890.01"
+      ]
+    }
+  }
+}
