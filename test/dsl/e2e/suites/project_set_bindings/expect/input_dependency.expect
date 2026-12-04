@@ -1,0 +1,53 @@
+{
+  "description": "One set call reads a lower projection output; the whole cohort retains its input.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"cf5fa1096a32eb2e\"",
+        "\"failed_constraint\":\"DepsDisjoint\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "\"status\":\"applied\",\"rule_hash\":\"cf5fa1096a32eb2e\"",
+        "Falling back to Postgres"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "output": [
+      "1,1,f,2",
+      "1,2,,2",
+      "3,,f,2",
+      "4,,t,2"
+    ],
+    "postgres_output": [
+      "1,1,f,2",
+      "1,2,,2",
+      "3,,f,2",
+      "4,,t,2"
+    ],
+    "off_output": [
+      "1,1,f,2",
+      "1,2,,2",
+      "3,,f,2",
+      "4,,t,2"
+    ],
+    "plan_outputs": {
+      "guard": [
+        "1,1,f,2",
+        "1,2,,2",
+        "3,,f,2",
+        "4,,t,2"
+      ]
+    }
+  }
+}
