@@ -100,6 +100,13 @@ CXformPushJoinBelowUnionAll::Transform(CXformContext *pxfctxt,
 		isLeftChildUnion = false;
 	}
 
+	// Each branch gets its own copy. Re-evaluating a volatile input can
+	// produce different rows even when the join predicate is deterministic.
+	if (IMDFunction::EfsVolatile == pexprOther->DeriveFunctionProperties()->Efs())
+	{
+		return;
+	}
+
 	// If the UnionAll children carry outer references into the other join
 	// input (a LATERAL correlation, e.g. "g, LATERAL (a WHERE g = q1 UNION ALL
 	// b WHERE g = q2)"), we must not distribute the join.  Branches 2..n

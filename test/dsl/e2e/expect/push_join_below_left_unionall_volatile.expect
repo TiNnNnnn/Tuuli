@@ -1,0 +1,50 @@
+{
+  "description": "A volatile join input is evaluated once even when both UNION ALL branches match its row.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowLeftUnionAll",
+      "CXformPushJoinBelowRightUnionAll"
+    ],
+    "output": [
+      "1"
+    ],
+    "postgres_output": [
+      "1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1"
+      ],
+      "replacement": [
+        "1"
+      ]
+    }
+  }
+}
