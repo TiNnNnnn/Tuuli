@@ -607,12 +607,16 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 				!FOrderComparisonsProvablyErrorFree(view.m_pos)) return false;
 			if (deterministic && (0 != offset || hasCount) && !(hasCount && 0 == count))
 			{
-				// The slice must keep every row or discard every row under any tie order.
+				// A partial slice is repeatable when tied rows have identical output values.
 				const ULLONG maximum = view.m_pexprChild->DeriveMaxCard().Ull();
 				if (GPOPT_MAX_CARD == maximum ||
 					(static_cast<ULLONG>(offset) < maximum &&
 					 !(0 == offset && hasCount && static_cast<ULLONG>(count) >= maximum)))
-					return false;
+				{
+					if (view.m_pos->IsEmpty()) return false;
+					CAutoRef<CColRefSet> ordered(view.m_pos->PcrsUsed(COptCtxt::PoctxtFromTLS()->Pmp()));
+					if (!ordered->ContainsAll(view.m_pexprChild->DeriveOutputColumns())) return false;
+				}
 			}
 			return FRelationalTreeProvablyErrorFree(view.m_pexprChild, deterministic);
 		}

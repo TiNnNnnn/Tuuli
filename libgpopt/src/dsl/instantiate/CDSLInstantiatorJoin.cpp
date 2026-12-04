@@ -104,14 +104,17 @@ CDSLInstantiator::PexprBuildBind(const CDSLOp *pop, const CDSLModel *model) cons
 	if (quantified)
 	{
 		const CColRef *selected = CScalarSubqueryQuantified::PopConvert(value->Pop())->Pcr();
-		if (!(*value)[0]->DeriveOutputColumns()->FMember(selected))
+		CExpression *query = (*value)[0];
+		// An independent RHS may be cached in the source and rescanned by the SubPlan.
+		if (!query->DeriveOutputColumns()->FMember(selected) ||
+			(query->DeriveOuterReferences()->IsDisjoint(input->DeriveOutputColumns()) &&
+			 !dslproperties::FQueryDemandInsensitive(query)))
 		{
 			input->Release();
 			value->Release();
 			return nullptr;
 		}
 		CExpression *comparison = CDSLMatchView::PexprQuantifiedComparison(m_mp, value);
-		CExpression *query = (*value)[0];
 		query->AddRef();
 		auto *items = GPOS_NEW(m_mp) CExpressionArray(m_mp);
 		items->Append(CUtils::PexprScalarProjectElement(m_mp, (*outputs)[0],

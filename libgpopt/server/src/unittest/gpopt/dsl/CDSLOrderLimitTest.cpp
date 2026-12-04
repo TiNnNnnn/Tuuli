@@ -1172,6 +1172,14 @@ CDSLOrderLimitTest::EresUnittest_SliceObservationContracts()
 		}
 		slice->Release();
 	}
+	// Order ties on the complete row cannot change the bag selected by the slice.
+	COrderSpec *complete = PosOne(mp, (*columns)[1], EdslsortDesc);
+	IMDId *ascending = (*columns)[0]->RetrieveType()->GetMdidForCmpType(IMDType::EcmptL);
+	ascending->AddRef();
+	complete->Append(ascending, (*columns)[0], COrderSpec::EntFirst);
+	CExpression *partial = PexprLimit(mp, input, complete, true, 1, 2);
+	valid &= dslproperties::FQueryDemandInsensitive(partial);
+	partial->Release();
 	for (BOOL negativeOffset : {false, true})
 	{
 		CExpression *invalid = PexprLimit(mp, input, GPOS_NEW(mp) COrderSpec(mp),

@@ -1389,6 +1389,37 @@ EresQuantifiedCarrierDirection()
 }
 
 static GPOS_RESULT
+EresOpaqueQuantifiedBindDemand()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CAutoRef<CDSLRule> rule(PruleParse(mp,
+		"Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n2 a3>(Input<t1>))|"
+		"OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);t1 := t0;"
+		"Context(n0) := p0;BoolValue(p2) := n0;n2 := n0;n1 := Column(a3);"
+		"p1 := Context(p0,n1);a1 := ScalarDeps(p1)"));
+	GPOS_UNITTEST_ASSERT(nullptr != rule.Value());
+	for (BOOL all : {false, true})
+	for (BOOL unsafe : {false, true})
+	{
+		CColRefArray *lc = nullptr, *rc = nullptr;
+		CExpression *left = fix.PexprLogicalGet("left_bind", 1, &lc);
+		CExpression *right = fix.PexprLogicalGet("right_bind", 1, &rc);
+		if (unsafe)
+			right = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalMaxOneRow(mp), right);
+		CAutoRef<CExpression> source(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp),
+			left, PexprQuantified(mp, fix, all, right, (*lc)[0], (*rc)[0])));
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(rule->PfragSrc()->PopRoot(), source.Value(), model.Value()));
+		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()));
+		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+		GPOS_UNITTEST_ASSERT((nullptr == target.Value()) == unsafe);
+	}
+	return GPOS_OK;
+}
+
+static GPOS_RESULT
 EresQuantifiedConjunctionDemand()
 {
 	CAutoMemoryPool amp;
@@ -1659,6 +1690,7 @@ CDSLQuantifiedTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(EresQuantifiedDistinctAggregate),
 		GPOS_UNITTEST_FUNC(EresQuantifiedCarrierDirection),
 		GPOS_UNITTEST_FUNC(EresQuantifiedConjunctionDemand),
+		GPOS_UNITTEST_FUNC(EresOpaqueQuantifiedBindDemand),
 		GPOS_UNITTEST_FUNC(EresQuantifiedProjectionInput),
 		GPOS_UNITTEST_FUNC(EresLegacyMembershipProjectionDemand),
 		GPOS_UNITTEST_FUNC(EresScalarContextPaths),
