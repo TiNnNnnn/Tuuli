@@ -2,6 +2,18 @@
   "description": "An empty lower SRF must not make an upper expression error reachable",
   "plans": [
     {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Result\n   ->  ProjectSet"
+      ],
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
       "name": "guard",
       "trace": true,
       "disable_xforms": [
@@ -27,6 +39,10 @@
     ],
     "output": [],
     "postgres_output": [],
-    "off_output": []
+    "off_output": [],
+    "plan_outputs": {
+      "native": [],
+      "guard": []
+    }
   }
 }

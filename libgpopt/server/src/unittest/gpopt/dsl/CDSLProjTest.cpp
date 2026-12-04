@@ -2424,16 +2424,10 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 			!checker.FCheck(prule, model.Value()))
 			return false;
 		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(prule, model.Value()));
-		if (nullptr == target.Value() || !target->Pop()->Matches(reference->Pop()) ||
-			2 != target->Arity() ||
+		if (nullptr == target.Value() || !target->Matches(reference) ||
 			!reference->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()) ||
 			!reference->DeriveOuterReferences()->Equals(target->DeriveOuterReferences()))
 			return false;
-		CExpression *actual = (*target.Value())[0];
-		if (COperator::EopLogicalSelect == actual->Pop()->Eopid() &&
-			2 == actual->Arity() && CUtils::FScalarConstTrue((*actual)[1]))
-			actual = (*actual)[0];
-		if (actual != child) return false;
 		for (CExpression *candidate : {reference, target.Value()})
 		{
 			CExpressionHandle handle(mp);

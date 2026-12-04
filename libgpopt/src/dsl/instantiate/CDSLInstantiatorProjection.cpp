@@ -879,14 +879,19 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 
 		if (nullptr != groupingInput)
 		{
+			CExpression *oldInput = (*carrier)[0];
 			if (groupingInput != pexprChild)
 			{
-				// Reuse the native Memo shape so the two routes share one staged alternative.
 				groupingInput->AddRef();
 				pexprChild->Release();
-				pexprChild = CUtils::PexprLogicalSelect(m_mp, groupingInput,
-					CUtils::PexprScalarConstBool(m_mp, true));
+				pexprChild = groupingInput;
 			}
+			// Removing a direct global group leaves Select(TRUE) in the native Memo.
+			if (oldInput != groupingInput &&
+				COperator::EopLogicalGbAgg == oldInput->Pop()->Eopid() &&
+				CLogicalGbAgg::PopConvert(oldInput->Pop())->FGlobal())
+				pexprChild = CUtils::PexprLogicalSelect(m_mp, pexprChild,
+					CUtils::PexprScalarConstBool(m_mp, true));
 			pcrsGrouping->Release();
 			carrier->Pop()->AddRef();
 			(*carrier)[1]->AddRef();

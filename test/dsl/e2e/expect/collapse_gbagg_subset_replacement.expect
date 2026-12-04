@@ -67,6 +67,7 @@
           ],
           "target_operators": [
             "CLogicalGbAgg",
+            "CLogicalSelect",
             "CLogicalGet"
           ]
         }
