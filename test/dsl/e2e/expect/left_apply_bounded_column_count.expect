@@ -1,0 +1,137 @@
+{
+  "description": "LeftApply preserves both the zero count of an all-NULL group and the NULL-extended row for a missing group.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftOuterApply2LeftOuterJoin"
+    ],
+    "scope": "Equality on an existing grouping key over VALUES with nullable, repeated COUNT inputs",
+    "status": "verified_partial_replacement",
+    "excluded_native_domains": [
+      "Assert decorrelation that changes strict error reachability",
+      "RHS without an error-freedom, repeatability or independence certificate"
+    ],
+    "dsl_rule_hashes": [
+      "a4e6320e7e60378e"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformLeftOuterApply2LeftOuterJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_group_leftapply.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a4e6320e7e60378e\""
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftOuterApply2LeftOuterJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftOuterApply2LeftOuterJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftOuterApply2LeftOuterJoin"
+      ],
+      "policy": "isolate_group_leftapply.policy",
+      "stats_experiment": "left_apply_bounded_column_count.yaml",
+      "native_observation": "closed_apply_bag_outcomes",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "query_change_checked": true,
+        "rule_certified": false,
+        "observation": "closed_apply_bag_outcomes"
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"a4e6320e7e60378e\"",
+        "CLogicalLeftOuterJoin"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformLeftOuterApply2LeftOuterJoin"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a4e6320e7e60378e",
+          "operators": [
+            "CLogicalLeftOuterApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalConstTableGet"
+          ],
+          "source_fingerprint": "8eda5ee9f60ff283"
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftOuterApply2LeftOuterJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftOuterApply2LeftOuterJoin"
+    ],
+    "policy": "isolate_group_leftapply.policy",
+    "output": [
+      "1,1,2",
+      "2,2,0",
+      "3,,"
+    ],
+    "postgres_output": [
+      "1,1,2",
+      "2,2,0",
+      "3,,"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,2",
+        "2,2,0",
+        "3,,"
+      ],
+      "shadow": [
+        "1,1,2",
+        "2,2,0",
+        "3,,"
+      ],
+      "negative": [
+        "1,1,2",
+        "2,2,0",
+        "3,,"
+      ],
+      "replacement": [
+        "1,1,2",
+        "2,2,0",
+        "3,,"
+      ]
+    }
+  }
+}

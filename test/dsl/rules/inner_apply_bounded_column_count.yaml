@@ -1,0 +1,6 @@
+experiment: inner_apply_bounded_column_count
+discover: false
+template_fingerprint: f5a0febbae344b8e
+template_root: r
+template_bindings: true
+cardinalities:
