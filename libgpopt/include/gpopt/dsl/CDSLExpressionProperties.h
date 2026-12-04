@@ -19,6 +19,7 @@ CColRefArray *PdrgpcrMinimalGrouping(gpos::CMemoryPool *mp, CExpression *group,
 	const CColRefArray *keys);
 BOOL FCanDiscardGroupingKeys(gpos::CMemoryPool *mp, CExpression *group,
 	const CColRefArray *retained, CExpression *project = nullptr);
+BOOL FMixedWidthIntegerComparison(gpmd::IMDId *comparison);
 BOOL FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg);
 // Inputs are borrowed. Unknown operators are not evidence of error freedom.
 // aggregateInput must belong to the aggregate's actual relational input.

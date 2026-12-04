@@ -51,6 +51,23 @@ namespace gpopt
 {
 namespace dslproperties
 {
+BOOL
+FMixedWidthIntegerComparison(IMDId *mdid)
+{
+	if (!IMDId::IsValid(mdid) || IMDId::EmdidGeneral != mdid->MdidType())
+		return false;
+	// PG int48/int84 compare signed integers after exact widening. These
+	// scalar contracts say nothing about grouping or custom key operators.
+	switch (CMDIdGPDB::CastMdid(mdid)->Oid())
+	{
+		case 15: case 36: case 37: case 76: case 80: case 82:       // int4, int8
+		case 416: case 417: case 418: case 419: case 420: case 430: // int8, int4
+			return true;
+		default:
+			return false;
+	}
+}
+
 namespace
 {
 BOOL
@@ -76,12 +93,11 @@ FKeyComparisonProvablyErrorFree(IMDId *mdid)
 BOOL
 FScalarComparisonProvablyErrorFree(IMDId *mdid)
 {
-	// numeric_eq is total, including on NaN and infinities. This establishes
-	// scalar equality only; removing a grouping key also removes key operations.
+	// numeric_eq is total, including on NaN and infinities.
 	constexpr OID numeric_eq_op = 1752;
-	return FKeyComparisonProvablyErrorFree(mdid) ||
-		   (IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
-			CMDIdGPDB::CastMdid(mdid)->Oid() == numeric_eq_op);
+	return FKeyComparisonProvablyErrorFree(mdid) || FMixedWidthIntegerComparison(mdid) ||
+		(IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
+		 CMDIdGPDB::CastMdid(mdid)->Oid() == numeric_eq_op);
 }
 
 BOOL

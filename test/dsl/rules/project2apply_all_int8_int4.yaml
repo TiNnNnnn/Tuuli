@@ -1,0 +1,6 @@
+experiment: mixed_width_quantifier
+discover: false
+template_source_tree: CLogicalProject/2 CLogicalGet/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarSubqueryAll/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarIdent/0
+template_root: r
+template_bindings: true
+cardinalities:

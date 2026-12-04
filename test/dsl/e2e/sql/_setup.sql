@@ -289,3 +289,6 @@ CREATE OPERATOR #?# (FUNCTION = dsl_span_flags, LEFTARG = integer, RIGHTARG = in
 CREATE TABLE dsl_srf_bounds(lo int, hi int);
 INSERT INTO dsl_srf_bounds VALUES (1,2),(3,3),(4,2),(NULL,2);
 ANALYZE dsl_srf_bounds;
+
+CREATE TABLE dsl_integer_width(id int PRIMARY KEY, v bigint);
+INSERT INTO dsl_integer_width VALUES (1,-2147483649),(2,2147483648),(3,NULL);

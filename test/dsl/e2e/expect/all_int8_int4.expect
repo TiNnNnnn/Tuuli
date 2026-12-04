@@ -1,0 +1,120 @@
+{
+  "replacement": {
+    "xforms": [
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+    ],
+    "scope": "int8 argument above the int4 range and an int4 ordered slice; an outer NULL is rejected",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "2341400db5967a6f"
+    ],
+    "excluded_native_domains": [
+      "Orders without a complete determining key or complete output coverage"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_uncorrelated_notin_join.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\""
+      ],
+      "alternative": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations",
+        "CXformDSLRule_All"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "policy": "isolate_uncorrelated_notin_join.policy",
+      "stats_experiment": "all_slice_table_key.yaml",
+      "native_observation": "source_row_stream",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\""
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "alternative": [
+        "CXformDSLRule_All"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2341400db5967a6f",
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+    ],
+    "policy": "isolate_uncorrelated_notin_join.policy",
+    "output": [
+      "2"
+    ],
+    "postgres_output": [
+      "2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2"
+      ],
+      "shadow": [
+        "2"
+      ],
+      "negative": [
+        "2"
+      ],
+      "replacement": [
+        "2"
+      ]
+    }
+  }
+}

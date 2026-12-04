@@ -1,0 +1,138 @@
+{
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+    ],
+    "scope": "int4 argument and nullable int8 result of an ordered slice; a true comparison wins over NULL",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "c83cc9b54086d16c"
+    ],
+    "excluded_native_domains": [
+      "Orders without a complete determining key or complete output coverage"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_independent_semiapply.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "alternative": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformDSLRule_InSub"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ],
+      "policy": "isolate_independent_semiapply.policy",
+      "stats_experiment": "any_slice_table_key.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ],
+      "alternative": [
+        "CXformDSLRule_InSub"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c83cc9b54086d16c",
+          "operators": [
+            "CLogicalLeftSemiCorrelatedApplyIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+    ],
+    "policy": "isolate_independent_semiapply.policy",
+    "output": [
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "postgres_output": [
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "shadow": [
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "negative": [
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "replacement": [
+        "2",
+        "3",
+        "4",
+        "5"
+      ]
+    }
+  }
+}

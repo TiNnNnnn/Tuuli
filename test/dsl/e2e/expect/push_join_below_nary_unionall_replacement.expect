@@ -21,14 +21,22 @@
     },
     {
       "name": "shadow",
+      "xform_trace": false,
       "trace": true,
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
       ],
-      "alternative": [
-        "CXformPushJoinBelowLeftUnionAll",
-        "CXformDSLRule_InnerJoin"
-      ]
+      "provenance": {
+        "required_sources": [
+          "dsl",
+          "native"
+        ],
+        "required_origins": [
+          "CXformPushJoinBelowLeftUnionAll",
+          "CXformDSLRule_InnerJoin"
+        ],
+        "forbidden_origins": []
+      }
     },
     {
       "name": "negative",

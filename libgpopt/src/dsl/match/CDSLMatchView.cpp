@@ -82,7 +82,8 @@ CDSLMatchView::FQuantifiedInputs(const CExpression *source, CExpression *query,
 		ScalarValueTypeModifier((*source)[scalar ? 0 : 1]) == ScalarValueTypeModifier((*arguments)[0]) &&
 		right_type->Equals(output->RetrieveType()->MDId()) &&
 		right_modifier == output->TypeModifier() &&
-		CPredicateUtils::FBuiltInComparisonIsVeryStrict(comparison) &&
+		(CPredicateUtils::FBuiltInComparisonIsVeryStrict(comparison) ||
+		 dslproperties::FMixedWidthIntegerComparison(comparison)) &&
 		FSelectedSubqueryInput(query, output) &&
 		// Quantified carrier adaptation needs this demand contract. An opaque
 		// scalar Subquery capture/rebuild keeps the entire input and does not.
