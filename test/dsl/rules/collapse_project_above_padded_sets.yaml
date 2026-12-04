@@ -1,6 +1,6 @@
 experiment: collapse-project-above-padded-sets
 discover: false
-template_fingerprint: d0b961f06e19defe
+template_fingerprint: dd98c7825830f1a6
 template_root: r
 template_bindings: true
 cardinalities:
