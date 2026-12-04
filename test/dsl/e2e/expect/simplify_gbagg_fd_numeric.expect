@@ -56,7 +56,8 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "native_receipt_fields": {
         "observation": "sql_value_outputs",
-        "numeric_display_scale_observed": false
+        "numeric_display_scale_observed": false,
+        "target_group_partition_theorem": "actual_target_group_partition"
       },
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",

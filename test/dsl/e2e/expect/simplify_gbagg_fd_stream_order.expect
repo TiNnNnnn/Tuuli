@@ -72,7 +72,14 @@
         "CXformGbAgg2HashAgg",
         "CXformSimplifyGbAgg"
       ],
-      "stats_experiment": "simplify_gbagg_fd_join.yaml",
+      "stats_experiment": "simplify_gbagg_fd_ordered.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "sql_value_outputs",
+        "numeric_display_scale_observed": false,
+        "target_group_partition_theorem": "actual_target_group_partition"
+      },
       "contains": [
         "Optimizer: pg_orca",
         "GroupAggregate",
@@ -82,6 +89,38 @@
       ],
       "not_contains": [
         "Sort Key: d.empno, d.deptno"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "75abedfda5e62a1d",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalLimit",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLimit",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "root_column_changes": [
+            {
+              "field": "minimal_grouping_columns",
+              "source": null,
+              "target": [
+                {
+                  "id": 0,
+                  "type": "0.23.1.0",
+                  "typmod": -1
+                }
+              ]
+            }
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [
