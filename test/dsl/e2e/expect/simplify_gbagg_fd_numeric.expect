@@ -51,12 +51,49 @@
       "disable_xforms": [
         "CXformSimplifyGbAgg"
       ],
+      "stats_experiment": "simplify_gbagg_fd_join.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "sql_value_outputs",
+        "numeric_display_scale_observed": false
+      },
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",
         "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
       ],
       "alternative": [
         "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "75abedfda5e62a1d",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "root_column_changes": [
+            {
+              "field": "minimal_grouping_columns",
+              "source": null,
+              "target": [
+                {
+                  "id": 0,
+                  "type": "0.23.1.0",
+                  "typmod": -1
+                }
+              ]
+            }
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

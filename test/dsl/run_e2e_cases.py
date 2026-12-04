@@ -340,12 +340,28 @@ def bind_source_captures(snapshot: object, manifest: object) -> dict[str, dict[s
     return result
 
 
+def root_column_changes(source, target):
+    def facts(snapshot):
+        roots = [n.get("column_facts") for n in snapshot["nodes"] if n.get("path") == "r"]
+        if len(roots) != 1 or not isinstance(roots[0], dict):
+            raise ValueError("root column comparison requires one captured root with column facts")
+        return roots[0]
+
+    before, after = facts(source), facts(target)
+    return [
+        {"field": key, **({"source": before[key]} if key in before else {}),
+         **({"target": after[key]} if key in after else {})}
+        for key in sorted(before.keys() | after.keys())
+        if key not in before or key not in after or before[key] != after[key]]
+
+
 def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> list[dict[str, object]]:
     """Pair ordered production observations, not source lowering or rewrite certificates.
 
     A pre-view route tree and a post-evaluation model are distinct objects. Their
     coherent trace identity permits checking them together, not assuming equality.
     """
+    compare_roots = {p["rule_hash"] for p in patterns if "root_column_changes" in p}
     interfaces = []
     for pattern in patterns:
         if "memo_output_columns" in pattern:
@@ -432,6 +448,8 @@ def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> l
                     raise ValueError("source route has an incomplete target tree")
                 occurrence.update(target_snapshot=actual_target,
                     target_operators=[n["orca_operator"] for n in actual_target["nodes"]])
+                if record["rule_hash"] in compare_roots:
+                    occurrence["root_column_changes"] = root_column_changes(snapshot, actual_target)
                 if "construction" in target:
                     occurrence["construction"] = target["construction"]
             requests = [p for p in interfaces if all(occurrence.get(k) == v for k, v in p.items()
@@ -504,12 +522,12 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
             raise ValueError("native receipt checks require a captured source route")
         return 0
     observation = expected.get("native_observation", "exact_tree")
-    if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs", "project_set_stream"):
+    if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "sql_value_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs", "project_set_stream"):
         raise ValueError("unknown native instance observation")
     equivalence = expected.get("native_equivalence_mode", "OUTCOME_EQ")
     if equivalence not in ("OUTCOME_EQ", "BAG_EQ", "BAG_OUTCOME_EQ") or (
             observation in ("all_source_outputs", "ordered_outcomes", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "project_set_stream") and equivalence != "OUTCOME_EQ") or (
-            observation in ("source_outputs", "dsl_source_outputs", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs") and equivalence != "BAG_OUTCOME_EQ"):
+            observation in ("source_outputs", "dsl_source_outputs", "sql_value_outputs", "closed_group_bag_outcomes", "shared_input_prefixes", "memo_outputs") and equivalence != "BAG_OUTCOME_EQ"):
         raise ValueError("unsupported native instance equivalence mode")
     # Reuse the regular expectation validator and the maintained trace reader.
     if actual_plan({"rule_source_routes": patterns}, output)["rule_source_routes"] != patterns:
@@ -590,6 +608,9 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
                                         {**evidence, "byteorder": abi["byteorder"]}, path)
         else:
             scoped = {}
+            row_interfaces = {"dsl_source_outputs": "dsl_outputs", "sql_value_outputs": "sql_value_outputs"}
+            if observation in row_interfaces:
+                scoped["row_interface"] = row_interfaces[observation]
             root_frame = occurrence["rule_hash"] in expected.get("memo_root_frame", [])
             if root_frame or occurrence["rule_hash"] in expected.get("memo_frame_columns", {}):
                 from memo_scope import memo_frame_columns
@@ -605,8 +626,7 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
                                   **({"ordered": True} if observation == "ordered_outcomes" else {}),
                                   **({"observe_deferred": True} if observation == "deferred_rule" else {}),
                                   equivalence_mode=equivalence,
-                                  **({"observe_outputs": True} if observation in ("source_outputs", "dsl_source_outputs") else {}),
-                                  **({"row_interface": "dsl_outputs"} if observation == "dsl_source_outputs" else {}),
+                                  **({"observe_outputs": True} if observation in ("source_outputs", "dsl_source_outputs", "sql_value_outputs") else {}),
                                   **({"execution_model": "ROW_STREAM"} if observation == "source_row_stream" else {}))
         if receipt_fields:
             receipt = json.loads((path / "receipt.json").read_text(encoding="utf-8"))

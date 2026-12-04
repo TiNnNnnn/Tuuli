@@ -365,6 +365,7 @@ CDSLStatsExperimentTest::EresUnittest_PlanTemplateLeafLayout()
 			get, GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp)));
 		const std::string exported = CDSLPlanTemplate::Serialize(mp, aggregate);
 		valid &= exported.find("\"grouping_columns\":[" + column((*cols)[1]) + ',' + column((*cols)[0]) + ']') != std::string::npos &&
+			exported.find("\"minimal_grouping_columns\":null") != std::string::npos &&
 			exported.find(stage == COperator::EgbaggtypeGlobal ? "\"aggregate_global\":true" : "\"aggregate_global\":false") != std::string::npos &&
 			exported.find(duplicates ? "\"generates_duplicates\":true" : "\"generates_duplicates\":false") != std::string::npos &&
 			exported.find("\"output_layout\":null") != std::string::npos;

@@ -686,6 +686,17 @@ class TraceFrameworkTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 actual_plan({"rule_binding_matches": [{"rule_hash": "fusion", "symbols": [None]}]}, "")
 
+    def test_root_metadata_keeps_absence_unknown_and_empty_distinct(self):
+        from run_e2e_cases import root_column_changes
+        def tree(facts):
+            return {"nodes": [{"path": "r", "column_facts": facts}]}
+        self.assertEqual(root_column_changes(tree({}), tree({"keys": None})),
+                         [{"field": "keys", "target": None}])
+        self.assertEqual(root_column_changes(tree({"keys": None}), tree({"keys": []})),
+                         [{"field": "keys", "source": None, "target": []}])
+        with self.assertRaisesRegex(ValueError, "one captured root"):
+            root_column_changes(tree({}), {"nodes": []})
+
     def test_source_routes_require_one_live_occurrence_not_query_input(self) -> None:
         import copy
         snapshot = {"schema": "pgorca.dsl.plan-template.v1", "complete": True,

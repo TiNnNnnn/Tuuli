@@ -444,6 +444,11 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 		{
 			*out << ",\"grouping_columns\":";
 			AppendColumns(mp, out, aggregate->Pdrgpcr());
+			*out << ",\"minimal_grouping_columns\":";
+			if (const auto *minimal = aggregate->PdrgpcrMinimal())
+				AppendColumns(mp, out, minimal);
+			else
+				*out << "null";
 			*out << ",\"aggregate_global\":" << (aggregate->FGlobal() ? "true" : "false")
 				<< ",\"generates_duplicates\":" << (aggregate->FGeneratesDuplicates() ? "true" : "false");
 		}
