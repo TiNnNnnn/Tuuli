@@ -2459,6 +2459,21 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 			eres = GPOS_FAILED;
 	}
 
+	// Grouping positions can repeat. The top operator retains its declared order.
+	for (CColRef *second : {(*pdrgpcrInput)[1], external})
+	{
+		CAutoRef<CColRefArray> lowerKeys(GPOS_NEW(mp) CColRefArray(mp));
+		CAutoRef<CColRefArray> upperKeys(GPOS_NEW(mp) CColRefArray(mp));
+		for (CColRef *key : {(*pdrgpcrInput)[0], second, (*pdrgpcrInput)[0]})
+			lowerKeys->Append(key);
+		for (CColRef *key : {second, (*pdrgpcrInput)[0], second})
+			upperKeys->Append(key);
+		CAutoRef<CExpression> lower(fix.PexprLogicalGbAgg(pexprGet, lowerKeys.Value()));
+		CAutoRef<CExpression> top(fix.PexprLogicalGbAgg(lower.Value(), upperKeys.Value()));
+		if (!check(top.Value(), pexprGet, CXform::ExfpHigh))
+			eres = GPOS_FAILED;
+	}
+
 	// Removing the lower group would rebind an outer column to a table column.
 	CAutoRef<CColRefArray> hidden(GPOS_NEW(mp) CColRefArray(mp));
 	hidden->Append((*pdrgpcrInput)[2]);

@@ -7,6 +7,7 @@
 #include "gpopt/operators/CExpressionUtils.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "CDSLInstantiatorUtils.h"
 
@@ -83,16 +84,25 @@ FSameGlobalDedup(CMemoryPool *mp, CExpression *expression,
 		FColArraysSameSet(mp, aggregate->Pdrgpcr(), grouping);
 }
 
+BOOL
+FGroupingColumnsMatch(CMemoryPool *mp, CColRefArray *declared, CColRefArray *bound)
+{
+	if (declared->Size() <= bound->Size())
+		return CColRef::Equals(declared, bound);
+	CAutoRef<CColRefArray> columns(CDSLColumnDomain::PdrgpcrGroupingColumns(mp, declared));
+	return CColRef::Equals(columns.Value(), bound);
+}
+
 // Removing pure grouping layers changes multiplicities, but preserves all
 // tuples of the surviving keys, including functional dependencies among them.
 CExpression *
-PexprGroupingInput(CExpression *source, CExpression *child, CColRefArray *keys)
+PexprGroupingInput(CMemoryPool *mp, CExpression *source, CExpression *child, CColRefArray *keys)
 {
 	if (nullptr == source || COperator::EopLogicalGbAgg != source->Pop()->Eopid() ||
 		2 != source->Arity() || 0 != (*source)[1]->Arity())
 		return nullptr;
 	const auto *agg = CLogicalGbAgg::PopConvert(source->Pop());
-	if (!agg->FGlobal() || !CColRef::Equals(agg->Pdrgpcr(), keys))
+	if (!agg->FGlobal() || !FGroupingColumnsMatch(mp, agg->Pdrgpcr(), keys))
 		return nullptr;
 	CExpression *input = CDSLMatchView::PexprDedupInput(source);
 	const BOOL unsplitOuter = input == (*source)[0];
@@ -736,12 +746,12 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		CExpression *groupingInput = nullptr;
 		if (captured_grouping && nullptr != carrier &&
 			COperator::EopLogicalGbAgg == carrier->Pop()->Eopid() &&
-			CColRef::Equals(CLogicalGbAgg::PopConvert(carrier->Pop())->Pdrgpcr(), pdrgpcrAttrs) &&
+			FGroupingColumnsMatch(m_mp, CLogicalGbAgg::PopConvert(carrier->Pop())->Pdrgpcr(), pdrgpcrAttrs) &&
 			CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema) &&
 			!FColSetContainsArray((*carrier)[0]->DeriveOutputColumns(), pdrgpcrAttrs))
 		{
 			// Outer keys belong to the captured scope and have no SetOp input position.
-			groupingInput = PexprGroupingInput(carrier, pexprChild, pdrgpcrAttrs);
+			groupingInput = PexprGroupingInput(m_mp, carrier, pexprChild, pdrgpcrAttrs);
 			if (nullptr == groupingInput)
 			{
 				pexprChild->Release();
@@ -856,7 +866,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		}
 
 		if (nullptr == groupingInput && captured_grouping && CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema))
-			groupingInput = PexprGroupingInput(carrier, pexprChild, pdrgpcrAttrs);
+			groupingInput = PexprGroupingInput(m_mp, carrier, pexprChild, pdrgpcrAttrs);
 		// An unchanged input can supply an already-canonical DISTINCT. When
 		// removing an intervening group, keep the captured outer operator instead.
 		if ((nullptr == groupingInput || (*carrier)[0] == pexprChild) &&

@@ -1,4 +1,6 @@
 #include "gpopt/dsl/CDSLColumnDomain.h"
+
+#include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/base/CKeyCollection.h"
@@ -99,6 +101,31 @@ BOOL
 CDSLColumnDomain::FObservable(const CColRef *column)
 {
 	return !column->IsSystemCol() || CColRef::EUsed == column->GetUsage(true, true);
+}
+
+CColRefArray *
+CDSLColumnDomain::PdrgpcrGroupingColumns(CMemoryPool *mp, CColRefArray *keys)
+{
+	if (keys->Size() > 1)
+	{
+		CAutoRef<CColRefSet> remaining(GPOS_NEW(mp) CColRefSet(mp, keys));
+		if (remaining->Size() < keys->Size())
+		{
+			CColRefArray *columns = GPOS_NEW(mp) CColRefArray(mp);
+			for (ULONG i = 0; i < keys->Size(); ++i)
+			{
+				CColRef *key = (*keys)[i];
+				if (remaining->FMember(key))
+				{
+					columns->Append(key);
+					remaining->Exclude(key);
+				}
+			}
+			return columns;
+		}
+	}
+	keys->AddRef();
+	return keys;
 }
 
 CColRefArray *

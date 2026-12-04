@@ -20,7 +20,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "10 / (v - v)",
-        "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+        "\"status\":\"applied\",\"rule_hash\":\"28e72c71c1c9af61\""
       ],
       "alternative": [
         "CXformCollapseGbAgg",
@@ -49,7 +49,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "10 / (v - v)",
-        "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+        "\"status\":\"applied\",\"rule_hash\":\"28e72c71c1c9af61\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"

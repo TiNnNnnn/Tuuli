@@ -7,7 +7,7 @@
     "scope": "two pure global groups over stored integer columns with a strict subset of the inner keys retained",
     "status": "verified_full_replacement",
     "dsl_rule_hashes": [
-      "d0edd1db3ce9b8a8"
+      "28e72c71c1c9af61"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "policy": "isolate_collapse_gbagg.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+        "\"status\":\"applied\",\"rule_hash\":\"28e72c71c1c9af61\""
       ],
       "alternative": [
         "CXformCollapseGbAgg",
@@ -51,14 +51,14 @@
       "policy": "isolate_collapse_gbagg.policy",
       "stats_experiment": "collapse_gbagg_source_route.yaml",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+        "\"status\":\"applied\",\"rule_hash\":\"28e72c71c1c9af61\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "d0edd1db3ce9b8a8",
+          "rule_hash": "28e72c71c1c9af61",
           "route_sequence": 4,
           "operators": [
             "CLogicalGbAgg",
@@ -91,7 +91,7 @@
       "stats_experiment": "collapse_gbagg_partial_input.yaml",
       "rule_source_routes": [
         {
-          "rule_hash": "d0edd1db3ce9b8a8",
+          "rule_hash": "28e72c71c1c9af61",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalGbAgg",

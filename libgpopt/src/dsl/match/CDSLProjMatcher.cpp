@@ -21,6 +21,7 @@
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
@@ -610,7 +611,6 @@ CDSLProjMatcher::FMatchDistinctProgram(const CDSLOp *popProj, CExpression *pexpr
 		0 != (*pexprAgg)[1]->Arity())
 		return false;
 	CLogicalGbAgg *agg = CLogicalGbAgg::PopConvert(pexprAgg->Pop());
-	CColRefArray *keys = agg->Pdrgpcr();
 	const CDSLRule *rule = m_pmatcher->Prule();
 	// Retain the legacy dedup promise guard: a provenance-marked root may be
 	// consumed by a DISTINCT-preserving rule, but not dropped in its own group.
@@ -620,8 +620,10 @@ CDSLProjMatcher::FMatchDistinctProgram(const CDSLOp *popProj, CExpression *pexpr
 		return false;
 	// Global aggregation with no keys emits a row on empty input, unlike
 	// DISTINCT. Local/intermediate aggregation is not a relational DISTINCT.
-	if (COperator::EgbaggtypeGlobal != agg->Egbaggtype() || 0 == keys->Size())
+	if (COperator::EgbaggtypeGlobal != agg->Egbaggtype() || 0 == agg->Pdrgpcr()->Size())
 		return false;
+	CAutoRef<CColRefArray> columns(CDSLColumnDomain::PdrgpcrGroupingColumns(m_mp, agg->Pdrgpcr()));
+	CColRefArray *keys = columns.Value();
 	// A complete DISTINCT sees the same input before or after native partial
 	// deduplication. Use the shared view so typed and legacy rules do not
 	// reconstruct different Global(Local(...)) chains for the same source.

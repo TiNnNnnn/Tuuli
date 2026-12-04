@@ -1,7 +1,7 @@
 # syntax: v2
 # Compose grouping-column projections through DISTINCT and retain child queries and errors.
-# FORMALSQL_PROVED legacy_hash=81e937ce3b542473; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-15; certificate e8c42bf9a15d49d69c2f6a376132c0b8f5e9e9d3ca584b29690533c56016a7c8. Generic native column projection composition.
-Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a2 s2>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a1,s0);t1 := t0;a2 := a1;s2 := s1
+# FormalSQL/Rocq OUTCOME_EQ: kernel-checked; source digest 86ac258d2ece86ab8cc8a25a3dac8aafe5631f71cbed05362e29456ae551bb53. Replaces d0edd1db3ce9b8a8 and permits outer grouping keys.
+Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a2 s2>(Input<t1>)|AttrsSub(a1,s0);t1 := t0;a2 := a1;s2 := s1
 
 # Native FormalSQL OUTCOME_EQ: exact output columns are captured from the set
 # producer; both input maps remain explicit and arbitrary subqueries stay opaque.

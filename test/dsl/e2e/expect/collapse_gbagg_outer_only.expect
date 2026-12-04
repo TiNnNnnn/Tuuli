@@ -1,0 +1,103 @@
+{
+  "description": "Collapse adjacent DISTINCT groups after correlated grouping preparation",
+  "replacement": {
+    "xforms": [
+      "CXformCollapseGbAgg"
+    ],
+    "scope": "outer-only grouping on populated and empty correlated inputs",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "28e72c71c1c9af61"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformCollapseGbAgg"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_collapse_gbagg.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"28e72c71c1c9af61\""
+      ],
+      "alternative": [
+        "CXformCollapseGbAgg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseGbAgg"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseGbAgg"
+      ],
+      "policy": "isolate_collapse_gbagg.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"28e72c71c1c9af61\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseGbAgg"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformCollapseGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseGbAgg"
+    ],
+    "policy": "isolate_collapse_gbagg.policy",
+    "output": [
+      "1,1",
+      "2,1",
+      "99,0",
+      ",0"
+    ],
+    "postgres_output": [
+      "1,1",
+      "2,1",
+      "99,0",
+      ",0"
+    ],
+    "off_output": [
+      "1,1",
+      "2,1",
+      "99,0",
+      ",0"
+    ]
+  }
+}

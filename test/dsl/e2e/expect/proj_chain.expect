@@ -7,7 +7,7 @@
     "scope": "cascaded pure-dedup grouping with equal grouping columns",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "d0edd1db3ce9b8a8"
+      "28e72c71c1c9af61"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+        "\"status\":\"applied\",\"rule_hash\":\"28e72c71c1c9af61\""
       ],
       "alternative": [
         "CXformCollapseGbAgg",
@@ -50,11 +50,11 @@
       "policy": "isolate_collapse_gbagg.policy",
       "stats_experiment": "collapse_gbagg_partial_input.yaml",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"d0edd1db3ce9b8a8\""
+        "\"status\":\"applied\",\"rule_hash\":\"28e72c71c1c9af61\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "d0edd1db3ce9b8a8",
+          "rule_hash": "28e72c71c1c9af61",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalGbAgg",
