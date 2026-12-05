@@ -10,3 +10,7 @@ INSERT INTO dsl_srf_bounds VALUES (1,2),(3,3),(4,2),(NULL,2);
 ANALYZE dsl_srf_bounds;
 CREATE TABLE dsl_empty_bounds(lo int, hi int);
 INSERT INTO dsl_empty_bounds VALUES (4,2),(NULL,2);
+
+CREATE TABLE dsl_extreme_bounds(lo int, hi int);
+INSERT INTO dsl_extreme_bounds VALUES (2147483647,2147483647);
+ANALYZE dsl_extreme_bounds;

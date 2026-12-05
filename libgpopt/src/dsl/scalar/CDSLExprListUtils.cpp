@@ -56,6 +56,32 @@ PexprPlugPath(CMemoryPool *mp, CExpression *root,
 	return GPOS_NEW(mp) CExpression(mp, root->Pop(), children);
 }
 
+// A retained call evaluates its arguments in place, including their errors.
+BOOL
+FSetArgument(CExpression *expr)
+{
+	GPOS_CHECK_STACK_SIZE;
+	if (expr->Pgexpr() && expr->Arity() != expr->Pgexpr()->Arity()) return false;
+	switch (expr->Pop()->Eopid())
+	{
+		case COperator::EopScalarIdent:
+		case COperator::EopScalarConst:
+			return 0 == expr->Arity();
+		case COperator::EopScalarFunc:
+			if (CScalarFunc::PopConvert(expr->Pop())->ReturnsSet()) return false;
+			break;
+		case COperator::EopScalarOp:
+		case COperator::EopScalarCmp:
+			break;
+		default:
+			return false;
+	}
+	if (!dslproperties::FScalarTreeProvablyDeterministic(expr)) return false;
+	for (ULONG i = 0; i < expr->Arity(); ++i)
+		if (!FSetArgument((*expr)[i])) return false;
+	return true;
+}
+
 BOOL
 FReorderableProjectList(CExpression *pexpr)
 {
@@ -241,11 +267,7 @@ CDSLExprListUtils::FSetProjectList(CExpression *list, CExpression *input, const 
 				IMDFunction::EfsImmutable != call->EfsGetFunctionStability())
 				return false;
 			for (ULONG j = 0; j < value->Arity(); ++j)
-			{
-				const auto kind = (*value)[j]->Pop()->Eopid();
-				if (kind != COperator::EopScalarIdent && kind != COperator::EopScalarConst)
-					return false;
-			}
+				if (!FSetArgument((*value)[j])) return false;
 		}
 		else if (value->Pop()->Eopid() != COperator::EopScalarIdent &&
 				 value->Pop()->Eopid() != COperator::EopScalarConst)
