@@ -1,0 +1,108 @@
+{
+  "description": "A local field above an expansion folds into its computed select list.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "dsl-off",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\"",
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "stats_experiment": "computed_input.yaml",
+      "native_observation": "project_set_template",
+      "native_receipt_fields": {
+        "observation": "project_set_template",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f6e978c0c6b05332\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f6e978c0c6b05332",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "output": [
+      "1,1,f,f,42",
+      "1,2,f,,42",
+      "3,3,t,f,42",
+      "4,,f,t,42"
+    ],
+    "postgres_output": [
+      "1,1,f,f,42",
+      "1,2,f,,42",
+      "3,3,t,f,42",
+      "4,,f,t,42"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,f,f,42",
+        "1,2,f,,42",
+        "3,3,t,f,42",
+        "4,,f,t,42"
+      ],
+      "dsl-off": [
+        "1,1,f,f,42",
+        "1,2,f,,42",
+        "3,3,t,f,42",
+        "4,,f,t,42"
+      ],
+      "replacement": [
+        "1,1,f,f,42",
+        "1,2,f,,42",
+        "3,3,t,f,42",
+        "4,,f,t,42"
+      ]
+    }
+  }
+}

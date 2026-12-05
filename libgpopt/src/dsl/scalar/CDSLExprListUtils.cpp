@@ -208,8 +208,8 @@ CDSLExprListUtils::FComputeList(CExpression *pexpr, CExpression *input)
 		(nullptr == input || input->DeriveOutputColumns()->IsDisjoint(pexpr->DeriveDefinedColumns()));
 }
 
-// The supported expansion keeps calls in target-list order. Local column reads
-// and literals are total. An explicitly matched scalar suffix must also be safe on the empty round.
+// Ordinary items run on the final empty round too. A closed row calculation
+// can cross a call only if repeating or skipping it preserves its outcome.
 BOOL
 CDSLExprListUtils::FSetProjectList(CExpression *list, CExpression *input, const CExpression *scalarSuffix)
 {
@@ -217,8 +217,8 @@ CDSLExprListUtils::FSetProjectList(CExpression *list, CExpression *input, const 
 		!input->DeriveOutputColumns()->ContainsAll(list->DeriveUsedColumns()) ||
 		!input->DeriveOutputColumns()->IsDisjoint(list->DeriveDefinedColumns()))
 		return false;
-	if (scalarSuffix && (scalarSuffix->Arity() > list->Arity() ||
-		(list->Pgexpr() && list->Arity() != list->Pgexpr()->Arity()))) return false;
+	if ((scalarSuffix && scalarSuffix->Arity() > list->Arity()) ||
+		(list->Pgexpr() && list->Arity() != list->Pgexpr()->Arity())) return false;
 	const ULONG prefix = list->Arity() - (scalarSuffix ? scalarSuffix->Arity() : 0);
 	for (ULONG i = 0; i < list->Arity(); ++i)
 	{
@@ -226,10 +226,11 @@ CDSLExprListUtils::FSetProjectList(CExpression *list, CExpression *input, const 
 		CExpression *value = (*item)[0];
 		if (CScalarProjectElement::PopConvert(item->Pop())->Pcr()->TypeModifier() !=
 			CDSLMatchView::ScalarValueTypeModifier(value)) return false;
-		if (i >= prefix)
+		if (i >= prefix && (*scalarSuffix)[i - prefix] != item) return false;
+		if (i >= prefix || (!scalarSuffix && !value->DeriveHasNonScalarFunction()))
 		{
-			if ((*scalarSuffix)[i - prefix] != item || !FRowScalar(value) ||
-				!dslproperties::FQueryDemandInsensitive(value)) return false;
+			if (!scalarSuffix && value->DeriveHasSubquery()) return false;
+			if (!FRowScalar(value) || !dslproperties::FQueryDemandInsensitive(value)) return false;
 			continue;
 		}
 		if (value->Pop()->Eopid() == COperator::EopScalarFunc)
