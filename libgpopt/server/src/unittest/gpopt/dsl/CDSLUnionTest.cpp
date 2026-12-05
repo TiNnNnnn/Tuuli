@@ -1684,8 +1684,68 @@ CDSLUnionTest::EresUnittest_NarySetOpUsesAssociativeView()
 	CExpression *pexprNary = GPOS_NEW(mp) CExpression(
 		mp, GPOS_NEW(mp) CLogicalUnion(
 			mp, PdrgpcrCopy(mp, pdrgpcr0), pdrgpdrgpcr), pdrgpexpr);
-	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
+	CAutoRef<CDSLRule> nested(PdslruleParseLocal(mp,
+		"Union*<a0 s0 a1 a2>(Input<t0>,Union<a2 s1 a3 a4>(Input<t1>,Input<t2>))|"
+		"Proj*<a7 s3>(Union<a8 s4 a9 a10>(Input<t4>,Union<a10 s5 a11 a12>(Input<t5>,Input<t6>)))|"
+		"t4 := t0;t5 := t1;t6 := t2;a7 := a0;s3 := s0;a8 := a0;s4 := s0;"
+		"a9 := a1;a10 := a2;s5 := s1;a11 := a3;a12 := a4"));
+	GPOS_UNITTEST_ASSERT(nullptr != nested.Value());
+	CDSLRulePrefixIndex index(mp);
+	index.Insert(nested.Value(), 0, COperator::EopLogicalUnion);
+	CAutoRef<CDSLRuleArray> candidates(index.PdrgpruleCandidates(mp, pexprNary));
+	GPOS_UNITTEST_ASSERT(1 == candidates->Size());
+	// Only the second memo alternative of the last arm has the required UNION.
+	CEngine engine(mp);
+	CAutoRef<CExpression> yes(CUtils::PexprScalarConstBool(mp, true));
+	auto emptyArm = [&](CColRefArray *columns) {
+		return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalConstTableGet(
+			mp, PdrgpcrCopy(mp, columns), GPOS_NEW(mp) IDatum2dArray(mp)));
+	};
+	CAutoRef<CExpression> empty(emptyArm(pdrgpcr2));
+	CAutoRef<CExpression> select(fix.PexprLogicalSelect(empty.Value(), yes.Value()));
+	CAutoRef<CExpression> last(PexprSetOp(mp, false, empty.Value(), pdrgpcr2, empty.Value(), pdrgpcr2));
+	CGroup *lastGroup = engine.PgroupInsert(nullptr, select.Value(), CXform::ExfInvalid, nullptr, false);
+	GPOS_UNITTEST_ASSERT(lastGroup == engine.PgroupInsert(lastGroup, last.Value(), CXform::ExfInvalid, nullptr, false));
+	CAutoRef<CExpression> middle(emptyArm(pdrgpcr1));
+	CAutoRef<CExpression> middleSelect(fix.PexprLogicalSelect(middle.Value(), yes.Value()));
+	CAutoRef<CExpression> middleUnion(PexprSetOp(mp, false, middle.Value(), pdrgpcr1, middle.Value(), pdrgpcr1));
+	CGroup *middleGroup = engine.PgroupInsert(nullptr, middleSelect.Value(), CXform::ExfInvalid, nullptr, false);
+	GPOS_UNITTEST_ASSERT(middleGroup == engine.PgroupInsert(middleGroup, middleUnion.Value(), CXform::ExfInvalid, nullptr, false));
+	pexprNary->Pop()->AddRef();
+	middleSelect->AddRef();
+	select->AddRef();
+	CAutoRef<CExpression> flat(GPOS_NEW(mp) CExpression(mp, pexprNary->Pop(),
+		emptyArm(pdrgpcr0), middleSelect.Value(), select.Value()));
+	CGroupExpression *root = CEngine::PgexprFirst(engine.PgroupInsert(nullptr, flat.Value(), CXform::ExfInvalid, nullptr, false));
+	CAutoRef<CDSLRule> deeper(PdslruleParseLocal(mp,
+		"Union*<a0 s0 a1 a2>(Input<t0>,Union<a2 s1 a3 a4>(Input<t1>,"
+		"Union<a4 s2 a5 a6>(Input<t2>,Input<t3>)))|Proj*<a7 s3>(Union<a8 s4 a9 a10>("
+		"Input<t4>,Union<a10 s5 a11 a12>(Input<t5>,Union<a12 s6 a13 a14>(Input<t6>,Input<t7>))))|"
+		"t4 := t0;t5 := t1;t6 := t2;t7 := t3;a7 := a0;s3 := s0;a8 := a0;s4 := s0;"
+		"a9 := a1;a10 := a2;s5 := s1;a11 := a3;a12 := a4;s6 := s2;a13 := a5;a14 := a6"));
+	GPOS_UNITTEST_ASSERT(nullptr != deeper.Value());
+	CDSLRulePrefixIndex deepIndex(mp);
+	deepIndex.Insert(deeper.Value(), 0, COperator::EopLogicalUnion);
+	deepIndex.Insert(prule, 1, COperator::EopLogicalUnion);
+	CAutoRef<CExpressionArray> trees(deepIndex.PdrgpexprBindings(mp, root));
 	CDSLMatcher matcher(mp);
+	BOOL found = false, opaqueMiddle = false;
+	for (ULONG i = 0; i < trees->Size(); ++i)
+	{
+		CExpression *tree = (*trees.Value())[i];
+		GPOS_UNITTEST_ASSERT(tree->Pgexpr() == root && 3 == tree->Arity());
+		GPOS_UNITTEST_ASSERT((*tree)[1]->Pgexpr()->Pgroup() == (*root)[1]);
+		opaqueMiddle |= COperator::EopLogicalUnionAll == (*tree)[1]->Pop()->Eopid();
+		if (COperator::EopLogicalUnionAll == (*tree)[2]->Pop()->Eopid())
+		{
+			CAutoRef<CDSLRuleArray> hits(deepIndex.PdrgpruleCandidates(mp, tree));
+			CAutoRef<CDSLModel> bindings(GPOS_NEW(mp) CDSLModel(mp));
+			found |= 2 == hits->Size() && (*hits.Value())[0] == deeper.Value() &&
+				matcher.FMatch(deeper->PfragSrc()->PopRoot(), tree, bindings.Value());
+		}
+	}
+	GPOS_UNITTEST_ASSERT(found && opaqueMiddle);
+	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLConstraintChecker checker(mp);
 	CExpression *pexprTarget = nullptr;
 	std::string slice;

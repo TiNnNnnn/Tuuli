@@ -8,6 +8,7 @@
 
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
+#include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalSetOp.h"
@@ -175,6 +176,14 @@ CDSLRulePrefixIndex::FStructurallyExact(const CDSLOp *pop)
 			return false;
 	}
 	return false;
+}
+
+BOOL
+CDSLRulePrefixIndex::FInspectUnionTail(COperator::EOperatorId op, ULONG arity,
+									   ULONG child, const SNode *state)
+{
+	return 1 == child && 2 < arity && 0 < state->m_pdrgpedgeExact->Size() &&
+		(COperator::EopLogicalUnion == op || COperator::EopLogicalUnionAll == op);
 }
 
 BOOL
@@ -602,6 +611,7 @@ CDSLRulePrefixIndex::MatchOne(
 		}
 	}
 
+	CAutoRef<CExpression> binarySet;
 	for (ULONG ulEdge = 0; ulEdge < pnode->m_pdrgpedgeExact->Size(); ulEdge++)
 	{
 		const SExactEdge *pedge = (*pnode->m_pdrgpedgeExact)[ulEdge];
@@ -630,6 +640,14 @@ CDSLRulePrefixIndex::MatchOne(
 			{
 				const SNode *pnodeState = (*pdrgpnodeCurrent)[ulState];
 				CExpression *pexprChild = (*pexpr)[ulChild];
+				// A binary UNION template sees all remaining arms as one UNION ALL.
+				if (FInspectUnionTail(pedge->m_eopid, pexpr->Arity(), ulChild, pnodeState))
+				{
+					if (nullptr == binarySet.Value())
+						binarySet = CDSLMatchView::PexprBinarySetOp(mp, pexpr);
+					if (nullptr != binarySet.Value())
+						pexprChild = (*binarySet.Value())[1];
+				}
 				MatchOne(mp, pnodeState, pexprChild, pdrgpentry,
 						 pdrgpnodeNext);
 
@@ -900,7 +918,7 @@ CDSLRulePrefixIndex::PdrgpexprAdapterBindings(CMemoryPool *mp,
 CDSLRulePrefixIndex::SBindingStateArray *
 CDSLRulePrefixIndex::PdrgpstateConsumeGroup(CMemoryPool *mp,
 										const SNode *pnode,
-										CGroup *pgroup) const
+										CGroup *pgroup, BOOL opaqueOnly) const
 {
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != pnode);
@@ -982,6 +1000,9 @@ CDSLRulePrefixIndex::PdrgpstateConsumeGroup(CMemoryPool *mp,
 			}
 		}
 	}
+
+	if (opaqueOnly)
+		return pdrgpstate;
 
 	CGroupProxy gp(pgroup);
 	if (pgroup->FScalar())
@@ -1096,17 +1117,34 @@ CDSLRulePrefixIndex::PdrgpstateConsumeAdaptedChild(
 CDSLRulePrefixIndex::SBindingStateArray *
 CDSLRulePrefixIndex::PdrgpstateConsumeGExpr(CMemoryPool *mp,
 										const SNode *pnode,
-										CGroupExpression *pgexpr) const
+										CGroupExpression *pgexpr, CExpression *view) const
 {
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != pnode);
-	GPOS_ASSERT(nullptr != pgexpr);
+	GPOS_ASSERT((nullptr != pgexpr) != (nullptr != view));
+	COperator *op = view ? view->Pop() : pgexpr->Pop();
+	const ULONG arity = view ? view->Arity() : pgexpr->Arity();
+	CAutoRef<CExpression> binarySet;
 
 	SBindingStateArray *pdrgpstateResult =
 		GPOS_NEW(mp) SBindingStateArray(mp);
+	// Only the UNION ALL suffix and its optional column-renaming Project
+	// are synthetic. Their real leaves still select alternatives from the memo.
+	if (view)
+	{
+		auto retain = [&](const SNode *state) {
+			view->AddRef();
+			pdrgpstateResult->Append(GPOS_NEW(mp) SBindingState(state, view));
+		};
+		if (FNodeHasAvailableTerminal(pnode))
+			retain(pnode);
+		if (pnode->m_pnodeInput && FNodeHasAvailableRule(pnode->m_pnodeInput))
+			retain(pnode->m_pnodeInput);
+	}
+
 	BOOL fGbAggHasSubquery = false;
-	if (COperator::EopLogicalGbAgg == pgexpr->Pop()->Eopid() &&
-		2 == pgexpr->Arity())
+	if (COperator::EopLogicalGbAgg == op->Eopid() &&
+		2 == arity)
 	{
 		CExpressionHandle exprhdl(mp);
 		exprhdl.Attach(pgexpr);
@@ -1116,9 +1154,9 @@ CDSLRulePrefixIndex::PdrgpstateConsumeGExpr(CMemoryPool *mp,
 	for (ULONG ulEdge = 0; ulEdge < pnode->m_pdrgpedgeExact->Size(); ulEdge++)
 	{
 		const SExactEdge *pedge = (*pnode->m_pdrgpedgeExact)[ulEdge];
-		if (!FEdgeMatchesOperator(pedge, pgexpr->Pop(),
+		if (!FEdgeMatchesOperator(pedge, op,
 							  fGbAggHasSubquery) ||
-			pgexpr->Arity() < pedge->m_ulChildren ||
+			arity < pedge->m_ulChildren ||
 			!FNodeHasAvailableRule(pedge->m_pnodeChild))
 		{
 			continue;
@@ -1145,34 +1183,76 @@ CDSLRulePrefixIndex::PdrgpstateConsumeGExpr(CMemoryPool *mp,
 					(SExactEdge::EafProjectPeelLimit |
 					 SExactEdge::EafProjectPeelAgg |
 					 SExactEdge::EafGbAggPeelProject);
-				SBindingStateArray *pdrgpchild =
-					(0 == ulChild && SExactEdge::EafNone !=
-									 ulProjectAdapterFlags)
-						? PdrgpstateConsumeAdaptedChild(
-							  mp, pstate->m_pnode, (*pgexpr)[ulChild],
-							  ulProjectAdapterFlags)
-						: PdrgpstateConsumeGroup(
-							  mp, pstate->m_pnode, (*pgexpr)[ulChild]);
-				for (ULONG ulBinding = 0; ulBinding < pdrgpchild->Size();
-					 ulBinding++)
-				{
-					SBindingState *pchild = (*pdrgpchild)[ulBinding];
-					CExpressionArray *pdrgpexpr =
-						GPOS_NEW(mp) CExpressionArray(mp);
-					for (ULONG ulExisting = 0;
-						 ulExisting < pstate->m_pdrgpexpr->Size(); ulExisting++)
+				const SNode *state = pstate->m_pnode;
+				auto append = [&](SBindingStateArray *pdrgpchild, CExpression *tail) {
+					for (ULONG ulBinding = 0; ulBinding < pdrgpchild->Size();
+						 ulBinding++)
 					{
-						CExpression *pexprExisting =
-							(*pstate->m_pdrgpexpr)[ulExisting];
-						pexprExisting->AddRef();
-						pdrgpexpr->Append(pexprExisting);
+						SBindingState *pchild = (*pdrgpchild)[ulBinding];
+						CExpressionArray *pdrgpexpr =
+							GPOS_NEW(mp) CExpressionArray(mp);
+						for (ULONG ulExisting = 0;
+							 ulExisting < pstate->m_pdrgpexpr->Size(); ulExisting++)
+						{
+							CExpression *pexprExisting =
+								(*pstate->m_pdrgpexpr)[ulExisting];
+							pexprExisting->AddRef();
+							pdrgpexpr->Append(pexprExisting);
+						}
+						if (tail)
+						{
+							// Return the original flat memo operator with its positional arms.
+							for (ULONG arm = 0; arm < pchild->m_pexpr->Arity(); ++arm)
+							{
+								CExpression *bound = (*pchild->m_pexpr)[arm];
+								if (0 == arm && !(*tail)[0]->Pgexpr() &&
+									COperator::EopLogicalProject == (*tail)[0]->Pop()->Eopid())
+									bound = (*bound)[0];
+								bound->AddRef();
+								pdrgpexpr->Append(bound);
+							}
+						}
+						else
+						{
+							pchild->m_pexpr->AddRef();
+							pdrgpexpr->Append(pchild->m_pexpr);
+						}
+						pdrgpstateNext->Append(GPOS_NEW(mp) SChildBindingState(
+							pchild->m_pnode, pdrgpexpr));
 					}
-					pchild->m_pexpr->AddRef();
-					pdrgpexpr->Append(pchild->m_pexpr);
-					pdrgpstateNext->Append(GPOS_NEW(mp) SChildBindingState(
-						pchild->m_pnode, pdrgpexpr));
+					pdrgpchild->Release();
+				};
+				CExpression *childView = view ? (*view)[ulChild] : nullptr;
+				const BOOL inspectTail = FInspectUnionTail(op->Eopid(), arity, ulChild, state);
+				if (inspectTail)
+				{
+					if (!binarySet.Value())
+					{
+						CAutoRef<CExpression> representative(
+							view ? nullptr : PexprRepresentative(mp, pgexpr));
+						binarySet = CDSLMatchView::PexprBinarySetOp(
+							mp, view ? view : representative.Value());
+					}
+					if (binarySet.Value())
+					{
+						CExpression *tail = (*binarySet.Value())[1];
+						append(PdrgpstateConsumeGExpr(mp, state, nullptr, tail), tail);
+					}
+					// A wildcard sharing this trie state retains its original arm alternatives.
+					if (!FNodeHasAvailableTerminal(state) && !state->m_pnodeInput)
+						continue;
 				}
-				pdrgpchild->Release();
+				if (childView && !childView->Pgexpr())
+					append(PdrgpstateConsumeGExpr(mp, state, nullptr, childView), nullptr);
+				else
+				{
+					CGroup *group = childView ? childView->Pgexpr()->Pgroup() : (*pgexpr)[ulChild];
+					SBindingStateArray *matches =
+						0 == ulChild && SExactEdge::EafNone != ulProjectAdapterFlags
+							? PdrgpstateConsumeAdaptedChild(mp, state, group, ulProjectAdapterFlags)
+							: PdrgpstateConsumeGroup(mp, state, group, inspectTail);
+					append(matches, nullptr);
+				}
 			}
 			pdrgpstateChildren->Release();
 			pdrgpstateChildren = pdrgpstateNext;
@@ -1182,16 +1262,20 @@ CDSLRulePrefixIndex::PdrgpstateConsumeGExpr(CMemoryPool *mp,
 			 ulState++)
 		{
 			SChildBindingState *pstate = (*pdrgpstateChildren)[ulState];
-			for (ULONG ulChild = pedge->m_ulChildren;
-				 ulChild < pgexpr->Arity(); ulChild++)
+			for (ULONG ulChild = pstate->m_pdrgpexpr->Size(); ulChild < arity; ulChild++)
 			{
-				pstate->m_pdrgpexpr->Append(
-					PexprRepresentative(mp, (*pgexpr)[ulChild]));
+				if (view)
+				{
+					(*view)[ulChild]->AddRef();
+					pstate->m_pdrgpexpr->Append((*view)[ulChild]);
+				}
+				else
+					pstate->m_pdrgpexpr->Append(PexprRepresentative(mp, (*pgexpr)[ulChild]));
 			}
-			pgexpr->Pop()->AddRef();
+			op->AddRef();
 			pstate->m_pdrgpexpr->AddRef();
-			CExpression *pexpr = GPOS_NEW(mp) CExpression(
-				mp, pgexpr->Pop(), pgexpr, pstate->m_pdrgpexpr,
+			CExpression *pexpr = view ? GPOS_NEW(mp) CExpression(mp, op, pstate->m_pdrgpexpr)
+				: GPOS_NEW(mp) CExpression(mp, op, pgexpr, pstate->m_pdrgpexpr,
 				nullptr /*prpp*/, nullptr /*input_stats*/);
 			pdrgpstateResult->Append(
 				GPOS_NEW(mp) SBindingState(pstate->m_pnode, pexpr));

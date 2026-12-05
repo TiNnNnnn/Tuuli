@@ -142,6 +142,8 @@ private:
 	// visits the same positional relational children. Other operators have a
 	// representation adapter and therefore end the safe indexed prefix.
 	static BOOL FStructurallyExact(const CDSLOp *pop);
+	static BOOL FInspectUnionTail(COperator::EOperatorId op, ULONG arity,
+								 ULONG child, const SNode *state);
 	static BOOL FEdgeMatchesOperator(const SExactEdge *pedge,
 								 COperator *pop,
 								 BOOL fGbAggHasSubquery);
@@ -193,10 +195,10 @@ private:
 	// while advancing through the serialized source-template trie.
 	SBindingStateArray *PdrgpstateConsumeGroup(CMemoryPool *mp,
 										 const SNode *pnode,
-										 CGroup *pgroup) const;
+										 CGroup *pgroup, BOOL opaqueOnly = false) const;
 	SBindingStateArray *PdrgpstateConsumeGExpr(
 		CMemoryPool *mp, const SNode *pnode,
-		CGroupExpression *pgexpr) const;
+		CGroupExpression *pgexpr, CExpression *view = nullptr) const;
 
 	// Projection views may expose a relation below a native wrapper. Consume
 	// that relation while rebuilding exact memo wrappers around every binding.
