@@ -491,23 +491,24 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 	for (ULONG ul = 0; ul < 2; ul++)
 	{
 		CExpression *pexprChild = rgpexprTarget[ul];
-		// Only UNION ALL combines associatively with a captured UNION ALL suffix.
+		// UNION ALL contributes its arms in order under either kind of UNION.
+		// A captured suffix retains the original maps before its binary-view aliases.
 		CExpression *source = pmodel->PexprNaryUnionSource(pexprChild);
-		if (EdslopUnion == pop->Edslop() && !pop->FDistinct() && nullptr != source)
+		const ULONG first = nullptr == source ? 0 : 1;
+		if (nullptr == source && EdslopUnion == (*pop)[ul]->Edslop() &&
+			!(*pop)[ul]->FDistinct())
+			source = pexprChild;
+		if (EdslopUnion == pop->Edslop() && nullptr != source &&
+			COperator::EopLogicalUnionAll == pexprChild->Pop()->Eopid())
 		{
-			CLogicalSetOp *popChild =
-				CLogicalSetOp::PopConvert(pexprChild->Pop());
-			CColRef2dArray *pdrgpdrgpcrChild =
+			auto *popChild = CLogicalSetOp::PopConvert(pexprChild->Pop());
+			auto *pdrgpdrgpcrChild =
 				CLogicalSetOp::PopConvert(source->Pop())->PdrgpdrgpcrInput();
-			if (CColRef::Equals(popChild->PdrgpcrOutput(),
-								rgpdrgpcrInput[ul]) &&
-				source->Arity() == pdrgpdrgpcrChild->Size() &&
-				(ul != 0 || CColRef::Equals(pdrgpcrOutput, (*pdrgpdrgpcrChild)[1])))
+			if (CColRef::Equals(popChild->PdrgpcrOutput(), rgpdrgpcrInput[ul]) &&
+				source->Arity() == pdrgpdrgpcrChild->Size() && first < source->Arity() &&
+				(ul != 0 || CColRef::Equals(pdrgpcrOutput, (*pdrgpdrgpcrChild)[first])))
 			{
-				// The caller consumes the entire suffix. Its original positional
-				// maps already describe the arms without the view's aliases.
-				for (ULONG ulChild = 1; ulChild < source->Arity();
-					 ulChild++)
+				for (ULONG ulChild = first; ulChild < source->Arity(); ++ulChild)
 				{
 					CColRefArray *pdrgpcrChild =
 						(*pdrgpdrgpcrChild)[ulChild];

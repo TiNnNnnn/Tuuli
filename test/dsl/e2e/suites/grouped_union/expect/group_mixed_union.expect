@@ -1,0 +1,103 @@
+{
+  "description": "Push grouping into three UNION inputs, including duplicates and NULL",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": true,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformPushGbBelowUnion"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformPushGbBelowUnionAll",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "stats_experiment": "mixed.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "25e64f2301e0bc41",
+          "dst_rule": "5f3e9e88da951d89",
+          "dst_binding_path": "r",
+          "candidate_status": "ready_cbo",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "5f3e9e88da951d89",
+          "operators": [
+            "CLogicalUnion",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalUnion",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnion",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbBelowUnion",
+      "CXformPushGbBelowUnionAll",
+      "CXformUnion2UnionAll",
+      "CXformCollapseGbAgg"
+    ],
+    "output": [
+      "-1",
+      "1",
+      "2",
+      "3"
+    ],
+    "postgres_output": [
+      "-1",
+      "1",
+      "2",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "-1",
+        "1",
+        "2",
+        "3"
+      ],
+      "replacement": [
+        "-1",
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  }
+}

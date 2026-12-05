@@ -1,0 +1,55 @@
+{
+  "description": "Keep division errors in an arm below grouped UNION ALL",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformPushGbBelowUnionAll",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"5f3e9e88da951d89\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"5f3e9e88da951d89\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbBelowUnion",
+      "CXformPushGbBelowUnionAll",
+      "CXformUnion2UnionAll",
+      "CXformCollapseGbAgg"
+    ],
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ],
+      "replacement": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

@@ -1,0 +1,6 @@
+experiment: grouped-union-suffix
+discover: false
+template_source_tree: CLogicalUnion/2 CLogicalGbAgg/2 CLogicalGet/0 CScalarProjectList/0 CLogicalUnion/2 CLogicalGbAgg/2 CLogicalGet/0 CScalarProjectList/0 CLogicalGbAgg/2 CLogicalGet/0 CScalarProjectList/0
+template_root: r
+template_bindings: true
+cardinalities:
