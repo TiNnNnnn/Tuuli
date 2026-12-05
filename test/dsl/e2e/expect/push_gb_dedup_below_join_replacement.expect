@@ -53,12 +53,38 @@
         "CXformPushGbDedupBelowJoin"
       ],
       "policy": "isolate_dedup_residual_safety.policy",
+      "stats_experiment": "push_gb_dedup_below_join_replacement.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "checked_dedup_partitions": 2
+      },
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\"",
         "0: \n+--CLogicalInnerJoin\n   |--CLogicalGbAggDeduplicate( Global ) Grp Cols: [\"id\" (0), \"parent_id\" (1)], Minimal Grp Cols: [], Join Child Keys: [\"id\" (0)]"
       ],
       "alternative": [
         "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f1923d3fdd977bda",
+          "route_sequence": 19,
+          "operators": [
+            "CLogicalGbAggDeduplicate",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGbAggDeduplicate",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [
@@ -75,11 +101,26 @@
     "disable_xforms": [
       "CXformPushGbDedupBelowJoin"
     ],
+    "policy": "isolate_dedup_residual_safety.policy",
     "output": [
       "1,10"
     ],
     "postgres_output": [
       "1,10"
-    ]
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,10"
+      ],
+      "shadow": [
+        "1,10"
+      ],
+      "negative": [
+        "1,10"
+      ],
+      "replacement": [
+        "1,10"
+      ]
+    }
   }
 }
