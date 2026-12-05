@@ -1,0 +1,156 @@
+{
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "dsl-off",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\"",
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ]
+    },
+    {
+      "name": "first_move",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "stats_experiment": "separated_fields_first_move.yaml",
+      "native_observation": "project_set_template",
+      "native_receipt_fields": {
+        "observation": "project_set_template",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"8d54acac7911a6fb\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "8d54acac7911a6fb",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "second_move",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "stats_experiment": "separated_fields_second_move.yaml",
+      "native_observation": "project_set_template",
+      "native_receipt_fields": {
+        "observation": "project_set_template",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"8d54acac7911a6fb\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "8d54acac7911a6fb",
+          "dst_rule": "8d54acac7911a6fb",
+          "dst_binding_path": "r",
+          "candidate_status": "ready_cbo",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "8d54acac7911a6fb",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "output": [
+      "1,1,1,f,f,f",
+      "1,2,2,f,t,f",
+      "3,3,3,t,f,f"
+    ],
+    "postgres_output": [
+      "1,1,1,f,f,f",
+      "1,2,2,f,t,f",
+      "3,3,3,t,f,f"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,1,f,f,f",
+        "1,2,2,f,t,f",
+        "3,3,3,t,f,f"
+      ],
+      "dsl-off": [
+        "1,1,1,f,f,f",
+        "1,2,2,f,t,f",
+        "3,3,3,t,f,f"
+      ],
+      "first_move": [
+        "1,1,1,f,f,f",
+        "1,2,2,f,t,f",
+        "3,3,3,t,f,f"
+      ],
+      "second_move": [
+        "1,1,1,f,f,f",
+        "1,2,2,f,t,f",
+        "3,3,3,t,f,f"
+      ]
+    }
+  }
+}
