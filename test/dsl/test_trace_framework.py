@@ -869,6 +869,12 @@ class TraceFrameworkTest(unittest.TestCase):
                 {**expected, "native_observation": "deferred_rule"}, output, Path(directory)), 1)
             self.assertEqual(checker.call_args.kwargs, {"observe_compute": False,
                 "observe_deferred": True, "equivalence_mode": "OUTCOME_EQ"})
+            self.assertEqual(check_native_routes(
+                {**expected, "native_template_proof_route": "manual"}, output, Path(directory)), 1)
+            self.assertEqual(checker.call_args.kwargs["template_proof_route"], "manual")
+            with self.assertRaisesRegex(ValueError, "unsupported template proof route"):
+                check_native_routes({**expected, "native_observation": "memo_outputs",
+                                     "native_template_proof_route": "automatic"}, output, Path(directory))
             deferred = MagicMock()
             calls = checker.call_count
             with patch.dict(sys.modules, {"native_subplan_consumer": SimpleNamespace(
@@ -4111,8 +4117,8 @@ class TraceFrameworkTest(unittest.TestCase):
         )
         self.assertEqual(
             sorted(item.classification for item in identities),
-            ["DIRECT(expression-rewrite)", "DIRECT(metadata-property)",
-             "DIRECT(metadata-property)", "DIRECT(predicate-order)"],
+            ["DIRECT(expression-rewrite)", "DIRECT(expression-rewrite)",
+             "DIRECT(metadata-property)", "DIRECT(metadata-property)", "DIRECT(predicate-order)"],
         )
 
     def test_replacement_rule_identity_requires_an_immediate_tag(self) -> None:

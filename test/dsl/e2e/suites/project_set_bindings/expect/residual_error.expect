@@ -1,0 +1,88 @@
+{
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "off",
+      "dsl": false,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "stats_experiment": "residual.yaml",
+      "native_observation": "project_set_template",
+      "native_receipt_fields": {
+        "observation": "project_set_template",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"4520d803a108680d\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4520d803a108680d",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "off_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ],
+      "off": [
+        "SQLSTATE 22012"
+      ],
+      "replacement": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

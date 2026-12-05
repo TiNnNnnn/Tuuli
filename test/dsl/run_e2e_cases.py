@@ -518,12 +518,20 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
         receipt_fields = {**receipt_fields, "environment_domain": expected["native_environment_domain"]}
     patterns = expected.get("rule_source_routes", [])
     if not patterns:
-        if receipt_fields:
+        if receipt_fields or "native_template_proof_route" in expected:
             raise ValueError("native receipt checks require a captured source route")
         return 0
     observation = expected.get("native_observation", "exact_tree")
     if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "sql_value_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "closed_apply_bag_outcomes", "shared_input_prefixes", "memo_outputs", "project_set_stream", "project_set_template"):
         raise ValueError("unknown native instance observation")
+    proof_options = {}
+    if "native_template_proof_route" in expected:
+        route = expected["native_template_proof_route"]
+        if route not in ("automatic", "manual") or observation not in (
+                "exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs",
+                "dsl_source_outputs", "sql_value_outputs", "deferred_rule", "project_set_template"):
+            raise ValueError("unsupported template proof route or observation")
+        proof_options["template_proof_route"] = route
     equivalence = expected.get("native_equivalence_mode", "OUTCOME_EQ")
     if equivalence not in ("OUTCOME_EQ", "BAG_EQ", "BAG_OUTCOME_EQ") or (
             observation in ("all_source_outputs", "ordered_outcomes", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "project_set_stream", "project_set_template") and equivalence != "OUTCOME_EQ") or (
@@ -573,7 +581,8 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
             from native_project_set_template import check_project_set_template
             (path / "rule.txt").write_text(rule + "\n", encoding="utf-8")
             check_project_set_template(rule, occurrence["snapshot"], occurrence["target_snapshot"],
-                                       lambda manifest: bind_source_captures(occurrence["bindings"], manifest), path)
+                                       lambda manifest: bind_source_captures(occurrence["bindings"], manifest), path,
+                                       **proof_options)
         elif observation == "project_set_stream":
             from native_project_set import check_project_set_observation
             (path / "rule.txt").write_text(rule + "\n", encoding="utf-8")
@@ -631,7 +640,7 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
                 scoped["enclosing_source"] = (query_input(), expected["native_enclosing_source_path"])
             check_native_instance(rule, occurrence["snapshot"], occurrence["target_snapshot"],
                                   lambda manifest: bind_source_captures(occurrence["bindings"], manifest), path,
-                                  observe_compute=observation == "all_source_outputs", **scoped,
+                                  observe_compute=observation == "all_source_outputs", **scoped, **proof_options,
                                   **({"ordered": True} if observation == "ordered_outcomes" else {}),
                                   **({"observe_deferred": True} if observation == "deferred_rule" else {}),
                                   equivalence_mode=equivalence,
@@ -656,7 +665,7 @@ def actual_plan(expected: dict[str, object], output: str) -> dict[str, object]:
             "name", "dsl", "xform_trace", "memo_trace", "dphyper", "dphyper_edge_budget",
             "dphyper_pair_budget", "dphyper_shadow", "native", "trace", "verbose", "analyze", "debug_plan",
             "disable_xforms", "policy", "stats_experiment", "assert_maxonerow", "cte_inlining", "cte_inlining_bound", "outer_join_reduction", "native_observation",
-            "native_equivalence_mode", "native_environment_domain", "execution_observation", "native_enclosing_source_path", "native_receipt_fields"
+            "native_equivalence_mode", "native_environment_domain", "native_template_proof_route", "execution_observation", "native_enclosing_source_path", "native_receipt_fields"
         )
         if key in expected
     }

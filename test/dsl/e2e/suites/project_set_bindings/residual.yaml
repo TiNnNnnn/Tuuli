@@ -1,0 +1,6 @@
+experiment: partial-set-projection
+discover: false
+template_source_tree: CLogicalProject/2 CLogicalProject/2 CLogicalGet/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarFunc/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/2 CScalarProjectElement/1 CScalarOp/2 CScalarConst/0 CScalarOp/2 CScalarIdent/0 CScalarConst/0 CScalarProjectElement/1 CScalarConst/0
+template_root: r
+template_bindings: true
+cardinalities:

@@ -35,7 +35,9 @@
       ],
       "stats_experiment": "partial_fusion.yaml",
       "native_observation": "project_set_template",
+      "native_template_proof_route": "automatic",
       "native_receipt_fields": {
+        "template_proof_route": "automatic",
         "observation": "project_set_template",
         "kernel_checked": true,
         "deployment_certified": false
