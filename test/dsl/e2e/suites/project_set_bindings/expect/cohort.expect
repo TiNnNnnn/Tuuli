@@ -34,12 +34,36 @@
       "disable_xforms": [
         "CXformCollapseProject"
       ],
+      "stats_experiment": "cohort.yaml",
+      "native_observation": "project_set_template",
+      "native_template_proof_route": "automatic",
+      "native_receipt_fields": {
+        "template_proof_route": "automatic",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
       "contains": [
-        "Optimizer: pg_orca"
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"dab27280fb82976b\""
       ],
       "not_contains": [
         "Xform: CXformCollapseProject",
         "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "dab27280fb82976b",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],

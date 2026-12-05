@@ -209,20 +209,29 @@ CDSLExprListUtils::FComputeList(CExpression *pexpr, CExpression *input)
 }
 
 // The supported expansion keeps calls in target-list order. Local column reads
-// and literals cannot introduce an error on the final, empty ProjectSet round.
+// and literals are total. An explicitly matched scalar suffix must also be safe on the empty round.
 BOOL
-CDSLExprListUtils::FSetProjectList(CExpression *list, CExpression *input)
+CDSLExprListUtils::FSetProjectList(CExpression *list, CExpression *input, const CExpression *scalarSuffix)
 {
 	if (!FTypedProjectList(list) || !list->DeriveHasNonScalarFunction() ||
 		!input->DeriveOutputColumns()->ContainsAll(list->DeriveUsedColumns()) ||
 		!input->DeriveOutputColumns()->IsDisjoint(list->DeriveDefinedColumns()))
 		return false;
+	if (scalarSuffix && (scalarSuffix->Arity() > list->Arity() ||
+		(list->Pgexpr() && list->Arity() != list->Pgexpr()->Arity()))) return false;
+	const ULONG prefix = list->Arity() - (scalarSuffix ? scalarSuffix->Arity() : 0);
 	for (ULONG i = 0; i < list->Arity(); ++i)
 	{
 		CExpression *item = (*list)[i];
 		CExpression *value = (*item)[0];
 		if (CScalarProjectElement::PopConvert(item->Pop())->Pcr()->TypeModifier() !=
 			CDSLMatchView::ScalarValueTypeModifier(value)) return false;
+		if (i >= prefix)
+		{
+			if ((*scalarSuffix)[i - prefix] != item || !FRowScalar(value) ||
+				!dslproperties::FQueryDemandInsensitive(value)) return false;
+			continue;
+		}
 		if (value->Pop()->Eopid() == COperator::EopScalarFunc)
 		{
 			if (value->Pgexpr() && value->Arity() != value->Pgexpr()->Arity()) return false;

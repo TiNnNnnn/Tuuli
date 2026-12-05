@@ -61,11 +61,15 @@ CDSLProjMatcher::FMatchCompute(const CDSLOp *popCompute,
 		m_pmatcher->Prule()->FUsesTypedBindings();
 	// Fresh outputs and no sibling dependencies. Outer references are allowed,
 	// but construction must retain their original scope. SRFs are not Compute.
-	if (expands ? !CDSLExprListUtils::FSetProjectList(pexprList, (*pexprProject)[0])
-				: exact && !CDSLExprListUtils::FComputeList(pexprList, (*pexprProject)[0]))
-	{
+	const auto *split = expands && exact
+		? m_pmatcher->Prule()->Pexprdefs()->Pdef((*pdrgpsym)[0]) : nullptr;
+	const BOOL splitSet = split && split->Binding() == CDSLExpressionDefinitions::EMatch &&
+		split->Edslexpr() == EdslexprConcat;
+	CExpression *input = (*pexprProject)[0];
+	if (expands ? (splitSet ? !pexprList->DeriveHasNonScalarFunction()
+							: !CDSLExprListUtils::FSetProjectList(pexprList, input))
+				: exact && !CDSLExprListUtils::FComputeList(pexprList, input))
 		return false;
-	}
 	CColRefArray *pdrgpcrAttrs = PdrgpcrAttrs(pexprList);
 	CColRefArray *pdrgpcrSchema = PdrgpcrSchema(pexprList);
 	if (nullptr == pdrgpcrAttrs || nullptr == pdrgpcrSchema)
@@ -83,6 +87,9 @@ CDSLProjMatcher::FMatchCompute(const CDSLOp *popCompute,
 		m_pmatcher->FMatchExpression((*pdrgpsym)[0], pexprList, pmodel);
 	pdrgpcrAttrs->Release();
 	pdrgpcrSchema->Release();
+	if (fBound && splitSet && !CDSLExprListUtils::FSetProjectList(
+			pexprList, input, pmodel->PexprExpr(split->PsymOperand(1))))
+		return false;
 	if (fBound && exact)
 	{
 		pexprProject->AddRef();

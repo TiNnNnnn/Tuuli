@@ -49,7 +49,8 @@
       ],
       "not_contains": [
         "Xform: CXformCollapseProject",
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"dab27280fb82976b\""
       ],
       "rule_source_routes": [
         {

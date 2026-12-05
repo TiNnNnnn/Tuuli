@@ -1,0 +1,113 @@
+{
+  "description": "Two dependent scalar fields remain in order above the relocated set calls.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "off",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "\"status\":\"applied\"",
+        "Falling back to Postgres"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "stats_experiment": "cohort_suffix.yaml",
+      "native_observation": "project_set_template",
+      "native_template_proof_route": "automatic",
+      "native_receipt_fields": {
+        "template_proof_route": "automatic",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"dab27280fb82976b\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "dab27280fb82976b",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "output": [
+      "1,1,f,f,f",
+      "1,2,,f,f",
+      "3,3,f,f,f",
+      "4,,t,f,f"
+    ],
+    "postgres_output": [
+      "1,1,f,f,f",
+      "1,2,,f,f",
+      "3,3,f,f,f",
+      "4,,t,f,f"
+    ],
+    "off_output": [
+      "1,1,f,f,f",
+      "1,2,,f,f",
+      "3,3,f,f,f",
+      "4,,t,f,f"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,f,f,f",
+        "1,2,,f,f",
+        "3,3,f,f,f",
+        "4,,t,f,f"
+      ],
+      "off": [
+        "1,1,f,f,f",
+        "1,2,,f,f",
+        "3,3,f,f,f",
+        "4,,t,f,f"
+      ],
+      "replacement": [
+        "1,1,f,f,f",
+        "1,2,,f,f",
+        "3,3,f,f,f",
+        "4,,t,f,f"
+      ]
+    }
+  }
+}
