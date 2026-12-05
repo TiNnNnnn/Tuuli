@@ -35,6 +35,7 @@ BOOL FDeferredColumnsProvablySafe(CExpression *source, const CColRefSet *used,
 // Sufficient evidence that early termination and full evaluation agree.
 // Also accepts scalar operands using the same totality/repeatability checks.
 BOOL FQueryDemandInsensitive(CExpression *pexpr);
+BOOL FExistenceInputProvablySafe(CExpression *expr, BOOL deterministic = false);
 BOOL FProjectSetCollapseSafe(CExpression *upper, CExpression *lower);
 BOOL FSetInputsDemandInsensitive(gpos::CMemoryPool *mp, CExpression *setop);
 // A fixed natural-number slice bound, allowing only audited total casts.

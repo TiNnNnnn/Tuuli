@@ -1,0 +1,112 @@
+{
+  "description": "An existential probe skips the failing row after its first witness",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_explicit_existential_apply.policy",
+      "stats_experiment": "exists_stop_at_match.yaml",
+      "native_receipt_fields": {
+        "execution_model": "QUERY_OUTCOME",
+        "observation": "exact_tree"
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "CLogicalLeftSemiCorrelatedApply",
+        "\"status\":\"applied\",\"rule_hash\":\"c10790cd2aca029b\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c10790cd2aca029b",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSelect2Apply",
+          "CXformSimplifySelectWithSubquery",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    },
+    {
+      "name": "complete_input",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_complete_existential_apply.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "CLogicalLeftSemiCorrelatedApply",
+        "\"status\":\"applied\",\"rule_hash\":\"f7eadea871960968\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Select"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSelect2Apply",
+          "CXformSimplifySelectWithSubquery",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSimplifySelectWithSubquery",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_explicit_existential_apply.policy",
+    "output": [
+      "1",
+      "2",
+      "3"
+    ],
+    "postgres_output": [
+      "1",
+      "2",
+      "3"
+    ],
+    "plan_outputs": {
+      "complete_input": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  }
+}

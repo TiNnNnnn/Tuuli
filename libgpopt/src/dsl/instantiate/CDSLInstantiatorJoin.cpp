@@ -23,10 +23,12 @@
 #include "gpopt/operators/CLogicalLeftOuterCorrelatedApply.h"
 #include "gpopt/operators/CLogicalLeftOuterJoin.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiApply.h"
+#include "gpopt/operators/CLogicalLeftAntiSemiCorrelatedApply.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiJoin.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiJoinNotIn.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiApplyNotIn.h"
 #include "gpopt/operators/CLogicalLeftSemiApply.h"
+#include "gpopt/operators/CLogicalLeftSemiCorrelatedApply.h"
 #include "gpopt/operators/CLogicalLeftSemiJoin.h"
 #include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/CLogicalLimit.h"
@@ -184,6 +186,25 @@ CDSLInstantiator::PexprBuildBind(const CDSLOp *pop, const CDSLModel *model) cons
 
 namespace
 {
+CExpression *
+PexprCorrelatedExistence(CMemoryPool *mp, BOOL semi, CExpression *left,
+						CExpression *right, CExpression *predicate)
+{
+	// The SubPlan must test ON as it reads rows, and stop at the first match.
+	if (!CUtils::FScalarConstTrue(predicate))
+		right = CUtils::PexprLogicalSelect(mp, right, predicate);
+	else
+		predicate->Release();
+	if (0 == right->DeriveOutputColumns()->Size())
+		right = CUtils::PexprAddProjection(mp, right, CUtils::PexprScalarConstBool(mp, true));
+	CColRef *witness = right->DeriveOutputColumns()->PcrFirst();
+	return semi
+		? CUtils::PexprLogicalApply<CLogicalLeftSemiCorrelatedApply>(
+			mp, left, right, witness, COperator::EopScalarSubqueryExists)
+		: CUtils::PexprLogicalApply<CLogicalLeftAntiSemiCorrelatedApply>(
+			mp, left, right, witness, COperator::EopScalarSubqueryNotExists);
+}
+
 COperator *
 PopFreshRowApply(CMemoryPool *mp, BOOL outer, CExpression *right,
 				 CExpression *predicate)
@@ -279,6 +300,9 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 		right->Release();
 		right = demanded;
 		CColRefSet *output = right->DeriveOutputColumns();
+		if (!dslproperties::FExistenceInputProvablySafe(right, true))
+			return PexprCorrelatedExistence(m_mp, fSemiApply, left, right,
+				CUtils::PexprScalarConstBool(m_mp, true));
 		// The executor's correlated-subplan fallback needs an inner column and
 		// the existential origin, even though EXISTS does not observe its value.
 		return fSemiApply
@@ -728,6 +752,10 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 			}
 		}
 	}
+	if (nullptr == popJoin && (fSemiApply || fAntiApply) &&
+		(!dslproperties::FQueryDemandInsensitive(pexprTargetPred) ||
+		 !dslproperties::FQueryDemandInsensitive(pexprRight)))
+		return PexprCorrelatedExistence(m_mp, fSemiApply, pexprLeft, pexprRight, pexprTargetPred);
 	switch (pop->Edslop())
 	{
 		case EdslopInnerJoin:

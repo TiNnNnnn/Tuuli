@@ -246,26 +246,6 @@ FWindowFuncProvablyErrorFree(CScalarWindowFunc *popWindow)
 }
 
 BOOL
-FExistenceInputProvablySafe(CExpression *expr, BOOL deterministic = false)
-{
-	// Only the leading SELECT values are unobserved. A projection below
-	// Filter/Limit or an SRF must retain its own demand and safety check.
-	expr = CDSLExprListUtils::PexprExistentialInput(expr);
-	// Fixed nonnegative slicing can change which rows survive, but not their
-	// count. Only existential demand may ignore that row nondeterminism.
-	while (COperator::EopLogicalLimit == expr->Pop()->Eopid())
-	{
-		CDSLMatchView::SOrderLimit view{};
-		if (!CDSLMatchView::FOrderLimit(expr, &view) || !view.m_pos->IsEmpty() ||
-			!FNonnegativeLimitBound(view.m_pexprOffset) ||
-			(CLogicalLimit::PopConvert(expr->Pop())->FHasCount() &&
-			 !FNonnegativeLimitBound(view.m_pexprCount))) return false;
-		expr = view.m_pexprChild;
-	}
-	return FRelationalTreeProvablyErrorFree(expr, deterministic);
-}
-
-BOOL
 FSelectionChainRejectsNull(CMemoryPool *mp, CExpression *pexpr,
 						   const CColRef *pcr)
 {
@@ -295,6 +275,26 @@ FSelectionChainRejectsNull(CMemoryPool *mp, CExpression *pexpr,
 }
 
 }  // namespace
+
+BOOL
+FExistenceInputProvablySafe(CExpression *expr, BOOL deterministic)
+{
+	// Only the leading SELECT values are unobserved. A projection below
+	// Filter/Limit or an SRF must retain its own demand and safety check.
+	expr = CDSLExprListUtils::PexprExistentialInput(expr);
+	// Fixed nonnegative slicing can change which rows survive, but not their
+	// count. Only existential demand may ignore that row nondeterminism.
+	while (COperator::EopLogicalLimit == expr->Pop()->Eopid())
+	{
+		CDSLMatchView::SOrderLimit view{};
+		if (!CDSLMatchView::FOrderLimit(expr, &view) || !view.m_pos->IsEmpty() ||
+			!FNonnegativeLimitBound(view.m_pexprOffset) ||
+			(CLogicalLimit::PopConvert(expr->Pop())->FHasCount() &&
+			 !FNonnegativeLimitBound(view.m_pexprCount))) return false;
+		expr = view.m_pexprChild;
+	}
+	return FRelationalTreeProvablyErrorFree(expr, deterministic);
+}
 
 BOOL
 FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg)

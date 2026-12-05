@@ -9,6 +9,8 @@
 //		MONSOON/dataset/rules/rules.els.reduced.txt (line 486).
 //---------------------------------------------------------------------------
 #include "unittest/gpopt/dsl/CDSLExistsTest.h"
+#include "naucrates/base/IDatumInt4.h"
+#include "naucrates/md/IMDTypeInt4.h"
 
 #include "gpos/common/CAutoRef.h"
 #include "gpos/memory/CAutoMemoryPool.h"
@@ -497,6 +499,18 @@ EresExplicitExistentialApply()
 		CColRefArray *lc = nullptr, *rc = nullptr;
 		CExpression *left = fix.PexprLogicalGet("explicit_apply_left", 2, &lc);
 		CExpression *right = fix.PexprLogicalGet("explicit_apply_right", 2, &rc);
+		if (5 == shape)
+		{
+			// The fixed slice covers this entire input, even after filtering.
+			rc->AddRef();
+			right->Release();
+			auto *row = GPOS_NEW(mp) IDatumArray(mp);
+			for (ULONG i = 0; i < rc->Size(); ++i)
+				row->Append(fix.Pmda()->PtMDType<IMDTypeInt4>()->CreateInt4Datum(mp, 1, false));
+			auto *rows = GPOS_NEW(mp) IDatum2dArray(mp);
+			rows->Append(row);
+			right = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalConstTableGet(mp, rc, rows));
+		}
 		CExpression *on = fix.PexprEqPred((*rc)[0], correlated ? (*lc)[0] : (*rc)[1]);
 		CExpression *residual = fix.PexprEqPred((*rc)[1],
 			enclosingScope ? fix.PcrCreateInt4("enclosing_query") : (*lc)[1]);
@@ -1161,9 +1175,10 @@ CDSLExistsTest::EresUnittest_ExpressionDefinedExistence()
 		CDSLInstantiator instantiator(mp);
 		CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
 		GPOS_ASSERT(nullptr != pexprTarget);
-		GPOS_ASSERT((fNegated ? COperator::EopLogicalLeftAntiSemiApply
-							  : COperator::EopLogicalLeftSemiApply) ==
-					pexprTarget->Pop()->Eopid());
+		const auto expectedApply = (3 == shape)
+			? (fNegated ? COperator::EopLogicalLeftAntiSemiCorrelatedApply : COperator::EopLogicalLeftSemiCorrelatedApply)
+			: (fNegated ? COperator::EopLogicalLeftAntiSemiApply : COperator::EopLogicalLeftSemiApply);
+		GPOS_ASSERT(expectedApply == pexprTarget->Pop()->Eopid());
 		GPOS_ASSERT((fNegated ? COperator::EopScalarSubqueryNotExists
 							  : COperator::EopScalarSubqueryExists) ==
 					dynamic_cast<CLogicalApply *>(pexprTarget->Pop())
