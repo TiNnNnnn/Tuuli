@@ -16,8 +16,10 @@
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRef.h"
 #include "gpopt/base/CColRefSet.h"
+#include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
+#include "gpopt/operators/CLogicalGbAggDeduplicate.h"
 #include "gpopt/operators/CLogicalProject.h"
 #include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/CLogicalSetOp.h"
@@ -82,6 +84,42 @@ FSameGlobalDedup(CMemoryPool *mp, CExpression *expression,
 	const auto *aggregate = CLogicalGbAgg::PopConvert(expression->Pop());
 	return aggregate->FGlobal() &&
 		FColArraysSameSet(mp, aggregate->Pdrgpcr(), grouping);
+}
+
+// A restricted grouping schema can keep the captured semijoin key only when
+// it is still a non-null unique key of the input to this DISTINCT.
+CLogicalGbAgg *
+PopRestrictedDedup(CMemoryPool *mp, const CDSLRule *rule, const CDSLModel *model,
+                   const CDSLSymbol *schema, CColRefArray *columns, CExpression *input)
+{
+	for (ULONG j = 0; j < rule->Pdrgpcon()->Size(); ++j)
+	{
+		const auto *constraint = (*rule->Pdrgpcon())[j];
+		const auto *symbols = constraint->Pdrgpsym();
+		if (EdslconAttrsIntersect != constraint->Edslcon() || (*symbols)[0] != schema ||
+			EdslsymSchema != (*symbols)[1]->Esymkind())
+			continue;
+		auto *capture = model->PexprVirtualIdentityProj((*symbols)[1]);
+		if (nullptr == capture ||
+			COperator::EopLogicalGbAggDeduplicate != capture->Pop()->Eopid())
+			continue;
+		auto *op = CLogicalGbAggDeduplicate::PopConvert(capture->Pop());
+		auto *key = op->PdrgpcrKeys();
+		const auto *inputKeys = input->DeriveKeyCollection();
+		if (!op->FGlobal() || op->FGeneratesDuplicates() || !key->Size() ||
+			nullptr == inputKeys || !FColSetContainsArray(input->DeriveNotNullColumns(), key))
+			continue;
+		CAutoRef<CColRefSet> keySet(GPOS_NEW(mp) CColRefSet(mp));
+		keySet->Include(key);
+		if (!inputKeys->FKey(keySet.Value(), false))
+			continue;
+		for (ULONG i = 0; i < key->Size(); ++i)
+			if (gpos::ulong_max == columns->IndexOf((*key)[i])) return nullptr;
+		key->AddRef();
+		columns->AddRef();
+		return GPOS_NEW(mp) CLogicalGbAggDeduplicate(mp, columns, COperator::EgbaggtypeGlobal, key);
+	}
+	return nullptr;
 }
 
 BOOL
@@ -599,6 +637,9 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			return project;
 		if (FSameGlobalDedup(m_mp, project, schema))
 			return project;
+		if (auto *dedup = PopRestrictedDedup(m_mp, m_prule, pmodel, psymSchema, schema, project))
+			return GPOS_NEW(m_mp) CExpression(m_mp, dedup, project,
+				GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
 		// A set operation binds its full output row, with no claim of minimality.
 		// Leave that key available to SimplifyGbAgg.
 		schema->AddRef();

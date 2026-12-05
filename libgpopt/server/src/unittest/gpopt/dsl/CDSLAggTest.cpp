@@ -928,6 +928,32 @@ CDSLAggTest::EresUnittest_DedupPushRequiresLocalKey()
 		CAutoRef<CExpression> pushed(CXformUtils::PexprPushGbBelowJoin(mp, agg.Value()));
 		GPOS_UNITTEST_ASSERT((nullptr != pushed.Value()) == localKey);
 	}
+	// A captured key describes the old dedup. Revalidate it on the target input.
+	CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp,
+		"Proj*<a0 s0>(Input<t0>)|Proj*<a1 s1>(Input<t1>)|"
+		"t1 := t0;AttrsIntersect(a1,a0,t0);AttrsIntersect(s1,s0,t0)"));
+	GPOS_UNITTEST_ASSERT(nullptr != rule.Value());
+	for (BOOL unique : {false, true})
+		for (BOOL nullable : {false, true})
+		{
+			CColRefArray *cols;
+			auto *table = fix.PtabdescCreate("key_check", 2, unique ? 0 : gpos::ulong_max, nullable);
+			auto *input = fix.PexprLogicalGet(table, "k", &cols);
+			auto *keys = GPOS_NEW(mp) CColRefArray(mp);
+			keys->Append((*cols)[0]);
+			cols->AddRef();
+			CAutoRef<CExpression> group(GPOS_NEW(mp) CExpression(mp,
+				GPOS_NEW(mp) CLogicalGbAggDeduplicate(mp, cols, COperator::EgbaggtypeGlobal, keys),
+				input, GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp))));
+			CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+			GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(
+				rule->PfragSrc()->PopRoot(), group.Value(), model.Value()));
+			GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()));
+			CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+			GPOS_UNITTEST_ASSERT(nullptr != target.Value());
+			GPOS_UNITTEST_ASSERT(target->Pop()->Eopid() == (unique && !nullable ?
+				COperator::EopLogicalGbAggDeduplicate : COperator::EopLogicalGbAgg));
+		}
 	return GPOS_OK;
 }
 

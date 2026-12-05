@@ -4,11 +4,13 @@
 #include "unittest/gpopt/dsl/CDSLStatsExperimentTest.h"
 #include "gpopt/operators/CLogicalGet.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
+#include "gpopt/operators/CLogicalGbAggDeduplicate.h"
 
 #include <sstream>
 #include <cstdlib>
 #include <limits>
 
+#include "gpos/common/CAutoRef.h"
 #include "gpos/memory/CAutoMemoryPool.h"
 #include "gpos/string/CWStringDynamic.h"
 #include "gpos/test/CUnittest.h"
@@ -356,6 +358,16 @@ CDSLStatsExperimentTest::EresUnittest_PlanTemplateLeafLayout()
 		}
 	}
 	inner->Release();
+	{
+		CColRefArray *keys = GPOS_NEW(mp) CColRefArray(mp);
+		keys->Append((*cols)[0]);
+		get->AddRef();
+		CAutoRef<CExpression> dedup(GPOS_NEW(mp) CExpression(mp,
+			GPOS_NEW(mp) CLogicalGbAggDeduplicate(mp, reversed(), COperator::EgbaggtypeGlobal, keys),
+			get, GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp))));
+		const std::string exported = CDSLPlanTemplate::Serialize(mp, dedup.Value());
+		valid &= exported.find("\"dedup_key_columns\":[" + column((*cols)[0]) + ']') != std::string::npos;
+	}
 	for (auto stage : {COperator::EgbaggtypeGlobal, COperator::EgbaggtypeLocal})
 	{
 		const BOOL duplicates = stage == COperator::EgbaggtypeLocal;

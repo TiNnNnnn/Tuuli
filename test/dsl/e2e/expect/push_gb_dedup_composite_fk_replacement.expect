@@ -16,7 +16,8 @@
       "dsl": false,
       "trace": true,
       "contains": [
-        "Xform: CXformPushGbDedupBelowJoin"
+        "Xform: CXformPushGbDedupBelowJoin",
+        "0: \n+--CLogicalInnerJoin\n   |--CLogicalGbAggDeduplicate( Global ) Grp Cols: [\"id\" (0), \"k1\" (1), \"k2\" (2)], Minimal Grp Cols: [], Join Child Keys: [\"id\" (0)]"
       ]
     },
     {
@@ -39,7 +40,8 @@
         "CXformPushGbDedupBelowJoin"
       ],
       "not_contains": [
-        "Xform: CXformPushGbDedupBelowJoin"
+        "Xform: CXformPushGbDedupBelowJoin",
+        "0: \n+--CLogicalInnerJoin\n   |--CLogicalGbAggDeduplicate( Global ) Grp Cols: [\"id\" (0), \"k1\" (1), \"k2\" (2)], Minimal Grp Cols: [], Join Child Keys: [\"id\" (0)]"
       ]
     },
     {
@@ -50,7 +52,8 @@
       ],
       "policy": "isolate_dedup_residual_safety.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\""
+        "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\"",
+        "0: \n+--CLogicalInnerJoin\n   |--CLogicalGbAggDeduplicate( Global ) Grp Cols: [\"id\" (0), \"k1\" (1), \"k2\" (2)], Minimal Grp Cols: [], Join Child Keys: [\"id\" (0)]"
       ],
       "alternative": [
         "CXformDSLRule_Agg"

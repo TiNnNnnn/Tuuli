@@ -44,6 +44,7 @@
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalGet.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
+#include "gpopt/operators/CLogicalGbAggDeduplicate.h"
 #include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalSequenceProject.h"
 #include "gpopt/operators/CLogicalSetOp.h"
@@ -444,6 +445,11 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 		{
 			*out << ",\"grouping_columns\":";
 			AppendColumns(mp, out, aggregate->Pdrgpcr());
+			if (const auto *dedup = dynamic_cast<const CLogicalGbAggDeduplicate *>(aggregate))
+			{
+				*out << ",\"dedup_key_columns\":";
+				AppendColumns(mp, out, dedup->PdrgpcrKeys());
+			}
 			*out << ",\"minimal_grouping_columns\":";
 			if (const auto *minimal = aggregate->PdrgpcrMinimal())
 				AppendColumns(mp, out, minimal);
