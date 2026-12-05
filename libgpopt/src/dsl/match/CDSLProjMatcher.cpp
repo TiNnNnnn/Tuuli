@@ -29,8 +29,55 @@
 #include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarProjectElement.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/search/CGroupExpression.h"
 
 using namespace gpopt;
+
+namespace
+{
+// A ProjectSet exposes named output columns. Keep each SRF in its original
+// zip position. Only repeatable, error-free scalar items may cross a call.
+CExpression *
+PexprSetCallsFirst(CMemoryPool *mp, CExpression *project)
+{
+	CExpression *list = (*project)[1];
+	if (!list->DeriveHasNonScalarFunction() || !CDSLExprListUtils::FTypedProjectList(list) ||
+		(list->Pgexpr() && list->Arity() != list->Pgexpr()->Arity()))
+		return nullptr;
+	BOOL computed = false, interleaved = false;
+	for (ULONG i = 0; i < list->Arity(); ++i)
+	{
+		CExpression *value = (*(*list)[i])[0];
+		if (value->DeriveHasNonScalarFunction())
+			interleaved |= computed;
+		else if (value->Pop()->Eopid() != COperator::EopScalarIdent &&
+				 value->Pop()->Eopid() != COperator::EopScalarConst)
+			computed = true;
+	}
+	if (!interleaved) return nullptr;
+	for (ULONG i = 0; i < list->Arity(); ++i)
+	{
+		CExpression *value = (*(*list)[i])[0];
+		if (!value->DeriveHasNonScalarFunction() &&
+			(!CDSLExprListUtils::FRowScalar(value) || !dslproperties::FQueryDemandInsensitive(value)))
+			return nullptr;
+	}
+
+	CExpressionArray *items = GPOS_NEW(mp) CExpressionArray(mp);
+	for (BOOL wantSet : {true, false})
+		for (ULONG i = 0; i < list->Arity(); ++i)
+		{
+			CExpression *item = (*list)[i];
+			if (item->DeriveHasNonScalarFunction() != wantSet) continue;
+			item->AddRef();
+			items->Append(item);
+		}
+	(*project)[0]->AddRef();
+	project->Pop()->AddRef();
+	return GPOS_NEW(mp) CExpression(mp, project->Pop(), (*project)[0],
+		GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), items));
+}
+}  // namespace
 
 //---------------------------------------------------------------------------
 //	@function:
@@ -65,6 +112,16 @@ CDSLProjMatcher::FMatchCompute(const CDSLOp *popCompute,
 		? m_pmatcher->Prule()->Pexprdefs()->Pdef((*pdrgpsym)[0]) : nullptr;
 	const BOOL splitSet = split && split->Binding() == CDSLExpressionDefinitions::EMatch &&
 		split->Edslexpr() == EdslexprConcat;
+	CAutoRef<CExpression> setView;
+	if (splitSet)
+	{
+		setView = PexprSetCallsFirst(m_mp, pexprProject);
+		if (setView.Value())
+		{
+			pexprProject = setView.Value();
+			pexprList = (*pexprProject)[1];
+		}
+	}
 	CExpression *input = (*pexprProject)[0];
 	if (expands ? (splitSet ? !pexprList->DeriveHasNonScalarFunction()
 							: !CDSLExprListUtils::FSetProjectList(pexprList, input))
