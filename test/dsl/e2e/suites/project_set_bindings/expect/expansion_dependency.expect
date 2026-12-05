@@ -1,0 +1,84 @@
+{
+  "description": "A scalar that reads the lower set result stays above that expansion.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "off",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "\"status\":\"applied\"",
+        "Falling back to Postgres"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"658a922cafc74e11\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "output": [
+      "1,1,1,f",
+      "1,2,2,t",
+      "3,3,3,f"
+    ],
+    "postgres_output": [
+      "1,1,1,f",
+      "1,2,2,t",
+      "3,3,3,f"
+    ],
+    "off_output": [
+      "1,1,1,f",
+      "1,2,2,t",
+      "3,3,3,f"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,1,f",
+        "1,2,2,t",
+        "3,3,3,f"
+      ],
+      "off": [
+        "1,1,1,f",
+        "1,2,2,t",
+        "3,3,3,f"
+      ],
+      "replacement": [
+        "1,1,1,f",
+        "1,2,2,t",
+        "3,3,3,f"
+      ]
+    }
+  }
+}
