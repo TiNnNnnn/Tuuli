@@ -1,0 +1,119 @@
+{
+  "description": "Full grouping key survives movement from above an inner join to its left input",
+  "replacement": {
+    "xforms": [
+      "CXformPushGbDedupBelowJoin"
+    ],
+    "scope": "A pure global semijoin dedup whose grouping columns equal the child key, with a deterministic residual",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "f1923d3fdd977bda"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformPushGbDedupBelowJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_dedup_residual_safety.policy",
+      "alternative": [
+        "CXformPushGbDedupBelowJoin",
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbDedupBelowJoin"
+      ],
+      "no_alternative": [
+        "CXformPushGbDedupBelowJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbDedupBelowJoin"
+      ],
+      "policy": "isolate_dedup_residual_safety.policy",
+      "stats_experiment": "full_key.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "no_alternative": [
+        "CXformPushGbDedupBelowJoin"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f1923d3fdd977bda",
+          "operators": [
+            "CLogicalGbAggDeduplicate",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGbAggDeduplicate",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "route_sequence": 21
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformPushGbDedupBelowJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbDedupBelowJoin"
+    ],
+    "policy": "isolate_dedup_residual_safety.policy",
+    "output": [
+      "1",
+      "3"
+    ],
+    "postgres_output": [
+      "1",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "3"
+      ],
+      "shadow": [
+        "1",
+        "3"
+      ],
+      "negative": [
+        "1",
+        "3"
+      ],
+      "replacement": [
+        "1",
+        "3"
+      ]
+    }
+  }
+}

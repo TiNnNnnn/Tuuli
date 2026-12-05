@@ -205,6 +205,7 @@ jobs:
           test/dsl/e2e.sh --suite membership_dedup_observation
           test/dsl/e2e.sh --suite join_filter_bindings
           test/dsl/e2e.sh --suite join_keys
+          test/dsl/e2e.sh --suite keyed_dedup
           test/dsl/e2e.sh --suite apply_bindings
           test/dsl/e2e.sh --suite surface_equality
           test/dsl/e2e.sh --suite slice_compose
