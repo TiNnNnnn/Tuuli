@@ -1,0 +1,168 @@
+{
+  "description": "The upper projection fusion consumes the lower fusion's Memo alternative with native collapse disabled.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "off",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "\"status\":\"applied\"",
+        "Falling back to Postgres"
+      ]
+    },
+    {
+      "name": "lower",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "stats_experiment": "input_fusion.yaml",
+      "native_observation": "project_set_template",
+      "native_template_proof_route": "automatic",
+      "native_receipt_fields": {
+        "observation": "project_set_template",
+        "template_proof_route": "automatic",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"cf5fa1096a32eb2e\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "cf5fa1096a32eb2e",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "upper",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "stats_experiment": "fusion_chain.yaml",
+      "native_observation": "project_set_template",
+      "native_template_proof_route": "automatic",
+      "native_receipt_fields": {
+        "observation": "project_set_template",
+        "template_proof_route": "automatic",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f6e978c0c6b05332\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "cf5fa1096a32eb2e",
+          "dst_rule": "f6e978c0c6b05332",
+          "dst_binding_path": "r/0",
+          "candidate_status": "ready_cbo",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f6e978c0c6b05332",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "output": [
+      "1,1,f,42,17",
+      "1,2,,42,17",
+      "3,3,f,42,17",
+      "4,,t,42,17"
+    ],
+    "postgres_output": [
+      "1,1,f,42,17",
+      "1,2,,42,17",
+      "3,3,f,42,17",
+      "4,,t,42,17"
+    ],
+    "off_output": [
+      "1,1,f,42,17",
+      "1,2,,42,17",
+      "3,3,f,42,17",
+      "4,,t,42,17"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,f,42,17",
+        "1,2,,42,17",
+        "3,3,f,42,17",
+        "4,,t,42,17"
+      ],
+      "off": [
+        "1,1,f,42,17",
+        "1,2,,42,17",
+        "3,3,f,42,17",
+        "4,,t,42,17"
+      ],
+      "lower": [
+        "1,1,f,42,17",
+        "1,2,,42,17",
+        "3,3,f,42,17",
+        "4,,t,42,17"
+      ],
+      "upper": [
+        "1,1,f,42,17",
+        "1,2,,42,17",
+        "3,3,f,42,17",
+        "4,,t,42,17"
+      ]
+    }
+  }
+}
