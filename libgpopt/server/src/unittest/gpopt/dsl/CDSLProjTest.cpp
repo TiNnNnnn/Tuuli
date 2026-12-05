@@ -2006,6 +2006,11 @@ CDSLProjTest::EresUnittest_ComputeSrfNativeDifferential()
 			mp, GPOS_NEW(mp) CLogicalProject(mp), lower,
 			GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), elements));
 		CExpression *native = CUtils::PexprCollapseProjects(mp, source);
+		if (fallibleCol && (*source)[1]->DeriveHasNonScalarFunction() && native)
+		{
+			// A fallible sibling must stay in the same ProjectSet round.
+			eres = GPOS_FAILED;
+		}
 		if (fallibleCol && (mask & 16) && native &&
 			(COperator::EopLogicalProject != (*native)[0]->Pop()->Eopid() ||
 			 !(*native)[1]->DeriveDefinedColumns()->FMember(fallibleCol)))

@@ -802,6 +802,22 @@ FQueryDemandInsensitive(CExpression *pexpr)
 	return FRelationalTreeProvablyErrorFree(pexpr, true);
 }
 
+BOOL
+FProjectSetCollapseSafe(CExpression *upper, CExpression *lower)
+{
+	if (!upper->DeriveHasNonScalarFunction()) return true;
+	// ProjectSet evaluates scalar siblings on each round, including its final empty round.
+	if (upper->Pgexpr() && upper->Arity() != upper->Pgexpr()->Arity()) return false;
+	for (ULONG i = 0; i < upper->Arity(); ++i)
+	{
+		CExpression *item = (*upper)[i];
+		if (!item->DeriveHasNonScalarFunction() && !FQueryDemandInsensitive(item))
+			return false;
+	}
+	// Merging an upper SRF into a scalar project also changes demand on its items.
+	return lower->DeriveHasNonScalarFunction() || FQueryDemandInsensitive(lower);
+}
+
 static BOOL
 FBoundInputDemandInsensitive(CMemoryPool *mp, CExpression *input, const CColRefArray *globalKeys = nullptr)
 {

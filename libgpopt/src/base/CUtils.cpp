@@ -4165,6 +4165,8 @@ CUtils::PexprCollapseProjects(CMemoryPool *mp, CExpression *pexpr)
 
 	CExpression *pexprChildRel = (*pexprRel)[0];
 	CExpression *pexprChildScalar = (*pexprRel)[1];
+	if (!dslproperties::FProjectSetCollapseSafe(pexprScalar, pexprChildScalar))
+		return nullptr;
 
 	CColRefSet *pcrsDefinedChild =
 		GPOS_NEW(mp) CColRefSet(mp, *pexprChildScalar->DeriveDefinedColumns());

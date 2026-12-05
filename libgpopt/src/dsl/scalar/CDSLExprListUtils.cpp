@@ -249,6 +249,7 @@ CDSLExprListUtils::FConcatSafe(CExpression *pexprUpper,
 							   CExpression *pexprLower)
 {
 	return FReorderableProjectList(pexprUpper) && FReorderableProjectList(pexprLower) &&
+		dslproperties::FProjectSetCollapseSafe(pexprUpper, pexprLower) &&
 		(!pexprLower->DeriveHasNonScalarFunction() ||
 		 (!pexprUpper->DeriveHasNonScalarFunction() &&
 		  dslproperties::FQueryDemandInsensitive(pexprUpper)));
@@ -339,7 +340,8 @@ CDSLExprListUtils::FSplit(CMemoryPool *mp, CExpression *pexprUpper,
 	GPOS_ASSERT(nullptr != ppexprMerged && nullptr != ppexprResidual);
 	*ppexprMerged = nullptr;
 	*ppexprResidual = nullptr;
-	if (!FReorderableProjectList(pexprUpper) || !FReorderableProjectList(pexprLower))
+	if (!FReorderableProjectList(pexprUpper) || !FReorderableProjectList(pexprLower) ||
+		!dslproperties::FProjectSetCollapseSafe(pexprUpper, pexprLower))
 	{
 		return false;
 	}
