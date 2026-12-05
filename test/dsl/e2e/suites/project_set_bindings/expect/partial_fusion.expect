@@ -1,0 +1,105 @@
+{
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformCollapseProject"
+      ]
+    },
+    {
+      "name": "off",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "\"status\":\"applied\"",
+        "Falling back to Postgres"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "stats_experiment": "partial_fusion.yaml",
+      "native_observation": "project_set_template",
+      "native_receipt_fields": {
+        "observation": "project_set_template",
+        "kernel_checked": true,
+        "deployment_certified": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"4520d803a108680d\""
+      ],
+      "not_contains": [
+        "Xform: CXformCollapseProject",
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4520d803a108680d",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "output": [
+      "1,f,42,f",
+      "1,f,42,t",
+      "3,f,42,t"
+    ],
+    "postgres_output": [
+      "1,f,42,f",
+      "1,f,42,t",
+      "3,f,42,t"
+    ],
+    "off_output": [
+      "1,f,42,f",
+      "1,f,42,t",
+      "3,f,42,t"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,f,42,f",
+        "1,f,42,t",
+        "3,f,42,t"
+      ],
+      "off": [
+        "1,f,42,f",
+        "1,f,42,t",
+        "3,f,42,t"
+      ],
+      "replacement": [
+        "1,f,42,f",
+        "1,f,42,t",
+        "3,f,42,t"
+      ]
+    }
+  }
+}

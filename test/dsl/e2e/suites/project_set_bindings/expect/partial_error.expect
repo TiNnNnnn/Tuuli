@@ -1,0 +1,32 @@
+{
+  "description": "A dependent field stays above an empty expansion together with a fallible sibling.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformCollapseProject"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"4520d803a108680d\"",
+        "\"status\":\"applied\"",
+        "Falling back to Postgres",
+        "Xform: CXformCollapseProject"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformCollapseProject"
+    ],
+    "output": [],
+    "postgres_output": [],
+    "off_output": [],
+    "plan_outputs": {
+      "guard": []
+    }
+  }
+}
