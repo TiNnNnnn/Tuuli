@@ -283,6 +283,14 @@ CDSLOpKindTable::FApply(EDslOpKind kind)
 }
 
 BOOL
+CDSLOpKindTable::FJoinLayout(EDslOpKind kind, ULONG count)
+{
+	if (EdslopFullJoin == kind || EdslopExists == kind) return 3 == count;
+	if (EdslopInSubFilter == kind) return 5 == count;
+	return (FJoin(kind) || FApply(kind)) && FValidSymbolCount(kind, count);
+}
+
+BOOL
 CDSLOpKindTable::FValidSymbolCount(EDslOpKind kind, ULONG count)
 {
 	if (static_cast<ULONG>(kind) >= ul_num_ops) return false;

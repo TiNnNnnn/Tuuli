@@ -132,9 +132,7 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin, CDSLModel
 	const auto *symbols = popJoin->Pdrgpsym();
 	if (!symbols || 2 != popJoin->UlChildren()) return false;
 	const ULONG count = symbols->Size();
-	if (!CDSLOpKindTable::FValidSymbolCount(kind, count) ||
-		((EdslopFullJoin == kind || EdslopExists == kind) && 3 != count))
-		return false;
+	if (!CDSLOpKindTable::FJoinLayout(kind, count)) return false;
 
 	const BOOL bindings = m_prule && m_prule->FUsesTypedBindings();
 	if (!bindings && EdslopInnerApply == kind && 4 == count &&

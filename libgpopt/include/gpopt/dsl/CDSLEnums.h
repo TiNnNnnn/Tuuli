@@ -290,6 +290,9 @@ public:
 	static BOOL FJoin(EDslOpKind kind);
 	static BOOL FApply(EDslOpKind kind);
 
+	// The complete-predicate Exists and keyed InSubFilter share the join builder.
+	static BOOL FJoinLayout(EDslOpKind kind, ULONG count);
+
 	// ORCA logical operator this DSL operator maps to; returns
 	// COperator::EopSentinel for operators with no direct logical counterpart
 	// (Input placeholder; Sort/Limit which ORCA has no independent logical op

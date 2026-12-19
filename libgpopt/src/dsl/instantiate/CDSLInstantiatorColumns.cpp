@@ -5,6 +5,7 @@
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
 
+#include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRef.h"
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/CColRefSetIter.h"
@@ -281,71 +282,42 @@ CDSLInstantiator::PexprRemapPredicateToChildren(
 	CExpression *pexprSourcePred, const CDSLModel *pmodel,
 	const CColRefSet *parameters) const
 {
-	if (nullptr == pexprSourcePred ||
-		(nullptr != parameters &&
-		 (!parameters->IsDisjoint(pexprLeft->DeriveOutputColumns()) ||
-		  !parameters->IsDisjoint(pexprRight->DeriveOutputColumns()))))
-	{
+	if (!pexprSourcePred) return nullptr;
+	const auto *left = pexprLeft->DeriveOutputColumns();
+	const auto *right = pexprRight->DeriveOutputColumns();
+	if (parameters && (!parameters->IsDisjoint(left) || !parameters->IsDisjoint(right)))
 		return nullptr;
+	const auto available = [&](const CColRef *column) {
+		return left->FMember(column) || right->FMember(column) ||
+			(parameters && parameters->FMember(column));
+	};
+
+	CAutoRef<UlongToColRefMap> mapping;
+	CColRefSetIter used(*pexprSourcePred->DeriveUsedColumns());
+	while (used.Advance())
+	{
+		CColRef *column = used.Pcr();
+		if (available(column)) continue;
+		CColRef *lhs = PcrMapToTarget(popLeft, pexprLeft, column, pmodel);
+		CColRef *rhs = PcrMapToTarget(popRight, pexprRight, column, pmodel);
+		if ((nullptr == lhs) == (nullptr == rhs)) return nullptr;
+		if (!mapping.Value()) mapping = GPOS_NEW(m_mp) UlongToColRefMap(m_mp);
+		const BOOL inserted GPOS_ASSERTS_ONLY = mapping->Insert(
+			GPOS_NEW(m_mp) ULONG(column->Id()), lhs ? lhs : rhs);
+		GPOS_ASSERT(inserted);
 	}
 
-	UlongToColRefMap *phmPred = GPOS_NEW(m_mp) UlongToColRefMap(m_mp);
-	CColRefArray *pdrgpcrUsed =
-		pexprSourcePred->DeriveUsedColumns()->Pdrgpcr(m_mp);
-	BOOL fRemapPred = false;
-	for (ULONG ul = 0; ul < pdrgpcrUsed->Size(); ul++)
-	{
-		CColRef *pcrSource = (*pdrgpcrUsed)[ul];
-		if (pexprLeft->DeriveOutputColumns()->FMember(pcrSource) ||
-			pexprRight->DeriveOutputColumns()->FMember(pcrSource) ||
-			(nullptr != parameters && parameters->FMember(pcrSource)))
-		{
-			continue;
-		}
-		CColRef *pcrLeft =
-			PcrMapToTarget(popLeft, pexprLeft, pcrSource, pmodel);
-		CColRef *pcrRight =
-			PcrMapToTarget(popRight, pexprRight, pcrSource, pmodel);
-		if ((nullptr == pcrLeft) == (nullptr == pcrRight))
-		{
-			pdrgpcrUsed->Release();
-			phmPred->Release();
-			return nullptr;
-		}
-		CColRef *pcrTarget = nullptr != pcrLeft ? pcrLeft : pcrRight;
-		BOOL fInserted GPOS_ASSERTS_ONLY = phmPred->Insert(
-			GPOS_NEW(m_mp) ULONG(pcrSource->Id()), pcrTarget);
-		GPOS_ASSERT(fInserted);
-		fRemapPred = true;
-	}
-	pdrgpcrUsed->Release();
-
-	CExpression *pexprTargetPred = nullptr;
-	if (fRemapPred)
-	{
-		CExpression *pexprCopied =
-			PexprRemapPredicate(m_mp, pexprSourcePred, phmPred);
-		pexprTargetPred = PexprRebuildComparisons(m_mp, pexprCopied);
-		pexprCopied->Release();
-	}
-	else
+	// Unchanged predicates were already checked against both inputs above.
+	if (!mapping.Value())
 	{
 		pexprSourcePred->AddRef();
-		pexprTargetPred = pexprSourcePred;
+		return pexprSourcePred;
 	}
-	phmPred->Release();
-
-	CColRefSet *pcrsAvailable = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	pcrsAvailable->Union(pexprLeft->DeriveOutputColumns());
-	pcrsAvailable->Union(pexprRight->DeriveOutputColumns());
-	if (nullptr != parameters) pcrsAvailable->Union(parameters);
-	const BOOL fAvailable = nullptr != pexprTargetPred &&
-		pcrsAvailable->ContainsAll(pexprTargetPred->DeriveUsedColumns());
-	pcrsAvailable->Release();
-	if (!fAvailable)
-	{
-		CRefCount::SafeRelease(pexprTargetPred);
-		return nullptr;
-	}
-	return pexprTargetPred;
+	CAutoRef<CExpression> copy(PexprRemapPredicate(m_mp, pexprSourcePred, mapping.Value()));
+	CAutoRef<CExpression> target(PexprRebuildComparisons(m_mp, copy.Value()));
+	if (!target.Value()) return nullptr;
+	CColRefSetIter remapped(*target->DeriveUsedColumns());
+	while (remapped.Advance())
+		if (!available(remapped.Pcr())) return nullptr;
+	return target.Reset();
 }

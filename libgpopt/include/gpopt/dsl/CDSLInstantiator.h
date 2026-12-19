@@ -225,12 +225,18 @@ private:
 	CExpression *PexprBuildFilter(const CDSLOp *pop,
 								  const CDSLModel *pmodel) const;
 
-	// InnerJoin/LeftJoin<a a [a s] [p a a]>: join both rebuilt children with
-	// the bound predicate. Explicit residual bindings are validated against
-	// their declared per-child dependencies before the exact source predicate is
-	// remapped.
-	CExpression *PexprBuildJoin(const CDSLOp *pop,
-								const CDSLModel *pmodel) const;
+	// Join keys keep the source comparisons whenever they are available.
+	CExpression *PexprJoinKeys(const CDSLOp *pop, const CDSLModel *model) const;
+	BOOL FJoinScopes(const CDSLOp *pop, const CDSLModel *model, CExpression *left,
+					 CExpression *right, CExpression *predicate, ULONG offset) const;
+	CExpression *PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) const;
+
+	// A missing predicate denotes a zero-slot Apply. Consumes both inputs and ON.
+	CExpression *PexprBuildApply(const CDSLOp *pop, const CDSLModel *model,
+								  CExpression *left, CExpression *right, CExpression *on) const;
+	BOOL FApplyCarrier(const CDSLOp *pop, const CDSLModel *model, CExpression **carrier) const;
+	COperator *PopRemapApply(const CDSLOp *pop, const CDSLModel *model, CExpression *carrier,
+							  CExpression *left, CExpression *right, CExpression *predicate) const;
 
 	// Proj<a s>: Project(child, project-list). Rebuilds the SOURCE-matched list
 	// over the target child, remapping source attrs to the target attrs while
