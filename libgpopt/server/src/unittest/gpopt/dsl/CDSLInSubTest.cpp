@@ -1741,6 +1741,25 @@ CDSLInSubTest::EresUnittest_PreApplyRepeatedInElimination()
 	CDSLMatcher matcher(mp);
 	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
+
+	// Consume two memberships from a nested AND. The other two terms must
+	// still belong to the outer input, in their original order.
+	CAutoRef<CExpression> first(fix.PexprEqConst((*pdrgpcrOuter)[0], 7));
+	CAutoRef<CExpression> last(fix.PexprEqConst((*pdrgpcrOuter)[1], 8));
+	CAutoRef<CExpression> prefix(
+		CPredicateUtils::PexprConjunction(mp, first.Value(), (*pexprSource)[1]));
+	CAutoRef<CExpression> guarded(
+		CPredicateUtils::PexprConjunction(mp, prefix.Value(), last.Value()));
+	CAutoRef<CExpression> withGuards(fix.PexprLogicalSelect((*pexprSource)[0], guarded.Value()));
+	CAutoRef<CDSLModel> captures(GPOS_NEW(mp) CDSLModel(mp));
+	const auto *pattern = prule->PfragSrc()->PopRoot();
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(pattern, withGuards.Value(), captures.Value()));
+	const CDSLOp *base = (*(*pattern)[0])[0];
+	CExpression *bound = captures->PexprTable((*base->Pdrgpsym())[0]);
+	GPOS_UNITTEST_ASSERT(bound && COperator::EopLogicalSelect == bound->Pop()->Eopid() &&
+		2 == (*bound)[1]->Arity() && (*(*bound)[1])[0] == first.Value() &&
+		(*(*bound)[1])[1] == last.Value());
+
 	CDSLConstraintChecker checker(mp);
 	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);

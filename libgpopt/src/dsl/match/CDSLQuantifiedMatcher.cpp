@@ -2,6 +2,7 @@
 // Generic matcher for quantified comparison filters (ANY / ALL).
 //---------------------------------------------------------------------------
 #include "CDSLQuantifiedMatcher.h"
+#include "CDSLConjuncts.h"
 
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRefSet.h"
@@ -38,68 +39,29 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 	if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid() &&
 		2 == pexpr->Arity())
 	{
-		CExpressionArray *pdrgpexprConj =
-			CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]);
-		// Re-exposing one quantifier moves the other conjuncts into its outer
-		// input. This changes evaluation demand, unlike a direct quantifier.
-		if (1 < pdrgpexprConj->Size() &&
-			!dslproperties::FQueryDemandInsensitive((*pexpr)[1]))
-		{
-			pdrgpexprConj->Release();
+		CAutoRef<CExpressionArray> rest(
+			CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]));
+		// Moving siblings below a quantifier changes evaluation demand.
+		if (1 < rest->Size() && !dslproperties::FQueryDemandInsensitive((*pexpr)[1]))
 			return false;
-		}
-		CExpression *pexprQuantified = nullptr;
-		for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)
-		{
-			if (nullptr == pexprQuantified &&
-				eopidSubquery == (*pdrgpexprConj)[ul]->Pop()->Eopid())
-			{
-				pexprQuantified = (*pdrgpexprConj)[ul];
-			}
-		}
-		if (nullptr == pexprQuantified)
-		{
-			pdrgpexprConj->Release();
-			return false;
-		}
+		CAutoRef<CExpression> quantified(dslmatch::PexprTakeFirst(rest.Value(),
+			[&](CExpression *term) { return eopidSubquery == term->Pop()->Eopid(); }));
+		if (!quantified.Value() || 2 != quantified->Arity()) return false;
 
-		CScalarSubqueryQuantified *popQuantified =
-			CScalarSubqueryQuantified::PopConvert(pexprQuantified->Pop());
-		CColRefArray *pdrgpcrInner = GPOS_NEW(m_mp) CColRefArray(m_mp);
-		pdrgpcrInner->Append(
-			const_cast<CColRef *>(popQuantified->Pcr()));
-		CColRefArray *pdrgpcrOuter =
-			(*pexprQuantified)[1]->DeriveUsedColumns()->Pdrgpcr(m_mp);
-		CExpression *pexprCmp = CDSLMatchView::PexprQuantifiedComparison(m_mp, pexprQuantified);
-		CExpressionArray *pdrgpexprResidual =
-			GPOS_NEW(m_mp) CExpressionArray(m_mp);
-		for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)
-		{
-			CExpression *pexprConj = (*pdrgpexprConj)[ul];
-			if (pexprConj != pexprQuantified)
-			{
-				pexprConj->AddRef();
-				pdrgpexprResidual->Append(pexprConj);
-			}
-		}
-		(*pexpr)[0]->AddRef();
-		CExpression *pexprOuter = CUtils::PexprSafeSelect(
-			m_mp, (*pexpr)[0],
-			CPredicateUtils::PexprConjunction(m_mp, pdrgpexprResidual));
-		// Any/All interpret the comparison as a function of the two values.
-		// A volatile or fallible comparison can observe duplicate visits.
-		BOOL fMatched = dslproperties::FQueryDemandInsensitive(pexprCmp) &&
-			m_pmatcher->FMatchPredicate((*pop->Pdrgpsym())[0], pexprCmp, pmodel) &&
-			pmodel->FBind((*pop->Pdrgpsym())[1], pdrgpcrOuter) &&
-			m_pmatcher->FMatch((*pop)[0], pexprOuter, pmodel) &&
+		auto *op = CScalarSubqueryQuantified::PopConvert(quantified->Pop());
+		CAutoRef<CColRefArray> inner(GPOS_NEW(m_mp) CColRefArray(m_mp));
+		inner->Append(const_cast<CColRef *>(op->Pcr()));
+		CAutoRef<CColRefArray> attrs((*quantified)[1]->DeriveUsedColumns()->Pdrgpcr(m_mp));
+		CAutoRef<CExpression> cmp(CDSLMatchView::PexprQuantifiedComparison(m_mp, quantified.Value()));
+		CAutoRef<CExpression> outer(
+			dslmatch::PexprResidualInput(m_mp, (*pexpr)[0], rest.Reset()));
+		const auto &symbols = *pop->Pdrgpsym();
+		return dslproperties::FQueryDemandInsensitive(cmp.Value()) &&
+			m_pmatcher->FMatchPredicate(symbols[0], cmp.Value(), pmodel) &&
+			pmodel->FBind(symbols[1], attrs.Value()) &&
+			m_pmatcher->FMatch((*pop)[0], outer.Value(), pmodel) &&
 			CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(
-				pop, (*pexprQuantified)[0], pdrgpcrInner, pmodel);
-		pexprCmp->Release();
-		pdrgpcrOuter->Release();
-		pdrgpcrInner->Release();
-		pexprOuter->Release();
-		pdrgpexprConj->Release();
-		return fMatched;
+				pop, (*quantified)[0], inner.Value(), pmodel);
 	}
 
 	// Correlated ALL retains the quantified comparison. A regular NotIn Apply

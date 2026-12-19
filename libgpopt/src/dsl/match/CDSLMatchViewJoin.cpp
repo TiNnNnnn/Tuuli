@@ -154,9 +154,7 @@ CDSLMatchView::PexprApplyInPredicate(CMemoryPool *mp,
 		return nullptr;
 
 	// Extract the last matching comparison. Keep duplicates and residuals in order.
-	for (ULONG i = selected + 1; i < conjuncts->Size(); ++i)
-		conjuncts->Swap(i - 1, i);
-	CExpression *comparison = conjuncts->RemoveLast();
+	CExpression *comparison = dslmatch::PexprTakeConjunct(conjuncts.Value(), selected);
 	CExpression *inner = (*pexprSelect)[0];
 	inner->AddRef();
 	if (0 < conjuncts->Size())

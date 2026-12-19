@@ -28,7 +28,7 @@
 #include "gpopt/operators/CScalarSubqueryAny.h"
 #include "gpopt/operators/CScalarSubqueryExists.h"
 
-#include <vector>
+#include <utility>
 
 using namespace gpopt;
 
@@ -134,165 +134,72 @@ CDSLInSubMatcher::FMatchCorrelatedExists(const CDSLOp *pop,
 	// including ignored SELECT items and any residual conjuncts, before peeling.
 	if (typed && !dslproperties::FQueryDemandInsensitive((*pexpr)[1]))
 		return false;
-	CExpressionArray *pdrgpexprOuterConj =
-		CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]);
-	CExpression *pexprExists = nullptr;
-	ULONG ulExists = 0;
-	for (ULONG ul = 0; ul < pdrgpexprOuterConj->Size(); ul++)
-	{
-		if (CDSLMatchView::FDirectExists((*pdrgpexprOuterConj)[ul]))
-		{
-			pexprExists = (*pdrgpexprOuterConj)[ul];
-			ulExists++;
-		}
-	}
-	if (1 != ulExists)
-	{
-		pdrgpexprOuterConj->Release();
+	CAutoRef<CExpressionArray> outerRest(
+		CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]));
+	CAutoRef<CExpression> exists(
+		dslmatch::PexprTakeFirst(outerRest.Value(), CDSLMatchView::FDirectExists));
+	if (!exists.Value()) return false;
+	for (ULONG i = 0; i < outerRest->Size(); ++i)
+		if (CDSLMatchView::FDirectExists((*outerRest)[i])) return false;
+
+	// EXISTS can retain the translator's SELECT list above the correlation.
+	CExpression *select = (*exists)[0];
+	while (COperator::EopLogicalProject == select->Pop()->Eopid() && 2 == select->Arity())
+		select = (*select)[0];
+	if (COperator::EopLogicalSelect != select->Pop()->Eopid() || 2 != select->Arity())
 		return false;
-	}
 
-	// EXISTS ignores its SELECT list. ORCA may retain that list as one or more
-	// LogicalProject shells (for example SELECT 1) or fold a pass-through list
-	// away entirely. WeTune's EXISTS-to-InSub canonicalization projects the
-	// correlation key instead, so peel these semantically irrelevant shells and
-	// recover the correlated Select below them.
-	CExpression *pexprInnerSelect = (*pexprExists)[0];
-	while (COperator::EopLogicalProject ==
-			   pexprInnerSelect->Pop()->Eopid() &&
-		   2 == pexprInnerSelect->Arity())
-	{
-		pexprInnerSelect = (*pexprInnerSelect)[0];
-	}
-	if (COperator::EopLogicalSelect !=
-			pexprInnerSelect->Pop()->Eopid() ||
-		2 != pexprInnerSelect->Arity())
-	{
-		pdrgpexprOuterConj->Release();
-		return false;
-	}
+	CExpression *outer = (*pexpr)[0], *inner = (*select)[0];
+	const auto *lhs = outer->DeriveOutputColumns();
+	const auto *rhs = inner->DeriveOutputColumns();
+	CColRef *leftKey = nullptr, *rightKey = nullptr;
+	const auto correlation = [&](CExpression *term) {
+		if (2 != term->Arity() || !CPredicateUtils::FPlainEquality(term))
+			return false;
+		CColRef *a = const_cast<CColRef *>(CScalarIdent::PopConvert((*term)[0]->Pop())->Pcr());
+		CColRef *b = const_cast<CColRef *>(CScalarIdent::PopConvert((*term)[1]->Pop())->Pcr());
+		if (!lhs->FMember(a) || !rhs->FMember(b))
+		{
+			if (!lhs->FMember(b) || !rhs->FMember(a)) return false;
+			std::swap(a, b);
+		}
+		leftKey = a;
+		rightKey = b;
+		return true;
+	};
+	CAutoRef<CExpressionArray> innerRest(
+		CPredicateUtils::PdrgpexprConjuncts(m_mp, (*select)[1]));
+	CAutoRef<CExpression> comparison(dslmatch::PexprTakeFirst(innerRest.Value(), correlation));
+	if (!comparison.Value()) return false;
+	for (ULONG i = 0; i < innerRest->Size(); ++i)
+		if (correlation((*innerRest)[i])) return false;
 
-	CExpression *pexprOuterRel = (*pexpr)[0];
-	CExpression *pexprInnerRel = (*pexprInnerSelect)[0];
-	CColRefSet *pcrsOuter = pexprOuterRel->DeriveOutputColumns();
-	CColRefSet *pcrsInner = pexprInnerRel->DeriveOutputColumns();
-	CExpressionArray *pdrgpexprInnerConj =
-		CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexprInnerSelect)[1]);
-	CExpression *pexprCorrelation = nullptr;
-	CColRef *pcrOuter = nullptr;
-	CColRef *pcrInner = nullptr;
-	ULONG ulCorrelation = 0;
-	for (ULONG ul = 0; ul < pdrgpexprInnerConj->Size(); ul++)
-	{
-		CExpression *pexprConj = (*pdrgpexprInnerConj)[ul];
-		if (2 != pexprConj->Arity() ||
-			!CPredicateUtils::FPlainEquality(pexprConj) ||
-			COperator::EopScalarIdent != (*pexprConj)[0]->Pop()->Eopid() ||
-			COperator::EopScalarIdent != (*pexprConj)[1]->Pop()->Eopid())
-		{
-			continue;
-		}
-		CColRef *pcr0 = const_cast<CColRef *>(
-			CScalarIdent::PopConvert((*pexprConj)[0]->Pop())->Pcr());
-		CColRef *pcr1 = const_cast<CColRef *>(
-			CScalarIdent::PopConvert((*pexprConj)[1]->Pop())->Pcr());
-		if (pcrsOuter->FMember(pcr0) && pcrsInner->FMember(pcr1))
-		{
-			pexprCorrelation = pexprConj;
-			pcrOuter = pcr0;
-			pcrInner = pcr1;
-			ulCorrelation++;
-		}
-		else if (pcrsOuter->FMember(pcr1) && pcrsInner->FMember(pcr0))
-		{
-			pexprCorrelation = pexprConj;
-			pcrOuter = pcr1;
-			pcrInner = pcr0;
-			ulCorrelation++;
-		}
-	}
-	if (1 != ulCorrelation)
-	{
-		pdrgpexprOuterConj->Release();
-		pdrgpexprInnerConj->Release();
-		return false;
-	}
-
-	// Canonical InSub inputs exclude the correlation equality. Preserve every
-	// other predicate and make the equality's NULL rejection explicit on both
-	// sides. These filters become part of the Input bindings, so any target that
-	// removes InSub still retains the necessary SQL semantics.
-	CExpressionArray *pdrgpexprOuterResidual =
-		GPOS_NEW(m_mp) CExpressionArray(m_mp);
-	for (ULONG ul = 0; ul < pdrgpexprOuterConj->Size(); ul++)
-	{
-		CExpression *pexprConj = (*pdrgpexprOuterConj)[ul];
-		if (pexprConj != pexprExists)
-		{
-			pexprConj->AddRef();
-			pdrgpexprOuterResidual->Append(pexprConj);
-		}
-	}
-	CExpressionArray *pdrgpexprInnerResidual =
-		GPOS_NEW(m_mp) CExpressionArray(m_mp);
-	for (ULONG ul = 0; ul < pdrgpexprInnerConj->Size(); ul++)
-	{
-		CExpression *pexprConj = (*pdrgpexprInnerConj)[ul];
-		if (pexprConj != pexprCorrelation)
-		{
-			pexprConj->AddRef();
-			pdrgpexprInnerResidual->Append(pexprConj);
-		}
-	}
-	CExpression *pexprOuterInput = PexprSelectWithNotNull(
-		m_mp, pexprOuterRel, pdrgpexprOuterResidual, pcrOuter);
-	CExpression *pexprInnerInput = PexprSelectWithNotNull(
-		m_mp, pexprInnerRel, pdrgpexprInnerResidual, pcrInner);
-
+	// Keep SQL null rejection on both inputs even if the target drops membership.
+	CAutoRef<CExpression> left(PexprSelectWithNotNull(m_mp, outer, outerRest.Reset(), leftKey));
+	CAutoRef<CExpression> right(PexprSelectWithNotNull(m_mp, inner, innerRest.Reset(), rightKey));
 	if (typed)
 	{
-		// Reuse the exact membership decoder for comparison metadata, selected
-		// outputs and remaining correlations instead of duplicating its contract.
-		pexprCorrelation->AddRef();
-		CExpression *view = GPOS_NEW(m_mp) CExpression(m_mp,
+		// Reuse the comparison, output and correlation checks for a semi join.
+		CAutoRef<CExpression> view(GPOS_NEW(m_mp) CExpression(m_mp,
 			GPOS_NEW(m_mp) CLogicalLeftSemiJoin(m_mp),
-			pexprOuterInput, pexprInnerInput, pexprCorrelation);
-		const BOOL matched = FMatch(pop, view, pmodel);
-		view->Release();
-		pdrgpexprOuterConj->Release();
-		pdrgpexprInnerConj->Release();
-		return matched;
+			left.Reset(), right.Reset(), comparison.Reset()));
+		return FMatch(pop, view.Value(), pmodel);
 	}
 
-	CColRefArray *pdrgpcrOuter = GPOS_NEW(m_mp) CColRefArray(m_mp);
-	pdrgpcrOuter->Append(pcrOuter);
-	BOOL fMatched = pmodel->FBind((*pop->Pdrgpsym())[0], pdrgpcrOuter) &&
-		m_pmatcher->FMatch((*pop)[0], pexprOuterInput, pmodel) &&
-		FMatchInner(pop, pexprInnerInput, pcrInner, pmodel);
-	pdrgpcrOuter->Release();
-	if (fMatched)
-	{
-		pexprCorrelation->AddRef();
-		fMatched = pmodel->FSetInSubPred((*pop->Pdrgpsym())[0],
-									 pexprCorrelation);
-	}
-
-	pexprOuterInput->Release();
-	pexprInnerInput->Release();
-	pdrgpexprOuterConj->Release();
-	pdrgpexprInnerConj->Release();
-	return fMatched;
+	CAutoRef<CColRefArray> keys(GPOS_NEW(m_mp) CColRefArray(m_mp));
+	keys->Append(leftKey);
+	const auto *attrs = (*pop->Pdrgpsym())[0];
+	return pmodel->FBind(attrs, keys.Value()) &&
+		m_pmatcher->FMatch((*pop)[0], left.Value(), pmodel) &&
+		FMatchInner(pop, right.Value(), rightKey, pmodel) &&
+		pmodel->FSetInSubPred(attrs, comparison.Reset());
 }
 
 BOOL
 CDSLInSubMatcher::FMatchSemiJoin(const CDSLOp *pop, CExpression *pexpr,
 								 CDSLModel *pmodel) const
 {
-	if (COperator::EopLogicalLeftSemiJoin != pexpr->Pop()->Eopid() ||
-		3 != pexpr->Arity())
-	{
-		return false;
-	}
+	if (3 != pexpr->Arity()) return false;
 	// InSubFilter denotes an uncorrelated relational membership test. A live
 	// SemiJoin with outer references has LATERAL/correlation dependencies that
 	// this DSL operator does not bind, so treating it as the same view would let
@@ -302,16 +209,15 @@ CDSLInSubMatcher::FMatchSemiJoin(const CDSLOp *pop, CExpression *pexpr,
 		return false;
 	}
 
-	CDSLSymbolArray *pdrgpsym = pop->Pdrgpsym();
-	const ULONG ulSymbols = nullptr == pdrgpsym ? 0 : pdrgpsym->Size();
-	if (1 != ulSymbols && 5 != ulSymbols)
-	{
-		return false;
-	}
-
-	const auto &symbols = *pdrgpsym;
-	const BOOL extended = 5 == ulSymbols;
+	const auto &symbols = *pop->Pdrgpsym();
+	const BOOL extended = 5 == symbols.Size();
 	const BOOL typed = m_pmatcher->Prule() && m_pmatcher->Prule()->FUsesTypedBindings();
+	// Scalar membership observes the complete RHS. The five-slot keyed join
+	// instead binds the residual and checks the full predicate's row scope.
+	if (typed && (extended ? !CDSLExprListUtils::FRowScalar((*pexpr)[2])
+		: (!dslproperties::FQueryDemandInsensitive((*pexpr)[1]) ||
+		   !dslproperties::FQueryDemandInsensitive((*pexpr)[2]))))
+		return false;
 	CExpression *left = (*pexpr)[0], *right = (*pexpr)[1];
 	CAutoRef<CColRefArray> outer(GPOS_NEW(m_mp) CColRefArray(m_mp));
 	CAutoRef<CColRefArray> inner(GPOS_NEW(m_mp) CColRefArray(m_mp));
@@ -413,269 +319,157 @@ CDSLInSubMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 	{
 		return false;
 	}
-	const BOOL fExtended = 5 == pop->Pdrgpsym()->Size();
-	const CDSLRule *rule = m_pmatcher->Prule();
-	const BOOL typed = nullptr != rule && rule->FUsesTypedBindings();
-	// Re-expose an origin-tagged EXISTS Apply for both syntaxes. The shared
-	// decoder retains residuals and applies typed demand/scope checks.
-	if (!fExtended && COperator::EopLogicalLeftSemiApply == pexpr->Pop()->Eopid())
-	{
-		if (3 != pexpr->Arity() || !CUtils::FScalarConstTrue((*pexpr)[2]) ||
-			COperator::EopScalarSubqueryExists !=
-				CLogicalApply::PopConvert(pexpr->Pop())->EopidOriginSubq())
-			return false;
-		(*pexpr)[1]->AddRef();
-		CExpression *exists = GPOS_NEW(m_mp) CExpression(m_mp,
-			GPOS_NEW(m_mp) CScalarSubqueryExists(m_mp), (*pexpr)[1]);
-		(*pexpr)[0]->AddRef();
-		CExpression *view = GPOS_NEW(m_mp) CExpression(m_mp,
-			GPOS_NEW(m_mp) CLogicalSelect(m_mp), (*pexpr)[0], exists);
-		const BOOL matched = FMatchCorrelatedExists(pop, view, pmodel);
-		view->Release();
-		return matched;
-	}
-	if (typed)
-	{
-		if (!fExtended && COperator::EopLogicalInnerJoin == pexpr->Pop()->Eopid())
-			return FMatchPushedDownInnerJoin(pop, pexpr, pmodel);
-		// An already decorrelated equality semi join is the relational form of
-		// membership. Retain its complete comparison and ordered key vectors.
-		// The native IN proof observes the whole input, so only a demand-insensitive
-		// right input and comparison may cross this representation boundary.
-		if (!fExtended && COperator::EopLogicalLeftSemiJoin == pexpr->Pop()->Eopid())
-			return 3 == pexpr->Arity() &&
-				dslproperties::FQueryDemandInsensitive((*pexpr)[1]) &&
-				dslproperties::FQueryDemandInsensitive((*pexpr)[2]) &&
-				FMatchSemiJoin(pop, pexpr, pmodel);
-		// The explicit five-slot form is the decorrelated keyed SemiJoin
-		// contract, not a scalar IN carrier. Share its existing exact decoder.
-		if (fExtended)
-			return COperator::EopLogicalLeftSemiJoin == pexpr->Pop()->Eopid() &&
-				3 == pexpr->Arity() &&
-				CDSLExprListUtils::FRowScalar((*pexpr)[2]) &&
-				FMatchSemiJoin(pop, pexpr, pmodel);
-		if (!fExtended && (COperator::EopLogicalLeftSemiApplyIn == pexpr->Pop()->Eopid() ||
-			COperator::EopLogicalLeftSemiCorrelatedApplyIn == pexpr->Pop()->Eopid()))
-		{
-			// The ordinary Apply matcher already exposes a membership comparison
-			// pushed into the inner Select. Reuse that view, retaining residuals
-			// and auditing demand before changing their evaluation position.
-			if (3 == pexpr->Arity() && CUtils::FScalarConstTrue((*pexpr)[2]) &&
-				dslproperties::FQueryDemandInsensitive((*pexpr)[1]))
-			{
-				CAutoRef<CExpression> view(CDSLMatchView::PexprApplyInPredicate(m_mp, pexpr));
-				return nullptr != view.Value() && FMatch(pop, view.Value(), pmodel);
-			}
-			// Re-expose the origin-tagged membership value, then use the same
-			// selected-column and demand checks as the scalar representation.
-			const auto *apply = CLogicalApply::PopConvert(pexpr->Pop());
-			const CColRefArray *selected = apply->PdrgPcrInner();
-			if (3 != pexpr->Arity() || COperator::EopScalarSubqueryAny != apply->EopidOriginSubq() ||
-				nullptr == selected || 1 != selected->Size() ||
-				COperator::EopScalarCmp != (*pexpr)[2]->Pop()->Eopid() || 2 != (*pexpr)[2]->Arity())
-				return false;
-			CExpression *predicate = (*pexpr)[2];
-			CAutoRef<CScalarCmp> commuted;
-			ULONG inner_side = 1;
-			if (CUtils::FScalarIdent((*predicate)[0], (*selected)[0]))
-			{
-				inner_side = 0;
-				commuted = CScalarCmp::PopConvert(predicate->Pop())->PopCommutedOp(m_mp);
-				if (nullptr == commuted.Value()) return false;
-			}
-			if (!CUtils::FScalarIdent((*predicate)[inner_side], (*selected)[0])) return false;
-			const auto *comparison = nullptr == commuted.Value()
-				? CScalarCmp::PopConvert(predicate->Pop()) : commuted.Value();
-			comparison->MdIdOp()->AddRef();
-			(*pexpr)[0]->AddRef();
-			(*pexpr)[1]->AddRef();
-			(*predicate)[1 - inner_side]->AddRef();
-			CExpression *view = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CLogicalSelect(m_mp),
-				(*pexpr)[0], GPOS_NEW(m_mp) CExpression(m_mp,
-					GPOS_NEW(m_mp) CScalarSubqueryAny(m_mp, comparison->MdIdOp(),
-						GPOS_NEW(m_mp) CWStringConst(m_mp, comparison->Pstr()->GetBuffer()), (*selected)[0]),
-					(*pexpr)[1], (*predicate)[1 - inner_side]));
-			const BOOL matched = FMatch(pop, view, pmodel);
-			view->Release();
-			return matched;
-		}
-		// Share the conjunct decoder below. Reordering membership and residual
-		// predicates is valid only when the complete predicate is demand-safe;
-		// auditing just the selected ANY would miss unsafe sibling expressions.
-		if (fExtended || COperator::EopLogicalSelect != pexpr->Pop()->Eopid() ||
-			2 != pexpr->Arity() ||
-			!dslproperties::FQueryDemandInsensitive((*pexpr)[1]))
-			return false;
-	}
-	if (fExtended &&
-		COperator::EopLogicalLeftSemiJoin != pexpr->Pop()->Eopid())
-	{
-		// Pre-unnest ANY/EXISTS and routed join-spine adapters expose only the
-		// equality key. They must not silently discard an extended residual.
-		return false;
-	}
-
-	if (COperator::EopLogicalInnerJoin == pexpr->Pop()->Eopid())
-	{
-		return FMatchPushedDownInnerJoin(pop, pexpr, pmodel);
-	}
-	if (COperator::EopLogicalLeftSemiJoin == pexpr->Pop()->Eopid())
-	{
+	const auto id = pexpr->Pop()->Eopid();
+	if (COperator::EopLogicalLeftSemiJoin == id)
 		return FMatchSemiJoin(pop, pexpr, pmodel);
+	// Only the decorrelated semi join can bind a five-slot residual.
+	if (5 == pop->Pdrgpsym()->Size()) return false;
+
+	const CDSLRule *rule = m_pmatcher->Prule();
+	const BOOL typed = rule && rule->FUsesTypedBindings();
+	switch (id)
+	{
+		case COperator::EopLogicalInnerJoin:
+			return FMatchPushedDownInnerJoin(pop, pexpr, pmodel);
+		case COperator::EopLogicalSelect:
+			return FMatchSelect(pop, pexpr, pmodel, typed);
+		case COperator::EopLogicalLeftSemiApplyIn:
+		case COperator::EopLogicalLeftSemiCorrelatedApplyIn:
+			return FMatchApplyIn(pop, pexpr, pmodel, typed);
+		case COperator::EopLogicalLeftSemiApply:
+			break;
+		default:
+			return false;
 	}
 
-	// Pre-Apply: Select(outer, ... AND outer_expr = ANY(inner) AND ...).
-	if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid())
-	{
-		if (2 != pexpr->Arity())
-		{
-			return false;
-		}
+	// Recover the EXISTS view only for an origin-tagged Apply.
+	if (3 != pexpr->Arity() || !CUtils::FScalarConstTrue((*pexpr)[2]) ||
+		COperator::EopScalarSubqueryExists !=
+			CLogicalApply::PopConvert(pexpr->Pop())->EopidOriginSubq())
+		return false;
+	(*pexpr)[1]->AddRef();
+	CExpression *exists = GPOS_NEW(m_mp) CExpression(m_mp,
+		GPOS_NEW(m_mp) CScalarSubqueryExists(m_mp), (*pexpr)[1]);
+	(*pexpr)[0]->AddRef();
+	CAutoRef<CExpression> view(GPOS_NEW(m_mp) CExpression(m_mp,
+		GPOS_NEW(m_mp) CLogicalSelect(m_mp), (*pexpr)[0], exists));
+	return FMatchCorrelatedExists(pop, view.Value(), pmodel);
+}
 
-		if (dslmatch::FAnyConjunct((*pexpr)[1], CDSLMatchView::FDirectExists))
-			return FMatchCorrelatedExists(pop, pexpr, pmodel);
-		CExpressionArray *pdrgpexprConj =
-			CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]);
-		// WeTune represents chained WHERE ... IN (...) AND ... IN (...) as nested
-		// InSubFilter nodes, while PostgreSQL flattens them into sibling ANY
-		// conjuncts under one Select. Flatten the DSL's left spine, pair each node
-		// with one live ANY, then match their common relational base once.
-		std::vector<const CDSLOp *> rgpopChain;
-		const CDSLOp *popBase = pop;
-		while (EdslopInSubFilter == popBase->Edslop())
-		{
-			if (2 != popBase->UlChildren() || nullptr == popBase->Pdrgpsym() ||
-				1 != popBase->Pdrgpsym()->Size())
-			{
-				pdrgpexprConj->Release();
+BOOL
+CDSLInSubMatcher::FMatchApplyIn(const CDSLOp *pop, CExpression *pexpr,
+								CDSLModel *pmodel, BOOL typed) const
+{
+	if (3 != pexpr->Arity()) return false;
+	CExpression *predicate = (*pexpr)[2];
+	if (typed && CUtils::FScalarConstTrue(predicate))
+	{
+		// A pushed comparison may move only with demand-safe siblings.
+		if (!dslproperties::FQueryDemandInsensitive((*pexpr)[1])) return false;
+		CAutoRef<CExpression> view(CDSLMatchView::PexprApplyInPredicate(m_mp, pexpr));
+		return view.Value() && FMatchApplyIn(pop, view.Value(), pmodel, typed);
+	}
+	const auto *apply = CLogicalApply::PopConvert(pexpr->Pop());
+	const auto *selected = apply->PdrgPcrInner();
+	if (COperator::EopScalarSubqueryAny != apply->EopidOriginSubq() ||
+		!selected || 1 != selected->Size() || COperator::EopScalarCmp != predicate->Pop()->Eopid())
+		return false;
+
+	if (!typed)
+	{
+		if (COperator::EopLogicalLeftSemiApplyIn != pexpr->Pop()->Eopid() ||
+			IMDType::EcmptEq != CScalarCmp::PopConvert(predicate->Pop())->ParseCmpType())
+			return false;
+		CAutoRef<CColRefSet> used(GPOS_NEW(m_mp) CColRefSet(m_mp, *predicate->DeriveUsedColumns()));
+		used->Exclude((*pexpr)[1]->DeriveOutputColumns());
+		CAutoRef<CColRefArray> attrs(used->Pdrgpcr(m_mp));
+		const auto *symbol = (*pop->Pdrgpsym())[0];
+		return attrs->Size() && pmodel->FBind(symbol, attrs.Value()) &&
+			m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
+			FMatchInner(pop, (*pexpr)[1], (*selected)[0], pmodel) &&
+			FStoreMembership(pmodel, symbol, pexpr);
+	}
+	// Re-expose the origin-tagged membership value, then use the same
+	// selected-column and demand checks as the scalar representation.
+	if (2 != predicate->Arity()) return false;
+	CAutoRef<CScalarCmp> commuted;
+	ULONG inner_side = 1;
+	if (CUtils::FScalarIdent((*predicate)[0], (*selected)[0]))
+	{
+		inner_side = 0;
+		commuted = CScalarCmp::PopConvert(predicate->Pop())->PopCommutedOp(m_mp);
+		if (nullptr == commuted.Value()) return false;
+	}
+	if (!CUtils::FScalarIdent((*predicate)[inner_side], (*selected)[0])) return false;
+	const auto *comparison = nullptr == commuted.Value()
+		? CScalarCmp::PopConvert(predicate->Pop()) : commuted.Value();
+	comparison->MdIdOp()->AddRef();
+	(*pexpr)[0]->AddRef();
+	(*pexpr)[1]->AddRef();
+	(*predicate)[1 - inner_side]->AddRef();
+	CExpression *view = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CLogicalSelect(m_mp),
+		(*pexpr)[0], GPOS_NEW(m_mp) CExpression(m_mp,
+			GPOS_NEW(m_mp) CScalarSubqueryAny(m_mp, comparison->MdIdOp(),
+				GPOS_NEW(m_mp) CWStringConst(m_mp, comparison->Pstr()->GetBuffer()), (*selected)[0]),
+			(*pexpr)[1], (*predicate)[1 - inner_side]));
+	const BOOL matched = FMatchSelect(pop, view, pmodel, true);
+	view->Release();
+	return matched;
+}
+
+BOOL
+CDSLInSubMatcher::FMatchSelect(const CDSLOp *pop, CExpression *pexpr,
+							   CDSLModel *pmodel, BOOL typed) const
+{
+	if (2 != pexpr->Arity()) return false;
+	CExpression *predicate = (*pexpr)[1];
+	if (dslmatch::FAnyConjunct(predicate, CDSLMatchView::FDirectExists))
+		return FMatchCorrelatedExists(pop, pexpr, pmodel);
+	// Peeling even one ANY moves its siblings into the outer input.
+	if (typed && !dslproperties::FQueryDemandInsensitive(predicate)) return false;
+
+	// Match the pattern's left spine against sibling ANY terms in source order.
+	// Probe in isolation so an incompatible term cannot pollute other bindings.
+	CAutoRef<CExpressionArray> rest(CPredicateUtils::PdrgpexprConjuncts(m_mp, predicate));
+	CAutoRef<CExpressionArray> chosen(GPOS_NEW(m_mp) CExpressionArray(m_mp));
+	const CDSLOp *base = pop;
+	while (EdslopInSubFilter == base->Edslop())
+	{
+		if (2 != base->UlChildren() || !base->Pdrgpsym() || 1 != base->Pdrgpsym()->Size())
+			return false;
+		CExpression *any = dslmatch::PexprTakeFirst(rest.Value(), [&](CExpression *term) {
+			if (!CDSLMatchView::FPlainEqAny(term)) return false;
+			if (typed && (COperator::EopScalarIdent != (*term)[1]->Pop()->Eopid() ||
+				!(*pexpr)[0]->DeriveOutputColumns()->ContainsAll((*term)[1]->DeriveUsedColumns())))
 				return false;
-			}
-			rgpopChain.push_back(popBase);
-			popBase = (*popBase)[0];
-		}
-
-		std::vector<CExpression *> rgpexprChosen(rgpopChain.size(), nullptr);
-		std::vector<BOOL> rgfUsed(pdrgpexprConj->Size(), false);
-		BOOL fMatched = true;
-		for (ULONG ulNode = 0; ulNode < rgpopChain.size() && fMatched;
-			 ulNode++)
-		{
-			const CDSLOp *popNode = rgpopChain[ulNode];
-			fMatched = false;
-			for (ULONG ulConj = 0; ulConj < pdrgpexprConj->Size(); ulConj++)
-			{
-				CExpression *pexprConj = (*pdrgpexprConj)[ulConj];
-				if (rgfUsed[ulConj] ||
-					!CDSLMatchView::FPlainEqAny(pexprConj) ||
-					(typed && (COperator::EopScalarIdent != (*pexprConj)[1]->Pop()->Eopid() ||
-					 !(*pexpr)[0]->DeriveOutputColumns()->ContainsAll((*pexprConj)[1]->DeriveUsedColumns()))))
-				{
-					continue;
-				}
-				// Probe structural compatibility in a disposable model so rejected
-				// candidates cannot leave partial bindings in the real model.
-				CDSLModel *pmodelProbe = GPOS_NEW(m_mp) CDSLModel(m_mp);
-				CScalarSubqueryAny *popAny =
-					CScalarSubqueryAny::PopConvert(pexprConj->Pop());
-				BOOL fFits = FMatchInner(popNode, (*pexprConj)[0],
-									 popAny->Pcr(), pmodelProbe);
-				pmodelProbe->Release();
-				if (fFits)
-				{
-					rgpexprChosen[ulNode] = pexprConj;
-					rgfUsed[ulConj] = true;
-					fMatched = true;
-					break;
-				}
-			}
-		}
-
-		if (fMatched)
-		{
-			// Sibling conjuncts belong to this membership test's outer input,
-			// not to a global residual slot. Binding that complete relation keeps
-			// them at the right depth when a target removes IN below an Agg/Proj,
-			// or when another nested subquery is matched in the same model.
-			CExpressionArray *pdrgpexprResidual =
-				GPOS_NEW(m_mp) CExpressionArray(m_mp);
-			for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)
-			{
-				if (!rgfUsed[ul])
-				{
-					(*pdrgpexprConj)[ul]->AddRef();
-					pdrgpexprResidual->Append((*pdrgpexprConj)[ul]);
-				}
-			}
-			(*pexpr)[0]->AddRef();
-			CExpression *pexprOuter = CUtils::PexprSafeSelect(
-				m_mp, (*pexpr)[0],
-				CPredicateUtils::PexprConjunction(m_mp, pdrgpexprResidual));
-			fMatched = m_pmatcher->FMatch(popBase, pexprOuter, pmodel);
-			pexprOuter->Release();
-		}
-		for (ULONG ulNode = 0; ulNode < rgpopChain.size() && fMatched;
-			 ulNode++)
-		{
-			const CDSLOp *popNode = rgpopChain[ulNode];
-			CExpression *pexprAny = rgpexprChosen[ulNode];
-			const CDSLSymbol *psymAttrs = (*popNode->Pdrgpsym())[0];
-			CScalarSubqueryAny *popAny =
-				CScalarSubqueryAny::PopConvert(pexprAny->Pop());
-			fMatched =
-				FMatchInner(popNode, (*pexprAny)[0], popAny->Pcr(),
-							pmodel) &&
-				FBindOuterAttrs(popNode, (*pexprAny)[1], pmodel) &&
-				pmodel->FSetInSubPred(psymAttrs, CDSLMatchView::PexprQuantifiedComparison(m_mp, pexprAny));
-			if (fMatched && typed)
-			{
-				// Retain the native selected value for IN targets as well as the
-				// comparison used by Join targets, independently at each level.
-				pexprAny->AddRef();
-				fMatched = pmodel->FSetInSubCarrier(psymAttrs, pexprAny);
-			}
-		}
-
-		pdrgpexprConj->Release();
-		return fMatched;
+			CAutoRef<CDSLModel> probe(GPOS_NEW(m_mp) CDSLModel(m_mp));
+			return FMatchInner(base, (*term)[0], CScalarSubqueryAny::PopConvert(term->Pop())->Pcr(),
+							   probe.Value());
+		});
+		if (!any) return false;
+		chosen->Append(any);
+		base = (*base)[0];
 	}
 
-	// Post-Apply: LeftSemiApplyIn(outer, inner, equality-predicate).
-	if (COperator::EopLogicalLeftSemiApplyIn == pexpr->Pop()->Eopid())
+	CAutoRef<CExpression> outer(dslmatch::PexprResidualInput(m_mp, (*pexpr)[0], rest.Reset()));
+	if (!m_pmatcher->FMatch(base, outer.Value(), pmodel)) return false;
+
+	for (ULONG i = 0; i < chosen->Size(); ++i, pop = (*pop)[0])
 	{
-		if (3 != pexpr->Arity() ||
-			COperator::EopScalarCmp != (*pexpr)[2]->Pop()->Eopid() ||
-			IMDType::EcmptEq !=
-				CScalarCmp::PopConvert((*pexpr)[2]->Pop())->ParseCmpType())
-		{
+		CExpression *any = (*chosen)[i];
+		const CDSLSymbol *attrs = (*pop->Pdrgpsym())[0];
+		if (!FMatchInner(pop, (*any)[0], CScalarSubqueryAny::PopConvert(any->Pop())->Pcr(), pmodel) ||
+			!FBindOuterAttrs(pop, (*any)[1], pmodel) ||
+			!pmodel->FSetInSubPred(attrs, CDSLMatchView::PexprQuantifiedComparison(m_mp, any)))
 			return false;
-		}
-		CLogicalApply *popApply = CLogicalApply::PopConvert(pexpr->Pop());
-		CColRefArray *pdrgpcrInner = popApply->PdrgPcrInner();
-		if (COperator::EopScalarSubqueryAny != popApply->EopidOriginSubq() ||
-			nullptr == pdrgpcrInner || 1 != pdrgpcrInner->Size())
+		if (typed)
 		{
-			return false;
+			// A target IN needs the selected value in addition to its comparison.
+			any->AddRef();
+			if (!pmodel->FSetInSubCarrier(attrs, any)) return false;
 		}
-
-		CColRefSet *pcrsOuterUsed =
-			GPOS_NEW(m_mp) CColRefSet(m_mp, *(*pexpr)[2]->DeriveUsedColumns());
-		pcrsOuterUsed->Exclude((*pexpr)[1]->DeriveOutputColumns());
-		CColRefArray *pdrgpcrOuter = pcrsOuterUsed->Pdrgpcr(m_mp);
-		pcrsOuterUsed->Release();
-		BOOL fBound = 0 < pdrgpcrOuter->Size() &&
-			pmodel->FBind((*pop->Pdrgpsym())[0], pdrgpcrOuter);
-		pdrgpcrOuter->Release();
-		if (!fBound ||
-			!m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) ||
-			!FMatchInner(pop, (*pexpr)[1], (*pdrgpcrInner)[0],
-						pmodel))
-		{
-			return false;
-		}
-		return FStoreMembership(pmodel, (*pop->Pdrgpsym())[0], pexpr);
 	}
-
-	return false;
+	return true;
 }
 
 // EOF

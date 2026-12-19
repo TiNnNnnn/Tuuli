@@ -5,6 +5,7 @@
 //		CDSLExistsMatcher.cpp
 //---------------------------------------------------------------------------
 #include "CDSLExistsMatcher.h"
+#include "CDSLConjuncts.h"
 #include "CDSLJoinPredicate.h"
 
 #include "gpopt/base/CUtils.h"
@@ -154,46 +155,16 @@ CDSLExistsMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 			return false;
 		}
 
-		// EXISTS frequently arrives with translator-generated guards, e.g.
-		// NOT(outer_agg IS NULL) AND EXISTS(...). Consume exactly one direct
-		// existential conjunct and bind all other conjuncts with its outer input.
-		CExpressionArray *pdrgpexprConj =
-			CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]);
-		CExpression *pexprExists = nullptr;
-		for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)
-		{
-			CExpression *pexprConj = (*pdrgpexprConj)[ul];
-			if (nullptr == pexprExists &&
-				FDirectExistential(pexprConj, fNegated))
-			{
-				pexprExists = pexprConj;
-			}
-		}
-
-		BOOL fMatched = false;
-		if (nullptr != pexprExists)
-		{
-			CExpressionArray *pdrgpexprResidual =
-				GPOS_NEW(m_mp) CExpressionArray(m_mp);
-			for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)
-			{
-				CExpression *pexprConj = (*pdrgpexprConj)[ul];
-				if (pexprConj != pexprExists)
-				{
-					pexprConj->AddRef();
-					pdrgpexprResidual->Append(pexprConj);
-				}
-			}
-			(*pexpr)[0]->AddRef();
-			CExpression *pexprOuter = CUtils::PexprSafeSelect(
-				m_mp, (*pexpr)[0],
-				CPredicateUtils::PexprConjunction(m_mp, pdrgpexprResidual));
-			fMatched = m_pmatcher->FMatch((*pop)[0], pexprOuter, pmodel) &&
-				m_pmatcher->FMatch((*pop)[1], (*pexprExists)[0], pmodel);
-			pexprOuter->Release();
-		}
-		pdrgpexprConj->Release();
-		return fMatched;
+		// Translator guards and other existential tests remain on the outer input.
+		CAutoRef<CExpressionArray> rest(
+			CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]));
+		CAutoRef<CExpression> exists(dslmatch::PexprTakeFirst(rest.Value(),
+			[&](CExpression *term) { return FDirectExistential(term, fNegated); }));
+		if (!exists.Value()) return false;
+		CAutoRef<CExpression> outer(
+			dslmatch::PexprResidualInput(m_mp, (*pexpr)[0], rest.Reset()));
+		return m_pmatcher->FMatch((*pop)[0], outer.Value(), pmodel) &&
+			m_pmatcher->FMatch((*pop)[1], (*exists)[0], pmodel);
 	}
 
 	// Keep accepting the post-unnesting representation as well. This allows

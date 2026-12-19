@@ -29,6 +29,9 @@ private:
 	CMemoryPool *m_mp;
 	const CDSLMatcher *m_pmatcher;
 
+	BOOL FMatchSelect(const CDSLOp *pop, CExpression *pexpr, CDSLModel *pmodel, BOOL typed) const;
+	BOOL FMatchApplyIn(const CDSLOp *pop, CExpression *pexpr, CDSLModel *pmodel, BOOL typed) const;
+
 	BOOL FBindOuterAttrs(const CDSLOp *pop, CExpression *pexprScalar,
 					 CDSLModel *pmodel) const;
 
