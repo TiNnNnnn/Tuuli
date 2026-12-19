@@ -54,7 +54,7 @@ LoadPolicyForRule(CMemoryPool *mp, const CDSLRule *rule,
 
 CDSLPolicy *
 LoadRboPolicy(CMemoryPool *mp, const CDSLRule *rule, const CHAR *order,
-			  BOOL fixpoint, ULONG perRule, CWStringDynamic *errors)
+			  BOOL fixpoint, ULONG perRule, CWStringDynamic *errors, ULONG perNode = 0)
 {
 	std::string text("- rule: ");
 	text.append(rule->SzIdentity());
@@ -64,8 +64,9 @@ LoadRboPolicy(CMemoryPool *mp, const CDSLRule *rule, const CHAR *order,
 	text.append(order);
 	text.append("\n  fixpoint: ");
 	text.append(fixpoint ? "true" : "false");
-	text.append(
-		"\n  budget:\n    per_node: 0\n    per_rule: ");
+	text.append("\n  budget:\n    per_node: ");
+	text.append(std::to_string(perNode));
+	text.append("\n    per_rule: ");
 	text.append(std::to_string(perRule));
 	text.append("\n    per_query: 0\n");
 	return CDSLPolicyLoader::PpolicyLoadBuffer(mp, text.c_str(), errors);
@@ -237,60 +238,49 @@ CDSLPolicyTest::EresUnittest_RewriteProgram()
 	};
 
 	BOOL valid = true;
-	for (const CHAR *order : {"top_down", "bottom_up"})
+	// Top-down visits both Selects at the same path after replacement.
+	// Bottom-up visits the inner Select and then the parent at distinct paths.
+	struct SCase
+	{
+		const CHAR *order;
+		BOOL fixpoint;
+		ULONG perRule;
+		ULONG perNode;
+		ULONG expected;
+	};
+	const SCase cases[] = {
+		{"top_down", true, 0, 0, 2},
+		{"bottom_up", true, 0, 0, 2},
+		{"top_down", true, 1, 0, 1},
+		{"bottom_up", true, 1, 0, 1},
+		{"top_down", true, 0, 1, 1},
+		{"bottom_up", true, 0, 1, 2},
+		{"top_down", false, 0, 0, 1},
+		{"bottom_up", false, 0, 0, 2},
+	};
+	for (const auto &test : cases)
 	{
 		errors.Reset();
-		CDSLPolicy *policy =
-			LoadRboPolicy(mp, rule, order, true, 0, &errors);
-		CDSLPolicySnapshot *snapshot = nullptr == policy
-			? nullptr
-			: CDSLPolicySnapshot::PsnapshotCompile(mp, rules, policy, &errors);
+		auto *policy = LoadRboPolicy(mp, rule, test.order, test.fixpoint,
+									test.perRule, &errors, test.perNode);
+		GPOS_UNITTEST_ASSERT(nullptr != policy);
+		auto *snapshot = CDSLPolicySnapshot::PsnapshotCompile(mp, rules, policy, &errors);
+		GPOS_UNITTEST_ASSERT(nullptr != snapshot);
 		CExpression *source = buildNestedSelect();
-		if (nullptr == snapshot)
-		{
-			valid = false;
-		}
-		else
 		{
 			CDSLRewriteProgram program(mp, engine, snapshot);
 			CExpression *result = program.PexprRewrite(source);
-			valid = valid && COperator::EopLogicalGet == result->Pop()->Eopid() &&
-				2 == program.UlApplications() &&
-				result->DeriveOutputColumns()->Equals(
-					source->DeriveOutputColumns());
+			const auto root = 2 == test.expected ? COperator::EopLogicalGet
+												: COperator::EopLogicalSelect;
+			valid = valid && root == result->Pop()->Eopid() &&
+				test.expected == program.UlApplications() &&
+				result->DeriveOutputColumns()->Equals(source->DeriveOutputColumns());
 			result->Release();
 		}
 		source->Release();
 		GPOS_DELETE(snapshot);
-		CRefCount::SafeRelease(policy);
+		policy->Release();
 	}
-
-	// A per-rule budget of one must retain the second Select instead of silently
-	// treating a skipped rewrite as a rejection.
-	errors.Reset();
-	CDSLPolicy *budgetPolicy =
-		LoadRboPolicy(mp, rule, "top_down", true, 1, &errors);
-	CDSLPolicySnapshot *budgetSnapshot = nullptr == budgetPolicy
-		? nullptr
-		: CDSLPolicySnapshot::PsnapshotCompile(
-			mp, rules, budgetPolicy, &errors);
-	CExpression *budgetSource = buildNestedSelect();
-	if (nullptr == budgetSnapshot)
-	{
-		valid = false;
-	}
-	else
-	{
-		CDSLRewriteProgram program(mp, engine, budgetSnapshot);
-		CExpression *result = program.PexprRewrite(budgetSource);
-		valid = valid &&
-			COperator::EopLogicalSelect == result->Pop()->Eopid() &&
-			1 == program.UlApplications();
-		result->Release();
-	}
-	budgetSource->Release();
-	GPOS_DELETE(budgetSnapshot);
-	CRefCount::SafeRelease(budgetPolicy);
 
 	// InnerJoin commutativity recreates the exact ancestor expression on its
 	// second application, so lineage detection must reject it before the hard

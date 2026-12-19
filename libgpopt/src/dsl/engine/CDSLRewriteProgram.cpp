@@ -7,6 +7,8 @@
 #include "gpopt/dsl/CDSLRewriteProgram.h"
 #include "../CDSLExpressionTree.h"
 
+#include <utility>
+
 #include "gpos/common/CAutoRef.h"
 #include "gpos/error/CAutoTrace.h"
 #include "gpopt/base/COptCtxt.h"
@@ -37,8 +39,8 @@ CDSLRewriteProgram::CDSLRewriteProgram(
 
 CDSLRewriteProgram::~CDSLRewriteProgram()
 {
-	for (SFiredEntry &entry : m_fired)
-		entry.m_pexprSource->Release();
+	for (const SFiredEntry &entry : m_fired)
+		entry.source->Release();
 	for (auto &lineage : m_lineages)
 	{
 		for (CExpression *pexpr : lineage.second)
@@ -55,15 +57,6 @@ CDSLRewriteProgram::StrPath(const Path &path)
 		result.append("/");
 		result.append(std::to_string(child));
 	}
-	return result;
-}
-
-std::string
-CDSLRewriteProgram::StrNodeRuleKey(const Path &path, const CDSLRule *prule)
-{
-	std::string result = StrPath(path);
-	result.append("@");
-	result.append(prule->SzIdentity());
 	return result;
 }
 
@@ -161,31 +154,10 @@ CDSLRewriteProgram::SzRootSafetyFailure(CExpression *pexprSourceRoot,
 }
 
 BOOL
-CDSLRewriteProgram::FFired(const CDSLRule *prule, ULONG ulFingerprint,
-							 CExpression *pexprSource) const
-{
-	for (const SFiredEntry &entry : m_fired)
-	{
-		if (entry.m_prule == prule && entry.m_ulFingerprint == ulFingerprint &&
-			entry.m_pexprSource->Matches(pexprSource))
-			return true;
-	}
-	return false;
-}
-
-void
-CDSLRewriteProgram::RecordFired(const CDSLRule *prule, ULONG ulFingerprint,
-								CExpression *pexprSource)
-{
-	pexprSource->AddRef();
-	m_fired.emplace_back(prule, ulFingerprint, pexprSource);
-}
-
-BOOL
-CDSLRewriteProgram::FLineageContains(const Path &path,
+CDSLRewriteProgram::FLineageContains(const std::string &path,
 									 CExpression *pexpr) const
 {
-	auto found = m_lineages.find(StrPath(path));
+	auto found = m_lineages.find(path);
 	if (m_lineages.end() == found)
 		return false;
 	const ULONG fingerprint = CExpression::HashValue(pexpr);
@@ -199,26 +171,25 @@ CDSLRewriteProgram::FLineageContains(const Path &path,
 }
 
 void
-CDSLRewriteProgram::RecordLineage(const Path &path, CExpression *pexpr)
+CDSLRewriteProgram::RecordLineage(const std::string &path, CExpression *pexpr)
 {
 	if (FLineageContains(path, pexpr))
 		return;
 	pexpr->AddRef();
-	m_lineages[StrPath(path)].push_back(pexpr);
+	m_lineages[path].push_back(pexpr);
 }
 
 void
-CDSLRewriteProgram::TraceObservedEdge(const Path &path,
+CDSLRewriteProgram::TraceObservedEdge(const std::string &bindingPath,
 									  const CDSLRule *prule,
 									  CExpression *pexprSource) const
 {
 	if (!GPOS_FTRACE(EopttracePrintDSLRule))
 		return;
-	auto producer = m_node_producers.find(StrPath(path));
+	auto producer = m_node_producers.find(bindingPath);
 	if (m_node_producers.end() == producer)
 		return;
 
-	const std::string bindingPath = StrPath(path);
 	CAutoTrace trace(m_mp);
 	IOstream &os = trace.Os();
 	os << "DSL_TRACE {\"kind\":\"rule_edge\",\"engine\":\"pgorca\","
@@ -302,43 +273,35 @@ CDSLRewriteProgram::FCandidate(const CDSLRuleArray *pdrgCandidates,
 }
 
 BOOL
-CDSLRewriteProgram::FBudgetAvailable(const Path &path,
-									 const CDSLRule *prule,
+CDSLRewriteProgram::FBudgetAvailable(const std::string &nodeKey,
+									 const CDSLRule *rule,
 									 const SDSLRulePolicy &policy) const
 {
 	if (m_fHardBudgetExhausted ||
-		(0 != m_ulHardSteps && m_ulApplications >= m_ulHardSteps))
+		(0 != policy.m_ulBudgetPerQuery && m_ulApplications >= policy.m_ulBudgetPerQuery))
 		return false;
-	auto ruleFound = m_ruleApplications.find(prule);
-	const ULONG ruleApplications = m_ruleApplications.end() == ruleFound
-		? 0
-		: ruleFound->second;
-	if (0 != policy.m_ulBudgetPerRule &&
-		ruleApplications >= policy.m_ulBudgetPerRule)
-		return false;
-	if (0 != policy.m_ulBudgetPerQuery &&
-		m_ulApplications >= policy.m_ulBudgetPerQuery)
-		return false;
-	auto nodeFound = m_nodeRuleApplications.find(StrNodeRuleKey(path, prule));
-	const ULONG nodeApplications = m_nodeRuleApplications.end() == nodeFound
-		? 0
-		: nodeFound->second;
-	return 0 == policy.m_ulBudgetPerNode ||
-		nodeApplications < policy.m_ulBudgetPerNode;
+	if (0 != policy.m_ulBudgetPerRule)
+	{
+		auto found = m_ruleApplications.find(rule);
+		if (found != m_ruleApplications.end() && found->second >= policy.m_ulBudgetPerRule)
+			return false;
+	}
+	if (0 == policy.m_ulBudgetPerNode)
+		return true;
+	auto found = m_nodeRuleApplications.find(nodeKey);
+	return found == m_nodeRuleApplications.end() || found->second < policy.m_ulBudgetPerNode;
 }
 
 void
-CDSLRewriteProgram::ReserveBudget(const Path &path,
-								  const CDSLRule *prule,
-								  const SDSLRulePolicy &policy,
-								  ULONG ulAddedNodes)
+CDSLRewriteProgram::ReserveBudget(const std::string &nodeKey, const CDSLRule *rule,
+								  const SDSLRulePolicy &policy, ULONG addedNodes)
 {
 	++m_ulApplications;
-	++m_ruleApplications[prule];
-	++m_nodeRuleApplications[StrNodeRuleKey(path, prule)];
-	m_ulAddedNodes += ulAddedNodes;
-	if (!policy.m_fFixpoint)
-		m_nonFixpointApplications.insert(StrNodeRuleKey(path, prule));
+	if (0 != policy.m_ulBudgetPerRule)
+		++m_ruleApplications[rule];
+	if (!nodeKey.empty())
+		++m_nodeRuleApplications[nodeKey];
+	m_ulAddedNodes += addedNodes;
 	if ((0 != m_ulHardSteps && m_ulApplications >= m_ulHardSteps) ||
 		(0 != m_ulHardAddedNodes && m_ulAddedNodes >= m_ulHardAddedNodes))
 		m_fHardBudgetExhausted = true;
@@ -348,7 +311,7 @@ void
 CDSLRewriteProgram::ObserveReadyAlternatives(
 	const Path &path, CExpression *pexprRoot, CExpression *pexprSource,
 	const CDSLRule *pruleSelected,
-	const std::vector<const CDSLRule *> &ordered, ULONG ulFirst)
+	const RuleList &ordered, const CDSLRuleArray *candidates, ULONG ulFirst)
 {
 	// This is validation telemetry, not search. With tracing disabled the RBO
 	// retains its first-applicable cost and evaluates no losing alternatives.
@@ -361,6 +324,8 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 	for (ULONG ul = ulFirst; ul < ordered.size(); ul++)
 	{
 		const CDSLRule *prule = ordered[ul];
+		if (!FCandidate(candidates, prule))
+			continue;
 		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
 		auto decision = m_pengine->Evaluate(
 			m_mp, prule, pexprSource, true /*fingerprint*/);
@@ -385,9 +350,9 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 			continue;
 		}
 
-		CExpression *pexprShadowNode = PexprResolve(pexprShadowRoot, path);
+		GPOS_ASSERT(pexprTarget == PexprResolve(pexprShadowRoot, path));
 		m_pengine->TraceRBOOutcome(
-			m_mp, prule, &policy, &decision, pexprSource, pexprShadowNode,
+			m_mp, prule, &policy, &decision, pexprSource, pexprTarget,
 			"applicable_rbo", "source_replaced_by_prior_rule", pruleSelected,
 			pexprRoot, bindingPath.c_str());
 		m_ulApplicableAlternatives++;
@@ -396,7 +361,7 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 }
 
 BOOL
-CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
+CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 								 const Path &path, CExpression *pexprRoot,
 								 CExpression *pexprSource,
 								 CExpression **ppexprNewRoot)
@@ -412,32 +377,39 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 	CAutoRef<CDSLRuleArray> candidates(m_pengine->PdrgpruleCandidates(
 		m_mp, pexprSource->Pop()->Eopid(), pexprSource,
 		false /*fFilterCBO: this scheduler applies its own RBO snapshot*/));
-	std::vector<const CDSLRule *> ordered;
-	for (const CDSLRule *prule : m_psnapshot->RboRules(phase))
-	{
-		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
-		if (order == policy.m_edslorder && FCandidate(candidates.Value(), prule))
-			ordered.push_back(prule);
-	}
-
+	ULONG sourceFingerprint = 0;
+	BOOL haveFingerprint = false;
+	BOOL recordedSource = false;
 	for (ULONG ulRule = 0; ulRule < ordered.size(); ulRule++)
 	{
 		const CDSLRule *prule = ordered[ulRule];
-		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
-		const std::string nodeRuleKey = StrNodeRuleKey(path, prule);
-		if (!policy.m_fFixpoint &&
-			m_nonFixpointApplications.end() !=
-				m_nonFixpointApplications.find(nodeRuleKey))
+		if (!FCandidate(candidates.Value(), prule))
 			continue;
-		const ULONG sourceFingerprint = CExpression::HashValue(pexprSource);
-		if (FFired(prule, sourceFingerprint, pexprSource))
+
+		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
+		std::string nodeKey;
+		if (!policy.m_fFixpoint || 0 != policy.m_ulBudgetPerNode)
+			nodeKey = bindingPath + "@" + prule->SzIdentity();
+		if (!policy.m_fFixpoint && m_nodeRuleApplications.count(nodeKey))
+			continue;
+
+		if (!haveFingerprint)
+		{
+			sourceFingerprint = CExpression::HashValue(pexprSource);
+			haveFingerprint = true;
+		}
+		if (!m_fired.insert({prule, sourceFingerprint, pexprSource}).second)
 		{
 			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, nullptr, pexprSource,
 									 nullptr, "fired_cache_skipped", nullptr);
 			continue;
 		}
-		RecordFired(prule, sourceFingerprint, pexprSource);
-		RecordLineage(path, pexprSource);
+		pexprSource->AddRef();
+		if (!recordedSource)
+		{
+			RecordLineage(bindingPath, pexprSource);
+			recordedSource = true;
+		}
 		auto decision = m_pengine->Evaluate(
 			m_mp, prule, pexprSource, GPOS_FTRACE(EopttracePrintDSLRule) /* trace fingerprints */);
 		if (EdsldecisionReady != decision.Status())
@@ -464,7 +436,7 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 									 pexprTarget, "safety_rejected", safetyFailure);
 			continue;
 		}
-		if (FLineageContains(path, pexprTarget))
+		if (FLineageContains(bindingPath, pexprTarget))
 		{
 			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
 									 pexprTarget, "cycle_rejected",
@@ -476,9 +448,9 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 		const ULONG addedNodes = targetNodes > sourceNodes
 			? targetNodes - sourceNodes
 			: 0;
-		if (!FBudgetAvailable(path, prule, policy) ||
+		if (!FBudgetAvailable(nodeKey, prule, policy) ||
 			(0 != m_ulHardAddedNodes &&
-			 m_ulAddedNodes + addedNodes > m_ulHardAddedNodes))
+			 addedNodes > m_ulHardAddedNodes - m_ulAddedNodes))
 		{
 			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
 									 pexprTarget, "budget_skipped", nullptr,
@@ -496,33 +468,33 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 				"safety_rejected", "replacement_path_invalid");
 			continue;
 		}
-		CExpression *pexprNewNode = PexprResolve(pexprNewRoot, path);
+		GPOS_ASSERT(pexprTarget == PexprResolve(pexprNewRoot, path));
 		const CHAR *rootSafetyFailure =
 			SzRootSafetyFailure(pexprRoot, pexprNewRoot);
 		if (nullptr != rootSafetyFailure)
 		{
 			m_pengine->TraceRBOOutcome(
-				m_mp, prule, &policy, &decision, pexprSource, pexprNewNode,
+				m_mp, prule, &policy, &decision, pexprSource, pexprTarget,
 				"safety_rejected", rootSafetyFailure);
 			pexprNewRoot->Release();
 			continue;
 		}
 
-		RecordLineage(path, pexprNewNode);
-		ReserveBudget(path, prule, policy, addedNodes);
-		TraceObservedEdge(path, prule, pexprSource);
+		RecordLineage(bindingPath, pexprTarget);
+		ReserveBudget(nodeKey, prule, policy, addedNodes);
+		TraceObservedEdge(bindingPath, prule, pexprSource);
 		if (GPOS_FTRACE(EopttracePrintDSLRule))
 		{
 			DiscardTargetNodes(path);
-			RecordTargetNodes(path, prule, pexprNewNode, "r",
+			RecordTargetNodes(path, prule, pexprTarget, "r",
 							  decision.TargetInputOrigins());
 		}
 		m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
-								 pexprNewNode, "applied_rbo",
+								 pexprTarget, "applied_rbo",
 								 "source_alternative_replaced", nullptr, pexprRoot,
 								 bindingPath.c_str());
 		ObserveReadyAlternatives(path, pexprRoot, pexprSource, prule, ordered,
-							 ulRule + 1);
+							 candidates.Value(), ulRule + 1);
 		decision.PublishSharedInputs();
 		*ppexprNewRoot = pexprNewRoot;
 		return true;
@@ -531,89 +503,71 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 }
 
 BOOL
-CDSLRewriteProgram::FRunTopDown(EDslRulePhase phase,
-								CExpression **ppexprRoot)
+CDSLRewriteProgram::FRunPass(const RuleList &rules, EDslRuleOrder order,
+							  CExpression **root)
 {
-	BOOL changed = false;
-	std::vector<SWorkItem> worklist;
-	worklist.emplace_back(Path(), false);
-	while (!worklist.empty() && !m_fHardBudgetExhausted)
-	{
-		GPOS_CHECK_ABORT;
-		SWorkItem item = worklist.back();
-		worklist.pop_back();
-		CExpression *pexprNode = PexprResolve(*ppexprRoot, item.m_path);
-		if (nullptr == pexprNode)
-			continue;
-		CExpression *pexprNewRoot = nullptr;
-		if (FApplyAtNode(phase, EdslorderTopDown, item.m_path, *ppexprRoot,
-						 pexprNode, &pexprNewRoot))
-		{
-			(*ppexprRoot)->Release();
-			*ppexprRoot = pexprNewRoot;
-			changed = true;
-			worklist.emplace_back(item.m_path, false);
-			continue;
-		}
-		for (ULONG child = pexprNode->Arity(); 0 < child; --child)
-		{
-			Path childPath = item.m_path;
-			childPath.push_back(child - 1);
-			worklist.emplace_back(childPath, false);
-		}
-	}
-	return changed;
-}
+	if (rules.empty())
+		return false;
 
-BOOL
-CDSLRewriteProgram::FRunBottomUp(EDslRulePhase phase,
-								 CExpression **ppexprRoot)
-{
+	struct SWorkItem
+	{
+		Path path;
+		BOOL afterChildren;
+	};
+	const BOOL bottomUp = EdslorderBottomUp == order;
 	BOOL changed = false;
-	std::vector<SWorkItem> worklist;
-	worklist.emplace_back(Path(), false);
+	std::vector<SWorkItem> worklist = {{{}, false}};
 	while (!worklist.empty() && !m_fHardBudgetExhausted)
 	{
 		GPOS_CHECK_ABORT;
-		SWorkItem item = worklist.back();
+		SWorkItem item = std::move(worklist.back());
 		worklist.pop_back();
-		CExpression *pexprNode = PexprResolve(*ppexprRoot, item.m_path);
-		if (nullptr == pexprNode)
+		auto *node = PexprResolve(*root, item.path);
+		if (nullptr == node)
 			continue;
-		if (!item.m_fChildrenVisited)
+
+		if (bottomUp && !item.afterChildren)
+			worklist.push_back({item.path, true});
+		else
 		{
-			worklist.emplace_back(item.m_path, true);
-			for (ULONG child = pexprNode->Arity(); 0 < child; --child)
+			CExpression *replacement = nullptr;
+			if (FApplyAtNode(rules, item.path, *root, node, &replacement))
 			{
-				Path childPath = item.m_path;
-				childPath.push_back(child - 1);
-				worklist.emplace_back(childPath, false);
+				(*root)->Release();
+				*root = replacement;
+				changed = true;
+				// A replacement starts a new visit, including its new children.
+				worklist.push_back({std::move(item.path), false});
+				continue;
 			}
-			continue;
+			if (bottomUp)
+				continue;
 		}
-		CExpression *pexprNewRoot = nullptr;
-		if (!FApplyAtNode(phase, EdslorderBottomUp, item.m_path, *ppexprRoot,
-						  pexprNode, &pexprNewRoot))
-			continue;
-		(*ppexprRoot)->Release();
-		*ppexprRoot = pexprNewRoot;
-		changed = true;
-		// Revisit new children before retrying the replacement root.
-		worklist.emplace_back(item.m_path, false);
+
+		for (ULONG child = node->Arity(); 0 < child; --child)
+		{
+			worklist.push_back({item.path, false});
+			worklist.back().path.push_back(child - 1);
+		}
 	}
 	return changed;
 }
 
 void
-CDSLRewriteProgram::RunPhase(EDslRulePhase phase, CExpression **ppexprRoot)
+CDSLRewriteProgram::RunPhase(EDslRulePhase phase, CExpression **root)
 {
-	if (m_psnapshot->RboRules(phase).empty())
-		return;
-	BOOL changed = false;
+	RuleList topDown, bottomUp;
+	for (const auto *rule : m_psnapshot->RboRules(phase))
+	{
+		const auto order = m_psnapshot->Policy(rule).m_edslorder;
+		(order == EdslorderTopDown ? topDown : bottomUp).push_back(rule);
+	}
+
+	BOOL changed;
 	do
 	{
-		changed = FRunTopDown(phase, ppexprRoot);
-		changed = FRunBottomUp(phase, ppexprRoot) || changed;
+		changed = FRunPass(topDown, EdslorderTopDown, root);
+		changed = FRunPass(bottomUp, EdslorderBottomUp, root) || changed;
 	} while (changed && !m_fHardBudgetExhausted);
 }
 

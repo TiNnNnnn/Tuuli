@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "gpos/base.h"
+#include "gpos/utils.h"
 
 #include "gpopt/dsl/CDSLPolicy.h"
 #include "gpopt/dsl/CDSLRuleEngine.h"
@@ -33,29 +34,26 @@ class CDSLRewriteProgram
 private:
 	using Path = std::vector<ULONG>;
 
-	struct SWorkItem
-	{
-		Path m_path;
-		BOOL m_fChildrenVisited;
-
-		SWorkItem(const Path &path, BOOL fChildrenVisited)
-			: m_path(path), m_fChildrenVisited(fChildrenVisited)
-		{
-		}
-	};
+	using RuleList = std::vector<const CDSLRule *>;
 
 	struct SFiredEntry
 	{
-		const CDSLRule *m_prule;
-		ULONG m_ulFingerprint;
-		CExpression *m_pexprSource;
+		const CDSLRule *rule;
+		ULONG fingerprint;
+		CExpression *source;
 
-		SFiredEntry(const CDSLRule *prule, ULONG ulFingerprint,
-					CExpression *pexprSource)
-			: m_prule(prule),
-			  m_ulFingerprint(ulFingerprint),
-			  m_pexprSource(pexprSource)
+		BOOL operator==(const SFiredEntry &other) const
 		{
+			return rule == other.rule && fingerprint == other.fingerprint &&
+				source->Matches(other.source);
+		}
+	};
+
+	struct SFiredHash
+	{
+		size_t operator()(const SFiredEntry &entry) const
+		{
+			return CombineHashes(HashPtr(entry.rule), entry.fingerprint);
 		}
 	};
 
@@ -72,13 +70,12 @@ private:
 	// Borrowed query output/order requirements. A replacement may remove
 	// pass-through columns, but the complete rewritten tree must retain these.
 	const CColRefSet *m_pcrsRequired;
-	std::vector<SFiredEntry> m_fired;
+	std::unordered_set<SFiredEntry, SFiredHash> m_fired;
 	std::unordered_map<std::string, std::vector<CExpression *> > m_lineages;
 	// Trace-only owner of each node in the current instantiated RBO tree.
 	std::unordered_map<std::string, SNodeProducer> m_node_producers;
 	std::unordered_map<const CDSLRule *, ULONG> m_ruleApplications;
 	std::unordered_map<std::string, ULONG> m_nodeRuleApplications;
-	std::unordered_set<std::string> m_nonFixpointApplications;
 	ULONG m_ulApplications;
 	ULONG m_ulApplicableAlternatives;
 	ULONG m_ulAddedNodes;
@@ -87,8 +84,6 @@ private:
 	BOOL m_fHardBudgetExhausted;
 
 	static std::string StrPath(const Path &path);
-	static std::string StrNodeRuleKey(const Path &path,
-									 const CDSLRule *prule);
 	static CExpression *PexprResolve(CExpression *pexprRoot,
 									 const Path &path);
 	CExpression *PexprReplace(CExpression *pexprRoot, const Path &path,
@@ -99,13 +94,9 @@ private:
 								 CExpression *pexprTarget) const;
 	const CHAR *SzRootSafetyFailure(CExpression *pexprSourceRoot,
 									 CExpression *pexprTargetRoot) const;
-	BOOL FFired(const CDSLRule *prule, ULONG ulFingerprint,
-				CExpression *pexprSource) const;
-	void RecordFired(const CDSLRule *prule, ULONG ulFingerprint,
-					 CExpression *pexprSource);
-	BOOL FLineageContains(const Path &path, CExpression *pexpr) const;
-	void RecordLineage(const Path &path, CExpression *pexpr);
-	void TraceObservedEdge(const Path &path, const CDSLRule *prule,
+	BOOL FLineageContains(const std::string &path, CExpression *pexpr) const;
+	void RecordLineage(const std::string &path, CExpression *pexpr);
+	void TraceObservedEdge(const std::string &bindingPath, const CDSLRule *prule,
 						   CExpression *pexprSource) const;
 	void RecordTargetNodes(const Path &path, const CDSLRule *prule,
 						 CExpression *pexprTarget,
@@ -114,22 +105,18 @@ private:
 	void DiscardTargetNodes(const Path &path);
 	BOOL FCandidate(const CDSLRuleArray *pdrgCandidates,
 					const CDSLRule *prule) const;
-	BOOL FBudgetAvailable(const Path &path, const CDSLRule *prule,
-					  const SDSLRulePolicy &policy) const;
-	void ReserveBudget(const Path &path, const CDSLRule *prule,
-					   const SDSLRulePolicy &policy, ULONG ulAddedNodes);
+	BOOL FBudgetAvailable(const std::string &nodeKey, const CDSLRule *rule,
+						  const SDSLRulePolicy &policy) const;
+	void ReserveBudget(const std::string &nodeKey, const CDSLRule *rule,
+					   const SDSLRulePolicy &policy, ULONG addedNodes);
 	void ObserveReadyAlternatives(
 		const Path &path, CExpression *pexprRoot, CExpression *pexprSource,
-		const CDSLRule *pruleSelected,
-		const std::vector<const CDSLRule *> &ordered, ULONG ulFirst);
+		const CDSLRule *pruleSelected, const RuleList &ordered,
+		const CDSLRuleArray *candidates, ULONG ulFirst);
 
-	// Try candidates of one traversal cohort at a node. On success ownership of
-	// one target reference is returned through ppexprTarget.
-	BOOL FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
-					  const Path &path, CExpression *pexprRoot,
-					  CExpression *pexprSource, CExpression **ppexprNewRoot);
-	BOOL FRunTopDown(EDslRulePhase phase, CExpression **ppexprRoot);
-	BOOL FRunBottomUp(EDslRulePhase phase, CExpression **ppexprRoot);
+	BOOL FApplyAtNode(const RuleList &ordered, const Path &path,
+					  CExpression *root, CExpression *source, CExpression **newRoot);
+	BOOL FRunPass(const RuleList &rules, EDslRuleOrder order, CExpression **root);
 	void RunPhase(EDslRulePhase phase, CExpression **ppexprRoot);
 
 public:
