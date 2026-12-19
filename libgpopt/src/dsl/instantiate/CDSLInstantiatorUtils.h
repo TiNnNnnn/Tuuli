@@ -3,6 +3,8 @@
 #ifndef GPOPT_CDSLInstantiatorUtils_H
 #define GPOPT_CDSLInstantiatorUtils_H
 
+#include <initializer_list>
+
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/base/CColRefSet.h"
 
@@ -40,6 +42,20 @@ PexprRestoreProject(CMemoryPool *mp, CExpression *shell, CExpression *child,
 CExpression *
 PexprProjectWithoutSelfAliases(CMemoryPool *mp, CExpression *child,
 	CExpression *list);
+
+// A column may occur in several input ports, but it must have a single target.
+BOOL
+FMapColumn(CMemoryPool *mp, UlongToColRefMap *mapping, CColRef *from, CColRef *to);
+
+struct SInputColumns
+{
+	const CColRefArray *source;
+	const CColRefArray *target;
+};
+
+CExpression *
+PexprRemapPredicateInputs(CMemoryPool *mp, CExpression *predicate,
+						  std::initializer_list<SInputColumns> inputs);
 
 CExpression *
 PexprRemapPredicate(CMemoryPool *mp, CExpression *pexpr,

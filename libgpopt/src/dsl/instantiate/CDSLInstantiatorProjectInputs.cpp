@@ -23,14 +23,7 @@ FMapInputs(CMemoryPool *mp, const CColRefArray *source, const CColRefArray *targ
 	{
 		CColRef *from = (*source)[i];
 		CColRef *to = (*target)[i];
-		if (!FSameColumnType(from, to)) return false;
-		const ULONG id = from->Id();
-		if (auto *previous = mapping->Find(&id))
-		{
-			if (previous != to) return false;
-		}
-		else
-			mapping->InsertUnique(GPOS_NEW(mp) ULONG(id), to);
+		if (!FSameColumnType(from, to) || !FMapColumn(mp, mapping, from, to)) return false;
 	}
 	return true;
 }

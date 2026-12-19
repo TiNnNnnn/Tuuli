@@ -93,54 +93,6 @@ PopSourceQuantifiedForPredicate(const CDSLOp *pop,
 	}
 	return nullptr;
 }
-
-CExpression *
-PexprRemapInSubPredicate(CMemoryPool *mp, CExpression *pexprPred,
-						 const CColRefArray *pdrgpcrFrom,
-						 const CColRefArray *pdrgpcrTo)
-{
-	if (nullptr == pdrgpcrFrom || nullptr == pdrgpcrTo ||
-		pdrgpcrFrom->Size() != pdrgpcrTo->Size())
-	{
-		return nullptr;
-	}
-
-	UlongToColRefMap *phm = GPOS_NEW(mp) UlongToColRefMap(mp);
-	BOOL fRemap = false;
-	BOOL fTypeChange = false;
-	for (ULONG ul = 0; ul < pdrgpcrFrom->Size(); ul++)
-	{
-		CColRef *pcrFrom = (*pdrgpcrFrom)[ul];
-		CColRef *pcrTo = (*pdrgpcrTo)[ul];
-		fTypeChange = fTypeChange ||
-			!pcrFrom->RetrieveType()->MDId()->Equals(
-				pcrTo->RetrieveType()->MDId());
-		if (pcrFrom != pcrTo)
-		{
-			BOOL fInserted GPOS_ASSERTS_ONLY = phm->Insert(
-				GPOS_NEW(mp) ULONG(pcrFrom->Id()), pcrTo);
-			GPOS_ASSERT(fInserted);
-			fRemap = true;
-		}
-	}
-
-	if (!fRemap)
-	{
-		phm->Release();
-		pexprPred->AddRef();
-		return pexprPred;
-	}
-	CExpression *pexprRemapped = PexprRemapPredicate(mp, pexprPred, phm);
-	phm->Release();
-	if (fTypeChange)
-	{
-		CExpression *pexprTyped =
-			PexprRebuildComparisons(mp, pexprRemapped);
-		pexprRemapped->Release();
-		return pexprTyped;
-	}
-	return pexprRemapped;
-}
 }  // namespace
 
 //---------------------------------------------------------------------------
@@ -527,9 +479,8 @@ CDSLInstantiator::PexprBuildInSub(const CDSLOp *pop,
 	CExpression *pexprPred =
 		(nullptr == pexprPredBound)
 			? nullptr
-			: PexprRemapInSubPredicate(m_mp, pexprPredBound,
-									 pdrgpcrSourceAttrs,
-									 pdrgpcrTargetAttrs);
+			: PexprRemapPredicateInputs(m_mp, pexprPredBound,
+				{{pdrgpcrSourceAttrs, pdrgpcrTargetAttrs}});
 	if (nullptr == pexprPred)
 	{
 		pexprOuter->Release();
@@ -642,8 +593,8 @@ CDSLInstantiator::PexprBuildQuantified(const CDSLOp *pop,
 	CExpression *pexprOuter = PexprBuild((*pop)[0], pmodel);
 	CExpression *pexprInner = PexprBuild((*pop)[1], pmodel);
 	CExpression *pexprPred = nullptr != pexprConstructed
-		? pexprConstructed : PexprRemapInSubPredicate(
-			m_mp, pexprPredBound, pdrgpcrSourceAttrs, pdrgpcrTargetAttrs);
+		? pexprConstructed : PexprRemapPredicateInputs(
+			m_mp, pexprPredBound, {{pdrgpcrSourceAttrs, pdrgpcrTargetAttrs}});
 	if (nullptr == pexprOuter || nullptr == pexprInner ||
 		nullptr == pexprPred ||
 		// Quantified Apply expects a row comparison, not another scalar

@@ -73,69 +73,13 @@ CDSLInstantiator::PexprLegacyFilterPredicate(const CDSLSymbolArray *pdrgpsymTarg
 		return pexprBound;
 	}
 
-	UlongToColRefMap *phm = GPOS_NEW(m_mp) UlongToColRefMap(m_mp);
-	BOOL fRemap = false;
-	BOOL fTypeChange = false;
-	for (ULONG ulPart = 1; ulPart < pdrgpsymTarget->Size(); ulPart++)
-	{
-		const CDSLSymbol *psymSourceAttrs =
-			(*popSourceFilter->Pdrgpsym())[ulPart];
-		const CDSLSymbol *psymTargetAttrs =
-			PsymResolve((*pdrgpsymTarget)[ulPart]);
-		CColRefArray *pdrgpcrFrom =
-			PdrgpcrResolveCols(psymSourceAttrs, pmodel);
-		CColRefArray *pdrgpcrTo =
-			PdrgpcrResolveCols(psymTargetAttrs, pmodel);
-		if (nullptr == pdrgpcrFrom || nullptr == pdrgpcrTo ||
-			pdrgpcrFrom->Size() != pdrgpcrTo->Size())
-		{
-			phm->Release();
-			return nullptr;
-		}
-		for (ULONG ul = 0; ul < pdrgpcrFrom->Size(); ul++)
-		{
-			CColRef *pcrFrom = (*pdrgpcrFrom)[ul];
-			CColRef *pcrTo = (*pdrgpcrTo)[ul];
-			fTypeChange = fTypeChange ||
-				!pcrFrom->RetrieveType()->MDId()->Equals(
-					pcrTo->RetrieveType()->MDId());
-			if (pcrFrom == pcrTo)
-			{
-				continue;
-			}
-			ULONG ulSourceId = pcrFrom->Id();
-			CColRef *pcrExisting = phm->Find(&ulSourceId);
-			if (nullptr != pcrExisting && pcrExisting != pcrTo)
-			{
-				phm->Release();
-				return nullptr;
-			}
-			if (nullptr == pcrExisting)
-			{
-				BOOL fInserted GPOS_ASSERTS_ONLY = phm->Insert(
-					GPOS_NEW(m_mp) ULONG(ulSourceId), pcrTo);
-				GPOS_ASSERT(fInserted);
-			}
-			fRemap = true;
-		}
-	}
-
-	if (!fRemap)
-	{
-		phm->Release();
-		pexprBound->AddRef();
-		return pexprBound;
-	}
-	CExpression *pexprRemapped = PexprRemapPredicate(m_mp, pexprBound, phm);
-	phm->Release();
-	if (fTypeChange)
-	{
-		CExpression *pexprTyped =
-			PexprRebuildComparisons(m_mp, pexprRemapped);
-		pexprRemapped->Release();
-		return pexprTyped;
-	}
-	return pexprRemapped;
+	const auto port = [&](ULONG i) -> SInputColumns {
+		return {PdrgpcrResolveCols((*popSourceFilter->Pdrgpsym())[i], pmodel),
+				PdrgpcrResolveCols(PsymResolve((*pdrgpsymTarget)[i]), pmodel)};
+	};
+	return 2 == pdrgpsymTarget->Size()
+		? PexprRemapPredicateInputs(m_mp, pexprBound, {port(1)})
+		: PexprRemapPredicateInputs(m_mp, pexprBound, {port(1), port(2)});
 }
 
 CExpression *

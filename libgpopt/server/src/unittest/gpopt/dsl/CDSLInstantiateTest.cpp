@@ -1269,6 +1269,45 @@ EresEmptyProjectIdempotence()
 	return GPOS_OK;
 }
 
+// Inject repeated bindings directly to exercise the constructor's conflict check.
+static GPOS_RESULT
+EresPredicateInputMapping()
+{
+	CAutoMemoryPool amp;
+	auto *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp,
+		"Filter<p0 a0>(Filter<p2 a1>(Input<t0>))|Filter<p1 a2>(Input<t1>)|"
+		"TableEq(t1,t0);PredicateEq(p1,p0);AttrsEq(a2,a1)"));
+	GPOS_UNITTEST_ASSERT(rule.Value() && !rule->FUsesTypedBindings());
+	const auto *source = rule->PfragSrc()->PopRoot();
+	const auto *secondFilter = (*source)[0];
+	const auto *table = (*(*secondFilter)[0]->Pdrgpsym())[0];
+	CColRefArray *cols = nullptr;
+	CAutoRef<CExpression> input(fix.PexprLogicalGet("remap", 2, &cols));
+	CAutoRef<CExpression> predicate(fix.PexprPredAtom((*cols)[0]));
+	CAutoRef<CColRefArray> from(GPOS_NEW(mp) CColRefArray(mp));
+	from->Append((*cols)[0]);
+	from->Append((*cols)[0]);
+	for (ULONG first = 0; first < 2; ++first)
+		for (ULONG second = 0; second < 2; ++second)
+		{
+			CAutoRef<CColRefArray> to(GPOS_NEW(mp) CColRefArray(mp));
+			to->Append((*cols)[first]);
+			to->Append((*cols)[second]);
+			CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+			GPOS_UNITTEST_ASSERT(model->FBind((*source->Pdrgpsym())[0], predicate.Value()) &&
+				model->FBind((*source->Pdrgpsym())[1], from.Value()) &&
+				model->FBind((*secondFilter->Pdrgpsym())[1], to.Value()) &&
+				model->FBind(table, input.Value()));
+			CAutoRef<CExpression> result(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+			GPOS_UNITTEST_ASSERT((first == second) == (nullptr != result.Value()));
+			if (result.Value())
+				GPOS_UNITTEST_ASSERT((*result)[1]->DeriveUsedColumns()->FMember((*cols)[first]));
+		}
+	return GPOS_OK;
+}
+
 //---------------------------------------------------------------------------
 //	@function:
 //		CDSLInstantiateTest::EresUnittest
@@ -1277,6 +1316,7 @@ GPOS_RESULT
 CDSLInstantiateTest::EresUnittest()
 {
 	CUnittest rgut[] = {
+		GPOS_UNITTEST_FUNC(EresPredicateInputMapping),
 		GPOS_UNITTEST_FUNC(EresColumnValues),
 		GPOS_UNITTEST_FUNC(EresTypedQuantifiedDistinct),
 		GPOS_UNITTEST_FUNC(EresColumnAliases),

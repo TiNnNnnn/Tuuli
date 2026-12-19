@@ -51,6 +51,48 @@ FColSetContainsArray(const CColRefSet *pcrs,
 	return true;
 }
 
+BOOL
+FMapColumn(CMemoryPool *mp, UlongToColRefMap *mapping, CColRef *from, CColRef *to)
+{
+	const ULONG id = from->Id();
+	if (auto *previous = mapping->Find(&id)) return previous == to;
+	mapping->InsertUnique(GPOS_NEW(mp) ULONG(id), to);
+	return true;
+}
+
+CExpression *
+PexprRemapPredicateInputs(CMemoryPool *mp, CExpression *predicate,
+						  std::initializer_list<SInputColumns> inputs)
+{
+	BOOL unchanged = true;
+	for (const auto &[source, target] : inputs)
+	{
+		if (!source || !target || source->Size() != target->Size()) return nullptr;
+		unchanged = unchanged && (source == target || source->Equals(target));
+	}
+	if (unchanged)
+	{
+		predicate->AddRef();
+		return predicate;
+	}
+
+	// Include identities too. A second port cannot override a preserved input.
+	CAutoRef<UlongToColRefMap> mapping(GPOS_NEW(mp) UlongToColRefMap(mp));
+	BOOL typeChange = false;
+	for (const auto &[source, target] : inputs)
+	{
+		for (ULONG i = 0; i < source->Size(); ++i)
+		{
+			auto *from = (*source)[i];
+			auto *to = (*target)[i];
+			if (!FMapColumn(mp, mapping.Value(), from, to)) return nullptr;
+			typeChange = typeChange || !from->RetrieveType()->MDId()->Equals(to->RetrieveType()->MDId());
+		}
+	}
+	CAutoRef<CExpression> result(PexprRemapPredicate(mp, predicate, mapping.Value()));
+	return typeChange ? PexprRebuildComparisons(mp, result.Value()) : result.Reset();
+}
+
 // Remap predicate dependencies without detaching unchanged subquery inputs
 // from Memo. Deep-copying a Global(Local(...)) input loses its xform history
 // and lets native splitting add another Local stage on every DSL rewrite.
