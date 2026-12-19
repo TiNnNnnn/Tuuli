@@ -620,31 +620,42 @@ CDSLPolicySnapshot::Policy(const CDSLRule *prule) const
 	return *policy;
 }
 
-CDSLRuleArray *
-CDSLPolicySnapshot::PdrgpruleCBOCandidates(CMemoryPool *mp, const CDSLRuleArray *rules) const
+void
+CDSLPolicySnapshot::FilterCBOCandidates(CDSLRuleArray *candidates) const
 {
-	std::vector<CDSLRule *> ordered;
-	ordered.reserve(rules->Size());
-	for (ULONG i = 0; i < rules->Size(); ++i)
+	// Compact in trie order. The suffix owns all discarded references.
+	ULONG kept = 0;
+	INT previous = std::numeric_limits<INT>::max();
+	BOOL sorted = true;
+	for (ULONG i = 0; i < candidates->Size(); ++i)
 	{
-		CDSLRule *rule = (*rules)[i];
-		const SDSLRulePolicy *policy = Ppolicy(rule);
-		if (nullptr != policy && policy->m_fEnabled && EdslplacementCBO == policy->m_edslplacement)
-			ordered.push_back(rule);
+		const auto *policy = Ppolicy((*candidates)[i]);
+		if (nullptr == policy || !policy->m_fEnabled ||
+			EdslplacementCBO != policy->m_edslplacement)
+			continue;
+		if (kept != i)
+			candidates->Swap(kept, i);
+		++kept;
+		sorted = sorted && previous >= policy->m_iPriority;
+		previous = policy->m_iPriority;
 	}
-	const auto higher = [this](const CDSLRule *left, const CDSLRule *right) {
-		return Policy(left).m_iPriority > Policy(right).m_iPriority;
-	};
-	// Equal/default priorities retain the trie's original ordering, without a sort.
-	if (!std::is_sorted(ordered.begin(), ordered.end(), higher))
-		std::stable_sort(ordered.begin(), ordered.end(), higher);
-	CDSLRuleArray *result = GPOS_NEW(mp) CDSLRuleArray(mp);
+	while (candidates->Size() > kept)
+		candidates->RemoveLast()->Release();
+	if (sorted)
+		return;
+
+	std::vector<CDSLRule *> ordered(kept);
+	for (ULONG i = 0; i < kept; ++i)
+		ordered[i] = (*candidates)[i];
+	std::stable_sort(ordered.begin(), ordered.end(),
+		[this](const CDSLRule *left, const CDSLRule *right) {
+			return Policy(left).m_iPriority > Policy(right).m_iPriority;
+		});
+	// Transfer the same references back into the already allocated array.
+	while (0 < candidates->Size())
+		candidates->RemoveLast();
 	for (CDSLRule *rule : ordered)
-	{
-		rule->AddRef();
-		result->Append(rule);
-	}
-	return result;
+		candidates->Append(rule);
 }
 
 const SDSLRulePolicy *

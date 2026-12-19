@@ -16,7 +16,7 @@
 //		    optimization (rules carry no per-optimization CColRef, by construction
 //		    of the template IR).
 //		  * Rules are bucketed by their source-root ORCA EOperatorId; a shell for
-//		    operator X asks RulesForRoot(X) for just its rules.
+//		    operator X looks up its own rule list and prefix trie.
 //		  * Match/Check/Instantiate operate on the LIVE optimizer context passed
 //		    in via the xform's CMemoryPool (COptCtxt::PoctxtFromTLS()).
 //
@@ -39,18 +39,6 @@ namespace gpopt
 using namespace gpos;
 
 struct SDSLRulePolicy;
-
-// EOperatorId (enum) -> its rule bucket (a non-owning list of CDSLRule*).
-// Key hashed by value. Bucket arrays own one ref of each rule they list.
-using COperatorIdToRuleArrayMap =
-	CHashMap<ULONG, CDSLRuleArray, gpos::HashValue<ULONG>, gpos::Equals<ULONG>,
-			 CleanupDelete<ULONG>, CleanupRelease<CDSLRuleArray> >;
-
-// EOperatorId -> immutable source-template prefix trie for that shell bucket.
-using COperatorIdToRulePrefixIndexMap =
-	CHashMap<ULONG, CDSLRulePrefixIndex, gpos::HashValue<ULONG>,
-			 gpos::Equals<ULONG>, CleanupDelete<ULONG>,
-			 CleanupDelete<CDSLRulePrefixIndex> >;
 
 // Rule pointer -> physical one-based line in the source rule file. Keys are
 // owned by m_pdrgprule; values are owned by this map. Rules not loaded from a
@@ -80,11 +68,9 @@ private:
 	// the whole admitted library (owns one ref per rule)
 	CDSLRuleArray *m_pdrgprule;
 
-	// source-root EOperatorId -> rules with that root
-	COperatorIdToRuleArrayMap *m_phmOpidToRules;
-
-	// same buckets organized as variable-depth source-template prefix tries
-	COperatorIdToRulePrefixIndexMap *m_phmOpidToPrefixIndex;
+	// Dense operator ids, including EopSentinel for non-logical DSL roots.
+	CDSLRulePrefixIndex *m_indexes[COperator::EopSentinel + 1]{};
+	BOOL m_hasOrdinaryProj = false;
 
 	// admitted rule pointer -> physical source line (or fallback ordinal)
 	CDSLRuleToIdMap *m_phmRuleToId;
@@ -93,11 +79,12 @@ private:
 	// shells); owned, allocated once.
 	CDSLRuleArray *m_pdrgpruleEmpty;
 
-	// private ctor
-	explicit CDSLRuleEngine(CMemoryPool *mp);
-
-	// bucket a freshly loaded library by source-root EOperatorId
-	void BucketByRoot();
+	CDSLRuleEngine(CMemoryPool *mp, CDSLRuleArray *rules);
+	void IndexRule(CDSLRule *rule, ULONG ordinal);
+	const CDSLRulePrefixIndex *Pindex(COperator::EOperatorId root) const
+	{
+		return static_cast<ULONG>(root) <= COperator::EopSentinel ? m_indexes[root] : nullptr;
+	}
 
 	// Keep decision provenance tied to the supplied source expression.
 	CDSLRewriteDecision *PdecisionEvaluateDirect(
@@ -141,8 +128,7 @@ public:
 	// logical contract that needs a DSL lowering to remain implementable.
 	BOOL FHasEnabledCBORuleForRoot(COperator::EOperatorId eopid) const;
 
-	// Candidate rules selected by the source-template prefix trie. Caller owns
-	// the returned array; rule order remains the physical rule-file order.
+	// Caller owns the trie's candidate list. Equal CBO priorities keep file order.
 	CDSLRuleArray *PdrgpruleCandidates(CMemoryPool *mp,
 									 COperator::EOperatorId eopid,
 									 CExpression *pexpr,
@@ -166,7 +152,7 @@ public:
 	// Whether any loaded rule needs an ordinary (non-DISTINCT) Proj at the
 	// source root. QueryContext uses this to preserve the otherwise implicit
 	// top-level SQL projection as a memo-visible identity Project.
-	BOOL FHasOrdinaryProjSourceRoot() const;
+	BOOL FHasOrdinaryProjSourceRoot() const { return m_hasOrdinaryProj; }
 
 	//------------------------------------------------------------------
 	// three-stage rewrite

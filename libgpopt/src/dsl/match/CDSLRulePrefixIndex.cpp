@@ -38,7 +38,7 @@ CDSLRulePrefixIndex::CDSLRulePrefixIndex(CMemoryPool *mp)
 	: m_mp(mp),
 	  m_pnodeRoot(nullptr),
 	  m_ulNodes(0),
-	  m_ulRules(0),
+	  m_rules(GPOS_NEW(mp) CDSLRuleArray(mp)),
 	  m_ulFallbackRules(0),
 	  m_fFollowDSLSelectAlternatives(false)
 {
@@ -49,6 +49,7 @@ CDSLRulePrefixIndex::CDSLRulePrefixIndex(CMemoryPool *mp)
 CDSLRulePrefixIndex::~CDSLRulePrefixIndex()
 {
 	GPOS_DELETE(m_pnodeRoot);
+	m_rules->Release();
 }
 
 CDSLRulePrefixIndex::SNode *
@@ -416,7 +417,8 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 							 COperator::EOperatorId eopidBucket)
 {
 	GPOS_ASSERT(nullptr != prule);
-	m_ulRules++;
+	prule->AddRef();
+	m_rules->Append(prule);
 
 	const CDSLOp *popRoot = prule->PfragSrc()->PopRoot();
 	SNode *pnodeTerminal = m_pnodeRoot;

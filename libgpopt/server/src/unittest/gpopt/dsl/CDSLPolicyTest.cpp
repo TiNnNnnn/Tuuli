@@ -120,14 +120,21 @@ CDSLPolicyTest::EresUnittest_CBOPriority()
 		}
 		CDSLPolicySnapshot *snapshot = CDSLPolicySnapshot::PsnapshotCompile(mp, rules, policy, &errors);
 		GPOS_UNITTEST_ASSERT(nullptr != snapshot);
-		CDSLRuleArray *ordered = snapshot->PdrgpruleCBOCandidates(mp, rules);
+		// A candidate absent from this snapshot must not disturb surviving ties.
+		CDSLRuleArray *ordered = GPOS_NEW(mp) CDSLRuleArray(mp);
+		CDSLRule *other = Parse(mp, "Filter<p1 a1>(Input<t1>)|Input<t2>|TableEq(t2,t1)");
+		GPOS_UNITTEST_ASSERT(nullptr != other);
+		ordered->Append(other);
+		for (ULONG i = 0; i < rules->Size(); ++i)
+		{
+			(*rules)[i]->AddRef();
+			ordered->Append((*rules)[i]);
+		}
+		snapshot->FilterCBOCandidates(ordered);
 		valid = valid && ordered->Size() == (mode == 2 ? 2 : 3);
-		if (mode == 0)
-			valid = valid && (*ordered)[0] == (*rules)[0] && (*ordered)[1] == (*rules)[1];
-		else
-			valid = valid && (*ordered)[0] == (*rules)[1] &&
-				(*ordered)[1] == (*rules)[mode == 2 ? 0 : 2] &&
-				(mode == 2 || (*ordered)[2] == (*rules)[0]);
+		const ULONG expected[][3] = {{0, 1, 2}, {1, 2, 0}, {1, 0}};
+		for (ULONG i = 0; valid && i < ordered->Size(); ++i)
+			valid = (*ordered)[i] == (*rules)[expected[mode][i]];
 		ordered->Release();
 		GPOS_DELETE(snapshot);
 		CRefCount::SafeRelease(policy);

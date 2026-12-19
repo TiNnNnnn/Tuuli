@@ -15,6 +15,7 @@
 
 #include <cstdio>
 
+#include "gpos/common/CAutoRef.h"
 #include "gpos/common/CWallClock.h"
 #include "gpos/memory/CMemoryPoolManager.h"
 #include "gpos/string/CWStringDynamic.h"
@@ -61,269 +62,120 @@ FTargetDependsOnGroup(CMemoryPool *mp, CExpression *pexpr,
 // global instance
 CDSLRuleEngine *CDSLRuleEngine::m_instance = nullptr;
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLRuleEngine::CDSLRuleEngine
-//---------------------------------------------------------------------------
-CDSLRuleEngine::CDSLRuleEngine(CMemoryPool *mp)
+CDSLRuleEngine::CDSLRuleEngine(CMemoryPool *mp, CDSLRuleArray *rules)
 	: m_mp(mp),
-	  m_pdrgprule(nullptr),
-	  m_phmOpidToRules(nullptr),
-	  m_phmOpidToPrefixIndex(nullptr),
-	  m_phmRuleToId(nullptr),
-	  m_pdrgpruleEmpty(nullptr)
+	  m_pdrgprule(nullptr == rules ? GPOS_NEW(mp) CDSLRuleArray(mp) : rules),
+	  m_phmRuleToId(GPOS_NEW(mp) CDSLRuleToIdMap(mp)),
+	  m_pdrgpruleEmpty(GPOS_NEW(mp) CDSLRuleArray(mp))
 {
-	GPOS_ASSERT(nullptr != mp);
-	m_pdrgprule = GPOS_NEW(mp) CDSLRuleArray(mp);
-	m_phmOpidToRules = GPOS_NEW(mp) COperatorIdToRuleArrayMap(mp);
-	m_phmOpidToPrefixIndex =
-		GPOS_NEW(mp) COperatorIdToRulePrefixIndexMap(mp);
-	m_phmRuleToId = GPOS_NEW(mp) CDSLRuleToIdMap(mp);
-	m_pdrgpruleEmpty = GPOS_NEW(mp) CDSLRuleArray(mp);
+	for (ULONG i = 0; i < m_pdrgprule->Size(); ++i)
+	{
+		CDSLRule *rule = (*m_pdrgprule)[i];
+		const ULONG id = 0 == rule->UlSourceLine() ? i + 1 : rule->UlSourceLine();
+		const BOOL inserted = m_phmRuleToId->Insert(rule, GPOS_NEW(mp) ULONG(id));
+		GPOS_ASSERT(inserted);
+		(void) inserted;
+		IndexRule(rule, i);
+	}
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLRuleEngine::~CDSLRuleEngine
-//---------------------------------------------------------------------------
 CDSLRuleEngine::~CDSLRuleEngine()
 {
-	m_phmOpidToRules->Release();
-	m_phmOpidToPrefixIndex->Release();
+	for (auto *index : m_indexes)
+		GPOS_DELETE(index);
 	m_phmRuleToId->Release();
 	m_pdrgprule->Release();
 	m_pdrgpruleEmpty->Release();
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLRuleEngine::BucketByRoot
-//
-//	@doc:
-//		Group the loaded library by each rule's source-root EOperatorId. Each
-//		bucket AddRef's the rules it lists (the master m_pdrgprule keeps the
-//		other ref).
-//---------------------------------------------------------------------------
+// Index alternative ORCA representations of the same source. The matcher
+// validates each view before the rule can fire.
 void
-CDSLRuleEngine::BucketByRoot()
+CDSLRuleEngine::IndexRule(CDSLRule *rule, ULONG ordinal)
 {
-	const ULONG ulRules = m_pdrgprule->Size();
-	for (ULONG ul = 0; ul < ulRules; ul++)
+	auto route = [&](COperator::EOperatorId root) {
+		auto *&index = m_indexes[root];
+		if (nullptr == index)
+			index = GPOS_NEW(m_mp) CDSLRulePrefixIndex(m_mp);
+		index->Insert(rule, ordinal, root);
+	};
+
+	const auto *source = rule->PfragSrc()->PopRoot();
+	route(rule->EopidSrcRoot());
+	if (CDSLOpKindTable::FHasPreUnnestRepresentation(source->Edslop()))
+		route(COperator::EopLogicalSelect);
+
+	switch (source->Edslop())
 	{
-		CDSLRule *prule = (*m_pdrgprule)[ul];
-		ULONG rgulOpid[8] = {(ULONG) prule->EopidSrcRoot()};
-		ULONG ulBuckets = 1;
-		// HAVING is Select(GbAgg,predicate) in ORCA, while the DSL source root
-		// remains Agg. Route Agg-rooted rules to both physical expression shapes.
-		if (EdslopAgg == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] = (ULONG) COperator::EopLogicalSelect;
-		}
-		// Proj* is the DSL's logical duplicate-elimination operator. ORCA uses
-		// both a regular GbAgg and the semi-join-specific GbAggDeduplicate for
-		// that same shape, so route the template to both operator families.
-		if (EdslopProj == prule->PfragSrc()->PopRoot()->Edslop() &&
-			prule->PfragSrc()->PopRoot()->FDistinct())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalGbAggDeduplicate;
-		}
-		// A canonical Union* source is represented by ORCA as a pure global
-		// GbAgg over UnionAll. The union matcher verifies the exact full-row
-		// dedup shape before exposing that view.
-		if (EdslopUnion == prule->PfragSrc()->PopRoot()->Edslop() &&
-			prule->PfragSrc()->PopRoot()->FDistinct())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalGbAgg;
-		}
-		// Before CXformSelect2Apply runs, a DSL Exists source is rooted at an
-		// ORCA Select whose scalar predicate is CScalarSubqueryExists. Put it in
-		// the Select bucket so the DSL can perform the unnesting independently.
-		if (EdslopExists == prule->PfragSrc()->PopRoot()->Edslop() ||
-			EdslopNotExists == prule->PfragSrc()->PopRoot()->Edslop() ||
-			EdslopAny == prule->PfragSrc()->PopRoot()->Edslop() ||
-			EdslopAll == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] = (ULONG) COperator::EopLogicalSelect;
-		}
-		if (EdslopExists == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftSemiJoin;
-		}
-		// LeftSemiApplyIn is the IN/ANY-tagged subclass of LeftSemiApply. Once
-		// represented as a relational semi apply, both have the same positive
-		// row-existence semantics; keep one DSL operator and one proved rule.
-		if (EdslopSemiApply == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftSemiCorrelatedApply;
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftSemiApplyIn;
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftSemiCorrelatedApplyIn;
-		}
-		if (EdslopAntiApply == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftAntiSemiCorrelatedApply;
-		}
-		if (EdslopAny == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftSemiCorrelatedApplyIn;
-		}
-		// Filtering-context NOT IN is represented by the correlated carrier even
-		// though its DSL semantics are the same AntiApplyNotIn operator.
-		if (EdslopAntiApplyNotIn ==
-			prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] = (ULONG)
-				COperator::EopLogicalLeftAntiSemiCorrelatedApplyNotIn;
-		}
-		if (EdslopAll == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftAntiSemiCorrelatedApplyNotIn;
-		}
-		// A scalar single-row subquery in a Select predicate lowers to an
-		// InnerApply. The matcher exposes that representation through the shared
-		// subquery handler, while the proved InnerApply rule remains the policy
-		// owner of whether the lowering is admitted.
-		if (EdslopInnerApply ==
-			prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalSelect;
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalInnerCorrelatedApply;
-		}
-		if (EdslopLeftOuterApply ==
-			prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftOuterCorrelatedApply;
-		}
-		if (EdslopInSubFilter == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			rgulOpid[ulBuckets++] = (ULONG) COperator::EopLogicalSelect;
-			// WeTune may canonicalize a correlated EXISTS equality to InSubFilter,
-			// while native ORCA unnests it as LeftSemiApply. Route the data rule to
-			// that shell as well; the matcher still performs the full shape check.
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftSemiApply;
-			// A decorrelated IN/EXISTS equality is represented as a logical
-			// semi join. The InSub matcher validates the single-column equality
-			// before exposing this post-unnest representation to a data rule.
-			rgulOpid[ulBuckets++] =
-				(ULONG) COperator::EopLogicalLeftSemiJoin;
-			// Inner-join predicate pushdown may place the ApplyIn in one join
-			// input. The InSub matcher reconstructs and validates the original
-			// InSub(InnerJoin(...), ...) view without changing the memo tree.
-			if (2 == prule->PfragSrc()->PopRoot()->UlChildren() &&
-				EdslopInnerJoin ==
-					(*prule->PfragSrc()->PopRoot())[0]->Edslop())
+		case EdslopAgg:
+			route(COperator::EopLogicalSelect);  // HAVING above GbAgg
+			break;
+		case EdslopProj:
+			if (source->FDistinct())
 			{
-				rgulOpid[ulBuckets++] =
-					(ULONG) COperator::EopLogicalInnerJoin;
+				route(COperator::EopLogicalGbAggDeduplicate);
+				break;
 			}
-		}
-		// Dropping a redundant Proj* uses Select(child, TRUE) as a memo-safe
-		// identity-Proj marker. Route ordinary Proj-rooted rules to Select as well
-		// so a later DSL rule can consume the generated alternative. The Proj
-		// matcher accepts only TRUE over a pure, unsplit dedup GbAgg.
-		if (EdslopProj == prule->PfragSrc()->PopRoot()->Edslop() &&
-			!prule->PfragSrc()->PopRoot()->FDistinct())
-		{
-			rgulOpid[ulBuckets++] = (ULONG) COperator::EopLogicalSelect;
-			const CDSLOp *popProj = prule->PfragSrc()->PopRoot();
-			if (1 == popProj->UlChildren() &&
-				EdslopInSubFilter == (*popProj)[0]->Edslop())
+			m_hasOrdinaryProj = true;
+			// Select(TRUE) can carry an identity projection after dedup removal.
+			route(COperator::EopLogicalSelect);
+			if (1 == source->UlChildren() && EdslopInSubFilter == (*source)[0]->Edslop())
+				route(COperator::EopLogicalLeftSemiJoin);
+			break;
+		case EdslopUnion:
+			if (source->FDistinct())
+				route(COperator::EopLogicalGbAgg);  // dedup over Union All
+			break;
+		case EdslopExists:
+			route(COperator::EopLogicalLeftSemiJoin);
+			break;
+		case EdslopSemiApply:
+			route(COperator::EopLogicalLeftSemiCorrelatedApply);
+			route(COperator::EopLogicalLeftSemiApplyIn);
+			route(COperator::EopLogicalLeftSemiCorrelatedApplyIn);
+			break;
+		case EdslopAntiApply:
+			route(COperator::EopLogicalLeftAntiSemiCorrelatedApply);
+			break;
+		case EdslopAny:
+			route(COperator::EopLogicalLeftSemiCorrelatedApplyIn);
+			break;
+		case EdslopAntiApplyNotIn:
+		case EdslopAll:
+			route(COperator::EopLogicalLeftAntiSemiCorrelatedApplyNotIn);
+			break;
+		case EdslopInnerApply:
+			// Scalar single-row subqueries in a predicate can lower to InnerApply.
+			route(COperator::EopLogicalSelect);
+			route(COperator::EopLogicalInnerCorrelatedApply);
+			break;
+		case EdslopLeftOuterApply:
+			route(COperator::EopLogicalLeftOuterCorrelatedApply);
+			break;
+		case EdslopInSubFilter:
+			// Correlated EXISTS equalities can lower to either Apply or semi join.
+			route(COperator::EopLogicalLeftSemiApply);
+			route(COperator::EopLogicalLeftSemiJoin);
+			if (2 == source->UlChildren() && EdslopInnerJoin == (*source)[0]->Edslop())
+				route(COperator::EopLogicalInnerJoin);
+			break;
+		case EdslopFilter:
+			// Pushdown may move a filter chain into a join input before exploration.
+			while (EdslopFilter == source->Edslop() && 1 == source->UlChildren())
+				source = (*source)[0];
+			if (EdslopInnerJoin == source->Edslop() || EdslopInput == source->Edslop())
+				route(COperator::EopLogicalInnerJoin);
+			if (EdslopInnerJoin == source->Edslop())
 			{
-				// A proved Proj(InSub(...)) rule also applies at ORCA's
-				// decorrelated semi-join group, where required columns carry the
-				// identity projection and no CLogicalProject node exists. Keep the
-				// view at this exact representation boundary; pre-unnest Select and
-				// Apply shapes retain their real Project ancestor.
-				rgulOpid[ulBuckets++] =
-					(ULONG) COperator::EopLogicalLeftSemiJoin;
+				route(COperator::EopLogicalLeftSemiApplyIn);
+				route(COperator::EopLogicalLeftSemiJoin);
 			}
-		}
-		// Inner-join predicate pushdown changes Filter(InnerJoin(...)) into
-		// InnerJoin(..., Select(...), ...) before DSL exploration. Route such
-		// rules to the InnerJoin shell as well; the Filter matcher performs the
-		// full, constraint-guided representation check.
-		if (EdslopFilter == prule->PfragSrc()->PopRoot()->Edslop())
-		{
-			const CDSLOp *popBase = prule->PfragSrc()->PopRoot();
-			while (EdslopFilter == popBase->Edslop() &&
-				   1 == popBase->UlChildren())
-			{
-				popBase = (*popBase)[0];
-			}
-			if (EdslopInnerJoin == popBase->Edslop())
-			{
-				rgulOpid[ulBuckets++] =
-					(ULONG) COperator::EopLogicalInnerJoin;
-				// WeTune models IN/EXISTS nodes as members of the Filter chain.
-				// Route the post-unnest carriers to the same Filter matcher.
-				rgulOpid[ulBuckets++] =
-					(ULONG) COperator::EopLogicalLeftSemiApplyIn;
-				rgulOpid[ulBuckets++] =
-					(ULONG) COperator::EopLogicalLeftSemiJoin;
-			}
-			if (EdslopInput == popBase->Edslop())
-			{
-				// Route by the source view, not the target operator: a subquery ON
-				// predicate may first need ordinary Filter decomposition before
-				// Apply lowering. The matcher still validates the exact join view.
-				rgulOpid[ulBuckets++] =
-					(ULONG) COperator::EopLogicalInnerJoin;
-			}
-		}
-
-		for (ULONG ulBucket = 0; ulBucket < ulBuckets; ulBucket++)
-		{
-			const ULONG ulOpid = rgulOpid[ulBucket];
-			CDSLRuleArray *pdrgpruleBucket =
-				m_phmOpidToRules->Find(&ulOpid);
-			if (nullptr == pdrgpruleBucket)
-			{
-				pdrgpruleBucket = GPOS_NEW(m_mp) CDSLRuleArray(m_mp);
-				ULONG *pulKey = GPOS_NEW(m_mp) ULONG(ulOpid);
-				BOOL fInserted =
-					m_phmOpidToRules->Insert(pulKey, pdrgpruleBucket);
-				GPOS_ASSERT(fInserted);
-				(void) fInserted;
-
-				CDSLRulePrefixIndex *pindex =
-					GPOS_NEW(m_mp) CDSLRulePrefixIndex(m_mp);
-				ULONG *pulIndexKey = GPOS_NEW(m_mp) ULONG(ulOpid);
-				fInserted =
-					m_phmOpidToPrefixIndex->Insert(pulIndexKey, pindex);
-				GPOS_ASSERT(fInserted);
-				(void) fInserted;
-			}
-
-			prule->AddRef();
-			pdrgpruleBucket->Append(prule);
-			CDSLRulePrefixIndex *pindex =
-				m_phmOpidToPrefixIndex->Find(&ulOpid);
-			GPOS_ASSERT(nullptr != pindex);
-			pindex->Insert(prule, ul, (COperator::EOperatorId) ulOpid);
-		}
+			break;
+		default:
+			break;
 	}
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLRuleEngine::Init
-//
-//	@doc:
-//		Create the global instance and load the rule library. Missing/empty file
-//		=> an empty engine (shells no-op), which is the safe default for phase 1.
-//---------------------------------------------------------------------------
 void
 CDSLRuleEngine::Init(const CHAR *szPath, EDslSyntax syntax)
 {
@@ -334,40 +186,20 @@ CDSLRuleEngine::Init(const CHAR *szPath, EDslSyntax syntax)
 	}
 
 	CMemoryPool *mp = CMemoryPoolManager::CreateMemoryPool();
-	CDSLRuleEngine *pengine = GPOS_NEW(mp) CDSLRuleEngine(mp);
+	CDSLRuleArray *rules = nullptr;
 
 	if (nullptr != szPath)
 	{
 		CDSLRuleLoader::SLoadStats stats;
 		CWStringDynamic strErrs(mp);
-		//TODO: load the rule from postgresql sytem table instead of from static file.
-		CDSLRuleArray *pdrgprule = CDSLRuleLoader::PdrgpdslruleLoadFile(
+		rules = CDSLRuleLoader::PdrgpdslruleLoadFile(
 			mp, szPath, true /*fEqOnly*/, &stats, &strErrs, syntax);
 
 		if (0 != strErrs.Length())
 			std::fprintf(stderr, "pg_orca: DSL rule library %s: %ls\n", szPath, strErrs.GetBuffer());
-		if (nullptr != pdrgprule)
-		{
-			// move the loaded rules into the engine-owned array
-			const ULONG ulLoaded = pdrgprule->Size();
-			for (ULONG ul = 0; ul < ulLoaded; ul++)
-			{
-				CDSLRule *prule = (*pdrgprule)[ul];
-				prule->AddRef();
-				pengine->m_pdrgprule->Append(prule);
-				const ULONG ulRuleId =
-					0 == prule->UlSourceLine() ? ul + 1 : prule->UlSourceLine();
-				BOOL fInserted = pengine->m_phmRuleToId->Insert(
-					prule, GPOS_NEW(mp) ULONG(ulRuleId));
-				GPOS_ASSERT(fInserted);
-				(void) fInserted;
-			}
-			pdrgprule->Release();
-		}
 	}
 
-	pengine->BucketByRoot();
-	m_instance = pengine;
+	m_instance = GPOS_NEW(mp) CDSLRuleEngine(mp, rules);
 }
 
 //---------------------------------------------------------------------------
@@ -396,13 +228,8 @@ CDSLRuleEngine::Shutdown()
 const CDSLRuleArray *
 CDSLRuleEngine::PdrgpruleForRoot(COperator::EOperatorId eopid) const
 {
-	const ULONG ulOpid = (ULONG) eopid;
-	CDSLRuleArray *pdrgprule = m_phmOpidToRules->Find(&ulOpid);
-	if (nullptr == pdrgprule)
-	{
-		return m_pdrgpruleEmpty;
-	}
-	return pdrgprule;
+	const auto *index = Pindex(eopid);
+	return nullptr == index ? m_pdrgpruleEmpty : index->Rules();
 }
 
 BOOL
@@ -443,36 +270,29 @@ CDSLRuleEngine::PdrgpruleCandidates(CMemoryPool *mp,
 {
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != pexpr);
-	const ULONG ulOpid = (ULONG) eopid;
-	CDSLRulePrefixIndex *pindex = m_phmOpidToPrefixIndex->Find(&ulOpid);
+	const auto *pindex = Pindex(eopid);
 	if (nullptr == pindex)
 	{
 		return GPOS_NEW(mp) CDSLRuleArray(mp);
 	}
 	const BOOL fTrace = GPOS_FTRACE(EopttracePrintDSLRule);
 	CWallClock timer(fTrace);
-	CDSLRuleArray *pdrgprule = pindex->PdrgpruleCandidates(mp, pexpr);
-	if (fFilterCBO)
+	CAutoRef<CDSLRuleArray> candidates(pindex->PdrgpruleCandidates(mp, pexpr));
+	if (fFilterCBO && 0 < candidates->Size())
 	{
-		COptCtxt *poctxt = COptCtxt::PoctxtFromTLS();
-		const CDSLPolicySnapshot *snapshot = nullptr == poctxt
-			? nullptr
-			: poctxt->PdslPolicySnapshot();
+		auto *context = COptCtxt::PoctxtFromTLS();
+		const auto *snapshot = nullptr == context ? nullptr : context->PdslPolicySnapshot();
 		if (nullptr != snapshot)
-		{
-			CDSLRuleArray *filtered = snapshot->PdrgpruleCBOCandidates(mp, pdrgprule);
-			pdrgprule->Release();
-			pdrgprule = filtered;
-		}
+			snapshot->FilterCBOCandidates(candidates.Value());
 	}
 	if (fTrace)
 	{
 		COptCtxt *context = COptCtxt::PoctxtFromTLS();
-		context->RecordDSLCandidateTiming(timer.ElapsedUS(), pdrgprule->Size());
+		context->RecordDSLCandidateTiming(timer.ElapsedUS(), candidates->Size());
 		if (fFilterCBO)
-			context->TraceDSLRouteInput(pexpr, pdrgprule->Size());
+			context->TraceDSLRouteInput(pexpr, candidates->Size());
 	}
-	return pdrgprule;
+	return candidates.Reset();
 }
 
 CExpressionArray *
@@ -482,8 +302,7 @@ CDSLRuleEngine::PdrgpexprBindings(CMemoryPool *mp,
 {
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != pgexprRoot);
-	const ULONG ulOpid = (ULONG) eopid;
-	CDSLRulePrefixIndex *pindex = m_phmOpidToPrefixIndex->Find(&ulOpid);
+	const auto *pindex = Pindex(eopid);
 	if (nullptr == pindex)
 	{
 		return GPOS_NEW(mp) CExpressionArray(mp);
@@ -506,20 +325,6 @@ CDSLRuleEngine::UlRuleId(const CDSLRule *prule) const
 	GPOS_ASSERT(nullptr != prule);
 	ULONG *pulId = m_phmRuleToId->Find(const_cast<CDSLRule *>(prule));
 	return nullptr == pulId ? 0 : *pulId;
-}
-
-BOOL
-CDSLRuleEngine::FHasOrdinaryProjSourceRoot() const
-{
-	for (ULONG ul = 0; ul < m_pdrgprule->Size(); ul++)
-	{
-		const CDSLOp *popRoot = (*m_pdrgprule)[ul]->PfragSrc()->PopRoot();
-		if (EdslopProj == popRoot->Edslop() && !popRoot->FDistinct())
-		{
-			return true;
-		}
-	}
-	return false;
 }
 
 CExpression *

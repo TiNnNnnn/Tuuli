@@ -38,7 +38,7 @@ private:
 
 	struct SRuleEntry
 	{
-		CDSLRule *m_prule;  // non-owning; engine rule library owns it
+		CDSLRule *m_prule;  // borrowed from m_rules
 		ULONG m_ulOrdinal;
 
 		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal)
@@ -129,7 +129,7 @@ private:
 	CMemoryPool *m_mp;
 	SNode *m_pnodeRoot;
 	ULONG m_ulNodes;
-	ULONG m_ulRules;
+	CDSLRuleArray *m_rules;  // one owning reference per insertion
 	ULONG m_ulFallbackRules;
 	BOOL m_fFollowDSLSelectAlternatives;
 
@@ -235,7 +235,8 @@ public:
 									 CGroupExpression *pgexprRoot) const;
 
 	ULONG UlNodes() const { return m_ulNodes; }
-	ULONG UlRules() const { return m_ulRules; }
+	const CDSLRuleArray *Rules() const { return m_rules; }
+	ULONG UlRules() const { return m_rules->Size(); }
 	ULONG UlFallbackRules() const { return m_ulFallbackRules; }
 };
 }  // namespace gpopt
