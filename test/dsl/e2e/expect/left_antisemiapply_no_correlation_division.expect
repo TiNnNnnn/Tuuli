@@ -19,6 +19,9 @@
       "dsl": false,
       "trace": true,
       "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
         "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
       ]
     },
@@ -38,6 +41,9 @@
       ],
       "not_contains": [
         "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "no_alternative": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
       ]
     },
     {
@@ -50,6 +56,9 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\""
+      ],
+      "no_alternative": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
       ],
       "rule_source_routes": [
         {

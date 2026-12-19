@@ -43,6 +43,9 @@
       ],
       "not_contains": [
         "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "no_alternative": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
       ]
     },
     {
@@ -58,6 +61,9 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\""
+      ],
+      "no_alternative": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
       ],
       "rule_source_routes": [
         {

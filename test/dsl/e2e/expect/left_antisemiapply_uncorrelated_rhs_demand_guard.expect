@@ -2,6 +2,17 @@
   "description": "A safe fixed dataset does not certify arbitrary RHS arithmetic; whole-input ErrorFree must reject the rewrite.",
   "plans": [
     {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ]
+    },
+    {
       "name": "guarded",
       "trace": true,
       "disable_xforms": [
@@ -16,6 +27,9 @@
         "Falling back to Postgres",
         "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\"",
         "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "no_alternative": [
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
       ]
     }
   ],
@@ -25,6 +39,10 @@
     ],
     "output": [],
     "postgres_output": [],
-    "off_output": []
+    "off_output": [],
+    "plan_outputs": {
+      "native": [],
+      "guarded": []
+    }
   }
 }
