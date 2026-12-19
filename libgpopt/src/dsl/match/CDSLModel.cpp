@@ -11,7 +11,6 @@
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
-#include "gpos/common/CHashMapIter.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/search/CGroupExpression.h"
 #include "gpopt/search/CGroupProxy.h"
@@ -54,25 +53,7 @@ CDSLModel::CDSLModel(CMemoryPool *mp, CGroupExpression *source)
 	  m_pexprDistinctAgg(nullptr)
 {
 	GPOS_ASSERT(nullptr != mp);
-	// Attempts rejected before their first capture need no binding table.
-	m_phmSymToRef = nullptr;
-	m_phmScalarContexts = nullptr;
 	m_pdrgpsymDerived = nullptr;
-	// Most match attempts never use these operator-specific bindings. Allocate
-	// each map on its first write, as with the subquery-marker map.
-	m_phmInSubPred = nullptr;
-	m_phmInSubCarrier = nullptr;
-	m_phmFilterCarrier = nullptr;
-	m_phmProjectListCarrier = nullptr;
-	m_phmApplyCarrier = nullptr;
-	m_phmProjList = nullptr;
-	m_phmProjLimitShell = nullptr;
-	m_phmProjAggShell = nullptr;
-	m_phmAggBinding = nullptr;
-	m_phmVirtualIdentityProj = nullptr;
-	m_phmJoinPred = nullptr;
-	m_phmJoinEqualities = nullptr;
-	m_phmWindowCarrier = nullptr;
 	m_pdrgpexprUnionBindings = nullptr;
 	m_unionTailSources = nullptr;
 }
@@ -84,24 +65,7 @@ CDSLModel::CDSLModel(CMemoryPool *mp, CGroupExpression *source)
 CDSLModel::~CDSLModel()
 {
 	CRefCount::SafeRelease(m_pexprMatchedSource);
-	// releasing the map releases every stored value (CleanupRelease); keys are
-	// unowned (CleanupNULL).
-	CRefCount::SafeRelease(m_phmSymToRef);
-	CRefCount::SafeRelease(m_phmScalarContexts);
 	CRefCount::SafeRelease(m_pdrgpsymDerived);
-	CRefCount::SafeRelease(m_phmInSubPred);
-	CRefCount::SafeRelease(m_phmInSubCarrier);
-	CRefCount::SafeRelease(m_phmFilterCarrier);
-	CRefCount::SafeRelease(m_phmProjectListCarrier);
-	CRefCount::SafeRelease(m_phmApplyCarrier);
-	CRefCount::SafeRelease(m_phmProjList);
-	CRefCount::SafeRelease(m_phmProjLimitShell);
-	CRefCount::SafeRelease(m_phmProjAggShell);
-	CRefCount::SafeRelease(m_phmAggBinding);
-	CRefCount::SafeRelease(m_phmVirtualIdentityProj);
-	CRefCount::SafeRelease(m_phmJoinPred);
-	CRefCount::SafeRelease(m_phmJoinEqualities);
-	CRefCount::SafeRelease(m_phmWindowCarrier);
 	CRefCount::SafeRelease(m_pdrgpexprUnionBindings);
 	CRefCount::SafeRelease(m_unionTailSources);
 	CRefCount::SafeRelease(m_pdrgpexprResidual);
@@ -123,165 +87,25 @@ CDSLModel::PcrsSourceOuter() const
 		? nullptr : m_pexprMatchedSource->DeriveOuterReferences();
 }
 
-BOOL
-CDSLModel::FSetInSubPred(const CDSLSymbol *psymAttrs, CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymAttrs);
-	GPOS_ASSERT(EdslsymAttrs == psymAttrs->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-
-	if (nullptr == m_phmInSubPred)
-	{
-		m_phmInSubPred = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmInSubPred->Find(psymAttrs);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexpr);
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmInSubPred->Insert(
-		const_cast<CDSLSymbol *>(psymAttrs), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
 CExpression *
-CDSLModel::PexprInSubPred(const CDSLSymbol *psymAttrs) const
+CDSLModel::SExpressions::Find(const CDSLSymbol *key) const
 {
-	GPOS_ASSERT(nullptr != psymAttrs);
-	GPOS_ASSERT(EdslsymAttrs == psymAttrs->Esymkind());
-	return nullptr == m_phmInSubPred ? nullptr : m_phmInSubPred->Find(psymAttrs);
+	GPOS_ASSERT(key && key->Esymkind() == kind);
+	return entries.Find(key);
 }
 
 BOOL
-CDSLModel::FSetInSubCarrier(const CDSLSymbol *psymAttrs,
-							 CExpression *pexpr)
+CDSLModel::SExpressions::FSet(CMemoryPool *mp, const CDSLSymbol *key, CExpression *expr)
 {
-	GPOS_ASSERT(nullptr != psymAttrs);
-	GPOS_ASSERT(EdslsymAttrs == psymAttrs->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
+	GPOS_ASSERT(expr);
+	CExpression *existing = Find(key);
+	if (!existing) return entries.Insert(mp, key, expr);
 
-	if (nullptr == m_phmInSubCarrier)
-	{
-		m_phmInSubCarrier = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmInSubCarrier->Find(psymAttrs);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexpr);
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmInSubCarrier->Insert(
-		const_cast<CDSLSymbol *>(psymAttrs), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprInSubCarrier(const CDSLSymbol *psymAttrs) const
-{
-	GPOS_ASSERT(nullptr != psymAttrs);
-	GPOS_ASSERT(EdslsymAttrs == psymAttrs->Esymkind());
-	return nullptr == m_phmInSubCarrier ? nullptr : m_phmInSubCarrier->Find(psymAttrs);
-}
-
-BOOL
-CDSLModel::FSetFilterCarrier(const CDSLSymbol *psymPred,
-							 CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymPred);
-	GPOS_ASSERT(EdslsymPred == psymPred->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-
-	if (nullptr == m_phmFilterCarrier)
-	{
-		m_phmFilterCarrier = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmFilterCarrier->Find(psymPred);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexpr);
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmFilterCarrier->Insert(
-		const_cast<CDSLSymbol *>(psymPred), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprFilterCarrier(const CDSLSymbol *psymPred) const
-{
-	GPOS_ASSERT(nullptr != psymPred);
-	GPOS_ASSERT(EdslsymPred == psymPred->Esymkind());
-	return nullptr == m_phmFilterCarrier ? nullptr : m_phmFilterCarrier->Find(psymPred);
-}
-
-BOOL
-CDSLModel::FSetProjectListCarrier(const CDSLSymbol *psymExpr, CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymExpr);
-	GPOS_ASSERT(EdslsymExpr == psymExpr->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-	if (nullptr == m_phmProjectListCarrier)
-	{
-		m_phmProjectListCarrier = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *existing = m_phmProjectListCarrier->Find(psymExpr);
-	if (nullptr != existing)
-	{
-		const BOOL compatible =
-			CDSLMatchView::FSameCapturedExpression(existing, pexpr);
-		pexpr->Release();
-		return compatible;
-	}
-	return m_phmProjectListCarrier->Insert(
-		const_cast<CDSLSymbol *>(psymExpr), pexpr);
-}
-
-CExpression *
-CDSLModel::PexprProjectListCarrier(const CDSLSymbol *psymExpr) const
-{
-	GPOS_ASSERT(nullptr != psymExpr);
-	GPOS_ASSERT(EdslsymExpr == psymExpr->Esymkind());
-	return nullptr == m_phmProjectListCarrier ? nullptr : m_phmProjectListCarrier->Find(psymExpr);
-}
-
-BOOL
-CDSLModel::FSetApplyCarrier(const CDSLSymbol *psymPred,
-							 CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymPred);
-	GPOS_ASSERT(EdslsymPred == psymPred->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-
-	if (nullptr == m_phmApplyCarrier)
-	{
-		m_phmApplyCarrier = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmApplyCarrier->Find(psymPred);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexpr);
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmApplyCarrier->Insert(
-		const_cast<CDSLSymbol *>(psymPred), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprApplyCarrier(const CDSLSymbol *psymPred) const
-{
-	GPOS_ASSERT(nullptr != psymPred);
-	GPOS_ASSERT(EdslsymPred == psymPred->Esymkind());
-	return nullptr == m_phmApplyCarrier ? nullptr : m_phmApplyCarrier->Find(psymPred);
+	// A window carrier identifies the exact source occurrence.
+	const BOOL compatible = kind == EdslsymWindow
+		? existing == expr : CDSLMatchView::FSameCapturedExpression(existing, expr);
+	expr->Release();
+	return compatible;
 }
 
 //---------------------------------------------------------------------------
@@ -297,179 +121,6 @@ CDSLModel::SetResidualConjuncts(CExpressionArray *pdrgpexpr)
 {
 	CRefCount::SafeRelease(m_pdrgpexprResidual);
 	m_pdrgpexprResidual = pdrgpexpr;
-}
-
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLModel::FSetProjList
-//
-//	@doc:
-//		Record one matched CLogicalProject's project list by schema symbol. A
-//		rebind is accepted only when the scalar structures match.
-//---------------------------------------------------------------------------
-BOOL
-CDSLModel::FSetProjList(const CDSLSymbol *psymSchema, CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-
-	if (nullptr == m_phmProjList)
-	{
-		m_phmProjList = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmProjList->Find(psymSchema);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexpr);
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmProjList->Insert(
-		const_cast<CDSLSymbol *>(psymSchema), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprProjList(const CDSLSymbol *psymSchema) const
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	return nullptr == m_phmProjList ? nullptr : m_phmProjList->Find(psymSchema);
-}
-
-BOOL
-CDSLModel::FSetVirtualIdentityProj(const CDSLSymbol *psymSchema,
-								   CExpression *pexprCarrier)
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	GPOS_ASSERT(nullptr != pexprCarrier);
-
-	if (nullptr == m_phmVirtualIdentityProj)
-	{
-		m_phmVirtualIdentityProj = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmVirtualIdentityProj->Find(psymSchema);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexprCarrier);
-		pexprCarrier->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmVirtualIdentityProj->Insert(
-		const_cast<CDSLSymbol *>(psymSchema), pexprCarrier);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprVirtualIdentityProj(const CDSLSymbol *psymSchema) const
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	return nullptr == m_phmVirtualIdentityProj ? nullptr :
-		m_phmVirtualIdentityProj->Find(psymSchema);
-}
-
-BOOL
-CDSLModel::FSetProjLimitShell(const CDSLSymbol *psymSchema,
-							 CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-
-	if (nullptr == m_phmProjLimitShell)
-	{
-		m_phmProjLimitShell = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmProjLimitShell->Find(psymSchema);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexpr);
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmProjLimitShell->Insert(
-		const_cast<CDSLSymbol *>(psymSchema), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprProjLimitShell(const CDSLSymbol *psymSchema) const
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	return nullptr == m_phmProjLimitShell ? nullptr : m_phmProjLimitShell->Find(psymSchema);
-}
-
-BOOL
-CDSLModel::FSetProjAggShell(const CDSLSymbol *psymSchema,
-						   CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-
-	if (nullptr == m_phmProjAggShell)
-	{
-		m_phmProjAggShell = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmProjAggShell->Find(psymSchema);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexpr);
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmProjAggShell->Insert(
-		const_cast<CDSLSymbol *>(psymSchema), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprProjAggShell(const CDSLSymbol *psymSchema) const
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	return nullptr == m_phmProjAggShell ? nullptr : m_phmProjAggShell->Find(psymSchema);
-}
-
-BOOL
-CDSLModel::FSetAggBinding(const CDSLSymbol *psymSchema,
-						  CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-
-	if (nullptr == m_phmAggBinding)
-	{
-		m_phmAggBinding = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmAggBinding->Find(psymSchema);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = CDSLMatchView::FSameCapturedExpression(pexprExisting, pexpr);
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmAggBinding->Insert(
-		const_cast<CDSLSymbol *>(psymSchema), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprAggBinding(const CDSLSymbol *psymSchema) const
-{
-	GPOS_ASSERT(nullptr != psymSchema);
-	GPOS_ASSERT(EdslsymSchema == psymSchema->Esymkind());
-	return nullptr == m_phmAggBinding ? nullptr : m_phmAggBinding->Find(psymSchema);
 }
 
 void
@@ -524,31 +175,22 @@ CDSLModel::FSetJoinPred(const CDSLSymbol *psymLeftAttrs,
 	GPOS_ASSERT(nullptr != psymRightAttrs);
 	GPOS_ASSERT(nullptr != pexpr);
 
-	auto *&predicates = equalitiesOnly ? m_phmJoinEqualities : m_phmJoinPred;
-	if (nullptr == predicates)
-	{
-		predicates = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprLeft = predicates->Find(psymLeftAttrs);
-	CExpression *pexprRight = predicates->Find(psymRightAttrs);
-	if ((nullptr != pexprLeft && !CDSLMatchView::FSameCapturedExpression(pexprLeft, pexpr)) ||
-		(nullptr != pexprRight && !CDSLMatchView::FSameCapturedExpression(pexprRight, pexpr)))
-	{
+	auto &predicates = equalitiesOnly ? m_join_equalities : m_join_predicates;
+	// Check both sides before publishing either one.
+	auto *left = predicates.Find(psymLeftAttrs);
+	auto *right = predicates.Find(psymRightAttrs);
+	if ((left && !CDSLMatchView::FSameCapturedExpression(left, pexpr)) ||
+		(right && !CDSLMatchView::FSameCapturedExpression(right, pexpr)))
 		return false;
-	}
-	if (nullptr == pexprLeft)
+	if (!left)
 	{
 		pexpr->AddRef();
-		BOOL fInserted GPOS_ASSERTS_ONLY = predicates->Insert(
-			const_cast<CDSLSymbol *>(psymLeftAttrs), pexpr);
-		GPOS_ASSERT(fInserted);
+		if (!predicates.Insert(m_mp, psymLeftAttrs, pexpr)) return false;
 	}
-	if (psymRightAttrs != psymLeftAttrs && nullptr == pexprRight)
+	if (!right && psymLeftAttrs != psymRightAttrs)
 	{
 		pexpr->AddRef();
-		BOOL fInserted GPOS_ASSERTS_ONLY = predicates->Insert(
-			const_cast<CDSLSymbol *>(psymRightAttrs), pexpr);
-		GPOS_ASSERT(fInserted);
+		return predicates.Insert(m_mp, psymRightAttrs, pexpr);
 	}
 	return true;
 }
@@ -557,17 +199,10 @@ CExpression *
 CDSLModel::PexprJoinPred(const CDSLSymbol *psymLeftAttrs,
 						 const CDSLSymbol *psymRightAttrs, BOOL equalitiesOnly) const
 {
-	auto *predicates = equalitiesOnly ? m_phmJoinEqualities : m_phmJoinPred;
-	if (nullptr == predicates)
-	{
-		return nullptr;
-	}
-	CExpression *pexprLeft = predicates->Find(psymLeftAttrs);
-	CExpression *pexprRight = predicates->Find(psymRightAttrs);
-	return nullptr != pexprLeft && nullptr != pexprRight &&
-			   CDSLMatchView::FSameCapturedExpression(pexprLeft, pexprRight)
-		   ? pexprLeft
-		   : nullptr;
+	const auto &predicates = equalitiesOnly ? m_join_equalities : m_join_predicates;
+	auto *left = predicates.Find(psymLeftAttrs);
+	auto *right = predicates.Find(psymRightAttrs);
+	return left && right && CDSLMatchView::FSameCapturedExpression(left, right) ? left : nullptr;
 }
 
 BOOL
@@ -618,22 +253,14 @@ CDSLModel::FBind(const CDSLSymbol *psym, CRefCount *pval)
 		!CDSLMatchView::FBooleanValue(dynamic_cast<CExpression *>(pval)))
 		return false;
 
-	if (nullptr == m_phmSymToRef)
-		m_phmSymToRef = GPOS_NEW(m_mp) CDSLSymbolToRefMap(m_mp);
 	pval->AddRef();
-	// key is const in the map's eyes; CHashMap takes non-const K*, and the map
-	// never mutates or owns the key (CleanupNULL).
-	BOOL fInserted =
-		m_phmSymToRef->Insert(const_cast<CDSLSymbol *>(psym), pval);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
+	return m_bindings.Insert(m_mp, psym, pval);
 }
 
 CDSLScalarContext *
 CDSLModel::PcontextScalar(const CDSLSymbol *symbol) const
 {
-	return nullptr == m_phmScalarContexts ? nullptr :
-		static_cast<CDSLScalarContext *>(m_phmScalarContexts->Find(symbol));
+	return static_cast<CDSLScalarContext *>(m_scalar_contexts.Find(symbol));
 }
 
 BOOL
@@ -641,10 +268,8 @@ CDSLModel::FBindScalarContext(const CDSLSymbol *symbol, CDSLScalarContext *conte
 {
 	const auto *existing = PcontextScalar(symbol);
 	if (nullptr != existing) return existing->Matches(context);
-	if (nullptr == m_phmScalarContexts)
-		m_phmScalarContexts = GPOS_NEW(m_mp) CDSLSymbolToRefMap(m_mp);
 	context->AddRef();
-	return m_phmScalarContexts->Insert(const_cast<CDSLSymbol *>(symbol), context);
+	return m_scalar_contexts.Insert(m_mp, symbol, context);
 }
 
 BOOL
@@ -653,44 +278,30 @@ CDSLModel::FDeferredColumnsProvablySafe(const CColRefSet *used, BOOL determinist
 	if (!dslproperties::FDeferredColumnsProvablySafe(m_pexprMatchedSource, used, deterministic))
 		return false;
 	// Match views may introduce carriers absent from the original source tree.
-	if (nullptr != m_phmApplyCarrier)
-	{
-		CHashMapIter<CDSLSymbol, CExpression, gpos::HashPtr<CDSLSymbol>,
-			gpos::EqualPtr<CDSLSymbol>, CleanupNULL<CDSLSymbol>, CleanupRelease<CExpression>> iter(m_phmApplyCarrier);
-		while (iter.Advance())
-			if (!dslproperties::FDeferredColumnsProvablySafe(
-				const_cast<CExpression *>(iter.Value()), used, deterministic)) return false;
-	}
-	return true;
+	return m_apply_carrier.entries.FAll([&](const CDSLSymbol *, CExpression *carrier) {
+		return dslproperties::FDeferredColumnsProvablySafe(carrier, used, deterministic);
+	});
 }
 
 BOOL
 CDSLModel::FCopyExpressionBindingsTo(CDSLModel *target) const
 {
-	using Iterator = CHashMapIter<CDSLSymbol, CRefCount, gpos::HashPtr<CDSLSymbol>,
-		gpos::EqualPtr<CDSLSymbol>, CleanupNULL<CDSLSymbol>, CleanupRelease<CRefCount>>;
-	CDSLSymbolToRefMap *sources[] = {m_phmSymToRef, m_phmScalarContexts};
-	CDSLSymbolToRefMap **destinations[] = {&target->m_phmSymToRef, &target->m_phmScalarContexts};
-	for (BOOL copying : {false, true})
-		for (ULONG i = 0; i < 2; ++i)
-		{
-			if (nullptr == sources[i] || (!copying && nullptr == *destinations[i])) continue;
-			if (copying && nullptr == *destinations[i])
-				*destinations[i] = GPOS_NEW(target->m_mp) CDSLSymbolToRefMap(target->m_mp);
-			Iterator iterator(sources[i]);
-			while (iterator.Advance())
-			{
-				const auto *key = iterator.Key();
-				auto *value = const_cast<CRefCount *>(iterator.Value());
-				auto *existing = nullptr == *destinations[i] ? nullptr : (*destinations[i])->Find(key);
-				if (nullptr != existing && existing != value) return false;
-				if (copying && nullptr == existing)
-				{
-					value->AddRef();
-					(*destinations[i])->Insert(const_cast<CDSLSymbol *>(key), value);
-				}
-			}
-		}
+	// Validate both maps before copying any bindings from a speculative match.
+	for (BOOL copy : {false, true})
+	{
+		const auto transfer = [&](const CDSLSymbolMap<CRefCount> &from, CDSLSymbolMap<CRefCount> &to) {
+			if (!copy && to.Size() == 0) return true;
+			return from.FAll([&](const CDSLSymbol *key, CRefCount *value) {
+				if (auto *existing = to.Find(key)) return existing == value;
+				if (!copy) return true;
+				value->AddRef();
+				return to.Insert(target->m_mp, key, value);
+			});
+		};
+		if (!transfer(m_bindings, target->m_bindings) ||
+			!transfer(m_scalar_contexts, target->m_scalar_contexts))
+			return false;
+	}
 	return true;
 }
 
@@ -757,7 +368,7 @@ CRefCount *
 CDSLModel::PvalLookup(const CDSLSymbol *psym) const
 {
 	GPOS_ASSERT(nullptr != psym);
-	return nullptr == m_phmSymToRef ? nullptr : m_phmSymToRef->Find(psym);
+	return m_bindings.Find(psym);
 }
 
 //---------------------------------------------------------------------------
@@ -847,38 +458,6 @@ CDSLModel::PdrgpwfFrame(const CDSLSymbol *psym) const
 {
 	GPOS_ASSERT(EdslsymFrame == psym->Esymkind());
 	return static_cast<CWindowFrameArray *>(PvalLookup(psym));
-}
-
-BOOL
-CDSLModel::FSetWindowCarrier(const CDSLSymbol *psymWindow,
-							 CExpression *pexpr)
-{
-	GPOS_ASSERT(nullptr != psymWindow);
-	GPOS_ASSERT(EdslsymWindow == psymWindow->Esymkind());
-	GPOS_ASSERT(nullptr != pexpr);
-	if (nullptr == m_phmWindowCarrier)
-	{
-		m_phmWindowCarrier = GPOS_NEW(m_mp) CDSLSymbolToExpressionMap(m_mp);
-	}
-	CExpression *pexprExisting = m_phmWindowCarrier->Find(psymWindow);
-	if (nullptr != pexprExisting)
-	{
-		BOOL fCompatible = pexprExisting == pexpr;
-		pexpr->Release();
-		return fCompatible;
-	}
-	BOOL fInserted = m_phmWindowCarrier->Insert(
-		const_cast<CDSLSymbol *>(psymWindow), pexpr);
-	GPOS_ASSERT(fInserted);
-	return fInserted;
-}
-
-CExpression *
-CDSLModel::PexprWindowCarrier(const CDSLSymbol *psymWindow) const
-{
-	GPOS_ASSERT(nullptr != psymWindow);
-	GPOS_ASSERT(EdslsymWindow == psymWindow->Esymkind());
-	return nullptr == m_phmWindowCarrier ? nullptr : m_phmWindowCarrier->Find(psymWindow);
 }
 
 // EOF

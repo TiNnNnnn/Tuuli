@@ -18,9 +18,8 @@
 //		  expr   symbol -> CExpression*      (exact scalar expression list)
 //
 //		Design notes (see docs/WETUNE_ORCA_PER_OP_THREESTAGE.md):
-//		  * Everything stored here is AddRef'd on insertion and Released in the
-//		    dtor — the model owns one ref of every artifact it holds. Keys are
-//		    NOT owned (they belong to the rule IR).
+//		  * Bind borrows its argument. Carrier setters consume a reference.
+//		    Symbol keys always belong to the rule.
 //		  * Equality-class checking (WeTune TableEq/AttrsEq/...) is done by the
 //		    engine's Check phase by comparing the artifacts two symbols in the
 //		    same class are bound to (pointer / colref identity).
@@ -34,7 +33,7 @@
 #include "gpopt/base/CColRef.h"
 #include "gpopt/base/COrderSpec.h"
 #include "gpopt/base/CWindowFrame.h"
-#include "gpopt/dsl/CDSLRule.h"
+#include "gpopt/dsl/CDSLSymbolMap.h"
 #include "gpopt/operators/CExpression.h"
 
 namespace gpopt
@@ -58,23 +57,6 @@ public:
 	}
 };
 
-// symbol identity -> bound artifact. Key hashed/compared by POINTER identity
-// (gpos::HashPtr / gpos::Equals), matching how WeTune compares symbols by
-// reference. Keys unowned (CleanupNULL), values own one ref (CleanupRelease).
-// Value is the CRefCount base; typed accessors cast.
-using CDSLSymbolToRefMap =
-	CHashMap<CDSLSymbol, CRefCount, gpos::HashPtr<CDSLSymbol>,
-			 gpos::EqualPtr<CDSLSymbol>, CleanupNULL<CDSLSymbol>,
-			 CleanupRelease<CRefCount> >;
-
-// IN predicates are additional artifacts keyed by the InSubFilter's attrs
-// symbol. They cannot live in m_phmSymToRef because that symbol is already
-// bound to its CColRefArray. Values are owned; keys belong to the rule IR.
-using CDSLSymbolToExpressionMap =
-	CHashMap<CDSLSymbol, CExpression, gpos::HashPtr<CDSLSymbol>,
-			 gpos::EqualPtr<CDSLSymbol>, CleanupNULL<CDSLSymbol>,
-			 CleanupRelease<CExpression> >;
-
 //---------------------------------------------------------------------------
 //	@class:
 //		CDSLModel
@@ -93,25 +75,38 @@ private:
 	CExpression *m_pexprMatchedSource;
 	friend class CDSLMatcher;
 	void SetMatchedSource(CExpression *source);
-	CDSLSymbolToRefMap *m_phmSymToRef;
-	CDSLSymbolToRefMap *m_phmScalarContexts;
+	CDSLSymbolMap<CRefCount> m_bindings;
+	CDSLSymbolMap<CRefCount> m_scalar_contexts;
 	// Symbols synthesized by constructive constraints during checking. Keeping
 	// provenance makes repeated checks idempotent without treating arbitrary
 	// target bindings as trusted matcher evidence.
 	CDSLSymbolArray *m_pdrgpsymDerived;
-	CDSLSymbolToExpressionMap *m_phmInSubPred;
-	CDSLSymbolToExpressionMap *m_phmInSubCarrier;
-	CDSLSymbolToExpressionMap *m_phmFilterCarrier;
-	CDSLSymbolToExpressionMap *m_phmProjectListCarrier;
-	CDSLSymbolToExpressionMap *m_phmApplyCarrier;
-	CDSLSymbolToExpressionMap *m_phmProjList;
-	CDSLSymbolToExpressionMap *m_phmProjLimitShell;
-	CDSLSymbolToExpressionMap *m_phmProjAggShell;
-	CDSLSymbolToExpressionMap *m_phmAggBinding;
-	CDSLSymbolToExpressionMap *m_phmVirtualIdentityProj;
-	CDSLSymbolToExpressionMap *m_phmJoinPred;
-	CDSLSymbolToExpressionMap *m_phmJoinEqualities;
-	CDSLSymbolToExpressionMap *m_phmWindowCarrier;
+
+	// A symbol can capture a value and several independent operator shells.
+	// Each shell consumes a reference on set and lends it on lookup.
+	struct SExpressions
+	{
+		EDslSymbolKind kind;
+		CDSLSymbolMap<CExpression> entries;
+
+		explicit SExpressions(EDslSymbolKind expected) : kind(expected) {}
+		CExpression *Find(const CDSLSymbol *key) const;
+		BOOL FSet(CMemoryPool *mp, const CDSLSymbol *key, CExpression *expr);
+	};
+
+	SExpressions m_in_sub_pred{EdslsymAttrs};
+	SExpressions m_in_sub_carrier{EdslsymAttrs};
+	SExpressions m_filter_carrier{EdslsymPred};
+	SExpressions m_project_list_carrier{EdslsymExpr};
+	SExpressions m_apply_carrier{EdslsymPred};
+	SExpressions m_proj_list{EdslsymSchema};
+	SExpressions m_virtual_identity_proj{EdslsymSchema};
+	SExpressions m_proj_limit_shell{EdslsymSchema};
+	SExpressions m_proj_agg_shell{EdslsymSchema};
+	SExpressions m_agg_binding{EdslsymSchema};
+	SExpressions m_window_carrier{EdslsymWindow};
+	CDSLSymbolMap<CExpression> m_join_predicates;
+	CDSLSymbolMap<CExpression> m_join_equalities;
 
 	// Every matched Union/Union* expression, in source-tree traversal order.
 	// The operator owns the ordered output-column array and one ordered input
@@ -202,7 +197,7 @@ public:
 	CColRefArray *PdrgpcrRank(const CDSLSymbol *psym) const;
 	CWindowFrameArray *PdrgpwfFrame(const CDSLSymbol *psym) const;
 
-	ULONG Size() const { return nullptr == m_phmSymToRef ? 0 : m_phmSymToRef->Size(); }
+	ULONG Size() const { return m_bindings.Size(); }
 
 	//------------------------------------------------------------------
 	// residual conjuncts (filter split — #25 produces, #27 consumes)
@@ -224,33 +219,63 @@ public:
 
 	// Record the exact comparison predicate for one source InSubFilter attrs
 	// symbol. Takes ownership of pexpr. Returns false on an incompatible repeat.
-	BOOL FSetInSubPred(const CDSLSymbol *psymAttrs, CExpression *pexpr);
+	BOOL FSetInSubPred(const CDSLSymbol *psymAttrs, CExpression *pexpr)
+	{
+		return m_in_sub_pred.FSet(m_mp, psymAttrs, pexpr);
+	}
 
 	// Look up the predicate for a resolved source attrs symbol. No AddRef.
-	CExpression *PexprInSubPred(const CDSLSymbol *psymAttrs) const;
+	CExpression *PexprInSubPred(const CDSLSymbol *psymAttrs) const
+	{
+		return m_in_sub_pred.Find(psymAttrs);
+	}
 
 	// Record the post-unnest Apply/SemiJoin representation used to match one
 	// InSubFilter. Target construction preserves that phase representation.
-	BOOL FSetInSubCarrier(const CDSLSymbol *psymAttrs, CExpression *pexpr);
-	CExpression *PexprInSubCarrier(const CDSLSymbol *psymAttrs) const;
+	BOOL FSetInSubCarrier(const CDSLSymbol *psymAttrs, CExpression *pexpr)
+	{
+		return m_in_sub_carrier.FSet(m_mp, psymAttrs, pexpr);
+	}
+	CExpression *PexprInSubCarrier(const CDSLSymbol *psymAttrs) const
+	{
+		return m_in_sub_carrier.Find(psymAttrs);
+	}
 
 	// A WeTune SimpleFilter may be represented by a relational subquery-filter
 	// carrier in ORCA. Record it by the Filter predicate symbol so target
 	// construction can move the whole carrier instead of losing the subquery.
-	BOOL FSetFilterCarrier(const CDSLSymbol *psymPred, CExpression *pexpr);
-	CExpression *PexprFilterCarrier(const CDSLSymbol *psymPred) const;
+	BOOL FSetFilterCarrier(const CDSLSymbol *psymPred, CExpression *pexpr)
+	{
+		return m_filter_carrier.FSet(m_mp, psymPred, pexpr);
+	}
+	CExpression *PexprFilterCarrier(const CDSLSymbol *psymPred) const
+	{
+		return m_filter_carrier.Find(psymPred);
+	}
 
 	// Original Compute/explicit Proj scope; never infer outer references
 	// from columns missing after a target rewrite. Setter consumes one ref.
-	BOOL FSetProjectListCarrier(const CDSLSymbol *psymExpr, CExpression *pexpr);
-	CExpression *PexprProjectListCarrier(const CDSLSymbol *psymExpr) const;
+	BOOL FSetProjectListCarrier(const CDSLSymbol *psymExpr, CExpression *pexpr)
+	{
+		return m_project_list_carrier.FSet(m_mp, psymExpr, pexpr);
+	}
+	CExpression *PexprProjectListCarrier(const CDSLSymbol *psymExpr) const
+	{
+		return m_project_list_carrier.Find(psymExpr);
+	}
 
 	// A scalar subquery in a Select predicate is exposed as the same InnerApply
 	// view produced by ORCA's subquery handler. Keep that carrier by predicate
 	// symbol so target construction can preserve required-inner-column and
 	// origin-subquery metadata instead of manufacturing a pattern Apply.
-	BOOL FSetApplyCarrier(const CDSLSymbol *psymPred, CExpression *pexpr);
-	CExpression *PexprApplyCarrier(const CDSLSymbol *psymPred) const;
+	BOOL FSetApplyCarrier(const CDSLSymbol *psymPred, CExpression *pexpr)
+	{
+		return m_apply_carrier.FSet(m_mp, psymPred, pexpr);
+	}
+	CExpression *PexprApplyCarrier(const CDSLSymbol *psymPred) const
+	{
+		return m_apply_carrier.Find(psymPred);
+	}
 
 	//------------------------------------------------------------------
 	// project list (Proj match — M1 produces, instantiator consumes)
@@ -258,36 +283,66 @@ public:
 
 	// Record the CScalarProjectList subtree for one matched Proj schema symbol.
 	// Takes ownership of one ref of pexpr; duplicate keys are rejected.
-	BOOL FSetProjList(const CDSLSymbol *psymSchema, CExpression *pexpr);
+	BOOL FSetProjList(const CDSLSymbol *psymSchema, CExpression *pexpr)
+	{
+		return m_proj_list.FSet(m_mp, psymSchema, pexpr);
+	}
 
 	// The project-list subtree for one Proj schema symbol; NULL if it was not
 	// matched. Does NOT transfer ownership.
-	CExpression *PexprProjList(const CDSLSymbol *psymSchema) const;
+	CExpression *PexprProjList(const CDSLSymbol *psymSchema) const
+	{
+		return m_proj_list.Find(psymSchema);
+	}
 
 	// Original carrier of an implicit identity Project or a column-only DISTINCT.
 	// The setter takes a reference and the getter borrows the stored expression.
 	BOOL FSetVirtualIdentityProj(const CDSLSymbol *psymSchema,
-								 CExpression *pexprCarrier);
-	CExpression *PexprVirtualIdentityProj(const CDSLSymbol *psymSchema) const;
+								 CExpression *pexprCarrier)
+	{
+		return m_virtual_identity_proj.FSet(m_mp, psymSchema, pexprCarrier);
+	}
+	CExpression *PexprVirtualIdentityProj(const CDSLSymbol *psymSchema) const
+	{
+		return m_virtual_identity_proj.Find(psymSchema);
+	}
 
 	// ORCA can place an unmentioned Sort/Limit shell between Project and its
 	// relational child. Record it by Project schema so target construction can
 	// preserve the shell after rewriting the child.
 	BOOL FSetProjLimitShell(const CDSLSymbol *psymSchema,
-						 CExpression *pexpr);
-	CExpression *PexprProjLimitShell(const CDSLSymbol *psymSchema) const;
+						 CExpression *pexpr)
+	{
+		return m_proj_limit_shell.FSet(m_mp, psymSchema, pexpr);
+	}
+	CExpression *PexprProjLimitShell(const CDSLSymbol *psymSchema) const
+	{
+		return m_proj_limit_shell.Find(psymSchema);
+	}
 
 	// Project(GbAgg(...)) can represent a DSL projection over the aggregate's
 	// required input columns. Preserve the whole live shell around a rewritten
 	// aggregate input.
-	BOOL FSetProjAggShell(const CDSLSymbol *psymSchema, CExpression *pexpr);
-	CExpression *PexprProjAggShell(const CDSLSymbol *psymSchema) const;
+	BOOL FSetProjAggShell(const CDSLSymbol *psymSchema, CExpression *pexpr)
+	{
+		return m_proj_agg_shell.FSet(m_mp, psymSchema, pexpr);
+	}
+	CExpression *PexprProjAggShell(const CDSLSymbol *psymSchema) const
+	{
+		return m_proj_agg_shell.Find(psymSchema);
+	}
 
 	// Preserve optimizer-only metadata when a target Agg keeps the same full
 	// grouping set and relational child.  The source expression is keyed by its
 	// schema symbol so SchemaEq aliases resolve to the correct matched Agg.
-	BOOL FSetAggBinding(const CDSLSymbol *psymSchema, CExpression *pexpr);
-	CExpression *PexprAggBinding(const CDSLSymbol *psymSchema) const;
+	BOOL FSetAggBinding(const CDSLSymbol *psymSchema, CExpression *pexpr)
+	{
+		return m_agg_binding.FSet(m_mp, psymSchema, pexpr);
+	}
+	CExpression *PexprAggBinding(const CDSLSymbol *psymSchema) const
+	{
+		return m_agg_binding.Find(psymSchema);
+	}
 
 	//------------------------------------------------------------------
 	// set-op mappings (set-op match produces, instantiator consumes)
@@ -332,8 +387,14 @@ public:
 	// Partition/order/frame symbols remain independently bound for constraints;
 	// this carrier prevents target construction from approximating optimizer
 	// metadata that the surface DSL intentionally treats as opaque values.
-	BOOL FSetWindowCarrier(const CDSLSymbol *psymWindow, CExpression *pexpr);
-	CExpression *PexprWindowCarrier(const CDSLSymbol *psymWindow) const;
+	BOOL FSetWindowCarrier(const CDSLSymbol *psymWindow, CExpression *pexpr)
+	{
+		return m_window_carrier.FSet(m_mp, psymWindow, pexpr);
+	}
+	CExpression *PexprWindowCarrier(const CDSLSymbol *psymWindow) const
+	{
+		return m_window_carrier.Find(psymWindow);
+	}
 
 	//------------------------------------------------------------------
 	// dedup drop (Agg match — Agg matcher produces, instantiator consumes)

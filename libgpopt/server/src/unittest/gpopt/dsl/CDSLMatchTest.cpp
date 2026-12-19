@@ -232,6 +232,9 @@ CDSLMatchTest::EresUnittest_ModelOptionalBindings()
 		GPOS_UNITTEST_ASSERT((model->*binding.set)(key, value));
 		value->AddRef();
 		GPOS_UNITTEST_ASSERT((model->*binding.set)(key, value));
+		// A separately constructed equal tree cannot stand in for the window occurrence.
+		GPOS_UNITTEST_ASSERT((model->*binding.set)(key,
+			CUtils::PexprScalarConstBool(mp, true)) == (binding.kind != EdslsymWindow));
 		GPOS_UNITTEST_ASSERT(!(model->*binding.set)(key,
 			CUtils::PexprScalarConstBool(mp, false)));
 		GPOS_UNITTEST_ASSERT(value == (model->*binding.get)(key));
@@ -248,6 +251,13 @@ CDSLMatchTest::EresUnittest_ModelOptionalBindings()
 	CExpression *different = CUtils::PexprScalarConstBool(mp, false);
 	GPOS_UNITTEST_ASSERT(model->FSetJoinPred(left, right, different, true));
 	GPOS_UNITTEST_ASSERT(!model->FSetJoinPred(left, right, different));
+	CDSLSymbol *fresh = GPOS_NEW(mp) CDSLSymbol(mp, EdslsymAttrs,
+		"fresh", symbols->Size(), EdslsideSource);
+	symbols->Append(fresh);
+	GPOS_UNITTEST_ASSERT(!model->FSetJoinPred(fresh, right, different));
+	GPOS_UNITTEST_ASSERT(nullptr == model->PexprJoinPred(fresh, fresh));
+	GPOS_UNITTEST_ASSERT(model->FSetJoinPred(fresh, fresh, value));
+	GPOS_UNITTEST_ASSERT(value == model->PexprJoinPred(fresh, fresh));
 	GPOS_UNITTEST_ASSERT(different == model->PexprJoinPred(right, left, true));
 	GPOS_UNITTEST_ASSERT(value == model->PexprJoinPred(left, right));
 	CDSLSymbol *schema = (*symbols)[5];
