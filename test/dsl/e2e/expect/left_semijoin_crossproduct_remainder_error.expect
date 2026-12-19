@@ -1,0 +1,37 @@
+{
+  "description": "A nonzero remainder divisor preserves errors raised by its dividend.",
+  "plans": [
+    {
+      "name": "guarded",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2CrossProduct"
+      ],
+      "policy": "isolate_left_semijoin_crossproduct.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"be07607876138dbc\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2CrossProduct"
+    ],
+    "policy": "isolate_left_semijoin_crossproduct.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "off_output": [
+      "SQLSTATE 22012"
+    ]
+  }
+}

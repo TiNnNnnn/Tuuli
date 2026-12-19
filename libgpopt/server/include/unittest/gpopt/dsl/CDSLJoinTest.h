@@ -31,6 +31,7 @@ class CDSLJoinTest
 public:
 	static GPOS_RESULT EresUnittest();
 	static GPOS_RESULT EresIndependentNotInMemo();
+	static GPOS_RESULT EresIndependentSemiJoinMemo();
 	static GPOS_RESULT EresUnittest_PhysicalApply();
 	static GPOS_RESULT EresUnittest_PhysicalMaxOneRow();
 

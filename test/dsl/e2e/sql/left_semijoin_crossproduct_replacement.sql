@@ -1,8 +1,8 @@
 SELECT l.k
 FROM (
-    SELECT k
-    FROM dsl_eq_left
-    ORDER BY k
+    SELECT parent_id AS k
+    FROM dsl_fk_child
+    ORDER BY id
     LIMIT 3) AS l
 WHERE EXISTS (
     SELECT 1

@@ -1485,22 +1485,24 @@ CDSLJoinTest::EresUnittest_UncorrelatedNotInApplyBuildsNotInJoin()
 }
 
 static GPOS_RESULT
-CheckIndependentNotInMemo(BOOL enable_dsl, BOOL reads_right)
+CheckIndependentSemiJoinMemo(CXform::EXformId native, BOOL enable_dsl, BOOL reads_right)
 {
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fixture(mp);
 	CAutoTraceFlag preserve(EopttracePreserveOpsForDSL, true);
 	CAutoTraceFlag trace(EopttracePrintDSLRule, true);
-	CAutoTraceFlag shell(GPOPT_DISABLE_XFORM_TF(CXform::ExfDSLRuleAll), !enable_dsl);
-	const auto native = CXform::ExfLeftAntiSemiJoinNotIn2CrossProduct;
+	const BOOL not_in = native == CXform::ExfLeftAntiSemiJoinNotIn2CrossProduct;
+	const auto rule_shell = not_in ? CXform::ExfDSLRuleAll : CXform::ExfDSLRuleInSub;
+	CAutoTraceFlag shell(GPOPT_DISABLE_XFORM_TF(rule_shell), !enable_dsl);
 	CAutoTraceFlag disable(GPOPT_DISABLE_XFORM_TF(native), true);
 	CDSLRuleEngine *rules = CDSLRuleEngine::Instance();
-	const auto *candidates = rules->PdrgpruleForRoot(COperator::EopLogicalLeftAntiSemiJoinNotIn);
+	const auto root = not_in ? COperator::EopLogicalLeftAntiSemiJoinNotIn : COperator::EopLogicalLeftSemiJoin;
+	const auto *candidates = rules->PdrgpruleForRoot(root);
 	const CDSLRule *rule = nullptr;
 	for (ULONG i = 0; i < candidates->Size(); ++i)
 	{
-		if (0 == std::strcmp((*candidates)[i]->SzIdentity(), "32e7c1e66aa23b61"))
+		if (0 == std::strcmp((*candidates)[i]->SzIdentity(), not_in ? "32e7c1e66aa23b61" : "be07607876138dbc"))
 		{
 			rule = (*candidates)[i];
 			break;
@@ -1529,13 +1531,24 @@ CheckIndependentNotInMemo(BOOL enable_dsl, BOOL reads_right)
 	CExpression *right = values();
 	auto *cols = CLogicalConstTableGet::PopConvert(left->Pop())->PdrgpcrOutput();
 	auto *rhs = CLogicalConstTableGet::PopConvert(right->Pop())->PdrgpcrOutput();
-	CAutoRef<CExpression> join(GPOS_NEW(mp) CExpression(mp,
-		GPOS_NEW(mp) CLogicalLeftAntiSemiJoinNotIn(mp), left, right,
+	COperator *op = not_in ? static_cast<COperator *>(GPOS_NEW(mp) CLogicalLeftAntiSemiJoinNotIn(mp))
+                           : GPOS_NEW(mp) CLogicalLeftSemiJoin(mp);
+	CAutoRef<CExpression> join(GPOS_NEW(mp) CExpression(mp, op, left, right,
 		fixture.PexprEqPred((*cols)[0], reads_right ? (*rhs)[1] : (*cols)[1])));
 	CExpressionHandle handle(mp);
 	handle.Attach(join.Value());
-	GPOS_UNITTEST_ASSERT((CXformFactory::Pxff()->Pxf(native)->Exfp(handle) != CXform::ExfpNone) ==
-		!reads_right);
+	CXform *xform = CXformFactory::Pxff()->Pxf(native);
+	GPOS_UNITTEST_ASSERT((xform->Exfp(handle) != CXform::ExfpNone) == !reads_right);
+	if (!not_in && !reads_right)
+	{
+		CAutoRef<CXformContext> context(GPOS_NEW(mp) CXformContext(mp));
+		CAutoRef<CXformResult> result(GPOS_NEW(mp) CXformResult(mp));
+		xform->Transform(context.Value(), result.Value(), join.Value());
+		GPOS_UNITTEST_ASSERT(result->Size() == 1);
+		CExpression *alternative = (*result->Pdrgpexpr())[0];
+		GPOS_UNITTEST_ASSERT(alternative->Pop()->Eopid() == COperator::EopLogicalInnerJoin &&
+			(*alternative)[1]->Pop()->Eopid() == COperator::EopLogicalLimit);
+	}
 	CAutoRef<ULongPtrArray> ids(GPOS_NEW(mp) ULongPtrArray(mp));
 	ids->Append(GPOS_NEW(mp) ULONG((*cols)[0]->Id()));
 	CAutoRef<CMDNameArray> names(GPOS_NEW(mp) CMDNameArray(mp));
@@ -1560,7 +1573,17 @@ CDSLJoinTest::EresIndependentNotInMemo()
 {
 	for (BOOL enable_dsl : {false, true})
 		for (BOOL reads_right : {false, true})
-			if (GPOS_OK != CheckIndependentNotInMemo(enable_dsl, reads_right))
+			if (GPOS_OK != CheckIndependentSemiJoinMemo(CXform::ExfLeftAntiSemiJoinNotIn2CrossProduct, enable_dsl, reads_right))
+				return GPOS_FAILED;
+	return GPOS_OK;
+}
+
+GPOS_RESULT
+CDSLJoinTest::EresIndependentSemiJoinMemo()
+{
+	for (BOOL enable_dsl : {false, true})
+		for (BOOL reads_right : {false, true})
+			if (GPOS_OK != CheckIndependentSemiJoinMemo(CXform::ExfLeftSemiJoin2CrossProduct, enable_dsl, reads_right))
 				return GPOS_FAILED;
 	return GPOS_OK;
 }

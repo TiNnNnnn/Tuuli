@@ -1,0 +1,36 @@
+{
+  "description": "A volatile left-only ON matches the second right row. Preserve the match and both predicate calls.",
+  "plans": [
+    {
+      "name": "guarded",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2CrossProduct"
+      ],
+      "policy": "isolate_left_semijoin_crossproduct.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"be07607876138dbc\"",
+        "\"failed_constraint\":\"Deterministic\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2CrossProduct"
+    ],
+    "policy": "isolate_left_semijoin_crossproduct.policy",
+    "output": [
+      "1,2"
+    ],
+    "postgres_output": [
+      "1,2"
+    ],
+    "off_output": [
+      "1,2"
+    ]
+  }
+}

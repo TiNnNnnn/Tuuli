@@ -1,0 +1,6 @@
+experiment: left-semijoin-crossproduct-remainders
+discover: false
+template_fingerprint: 86c5717fb613ec81
+template_root: r
+template_bindings: true
+cardinalities:

@@ -1,0 +1,101 @@
+{
+  "description": "The native and isolated DSL rules both produce an alternative for the left-only ON reading a scalar aggregate.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftSemiJoin2CrossProduct"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_left_semijoin_crossproduct.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2CrossProduct"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiJoin2CrossProduct"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2CrossProduct"
+      ],
+      "policy": "isolate_left_semijoin_crossproduct.policy",
+      "stats_experiment": "left_semijoin_crossproduct_scalar_left.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "be07607876138dbc",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiJoin2CrossProduct"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2CrossProduct"
+    ],
+    "policy": "isolate_left_semijoin_crossproduct.policy",
+    "output": [
+      "10"
+    ],
+    "postgres_output": [
+      "10"
+    ],
+    "plan_outputs": {
+      "native": [
+        "10"
+      ],
+      "shadow": [
+        "10"
+      ],
+      "negative": [
+        "10"
+      ],
+      "replacement": [
+        "10"
+      ]
+    }
+  }
+}

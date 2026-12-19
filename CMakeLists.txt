@@ -567,7 +567,8 @@ if(PGORCA_BUILD_ML_ORCA_TESTS)
 endif()
 add_test(NAME gpopt_dsl_test COMMAND gpopt_dsl_test)
 add_test(NAME dsl_independent_not_in_memo COMMAND gpopt_dsl_test IndependentNotInMemo)
-set_tests_properties(dsl_independent_not_in_memo PROPERTIES
+add_test(NAME dsl_independent_semijoin_memo COMMAND gpopt_dsl_test IndependentSemiJoinMemo)
+set_tests_properties(dsl_independent_not_in_memo dsl_independent_semijoin_memo PROPERTIES
     ENVIRONMENT "MONSOON_DSL_RULES=${CMAKE_CURRENT_SOURCE_DIR}/test/dsl/rules/orca_replacements.rules")
 add_test(
     NAME pgorca_rule_audit_fixture

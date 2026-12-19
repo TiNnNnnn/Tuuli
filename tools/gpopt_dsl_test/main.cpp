@@ -257,6 +257,11 @@ PvExec(void *arg)
 		CUnittest test = GPOS_UNITTEST_FUNC(CDSLJoinTest::EresIndependentNotInMemo);
 		eres = CUnittest::EresExecute(&test, 1);
 	}
+	else if (0 == std::strcmp(suite, "IndependentSemiJoinMemo"))
+	{
+		CUnittest test = GPOS_UNITTEST_FUNC(CDSLJoinTest::EresIndependentSemiJoinMemo);
+		eres = CUnittest::EresExecute(&test, 1);
+	}
 	else
 	{
 		eres = GPOS_FAILED;

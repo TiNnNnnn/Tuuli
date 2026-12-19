@@ -1,13 +1,17 @@
 {
-  "description": "A Rocq-proved explicit SemiJoin DSL rule implements LeftSemiJoin2CrossProduct semantics",
+  "description": "The isolated SemiJoin DSL preserves duplicate left rows with repeatable inputs",
   "replacement": {
     "xforms": [
       "CXformLeftSemiJoin2CrossProduct"
     ],
-    "scope": "Deterministic, error-free semi predicate independent of the inner input, matched directly on CLogicalLeftSemiJoin",
-    "status": "verified_full_replacement",
+    "scope": "Safe repeatable inputs and a safe repeatable ON independent of the right input",
+    "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a2eec3ba308be7fc"
+      "be07607876138dbc"
+    ],
+    "excluded_native_domains": [
+      "Inputs or predicates with observable errors or side effects",
+      "Inputs whose repeatability cannot be established"
     ]
   },
   "plans": [
@@ -19,8 +23,9 @@
     {
       "name": "shadow",
       "trace": true,
+      "policy": "isolate_left_semijoin_crossproduct.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a2eec3ba308be7fc\""
+        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
       ]
     },
     {
@@ -40,8 +45,36 @@
       "disable_xforms": [
         "CXformLeftSemiJoin2CrossProduct"
       ],
+      "policy": "isolate_left_semijoin_crossproduct.policy",
+      "stats_experiment": "left_semijoin_crossproduct_source_route.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a2eec3ba308be7fc\""
+        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "be07607876138dbc",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalLimit",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalLimit",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [
@@ -58,15 +91,38 @@
     "disable_xforms": [
       "CXformLeftSemiJoin2CrossProduct"
     ],
+    "policy": "isolate_left_semijoin_crossproduct.policy",
     "output": [
-      "1",
-      "1",
-      "2"
+      "10",
+      "10",
+      "20"
     ],
     "postgres_output": [
-      "1",
-      "1",
-      "2"
-    ]
+      "10",
+      "10",
+      "20"
+    ],
+    "plan_outputs": {
+      "native": [
+        "10",
+        "10",
+        "20"
+      ],
+      "shadow": [
+        "10",
+        "10",
+        "20"
+      ],
+      "negative": [
+        "10",
+        "10",
+        "20"
+      ],
+      "replacement": [
+        "10",
+        "10",
+        "20"
+      ]
+    }
   }
 }

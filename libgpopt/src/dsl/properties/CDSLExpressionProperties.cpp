@@ -475,14 +475,13 @@ FNonnegativeLimitBound(CExpression *expr)
 }
 
 static BOOL
-FIntegerDivisionProvablyErrorFree(CExpression *expr)
+FIntegerDivisionOrRemainderSafe(CExpression *expr)
 {
 	if (2 != expr->Arity()) return false;
 	LINT divisor;
-	if (!FIntegerConstant((*expr)[1], &divisor) || divisor == 0 || divisor == -1)
+	if (!FIntegerConstant((*expr)[1], &divisor) || divisor == 0)
 		return false;
-	// Only these built-in heads implement signed division with exactly the
-	// zero-divisor and minimum-value / -1 errors (PostgreSQL int.c, int8.c).
+	// PostgreSQL returns zero for min % -1, while min / -1 overflows.
 	const BOOL is_operator = COperator::EopScalarOp == expr->Pop()->Eopid();
 	IMDId *head = is_operator ? CScalarOp::PopConvert(expr->Pop())->MdIdOp()
 							  : CScalarFunc::PopConvert(expr->Pop())->FuncMdId();
@@ -496,9 +495,14 @@ FIntegerDivisionProvablyErrorFree(CExpression *expr)
 	const OID id = CMDIdGPDB::CastMdid(head)->Oid();
 	switch (CMDIdGPDB::CastMdid(type)->Oid())
 	{
-		case GPDB_INT2: return id == (is_operator ? 527 : 153);
-		case GPDB_INT4: return id == (is_operator ? 528 : 154);
-		case GPDB_INT8: return id == (is_operator ? 687 : 466);
+		case GPDB_INT2:
+			return divisor != -1 && id == (is_operator ? 527 : 153);
+		case GPDB_INT4:
+			return (divisor != -1 && id == (is_operator ? 528 : 154)) ||
+				id == (is_operator ? 530 : 156) || (!is_operator && id == 941);
+		case GPDB_INT8:
+			return (divisor != -1 && id == (is_operator ? 687 : 466)) ||
+				id == (is_operator ? 439 : 945) || (!is_operator && id == 947);
 		default: return false;
 	}
 }
@@ -593,7 +597,7 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 			if (FStringLengthCoercionProvablyErrorFree(pexpr)) break;
 			[[fallthrough]];
 		case COperator::EopScalarOp:
-			if (!FIntegerDivisionProvablyErrorFree(pexpr)) return false;
+			if (!FIntegerDivisionOrRemainderSafe(pexpr)) return false;
 			break;
 		case COperator::EopScalarAggFunc:
 		{
