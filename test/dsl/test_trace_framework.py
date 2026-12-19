@@ -520,6 +520,17 @@ class TraceFrameworkTest(unittest.TestCase):
                     actual_rows(args, "SELECT 1", {"plan_outputs": invalid}, plans)
                 run.assert_not_called()
 
+    def test_e2e_traces_go_to_the_client_without_a_second_server_copy(self) -> None:
+        from run_e2e_cases import run_plan
+
+        args = SimpleNamespace(policy_dir=SCRIPT_DIR / "rules", disable_xform=[])
+        for plan in ({}, {"trace": True, "xform_trace": False}, {"xform_trace": True}):
+            with self.subTest(plan=plan), patch("run_e2e_cases.run_sql") as run:
+                run_plan(args, "SELECT 1", plan)
+                sql = run.call_args.args[1]
+                self.assertIn("SET client_min_messages=log;", sql)
+                self.assertEqual("SET log_min_messages=fatal;" in sql, bool(plan))
+
     def test_e2e_dphyper_does_not_implicitly_enable_shadow(self) -> None:
         from run_e2e_cases import run_plan
 

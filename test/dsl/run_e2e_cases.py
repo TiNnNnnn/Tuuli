@@ -205,6 +205,9 @@ def run_plan(args: argparse.Namespace, query: str, plan: dict[str, object]) -> s
     enabled = "on" if plan.get("dsl", True) else "off"
     trace = "on" if plan.get("trace", False) else "off"
     xform_trace = "on" if plan.get("xform_trace", plan.get("trace", False)) else "off"
+    # psql already captures the complete trace. A second copy in the server
+    # log can exceed the step timeout for large Memo searches.
+    server_log = "SET log_min_messages=fatal;" if "on" in (trace, xform_trace) else ""
     edge_budget = int(plan.get("dphyper_edge_budget", 100000))
     pair_budget = int(plan.get("dphyper_pair_budget", 100))
     return run_sql(
@@ -230,6 +233,7 @@ SET optimizer_print_xform={xform_trace};
 SET optimizer_print_xform_results={xform_trace};
 SET pg_orca.trace_dsl_rule={trace};
 {bool_guc_setting('debug_print_plan', plan.get('debug_plan'), False)}
+{server_log}
 SET client_min_messages=log;
 EXPLAIN (COSTS OFF{', VERBOSE' if plan.get('verbose', False) else ''}{', ANALYZE, TIMING OFF, SUMMARY OFF' if plan.get('analyze', False) else ''}) {query}
 """,
