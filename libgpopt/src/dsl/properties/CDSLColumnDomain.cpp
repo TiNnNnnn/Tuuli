@@ -30,26 +30,18 @@ CDSLColumnDomain::PdrgpcrFilterDependencies(CMemoryPool *mp, const CDSLOp *popFi
 				(2 == pdrgpsym->Size() || 3 == pdrgpsym->Size()));
 	GPOS_ASSERT(0 < ulSymbol && ulSymbol < pdrgpsym->Size());
 
-	CColRefArray *pdrgpcrUsed =
-		pexprPredicate->DeriveUsedColumns()->Pdrgpcr(mp);
-	if (2 == pdrgpsym->Size())
-	{
-		return pdrgpcrUsed;
-	}
+	CColRefSet *used = pexprPredicate->DeriveUsedColumns();
+	if (2 == pdrgpsym->Size()) return used->Pdrgpcr(mp);
 
-	CColRefSet *pcrsLocal = pexprBase->DeriveOutputColumns();
-	CColRefArray *pdrgpcrDeps = GPOS_NEW(mp) CColRefArray(mp);
-	for (ULONG ul = 0; ul < pdrgpcrUsed->Size(); ul++)
+	const CColRefSet *local = pexprBase->DeriveOutputColumns();
+	CColRefArray *deps = GPOS_NEW(mp) CColRefArray(mp);
+	CColRefSetIter columns(*used);
+	while (columns.Advance())
 	{
-		CColRef *pcr = (*pdrgpcrUsed)[ul];
-		const BOOL fLocal = pcrsLocal->FMember(pcr);
-		if ((1 == ulSymbol && fLocal) || (2 == ulSymbol && !fLocal))
-		{
-			pdrgpcrDeps->Append(pcr);
-		}
+		CColRef *column = columns.Pcr();
+		if ((1 == ulSymbol) == local->FMember(column)) deps->Append(column);
 	}
-	pdrgpcrUsed->Release();
-	return pdrgpcrDeps;
+	return deps;
 }
 
 // Derive exact left/right dependency vectors. Outside columns require an
@@ -60,24 +52,27 @@ CDSLColumnDomain::FJoinDependencies(
 	CExpression *pexprRight, CColRefArray **ppdrgpcrLeft,
 	CColRefArray **ppdrgpcrRight, const CColRefSet *parameters)
 {
-	CColRefSet *pcrsUsed = pexprPred->DeriveUsedColumns();
-	CColRefSet *pcrsLeft = GPOS_NEW(mp) CColRefSet(mp, *pexprLeft->DeriveOutputColumns());
-	if (nullptr != parameters) pcrsLeft->Union(parameters);
-	pcrsLeft->Intersection(pcrsUsed);
-	CColRefSet *pcrsRight = GPOS_NEW(mp) CColRefSet(mp, *pcrsUsed);
-	pcrsRight->Intersection(pexprRight->DeriveOutputColumns());
-	CColRefSet *pcrsDeclared = GPOS_NEW(mp) CColRefSet(mp, *pcrsLeft);
-	pcrsDeclared->Union(pcrsRight);
-	const BOOL fExact = pcrsDeclared->Equals(pcrsUsed) &&
-		(nullptr == parameters ||
-		 (parameters->IsDisjoint(pexprLeft->DeriveOutputColumns()) &&
-		  parameters->IsDisjoint(pexprRight->DeriveOutputColumns())));
-	*ppdrgpcrLeft = pcrsLeft->Pdrgpcr(mp);
-	*ppdrgpcrRight = pcrsRight->Pdrgpcr(mp);
-	pcrsDeclared->Release();
-	pcrsLeft->Release();
-	pcrsRight->Release();
-	return fExact;
+	const CColRefSet *left = pexprLeft->DeriveOutputColumns();
+	const CColRefSet *right = pexprRight->DeriveOutputColumns();
+	BOOL exact = nullptr == parameters ||
+		(parameters->IsDisjoint(left) && parameters->IsDisjoint(right));
+	*ppdrgpcrLeft = GPOS_NEW(mp) CColRefArray(mp);
+	*ppdrgpcrRight = GPOS_NEW(mp) CColRefArray(mp);
+
+	// Iteration preserves Pdrgpcr's column-id order. Independent tests keep
+	// an overlapping input in both vectors, as with set intersection.
+	CColRefSetIter used(*pexprPred->DeriveUsedColumns());
+	while (used.Advance())
+	{
+		CColRef *column = used.Pcr();
+		const BOOL onLeft = left->FMember(column) ||
+			(nullptr != parameters && parameters->FMember(column));
+		const BOOL onRight = right->FMember(column);
+		if (onLeft) (*ppdrgpcrLeft)->Append(column);
+		if (onRight) (*ppdrgpcrRight)->Append(column);
+		if (!onLeft && !onRight) exact = false;
+	}
+	return exact;
 }
 
 CColRefSet *

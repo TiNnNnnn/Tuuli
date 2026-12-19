@@ -2370,6 +2370,15 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedProjectQuantified()
 		GPOS_UNITTEST_ASSERT(scopes_valid == enclosing);
 		deps_left->Release();
 		deps_right->Release();
+		// Even an unused parameter must not alias a local input.
+		const BOOL shadowed = CDSLColumnDomain::FJoinDependencies(
+			mp, (*pexprApply)[2], (*pexprApply)[0], (*pexprApply)[1],
+			&deps_left, &deps_right, (*pexprApply)[0]->DeriveOutputColumns());
+		GPOS_UNITTEST_ASSERT(!shadowed);
+		GPOS_UNITTEST_ASSERT(1 == deps_right->Size() &&
+			(*pexprApply)[1]->DeriveOutputColumns()->FMember((*deps_right)[0]));
+		deps_left->Release();
+		deps_right->Release();
 		other_left->Release();
 
 		// This carrier computes a boolean over all inner rows. Treating it as
