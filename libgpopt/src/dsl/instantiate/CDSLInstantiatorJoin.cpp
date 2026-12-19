@@ -80,9 +80,7 @@ CDSLInstantiator::PexprJoinKeys(const CDSLOp *pop, const CDSLModel *model) const
 	CExpression *predicate = model->PexprJoinPred(lhs, rhs, residual);
 	if (!predicate)
 	{
-		ULONG matches = 0;
-		const auto *source = PopOnlyBoundInSub(m_prule->PfragSrc()->PopRoot(), model, &matches);
-		if (1 == matches && source && source->Pdrgpsym())
+		if (const auto *source = PopOnlyBoundInSub(m_prule->PfragSrc()->PopRoot(), model))
 		{
 			const auto &slots = *source->Pdrgpsym();
 			if ((1 == slots.Size() || (!residual && 5 == slots.Size())) &&

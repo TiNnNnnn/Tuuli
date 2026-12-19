@@ -65,8 +65,14 @@ CExpression *
 PexprRebuildComparisons(CMemoryPool *mp, CExpression *pexpr);
 
 const CDSLOp *
-PopOnlyBoundInSub(const CDSLOp *pop, const CDSLModel *pmodel,
-				  ULONG *pulMatches);
+PopOnlyBoundInSub(const CDSLOp *root, const CDSLModel *model);
+
+CColRef *
+PcrSingleInnerColumn(CExpression *predicate, CExpression *inner);
+
+// Consumes result. Residuals stay owned by the match.
+CExpression *
+PexprWithResiduals(CMemoryPool *mp, CExpression *result, const CDSLModel *model);
 }  // namespace dslinstantiator
 }  // namespace gpopt
 

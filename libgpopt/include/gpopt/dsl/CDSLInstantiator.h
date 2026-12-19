@@ -270,16 +270,14 @@ private:
 	CExpression *PexprBuildAgg(const CDSLOp *pop,
 							   const CDSLModel *pmodel) const;
 
-	// Exists(left,right): rebuild ORCA's LeftSemiApply representation. An
-	// uncorrelated right input receives the same LIMIT 1 normalization used by
-	// CSubqueryHandler.
-	CExpression *PexprBuildExists(const CDSLOp *pop,
-								  const CDSLModel *pmodel) const;
-
-	// InSubFilter<a [a p a a]>(outer,inner): rebuild equality-only ApplyIn or
-	// an extended residual-aware LeftSemiJoin from the exact captured predicate.
-	CExpression *PexprBuildInSub(const CDSLOp *pop,
-								 const CDSLModel *pmodel) const;
+	// Typed EXISTS and IN preserve their scalar predicates. Only the legacy
+	// forms normalize an existential input or infer a membership carrier.
+	CExpression *PexprBuildExists(const CDSLOp *pop, const CDSLModel *model) const;
+	CExpression *PexprBuildInSub(const CDSLOp *pop, const CDSLModel *model) const;
+	CExpression *PexprBuildLegacyExists(const CDSLOp *pop, const CDSLModel *model) const;
+	CExpression *PexprBuildLegacyInSub(const CDSLOp *pop, const CDSLModel *model) const;
+	BOOL FVerifyLegacyInSub(const CDSLOp *pop, const CDSLModel *model, CExpression *outer,
+							CExpression *inner, CExpression *predicate) const;
 
 	// Any/All<p a>(outer,inner): rebuild a quantified Apply from the exact
 	// comparison predicate. ALL uses ORCA's inverse-witness predicate internally.

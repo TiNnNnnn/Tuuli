@@ -191,6 +191,22 @@ EresPreUnnest(BOOL fAll)
 		CScalarCmp::PopConvert((*pexprTarget)[2]->Pop())->ParseCmpType());
 
 	pexprTarget->Release();
+	// Constructing a target must not consume the matcher's residuals.
+	auto *terms = GPOS_NEW(mp) CExpressionArray(mp);
+	terms->Append(fix.PexprPredAtom((*pexprSource)[0]->DeriveOutputColumns()->PcrFirst()));
+	pmodel->SetResidualConjuncts(terms);
+	for (ULONG i = 0; i < 2; ++i)
+	{
+		auto *filtered = CDSLInstantiator(mp).PexprInstantiate(prule, pmodel);
+		GPOS_UNITTEST_ASSERT(filtered && COperator::EopLogicalSelect == filtered->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(pmodel->PdrgpexprResidual() == terms && (*filtered)[1] == (*terms)[0]);
+		filtered->Release();
+	}
+	// A shared attribute slot can carry a scalar ANY, which is not an Apply.
+	const auto *attrs = (*prule->PfragSrc()->PopRoot()->Pdrgpsym())[1];
+	(*pexprSource)[1]->AddRef();
+	GPOS_UNITTEST_ASSERT(pmodel->FSetInSubCarrier(attrs, (*pexprSource)[1]));
+	GPOS_UNITTEST_ASSERT(!CDSLInstantiator(mp).PexprInstantiate(prule, pmodel));
 	pmodel->Release();
 	prule->Release();
 	pexprSource->Release();
