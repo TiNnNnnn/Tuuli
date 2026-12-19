@@ -1,5 +1,6 @@
 // Recover the Select representation and re-enter the rule's own matcher.
 #include "CDSLFilterCarrier.h"
+#include "CDSLConjuncts.h"
 
 #include "../legacy/CDSLLegacyFilterMatcher.h"
 #include "gpopt/base/CUtils.h"
@@ -107,22 +108,6 @@ dslfilter::ExtractJoinKeys(CMemoryPool *mp, CExpression *pexprJoin,
 	pdrgpexprConj->Release();
 }
 
-namespace
-{
-BOOL
-FUsedColumnsEqual(CMemoryPool *mp, CExpression *pexpr,
-				  CColRefArray *pdrgpcr)
-{
-	CColRefSet *pcrsUsed = pexpr->DeriveUsedColumns();
-	CColRefSet *pcrsExpected = GPOS_NEW(mp) CColRefSet(mp);
-	pcrsExpected->Include(pdrgpcr);
-	BOOL fEqual = pcrsUsed->Size() == pcrsExpected->Size() &&
-				  pcrsUsed->ContainsAll(pcrsExpected);
-	pcrsExpected->Release();
-	return fEqual;
-}
-}
-
 BOOL
 CDSLFilterCarrier::FMatchPushedDownInnerJoin(
 	const CDSLOp *popFilterRoot, CExpression *pexprJoin,
@@ -146,87 +131,54 @@ CDSLFilterCarrier::FMatchPushedDownInnerJoin(
 		return false;
 	}
 
-	CDSLMatchView::SJoinSpineRouteArray *pdrgproute =
-		CDSLMatchView::PdrgprouteJoinSpine(
-			m_mp, pexprJoin, COperator::EopLogicalSelect);
-	BOOL fMatched = false;
-	CColRefArray *pdrgpcrLeft = GPOS_NEW(m_mp) CColRefArray(m_mp);
-	CColRefArray *pdrgpcrRight = GPOS_NEW(m_mp) CColRefArray(m_mp);
-	ExtractJoinKeys(m_mp, pexprJoin, pdrgpcrLeft, pdrgpcrRight);
-	for (ULONG ulRoute = 0; ulRoute < pdrgproute->Size() && !fMatched;
-		 ulRoute++)
-	{
-		CDSLMatchView::SJoinSpineRoute *proute = (*pdrgproute)[ulRoute];
-		CExpression *pexprPushedSelect = proute->m_pexprCarrier;
-		if (2 != pexprPushedSelect->Arity() ||
-			!(*pexprPushedSelect)[0]->DeriveOutputColumns()->ContainsAll(
-				(*pexprPushedSelect)[1]->DeriveUsedColumns()))
+	// Link the filter chain to join keys once, before walking the input tree.
+	const auto linked = [&](ULONG side) {
+		const CDSLSymbol *key = (*popBase->Pdrgpsym())[side];
+		for (ULONG i = 0; i < ulFilters; ++i)
 		{
-			continue;
+			const auto *symbols = rgpopFilters[i]->Pdrgpsym();
+			if (!symbols || 2 != symbols->Size() ||
+				!FDirectEquality(m_prule, EdslconAttrsEq, (*symbols)[1], key))
+				return false;
 		}
+		return true;
+	};
+	const BOOL left = linked(0), right = linked(1);
+	if (!left && !right)
+		return false;
+	CAutoRef<CColRefArray> lhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
+	CAutoRef<CColRefArray> rhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
+	ExtractJoinKeys(m_mp, pexprJoin, lhs.Value(), rhs.Value());
+	if (0 == lhs->Size())
+		return false;
+	CAutoRef<CColRefSet> left_keys(
+		left ? GPOS_NEW(m_mp) CColRefSet(m_mp, lhs.Value()) : nullptr);
+	CAutoRef<CColRefSet> right_keys(
+		right ? GPOS_NEW(m_mp) CColRefSet(m_mp, rhs.Value()) : nullptr);
 
-		// Cheap rule-guided prefilter: only a conjunct using the source-declared
-		// root join-key side can have been pushed from Filter(InnerJoin). This
-		// prevents deep join trees from invoking the full matcher for every Select.
-		BOOL fEligible = false;
-		CExpressionArray *pdrgpexprConj = CPredicateUtils::PdrgpexprConjuncts(
-			m_mp, (*pexprPushedSelect)[1]);
-		for (ULONG ulConj = 0; ulConj < pdrgpexprConj->Size() && !fEligible;
-			 ulConj++)
-		{
-			CExpression *pexprConj = (*pdrgpexprConj)[ulConj];
-			for (ULONG ulSide = 0; ulSide < 2 && !fEligible; ulSide++)
-			{
-				const CDSLSymbol *psymJoinAttrs =
-					(*popBase->Pdrgpsym())[ulSide];
-				CColRefArray *pdrgpcrSide =
-					(0 == ulSide) ? pdrgpcrLeft : pdrgpcrRight;
-				BOOL fLinked = true;
-				for (ULONG ulFilter = 0; ulFilter < ulFilters; ulFilter++)
-				{
-					CDSLSymbolArray *pdrgpsymFilter =
-						rgpopFilters[ulFilter]->Pdrgpsym();
-					fLinked = fLinked && nullptr != pdrgpsymFilter &&
-						2 == pdrgpsymFilter->Size() &&
-						FDirectEquality(m_prule, EdslconAttrsEq,
-									(*pdrgpsymFilter)[1], psymJoinAttrs);
-				}
-				fEligible = fLinked && 0 < pdrgpcrSide->Size() &&
-					FUsedColumnsEqual(m_mp, pexprConj, pdrgpcrSide);
-			}
-		}
-		pdrgpexprConj->Release();
-		if (!fEligible)
-		{
-			continue;
-		}
-
-		proute->m_pexprRel->AddRef();
-		(*pexprPushedSelect)[1]->AddRef();
-		CExpression *pexprVirtualSelect = GPOS_NEW(m_mp) CExpression(
-			m_mp, GPOS_NEW(m_mp) CLogicalSelect(m_mp),
-			proute->m_pexprRel, (*pexprPushedSelect)[1]);
-
-		// Probe in a disposable model. Rejected routes must not leave partial
-		// symbol bindings in the caller's model.
-		CDSLModel *pmodelProbe = GPOS_NEW(m_mp) CDSLModel(m_mp);
-		fMatched = FMatch(popFilterRoot, pexprVirtualSelect, pmodelProbe);
-		if (fMatched && nullptr != m_prule)
-		{
-			CDSLConstraintChecker checker(m_mp);
-			fMatched = checker.FCheck(m_prule, pmodelProbe);
-		}
-		pmodelProbe->Release();
-		if (fMatched)
-		{
-			fMatched = FMatch(popFilterRoot, pexprVirtualSelect, pmodel);
-		}
-		pexprVirtualSelect->Release();
-	}
-	pdrgpcrRight->Release();
-	pdrgpcrLeft->Release();
-	pdrgproute->Release();
-	return fMatched;
+	const auto eligible = [&](CExpression *select) {
+		if (2 != select->Arity() || !(*select)[0]->DeriveOutputColumns()->ContainsAll(
+				(*select)[1]->DeriveUsedColumns()))
+			return false;
+		return dslmatch::FAnyConjunct((*select)[1], [&](CExpression *conjunct) {
+			const auto *used = conjunct->DeriveUsedColumns();
+			return (left && used->Equals(left_keys.Value())) ||
+				(right && used->Equals(right_keys.Value()));
+		});
+	};
+	const auto match = [&](CExpression *select, CExpression *input) {
+		input->AddRef();
+		(*select)[1]->AddRef();
+		CAutoRef<CExpression> view(GPOS_NEW(m_mp) CExpression(
+			m_mp, GPOS_NEW(m_mp) CLogicalSelect(m_mp), input, (*select)[1]));
+		// Rejected routes must not bind symbols in the caller's model.
+		CAutoRef<CDSLModel> probe(GPOS_NEW(m_mp) CDSLModel(m_mp));
+		return FMatch(popFilterRoot, view.Value(), probe.Value()) &&
+			CDSLConstraintChecker(m_mp).FCheck(m_prule, probe.Value()) &&
+			FMatch(popFilterRoot, view.Value(), pmodel);
+	};
+	return CDSLMatchView::FVisitJoinSpine(m_mp, pexprJoin,
+		COperator::EopLogicalSelect, eligible, match);
 }
 
 BOOL

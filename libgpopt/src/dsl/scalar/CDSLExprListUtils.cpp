@@ -2,6 +2,7 @@
 //	MONSOON DSL expression-list algebra
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLExprListUtils.h"
+#include "../CDSLExpressionTree.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 
@@ -41,19 +42,9 @@ PexprPlugPath(CMemoryPool *mp, CExpression *root,
 		replacement->AddRef();
 		return replacement;
 	}
-	CExpressionArray *children = GPOS_NEW(mp) CExpressionArray(mp);
-	for (ULONG i = 0; i < root->Arity(); ++i)
-	{
-		if (i == path[offset])
-			children->Append(PexprPlugPath(mp, (*root)[i], path, offset + 1, replacement));
-		else
-		{
-			(*root)[i]->AddRef();
-			children->Append((*root)[i]);
-		}
-	}
-	root->Pop()->AddRef();
-	return GPOS_NEW(mp) CExpression(mp, root->Pop(), children);
+	const ULONG side = path[offset];
+	return dsltree::PexprWithChild(mp, root, side,
+		PexprPlugPath(mp, (*root)[side], path, offset + 1, replacement));
 }
 
 // A retained call evaluates its arguments in place, including their errors.

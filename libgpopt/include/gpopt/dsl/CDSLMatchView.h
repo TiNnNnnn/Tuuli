@@ -15,7 +15,8 @@
 #define GPOPT_CDSLMatchView_H
 
 #include "gpos/base.h"
-#include "gpos/common/CDynamicPtrArray.h"
+#include "gpos/common/CAutoRef.h"
+#include "gpos/task/IWorker.h"
 
 #include "gpopt/dsl/CDSLEnums.h"
 #include "gpopt/operators/CExpression.h"
@@ -78,31 +79,16 @@ public:
 		BOOL m_fHasLimit;
 	};
 
-	// Owned route produced by pulling one carrier above a safe join spine.
-	struct SJoinSpineRoute
+private:
+	struct SJoinStep
 	{
-		CExpression *m_pexprRel;
-		CExpression *m_pexprCarrier;
-
-		SJoinSpineRoute(CExpression *pexprRel, CExpression *pexprCarrier)
-			: m_pexprRel(pexprRel), m_pexprCarrier(pexprCarrier)
-		{
-		}
-
-		~SJoinSpineRoute()
-		{
-			m_pexprCarrier->Release();
-			m_pexprRel->Release();
-		}
+		CExpression *parent;
+		ULONG side;
+		const SJoinStep *outer;
 	};
 
-	using SJoinSpineRouteArray =
-		CDynamicPtrArray<SJoinSpineRoute, CleanupDelete>;
-
-private:
-	static SJoinSpineRouteArray *PdrgprouteJoinSpine(
-		CMemoryPool *mp, CExpression *pexpr,
-		COperator::EOperatorId eopidCarrier, ULONG ulDepth);
+	static CExpression *PexprLiftedInput(CMemoryPool *mp, CExpression *carrier,
+		const SJoinStep *path);
 
 public:
 	CDSLMatchView() = delete;
@@ -229,14 +215,46 @@ public:
 	static CExpression *PexprDistinctUnion(CMemoryPool *mp,
 									  CExpression *pexprGbAgg);
 
-	// Return every safe view obtained by pulling one carrier from a join spine.
-	// Inner paths are transparent; an outer join is crossed only on its preserved
-	// side. Every route owns its reconstructed relation and carrier reference.
-	static SJoinSpineRouteArray *PdrgprouteJoinSpine(
-		CMemoryPool *mp, CExpression *pexpr,
-		COperator::EOperatorId eopidCarrier)
+	// Test carriers in preorder. Build a borrowed view only for eligible
+	// carriers and stop at the first match. Only the preserved side of a
+	// left join is transparent. The input and Memo are never modified.
+	template <class Eligible, class Match>
+	static BOOL FVisitJoinSpine(CMemoryPool *mp, CExpression *root,
+		COperator::EOperatorId carrier, const Eligible &eligible, const Match &match)
 	{
-		return PdrgprouteJoinSpine(mp, pexpr, eopidCarrier, 0);
+		const auto visit = [&](const auto &self, CExpression *node,
+			const SJoinStep *path, ULONG depth) -> BOOL {
+			GPOS_CHECK_STACK_SIZE;
+			if (64 <= depth)
+				return false;
+			const auto id = node->Pop()->Eopid();
+			if (id == carrier)
+			{
+				if (0 < node->Arity() && eligible(node))
+				{
+					CAutoRef<CExpression> input(PexprLiftedInput(mp, node, path));
+					if (match(node, input.Value()))
+						return true;
+				}
+				if (COperator::EopLogicalSelect != id)
+					return false;
+			}
+
+			const BOOL inner = COperator::EopLogicalInnerJoin == id;
+			const BOOL join = inner || COperator::EopLogicalLeftOuterJoin == id;
+			if ((!join && COperator::EopLogicalSelect != id) ||
+				node->Arity() != (join ? 3u : 2u))
+				return false;
+			const ULONG sides = inner ? 2 : 1;
+			for (ULONG i = 0; i < sides; ++i)
+			{
+				const SJoinStep step{node, i, path};
+				if (self(self, (*node)[i], &step, depth + 1))
+					return true;
+			}
+			return false;
+		};
+		return visit(visit, root, nullptr, 0);
 	}
 };
 }  // namespace gpopt

@@ -5,6 +5,7 @@
 //		CDSLMatchView.cpp
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLMatchView.h"
+#include "../CDSLExpressionTree.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 
 #include "gpopt/base/CKeyCollection.h"
@@ -877,43 +878,14 @@ CDSLMatchView::PexprRebaseInSubCarrier(CMemoryPool *mp,
 	GPOS_ASSERT(nullptr != pexprCarrier);
 	GPOS_ASSERT(nullptr != pexprRel);
 
-	if (COperator::EopLogicalSelect == pexprCarrier->Pop()->Eopid() &&
-		2 == pexprCarrier->Arity())
-	{
-		pexprCarrier->Pop()->AddRef();
-		pexprRel->AddRef();
-		(*pexprCarrier)[1]->AddRef();
-		return GPOS_NEW(mp) CExpression(mp, pexprCarrier->Pop(), pexprRel,
-									  (*pexprCarrier)[1]);
-	}
+	const auto id = pexprCarrier->Pop()->Eopid();
+	if (!((COperator::EopLogicalSelect == id && 2 == pexprCarrier->Arity()) ||
+		  ((COperator::EopLogicalLeftSemiApplyIn == id ||
+			COperator::EopLogicalLeftSemiJoin == id) && 3 == pexprCarrier->Arity())))
+		return nullptr;
 
-	if (COperator::EopLogicalLeftSemiApplyIn ==
-			pexprCarrier->Pop()->Eopid() &&
-		3 == pexprCarrier->Arity())
-	{
-		pexprCarrier->Pop()->AddRef();
-		pexprRel->AddRef();
-		(*pexprCarrier)[1]->AddRef();
-		(*pexprCarrier)[2]->AddRef();
-		return GPOS_NEW(mp) CExpression(
-			mp, pexprCarrier->Pop(), pexprRel, (*pexprCarrier)[1],
-			(*pexprCarrier)[2]);
-	}
-
-	if (COperator::EopLogicalLeftSemiJoin ==
-			pexprCarrier->Pop()->Eopid() &&
-		3 == pexprCarrier->Arity())
-	{
-		pexprCarrier->Pop()->AddRef();
-		pexprRel->AddRef();
-		(*pexprCarrier)[1]->AddRef();
-		(*pexprCarrier)[2]->AddRef();
-		return GPOS_NEW(mp) CExpression(
-			mp, pexprCarrier->Pop(), pexprRel, (*pexprCarrier)[1],
-			(*pexprCarrier)[2]);
-	}
-
-	return nullptr;
+	pexprRel->AddRef();
+	return dsltree::PexprWithChild(mp, pexprCarrier, 0, pexprRel);
 }
 
 CExpression *
@@ -1059,86 +1031,15 @@ CDSLMatchView::PexprCorrelatedInnerJoinFilter(CMemoryPool *mp,
 		(*pexprJoin)[2]);
 }
 
-CDSLMatchView::SJoinSpineRouteArray *
-CDSLMatchView::PdrgprouteJoinSpine(CMemoryPool *mp, CExpression *pexpr,
-								  COperator::EOperatorId eopidCarrier,
-								  ULONG ulDepth)
+CExpression *
+CDSLMatchView::PexprLiftedInput(CMemoryPool *mp, CExpression *carrier,
+	const SJoinStep *path)
 {
-	GPOS_ASSERT(nullptr != mp);
-	GPOS_ASSERT(nullptr != pexpr);
-
-	SJoinSpineRouteArray *pdrgproute =
-		GPOS_NEW(mp) SJoinSpineRouteArray(mp);
-	if (64 <= ulDepth)
-	{
-		return pdrgproute;
-	}
-
-	if (eopidCarrier == pexpr->Pop()->Eopid())
-	{
-		if (0 < pexpr->Arity())
-		{
-			(*pexpr)[0]->AddRef();
-			pexpr->AddRef();
-			pdrgproute->Append(
-				GPOS_NEW(mp) SJoinSpineRoute((*pexpr)[0], pexpr));
-		}
-		if (COperator::EopLogicalSelect != eopidCarrier ||
-			2 != pexpr->Arity())
-		{
-			return pdrgproute;
-		}
-	}
-
-	ULONG ulSides = 0;
-	switch (pexpr->Pop()->Eopid())
-	{
-		case COperator::EopLogicalInnerJoin:
-			ulSides = 2;
-			break;
-		case COperator::EopLogicalLeftOuterJoin:
-			ulSides = 1;
-			break;
-		case COperator::EopLogicalSelect:
-			ulSides = 1;
-			break;
-		default:
-			return pdrgproute;
-	}
-	if ((COperator::EopLogicalInnerJoin == pexpr->Pop()->Eopid() ||
-		 COperator::EopLogicalLeftOuterJoin == pexpr->Pop()->Eopid()) &&
-		3 != pexpr->Arity())
-	{
-		return pdrgproute;
-	}
-
-	for (ULONG ulSide = 0; ulSide < ulSides; ulSide++)
-	{
-		SJoinSpineRouteArray *pdrgprouteChild = PdrgprouteJoinSpine(
-			mp, (*pexpr)[ulSide], eopidCarrier, ulDepth + 1);
-		for (ULONG ulRoute = 0; ulRoute < pdrgprouteChild->Size(); ulRoute++)
-		{
-			SJoinSpineRoute *prouteChild = (*pdrgprouteChild)[ulRoute];
-			CExpressionArray *pdrgpexpr =
-				GPOS_NEW(mp) CExpressionArray(mp);
-			for (ULONG ulChild = 0; ulChild < pexpr->Arity(); ulChild++)
-			{
-				CExpression *pexprChild =
-					(ulChild == ulSide) ? prouteChild->m_pexprRel
-										 : (*pexpr)[ulChild];
-				pexprChild->AddRef();
-				pdrgpexpr->Append(pexprChild);
-			}
-			pexpr->Pop()->AddRef();
-			CExpression *pexprRouted = GPOS_NEW(mp) CExpression(
-				mp, pexpr->Pop(), pdrgpexpr);
-			prouteChild->m_pexprCarrier->AddRef();
-			pdrgproute->Append(GPOS_NEW(mp) SJoinSpineRoute(
-				pexprRouted, prouteChild->m_pexprCarrier));
-		}
-		pdrgprouteChild->Release();
-	}
-	return pdrgproute;
+	CExpression *input = (*carrier)[0];
+	input->AddRef();
+	for (; path; path = path->outer)
+		input = dsltree::PexprWithChild(mp, path->parent, path->side, input);
+	return input;
 }
 
 // EOF

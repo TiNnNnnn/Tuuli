@@ -204,31 +204,57 @@ CDSLMatchViewTest::EresUnittest_JoinSpineAndCarrierViews()
 		fix.PexprEqPred((*pdrgpcrLeft)[0], (*pdrgpcrRight)[0]);
 	CExpression *pexprJoin = fix.PexprLogicalInnerJoin(
 		pexprSelect, pexprRight, pexprJoinPred);
+
+	const auto id = COperator::EopLogicalSelect;
+	const auto accept = [](CExpression *) { return true; };
+	const auto check = [&](CExpression *carrier, CExpression *input) {
+		CAutoRef<CExpression> rebased(
+			CDSLMatchView::PexprRebaseInSubCarrier(mp, carrier, input));
+		return carrier == pexprSelect && input->Pop() == pexprJoin->Pop() &&
+			(*input)[0] == (*carrier)[0] && (*input)[1] == (*pexprJoin)[1] &&
+			(*input)[2] == (*pexprJoin)[2] && rebased.Value() &&
+			(*rebased)[0] == input && (*rebased)[1] == (*carrier)[1] &&
+			!CDSLMatchView::FPlainEqAny((*rebased)[1]);
+	};
+	BOOL valid = CDSLMatchView::FVisitJoinSpine(mp, pexprJoin, id, accept, check) &&
+		!CDSLMatchView::FDirectExists(nullptr);
+
+	CAutoRef<CExpression> right_pred(fix.PexprEqConst((*pdrgpcrRight)[0], 1));
+	CAutoRef<CExpression> right(fix.PexprLogicalSelect(pexprRight, right_pred.Value()));
+	CAutoRef<CExpression> both(fix.PexprLogicalInnerJoin(
+		pexprSelect, right.Value(), pexprJoinPred));
+	CAutoRef<CExpression> outer(fix.PexprLogicalLeftOuterJoin(
+		pexprSelect, right.Value(), pexprJoinPred));
+	CAutoRef<CExpression> nested(fix.PexprLogicalSelect(pexprJoin, (*pexprSelect)[1]));
+
+	// Verify the visited prefix, including a rejected parent and the nullable side.
+	const auto visits = [&](CExpression *root, CExpression *first,
+		CExpression *second, ULONG stop) {
+		ULONG count = 0;
+		BOOL ordered = true;
+		const BOOL matched = CDSLMatchView::FVisitJoinSpine(mp, root, id, accept,
+			[&](CExpression *carrier, CExpression *) {
+				ordered = ordered && carrier == (0 == count ? first : second);
+				return ++count == stop;
+			});
+		return ordered && matched == (0 < stop) && count == (second ? 2u : 1u);
+	};
+	// Skip a carrier before constructing its view, without pruning its descendants.
+	const BOOL skipped = CDSLMatchView::FVisitJoinSpine(mp, nested.Value(), id,
+		[&](CExpression *carrier) { return carrier != nested.Value(); },
+		[&](CExpression *carrier, CExpression *input) {
+			return carrier == pexprSelect && input->Pop() == nested->Pop() &&
+				check(carrier, (*input)[0]);
+		});
+	valid = valid && skipped && visits(both.Value(), pexprSelect, right.Value(), 2) &&
+		visits(both.Value(), pexprSelect, nullptr, 1) &&
+		visits(outer.Value(), pexprSelect, nullptr, 0) &&
+		visits(nested.Value(), nested.Value(), pexprSelect, 2);
 	pexprSelect->Release();
 	pexprRight->Release();
 	pexprJoinPred->Release();
-
-	CDSLMatchView::SJoinSpineRouteArray *pdrgproute =
-		CDSLMatchView::PdrgprouteJoinSpine(
-			mp, pexprJoin, COperator::EopLogicalSelect);
-	GPOS_UNITTEST_ASSERT(1 == pdrgproute->Size());
-	CDSLMatchView::SJoinSpineRoute *proute = (*pdrgproute)[0];
-	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
-				proute->m_pexprRel->Pop()->Eopid());
-	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect ==
-				proute->m_pexprCarrier->Pop()->Eopid());
-
-	CExpression *pexprRebased = CDSLMatchView::PexprRebaseInSubCarrier(
-		mp, proute->m_pexprCarrier, proute->m_pexprRel);
-	GPOS_UNITTEST_ASSERT(nullptr != pexprRebased);
-	GPOS_UNITTEST_ASSERT((*pexprRebased)[0] == proute->m_pexprRel);
-	GPOS_UNITTEST_ASSERT(CDSLMatchView::FDirectExists(nullptr) == false);
-	GPOS_UNITTEST_ASSERT(CDSLMatchView::FPlainEqAny((*pexprRebased)[1]) == false);
-
-	pexprRebased->Release();
-	pdrgproute->Release();
 	pexprJoin->Release();
-	return GPOS_OK;
+	return valid ? GPOS_OK : GPOS_FAILED;
 }
 
 GPOS_RESULT

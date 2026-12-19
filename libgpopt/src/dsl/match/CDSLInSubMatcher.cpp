@@ -5,6 +5,7 @@
 //		CDSLInSubMatcher.cpp
 //--------------------------------------------------------------------------
 #include "CDSLInSubMatcher.h"
+#include "CDSLConjuncts.h"
 #include "gpos/common/CAutoRef.h"
 
 #include "gpopt/base/CColRefSet.h"
@@ -407,81 +408,6 @@ CDSLInSubMatcher::FMatchSemiJoin(const CDSLOp *pop, CExpression *pexpr,
 }
 
 BOOL
-CDSLInSubMatcher::FMatchRoutedCarrier(const CDSLOp *pop,
-									 CExpression *pexprCarrier,
-									 CExpression *pexprRel,
-									 CDSLModel *pmodel) const
-{
-	const CDSLRule *prule = m_pmatcher->Prule();
-	// Lifting membership exposes the crossed joins and their siblings to rows
-	// previously rejected by IN. Audit that entire input, not only its predicate.
-	if (nullptr != prule && prule->FUsesTypedBindings() &&
-		!dslproperties::FQueryDemandInsensitive(pexprRel))
-		return false;
-	CExpression *pexprInSub = nullptr;
-	if (COperator::EopLogicalSelect == pexprCarrier->Pop()->Eopid())
-	{
-		if (2 != pexprCarrier->Arity())
-		{
-			return false;
-		}
-		CExpressionArray *pdrgpexprConj =
-			CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexprCarrier)[1]);
-		BOOL fHasAny = false;
-		for (ULONG ul = 0; ul < pdrgpexprConj->Size() && !fHasAny; ul++)
-		{
-			fHasAny = CDSLMatchView::FPlainEqAny((*pdrgpexprConj)[ul]);
-		}
-		pdrgpexprConj->Release();
-		if (!fHasAny)
-		{
-			return false;
-		}
-	}
-	else if (COperator::EopLogicalLeftSemiApplyIn ==
-			 pexprCarrier->Pop()->Eopid())
-	{
-		if (3 != pexprCarrier->Arity())
-		{
-			return false;
-		}
-	}
-	else if (COperator::EopLogicalLeftSemiJoin ==
-			 pexprCarrier->Pop()->Eopid())
-	{
-		if (3 != pexprCarrier->Arity())
-		{
-			return false;
-		}
-	}
-	else
-	{
-		return false;
-	}
-	pexprInSub =
-		CDSLMatchView::PexprRebaseInSubCarrier(m_mp, pexprCarrier, pexprRel);
-	GPOS_ASSERT(nullptr != pexprInSub);
-
-	CDSLModel *pmodelProbe = GPOS_NEW(m_mp) CDSLModel(m_mp);
-	// A route can be below Proj/Agg. Its constraints may refer to captures
-	// already bound above it; keep those in the disposable probe as well.
-	BOOL fMatched = pmodel->FCopyExpressionBindingsTo(pmodelProbe) &&
-		FMatch(pop, pexprInSub, pmodelProbe);
-	if (fMatched && nullptr != prule)
-	{
-		CDSLConstraintChecker checker(m_mp);
-		fMatched = checker.FCheck(prule, pmodelProbe);
-	}
-	pmodelProbe->Release();
-	if (fMatched)
-	{
-		fMatched = FMatch(pop, pexprInSub, pmodel);
-	}
-	pexprInSub->Release();
-	return fMatched;
-}
-
-BOOL
 CDSLInSubMatcher::FMatchPushedDownInnerJoin(const CDSLOp *pop,
 									 CExpression *pexpr,
 									 CDSLModel *pmodel) const
@@ -496,28 +422,30 @@ CDSLInSubMatcher::FMatchPushedDownInnerJoin(const CDSLOp *pop,
 		return false;
 	}
 
-	BOOL fMatched = false;
-	const COperator::EOperatorId rgeopidCarrier[] = {
-		COperator::EopLogicalLeftSemiApplyIn,
-		COperator::EopLogicalLeftSemiJoin,
-		COperator::EopLogicalSelect};
-	for (ULONG ulCarrier = 0;
-		 ulCarrier < GPOS_ARRAY_SIZE(rgeopidCarrier) && !fMatched;
-		 ulCarrier++)
-	{
-		CDSLMatchView::SJoinSpineRouteArray *pdrgproute =
-			CDSLMatchView::PdrgprouteJoinSpine(
-				m_mp, pexpr, rgeopidCarrier[ulCarrier]);
-		for (ULONG ulRoute = 0;
-			 ulRoute < pdrgproute->Size() && !fMatched; ulRoute++)
-		{
-			CDSLMatchView::SJoinSpineRoute *proute = (*pdrgproute)[ulRoute];
-			fMatched = FMatchRoutedCarrier(
-				pop, proute->m_pexprCarrier, proute->m_pexprRel, pmodel);
-		}
-		pdrgproute->Release();
-	}
-	return fMatched;
+	const auto eligible = [](CExpression *carrier) {
+		if (COperator::EopLogicalSelect != carrier->Pop()->Eopid())
+			return 3 == carrier->Arity();
+		return 2 == carrier->Arity() &&
+			dslmatch::FAnyConjunct((*carrier)[1], CDSLMatchView::FPlainEqAny);
+	};
+	const auto match = [&](CExpression *carrier, CExpression *input) {
+		// Lifting IN can expose crossed joins and siblings to previously rejected rows.
+		if (typed && !dslproperties::FQueryDemandInsensitive(input))
+			return false;
+		CAutoRef<CExpression> view(
+			CDSLMatchView::PexprRebaseInSubCarrier(m_mp, carrier, input));
+		// Constraints may refer to captures already bound above this route.
+		CAutoRef<CDSLModel> probe(GPOS_NEW(m_mp) CDSLModel(m_mp));
+		return view.Value() && pmodel->FCopyExpressionBindingsTo(probe.Value()) &&
+			FMatch(pop, view.Value(), probe.Value()) &&
+			(!rule || CDSLConstraintChecker(m_mp).FCheck(rule, probe.Value())) &&
+			FMatch(pop, view.Value(), pmodel);
+	};
+	for (auto id : {COperator::EopLogicalLeftSemiApplyIn,
+					COperator::EopLogicalLeftSemiJoin, COperator::EopLogicalSelect})
+		if (CDSLMatchView::FVisitJoinSpine(m_mp, pexpr, id, eligible, match))
+			return true;
+	return false;
 }
 
 BOOL
@@ -653,20 +581,9 @@ CDSLInSubMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 			return false;
 		}
 
-		CExpressionArray *pdrgpexprConj =
-			CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]);
-		BOOL fHasDirectExists = false;
-		for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)
-		{
-			fHasDirectExists = fHasDirectExists ||
-				CDSLMatchView::FDirectExists((*pdrgpexprConj)[ul]);
-		}
-		pdrgpexprConj->Release();
-		if (fHasDirectExists)
-		{
+		if (dslmatch::FAnyConjunct((*pexpr)[1], CDSLMatchView::FDirectExists))
 			return FMatchCorrelatedExists(pop, pexpr, pmodel);
-		}
-		pdrgpexprConj =
+		CExpressionArray *pdrgpexprConj =
 			CPredicateUtils::PdrgpexprConjuncts(m_mp, (*pexpr)[1]);
 		// WeTune represents chained WHERE ... IN (...) AND ... IN (...) as nested
 		// InSubFilter nodes, while PostgreSQL flattens them into sibling ANY

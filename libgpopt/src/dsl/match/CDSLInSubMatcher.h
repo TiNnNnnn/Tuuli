@@ -58,11 +58,6 @@ private:
 	BOOL FMatchPushedDownInnerJoin(const CDSLOp *pop, CExpression *pexpr,
 								 CDSLModel *pmodel) const;
 
-	// Match one carrier (pre-unnest Select+ANY or post-unnest ApplyIn) after the
-	// router has pulled it above the source root join.
-	BOOL FMatchRoutedCarrier(const CDSLOp *pop, CExpression *pexprCarrier,
-							  CExpression *pexprRel, CDSLModel *pmodel) const;
-
 public:
 	CDSLInSubMatcher(const CDSLInSubMatcher &) = delete;
 

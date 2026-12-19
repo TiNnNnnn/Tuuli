@@ -5,6 +5,7 @@
 //		CDSLRewriteProgram.cpp
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRewriteProgram.h"
+#include "../CDSLExpressionTree.h"
 
 #include "gpos/error/CAutoTrace.h"
 #include "gpopt/base/COptCtxt.h"
@@ -101,30 +102,10 @@ CDSLRewriteProgram::PexprReplace(CExpression *pexprRoot, const Path &path,
 		pexpr = (*pexpr)[child];
 	}
 
-	CExpression *pexprChild = pexprReplacement;
-	for (ULONG depth = (ULONG) path.size(); 0 < depth; --depth)
-	{
-		CExpression *pexprParent = ancestors[depth - 1];
-		const ULONG replacedChild = path[depth - 1];
-		CExpressionArray *children =
-			GPOS_NEW(m_mp) CExpressionArray(m_mp, pexprParent->Arity());
-		for (ULONG child = 0; child < pexprParent->Arity(); ++child)
-		{
-			if (child == replacedChild)
-			{
-				children->Append(pexprChild);
-			}
-			else
-			{
-				(*pexprParent)[child]->AddRef();
-				children->Append((*pexprParent)[child]);
-			}
-		}
-		pexprParent->Pop()->AddRef();
-		pexprChild = GPOS_NEW(m_mp)
-			CExpression(m_mp, pexprParent->Pop(), children);
-	}
-	return pexprChild;
+	for (auto i = path.size(); i > 0; --i)
+		pexprReplacement = dsltree::PexprWithChild(
+			m_mp, ancestors[i - 1], path[i - 1], pexprReplacement);
+	return pexprReplacement;
 }
 
 ULONG
