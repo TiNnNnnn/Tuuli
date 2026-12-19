@@ -100,9 +100,9 @@ CXformPushJoinBelowUnionAll::Transform(CXformContext *pxfctxt,
 		isLeftChildUnion = false;
 	}
 
-	// Each branch gets its own copy. Re-evaluating a volatile input can
-	// produce different rows even when the join predicate is deterministic.
-	if (IMDFunction::EfsVolatile == pexprOther->DeriveFunctionProperties()->Efs())
+	// Distribution copies the other input and changes which pair observes each ON call.
+	if (IMDFunction::EfsVolatile == pexprOther->DeriveFunctionProperties()->Efs() ||
+		IMDFunction::EfsVolatile == pexprScalar->DeriveScalarFunctionProperties()->Efs())
 	{
 		return;
 	}

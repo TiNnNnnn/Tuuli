@@ -1,0 +1,52 @@
+{
+  "description": "Each ON call consumes one sequence value. Splitting the join can assign those values to different pairs.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformPushJoinBelowRightUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"3da20b1af3fae6c3\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowLeftUnionAll",
+      "CXformPushJoinBelowRightUnionAll"
+    ],
+    "output": [
+      "3"
+    ],
+    "postgres_output": [
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3"
+      ],
+      "replacement": [
+        "3"
+      ]
+    }
+  }
+}
