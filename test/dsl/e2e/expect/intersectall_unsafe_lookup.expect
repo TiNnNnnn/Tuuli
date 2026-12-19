@@ -1,0 +1,39 @@
+{
+  "description": "A unique lookup cannot establish error freedom of the residual predicate.",
+  "plans": [
+    {
+      "name": "physical_fallback",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersectAll2LeftSemiJoin"
+      ],
+      "policy": "isolate_intersectall2semijoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"1c97c09c804a110c\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\""
+      ],
+      "alternative": [
+        "CXformImplementSetOp"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersectAll2LeftSemiJoin"
+    ],
+    "policy": "isolate_intersectall2semijoin.policy",
+    "output": [
+      "10",
+      "10",
+      "20"
+    ],
+    "postgres_output": [
+      "10",
+      "10",
+      "20"
+    ]
+  }
+}

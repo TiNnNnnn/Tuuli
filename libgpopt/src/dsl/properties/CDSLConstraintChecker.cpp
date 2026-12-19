@@ -118,6 +118,9 @@ FRankPositionsFit(CExpression *input)
 				table->GetRelDistribution() == IMDRelation::EreldistrMasterOnly &&
 				table->RetrieveRelStorageType() == IMDRelation::ErelstorageHeap;
 		}
+		case COperator::EopLogicalInnerJoin:
+			return dslproperties::FInt4KeyBoundsRows(input) &&
+				dslproperties::FQueryDemandInsensitive(input);
 		case COperator::EopLogicalLimit:
 		{
 			const auto *limit = CLogicalLimit::PopConvert(input->Pop());

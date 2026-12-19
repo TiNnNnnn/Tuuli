@@ -615,7 +615,7 @@ FInt4KeyLookup(CExpression *predicate, CExpression *scan, const CColRefSet *othe
 		(other->FMember(right) && FInt4ScanKey(scan, left));
 }
 
-static BOOL
+BOOL
 FInt4KeyBoundsRows(CExpression *input)
 {
 	input = PexprRowBoundSource(input);

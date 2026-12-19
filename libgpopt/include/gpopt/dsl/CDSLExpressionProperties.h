@@ -45,6 +45,8 @@ BOOL FProjectSetCollapseSafe(CExpression *upper, CExpression *lower);
 BOOL FSetInputsDemandInsensitive(gpos::CMemoryPool *mp, CExpression *setop);
 BOOL FCanNarrowDistinctUnion(gpos::CMemoryPool *mp, CExpression *setop,
 	const CColRefArray *output);
+// A non-null int4 key bounds a scan and joins that cannot multiply its rows.
+BOOL FInt4KeyBoundsRows(CExpression *input);
 // A fixed natural-number slice bound, allowing only audited total casts.
 BOOL FNonnegativeLimitBound(CExpression *expr);
 
