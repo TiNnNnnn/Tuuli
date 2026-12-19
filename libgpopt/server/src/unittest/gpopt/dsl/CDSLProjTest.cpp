@@ -191,6 +191,41 @@ PexprProjectWithScalar(CMemoryPool *mp, CExpression *pexprChild,
 }
 
 static GPOS_RESULT
+EresProjectColumnOrder()
+{
+	CAutoMemoryPool amp;
+	auto *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CColRefArray *columns = nullptr;
+	auto *input = fix.PexprLogicalGet("project_order", 2, &columns);
+	auto *items = GPOS_NEW(mp) CExpressionArray(mp);
+	CColRef *outputs[] = {fix.PcrCreateInt4("x"), fix.PcrCreateInt4("y"), fix.PcrCreateInt4("z")};
+	for (ULONG i = 0; i < 3; ++i)
+		items->Append(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectElement(mp, outputs[i]),
+			CUtils::PexprScalarIdent(mp, (*columns)[1 - i % 2])));
+	CAutoRef<CExpression> project(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalProject(mp),
+		input, GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), items)));
+
+	for (const char *text : {GPOPT_DSL_PROJ_IDENTITY_RULE, GPOPT_DSL_COMPUTE_IDENTITY_RULE,
+		"Proj<a0 s0>(Input<t0>)|Proj<a1 s1>(Input<t1>)|t1 := t0;a1 := a0;s1 := s0"})
+	{
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, text));
+		GPOS_UNITTEST_ASSERT(rule.Value());
+		const auto *root = rule->PfragSrc()->PopRoot();
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(root, project.Value(), model.Value()));
+		const auto offset = EdslopCompute == root->Edslop() ? 1 : 0;
+		const auto *used = model->PdrgpcrAttrs((*root->Pdrgpsym())[offset]);
+		const auto *schema = model->PdrgpcrSchema((*root->Pdrgpsym())[offset + 1]);
+		GPOS_UNITTEST_ASSERT(used && 2 == used->Size() &&
+			(*used)[0] == (*columns)[1] && (*used)[1] == (*columns)[0]);
+		GPOS_UNITTEST_ASSERT(schema && 3 == schema->Size());
+		for (ULONG i = 0; i < 3; ++i) GPOS_UNITTEST_ASSERT((*schema)[i] == outputs[i]);
+	}
+	return GPOS_OK;
+}
+
+static GPOS_RESULT
 EresFilterContextUsesProjectedColumn()
 {
 	CAutoMemoryPool amp;
@@ -360,6 +395,7 @@ GPOS_RESULT
 CDSLProjTest::EresUnittest()
 {
 	CUnittest rgut[] = {
+		GPOS_UNITTEST_FUNC(EresProjectColumnOrder),
 		GPOS_UNITTEST_FUNC(EresFilterContextUsesProjectedColumn),
 		GPOS_UNITTEST_FUNC(EresScalarSubqueryCorrelationScope),
 		GPOS_UNITTEST_FUNC(EresScalarSubqueryDemand),

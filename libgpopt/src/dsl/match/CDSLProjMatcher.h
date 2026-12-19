@@ -58,45 +58,11 @@ private:
 	// generic matcher to recurse the relational child into (not owned)
 	const CDSLMatcher *m_pmatcher;
 
-	// gather the columns the project list DEFINES / outputs (each
-	// CScalarProjectElement's Pcr()) — WeTune's valuesOf, bound to schema <s>.
-	// Caller owns the returned ref. NULL if child[1] is not a project list.
-	CColRefArray *PdrgpcrSchema(CExpression *pexprProjList) const;
-
-	// gather the columns the project elements' value expressions REFERENCE
-	// (DeriveUsedColumns), de-duplicated in first-seen order — WeTune's
-	// valueRefsOf, bound to attrs <a>. Differs from the schema for computed
-	// columns. Caller owns the returned ref. NULL if not a project list.
-	CColRefArray *PdrgpcrAttrs(CExpression *pexprProjList) const;
-
-	// A dedup-drop target is represented in the memo as Select(child, TRUE).
-	// When child is a pure global dedup GbAgg, expose that marker as the
-	// equivalent identity Proj so a following DSL rule can consume it.
-	BOOL FMatchTrivialSelectOverDedup(const CDSLOp *popProj,
-								 CExpression *pexprSelect,
-								 CDSLModel *pmodel) const;
-
-	// ORCA omits WeTune's input-column projection below an aggregate. Derive
-	// that projection from grouping columns and aggregate arguments, then match
-	// the structured DSL child against the aggregate input.
-	BOOL FMatchProjectOverAgg(const CDSLOp *popProj,
-						  CExpression *pexprProject,
-						  CDSLModel *pmodel) const;
-
-	// ORCA represents a column-pruning Proj(InSub(...)) at the SemiJoin/Apply/
-	// Select group itself. Expose an identity Project view whose attrs/schema are
-	// that group's output columns; the nested InSub matcher remains the semantic
-	// gate for the carrier.
-	BOOL FMatchIdentityOverInSub(const CDSLOp *popProj,
-								 CExpression *pexprCarrier,
-								 CDSLModel *pmodel) const;
-
-	// Expose a Project list containing exactly one scalar single-row subquery as
-	// the normalized Proj(LeftApply(...)) representation produced by ORCA.
-	BOOL FMatchScalarSubqueryProject(const CDSLOp *popProj,
-									 CExpression *pexprProject,
-									 CDSLModel *pmodel) const;
-
+	BOOL FBindProjectColumns(CExpression *list, const CDSLSymbol *attrs,
+		const CDSLSymbol *schema, CDSLModel *model) const;
+	BOOL FMatchLegacyProjection(const CDSLOp *pop, CExpression *project, CDSLModel *model) const;
+	BOOL FMatchProjectList(const CDSLOp *pop, CExpression *project,
+		CExpression *input, CDSLModel *model) const;
 	BOOL FMatchDistinctProgram(const CDSLOp *pop, CExpression *group, CDSLModel *model) const;
 
 public:
