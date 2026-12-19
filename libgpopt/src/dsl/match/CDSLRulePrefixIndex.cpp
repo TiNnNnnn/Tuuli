@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
 
+#include "CDSLAggMatcher.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -34,18 +35,6 @@ FEqualBindings(CExpression *left, CExpression *right)
 // This set only borrows trees; the result array keeps their discovery order.
 using BindingSet = std::unordered_set<CExpression *,
 	decltype(&CExpression::HashValue), decltype(&FEqualBindings)>;
-
-BOOL
-FCompensationChainEndsInLeftApply(const CDSLOp *pop)
-{
-	while (nullptr != pop &&
-		   (EdslopProj == pop->Edslop() || EdslopAgg == pop->Edslop()) &&
-		   1 == pop->UlChildren())
-	{
-		pop = (*pop)[0];
-	}
-	return nullptr != pop && EdslopLeftOuterApply == pop->Edslop();
-}
 }  // namespace
 
 CDSLRulePrefixIndex::SExactEdge::~SExactEdge()
@@ -172,6 +161,7 @@ CDSLRulePrefixIndex::FStructurallyExact(const CDSLOp *pop)
 		case EdslopAgg:
 		case EdslopSort:
 		case EdslopLimit:
+		case EdslopBind:
 		case EdslopSentinel:
 			return false;
 	}
@@ -342,7 +332,7 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 	if (fSourceRoot && EdslopAgg == pop->Edslop() &&
 		1 == pop->UlChildren())
 	{
-		if (FCompensationChainEndsInLeftApply((*pop)[0]))
+		if (CDSLAggMatcher::FCompensationChainEndsInLeftApply((*pop)[0]))
 		{
 			// Before GbAgg2Apply, a subquery in an aggregate argument is encoded
 			// in the scalar project list, not in the live relational child.  Index

@@ -107,6 +107,9 @@ public:
 		GPOS_ASSERT(nullptr != pmatcher);
 	}
 
+	// Shared by prefix selection and full matching.
+	static BOOL FCompensationChainEndsInLeftApply(const CDSLOp *pop);
+
 	// Match a Proj* dedup template against CLogicalGbAgg, or a five/six-symbol
 	// Agg against either GbAgg or Select(GbAgg, HAVING).
 	BOOL FMatch(const CDSLOp *popAgg, CExpression *pexprAgg,

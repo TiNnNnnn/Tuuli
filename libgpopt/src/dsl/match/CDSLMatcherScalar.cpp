@@ -1,0 +1,491 @@
+#include "gpopt/dsl/CDSLMatcher.h"
+
+#include "gpopt/base/COptCtxt.h"
+#include "gpopt/base/CUtils.h"
+#include "gpopt/dsl/CDSLConstraintChecker.h"
+#include "gpopt/dsl/CDSLExpressionDefinitions.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "gpopt/dsl/CDSLExprListUtils.h"
+#include "gpopt/dsl/CDSLMatchView.h"
+#include "gpopt/operators/CPredicateUtils.h"
+#include "gpopt/operators/CScalarBooleanTest.h"
+#include "gpopt/operators/CScalarCmp.h"
+#include "gpopt/operators/CScalarIdent.h"
+#include "gpopt/operators/CScalarProjectElement.h"
+#include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/operators/CScalarSubqueryExists.h"
+#include "gpopt/operators/CScalarSubquery.h"
+#include "gpopt/operators/CScalarSubqueryQuantified.h"
+#include "gpos/common/CAutoRef.h"
+
+using namespace gpopt;
+
+namespace
+{
+BOOL FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
+	const CDSLSymbol *symbol, CExpression *expression, CDSLModel *model, ULONG depth = 0);
+
+BOOL
+FMatchConjunctionPartition(CMemoryPool *mp, const CDSLRule *rule,
+	const CDSLExpressionDefinitions::CDefinition *definition,
+	CExpression *expression, CDSLModel *model, ULONG depth)
+{
+	CDSLConstraintChecker checker(mp);
+	// Equality guards classify each leaf; complete coverage is checked after grouping.
+	for (ULONG c = 0; c < rule->Pdrgpcon()->Size(); ++c)
+	{
+		const auto *constraint = (*rule->Pdrgpcon())[c];
+		if (EdslconCorrelationEquality != constraint->Edslcon()) continue;
+		const auto *key = rule->Pexprdefs()->PsymRefRoot((*constraint->Pdrgpsym())[0]);
+		ULONG side = key == definition->PsymOperand(0) ? 0 : 1;
+		if (key != definition->PsymOperand(side)) continue;
+		CExpressionArray *conjuncts = CPredicateUtils::PdrgpexprConjuncts(mp, expression);
+		CExpressionArray *parts[2] = {GPOS_NEW(mp) CExpressionArray(mp),
+			GPOS_NEW(mp) CExpressionArray(mp)};
+		for (ULONG i = 0; i < conjuncts->Size(); ++i)
+		{
+			CExpression *child = (*conjuncts)[i];
+			const BOOL selected = checker.FCorrelationEqualityConjunct(
+				rule, constraint, key, child, model);
+			child->AddRef();
+			parts[selected ? side : 1 - side]->Append(child);
+		}
+		conjuncts->Release();
+		if (0 == parts[0]->Size() || 0 == parts[1]->Size())
+		{
+			parts[0]->Release(); parts[1]->Release();
+			continue;
+		}
+		CExpression *captures[2];
+		for (ULONG i = 0; i < 2; ++i)
+		{
+			// Keep repeated occurrences; predicate simplification would change the capture.
+			if (1 == parts[i]->Size())
+			{
+				captures[i] = (*parts[i])[0]; captures[i]->AddRef(); parts[i]->Release();
+			}
+			else captures[i] = CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopAnd, parts[i]);
+		}
+		CDSLModel *trial = GPOS_NEW(mp) CDSLModel(mp);
+		const BOOL matched = model->FCopyExpressionBindingsTo(trial) &&
+			FMatchExpressionBinding(mp, rule, definition->PsymOperand(0), captures[0], trial, depth + 1) &&
+			FMatchExpressionBinding(mp, rule, definition->PsymOperand(1), captures[1], trial, depth + 1) &&
+			checker.FCheckCapturedScalarProperties(rule, trial, model) &&
+			trial->FCopyExpressionBindingsTo(model);
+		trial->Release(); captures[0]->Release(); captures[1]->Release();
+		if (matched) return true;
+	}
+	return false;
+}
+
+// A Context may skip the entire scalar tree when its hole requires a subquery.
+BOOL
+FRequiresScalarSubquery(const CDSLExpressionDefinitions *definitions,
+						const CDSLSymbol *hole)
+{
+	for (const auto *def = definitions->Pdef(hole);
+		 nullptr != def && CDSLExpressionDefinitions::EMatch == def->Binding();
+		 def = definitions->Pdef(def->PsymOperand(0)))
+	{
+		switch (def->Edslexpr())
+		{
+			case EdslexprAny:
+			case EdslexprAll:
+			case EdslexprExists:
+			case EdslexprScalarSubquery:
+				return true;
+			case EdslexprBoolValue:
+			case EdslexprValueBool:
+			case EdslexprNot:
+				break;
+			default:
+				return false;
+		}
+	}
+	return false;
+}
+
+BOOL
+FMatchScalarContext(CMemoryPool *mp, const CDSLRule *rule,
+	const CDSLSymbol *root_symbol, const CDSLSymbol *hole, CExpression *root,
+	CExpression *candidate, std::vector<ULONG> *path, CDSLModel *model, ULONG depth)
+{
+	GPOS_CHECK_STACK_SIZE;
+	if (!candidate->Pop()->FScalar()) return false;
+	if (CDSLMatchView::FScalarValue(candidate))
+	{
+		// A failed structural candidate must not bind symbols used by its next
+		// sibling. Only scalar bindings participate, never Cascades search state.
+		CDSLModel *trial = GPOS_NEW(mp) CDSLModel(mp);
+		BOOL matched = model->FCopyExpressionBindingsTo(trial) &&
+			FMatchExpressionBinding(mp, rule, hole, candidate, trial, depth) &&
+			CDSLConstraintChecker(mp).FCheckCapturedScalarProperties(rule, trial, model);
+		if (matched)
+		{
+			CDSLScalarContext *context = GPOS_NEW(mp) CDSLScalarContext(root, *path);
+			matched = trial->FBindScalarContext(root_symbol, context) &&
+				trial->FCopyExpressionBindingsTo(model);
+			context->Release();
+		}
+		trial->Release();
+		if (matched) return true;
+	}
+	// Choose the first structural candidate satisfying its captured scalar guards.
+	// Cross-symbol constraints still run after the complete source match.
+	for (ULONG i = 0; i < candidate->Arity(); ++i)
+	{
+		path->push_back(i);
+		const BOOL matched = FMatchScalarContext(mp, rule, root_symbol, hole,
+			root, (*candidate)[i], path, model, depth);
+		path->pop_back();
+		if (matched) return true;
+	}
+	return false;
+}
+
+// Rebinding a captured sequence compares its ordered expressions, not the
+// temporary vector allocated by a matcher. Keep the original model artifact.
+BOOL
+FBindCapturedExpressions(const CDSLSymbol *symbol, CExpressionArray *values, CDSLModel *model)
+{
+	if (nullptr == values) return false;
+	const auto *existing = static_cast<CExpressionArray *>(model->PvalLookup(symbol));
+	if (nullptr == existing) return model->FBind(symbol, values);
+	if (existing->Size() != values->Size()) return false;
+	for (ULONG i = 0; i < existing->Size(); ++i)
+		if (!CDSLMatchView::FSameCapturedExpression((*existing)[i], (*values)[i])) return false;
+	return true;
+}
+
+// Empty project lists have no backing child array. A slice still binds an
+// explicit empty list, so Args() and Item() can check the end of a sequence.
+CExpressionArray *
+PdrgpexprSlice(CMemoryPool *mp, const CExpressionArray *children, ULONG begin, ULONG end)
+{
+	auto *items = GPOS_NEW(mp) CExpressionArray(mp);
+	for (ULONG i = begin; i < end; ++i)
+	{
+		(*children)[i]->AddRef();
+		items->Append((*children)[i]);
+	}
+	return items;
+}
+
+CExpression *
+PexprProjectSlice(CMemoryPool *mp, CExpression *list, ULONG begin, ULONG end)
+{
+	return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp),
+		PdrgpexprSlice(mp, list->PdrgPexpr(), begin, end));
+}
+
+BOOL
+FBindColumn(CMemoryPool *mp, CDSLModel *model, const CDSLSymbol *symbol, const CColRef *column)
+{
+	GPOS_ASSERT(EdslsymAttrs == symbol->Esymkind());
+	CAutoRef<CColRefArray> columns(GPOS_NEW(mp) CColRefArray(mp));
+	columns.Value()->Append(const_cast<CColRef *>(column));
+	return model->FBind(symbol, columns.Value());
+}
+
+BOOL
+FBindCallHead(CDSLModel *model, const CDSLSymbol *head, CExpression *expression)
+{
+	const auto *bound = static_cast<CExpression *>(model->PvalLookup(head));
+	return bound ? CDSLMatchView::FSameCallHead(bound, expression) : model->FBind(head, expression);
+}
+
+BOOL
+FMatchValueArguments(CMemoryPool *mp, const CDSLRule *rule,
+	const CDSLSymbol *symbol, CExpressionArray *arguments, CDSLModel *model, ULONG depth)
+{
+	const auto *definitions = rule->Pexprdefs();
+	GPOS_CHECK_STACK_SIZE;
+	if (depth > definitions->UlDefinitions())
+		return false;
+	for (ULONG i = 0; i < arguments->Size(); ++i)
+		if (!CDSLMatchView::FScalarValue((*arguments)[i])) return false;
+	if (!FBindCapturedExpressions(symbol, arguments, model)) return false;
+	const auto *def = definitions->Pdef(symbol);
+	if (nullptr == def)
+		return true;
+	if (CDSLExpressionDefinitions::EMatch != def->Binding() || EdslexprArgs != def->Edslexpr())
+		return false;
+	if (0 == def->Arity()) return 0 == arguments->Size();
+	if (0 == arguments->Size()) return false;
+	CAutoRef<CExpressionArray> tail(PdrgpexprSlice(mp, arguments, 1, arguments->Size()));
+	return FMatchExpressionBinding(mp, rule, def->PsymOperand(0), (*arguments)[0], model, depth + 1) &&
+		FMatchValueArguments(mp, rule, def->PsymOperand(1), tail.Value(), model, depth + 1);
+}
+
+BOOL
+FMatchProjectList(CMemoryPool *mp, const CDSLRule *rule, const CDSLExpressionDefinitions::CDefinition *def,
+				  CExpression *expression, CDSLModel *model, ULONG depth)
+{
+	if (EdslexprConcat == def->Edslexpr())
+	{
+		for (ULONG cut = 0; cut <= expression->Arity(); ++cut)
+		{
+			CAutoRef<CExpression> prefix(PexprProjectSlice(mp, expression, 0, cut));
+			CAutoRef<CExpression> suffix(PexprProjectSlice(mp, expression, cut, expression->Arity()));
+			CAutoRef<CDSLModel> trial(GPOS_NEW(mp) CDSLModel(mp));
+			if (model->FCopyExpressionBindingsTo(trial.Value()) &&
+				FMatchExpressionBinding(mp, rule, def->PsymOperand(0), prefix.Value(), trial.Value(), depth + 1) &&
+				FMatchExpressionBinding(mp, rule, def->PsymOperand(1), suffix.Value(), trial.Value(), depth + 1) &&
+				CDSLConstraintChecker(mp).FCheckCapturedScalarProperties(rule, trial.Value(), model) &&
+				trial.Value()->FCopyExpressionBindingsTo(model))
+				return true;
+		}
+		return false;
+	}
+	GPOS_ASSERT(EdslexprItem == def->Edslexpr());
+	if (COperator::EopScalarProjectList != expression->Pop()->Eopid())
+		return false;
+	if (0 == def->Arity())
+		return 0 == expression->Arity();
+	if (0 == expression->Arity() ||
+		!CDSLExprListUtils::FTypedProjectElement((*expression)[0]))
+		return false;
+	CExpression *head = (*expression)[0];
+	// Item exposes the value/output pair for reconstruction, unlike an
+	// opaque list capture. Require its constructor's exact type contract.
+	if (CScalarProjectElement::PopConvert(head->Pop())->Pcr()->TypeModifier() !=
+		CDSLMatchView::ScalarValueTypeModifier((*head)[0]))
+		return false;
+	if (!FBindColumn(mp, model, def->PsymOperand(1), CScalarProjectElement::PopConvert(head->Pop())->Pcr()))
+		return false;
+	CAutoRef<CExpression> tail(PexprProjectSlice(mp, expression, 1, expression->Arity()));
+	return FMatchExpressionBinding(mp, rule, def->PsymOperand(0), (*head)[0], model, depth + 1) &&
+		FMatchExpressionBinding(mp, rule, def->PsymOperand(2), tail.Value(), model, depth + 1);
+}
+
+BOOL
+FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
+					   const CDSLSymbol *symbol, CExpression *expression,
+					   CDSLModel *model, ULONG depth)
+{
+	const auto *definitions = rule->Pexprdefs();
+	GPOS_CHECK_STACK_SIZE;
+	if (nullptr == expression || depth > definitions->UlDefinitions() ||
+		(EdslsymScalar == symbol->Esymkind() && !CDSLMatchView::FScalarValue(expression)) ||
+		((EdslsymExpr == symbol->Esymkind() || EdslsymWindow == symbol->Esymkind()) &&
+		 !CDSLExprListUtils::FTypedProjectList(expression)))
+	{
+		return false;
+	}
+	if (EdslsymFunc == symbol->Esymkind())
+	{
+		CExpressionArray *functions = CDSLExprListUtils::PdrgpexprFunctions(mp, expression);
+		const BOOL matched = FBindCapturedExpressions(symbol, functions, model);
+		CRefCount::SafeRelease(functions);
+		if (!matched) return false;
+	}
+	else
+	{
+		CExpression *existing = static_cast<CExpression *>(model->PvalLookup(symbol));
+		if (nullptr == existing)
+		{
+			if (!model->FBind(symbol, expression)) return false;
+		}
+		else if ((existing != expression && EdslsymPred == symbol->Esymkind() &&
+				  !CDSLMatchView::FBooleanValue(expression)) ||
+				 !CDSLMatchView::FSameCapturedExpression(existing, expression))
+			return false;
+	}
+	const auto *def = definitions->Pdef(symbol);
+	// Legacy observations are validated by the constraint checker, not patterns.
+	if (nullptr == def || CDSLExpressionDefinitions::ELegacy == def->Binding())
+	{
+		// Opaque captures retain the complete tree, including subqueries. Only
+		// explicit constructors decompose it; movement still needs the rule's
+		// dependency and safety checks. A list capture must remain typed.
+		return EdslsymTable == symbol->Esymkind() ||
+			(EdslsymPred == symbol->Esymkind() && expression->Pop()->FScalar()) ||
+			EdslsymScalar == symbol->Esymkind() || EdslsymExpr == symbol->Esymkind() ||
+			EdslsymWindow == symbol->Esymkind() || EdslsymFunc == symbol->Esymkind() ||
+			!expression->DeriveHasSubquery();
+	}
+	if (CDSLExpressionDefinitions::EMatch != def->Binding())
+		return false;
+	if (EdslexprConcat == def->Edslexpr() || EdslexprItem == def->Edslexpr())
+		return FMatchProjectList(mp, rule, def, expression, model, depth);
+	if (EdslexprContext == def->Edslexpr())
+	{
+		const CDSLSymbol *hole = def->PsymOperand(0);
+		if (!expression->Pop()->FScalar() ||
+			(FRequiresScalarSubquery(definitions, hole) && !expression->DeriveHasSubquery()))
+			return false;
+		std::vector<ULONG> path;
+		return FMatchScalarContext(mp, rule, symbol, hole,
+			expression, expression, &path, model, depth + 1);
+	}
+	if (EdslexprNot == def->Edslexpr() &&
+		COperator::EopScalarSubqueryNotExists == expression->Pop()->Eopid() &&
+		1 == expression->Arity())
+	{
+		// Native NOT EXISTS is the compact representation of Not(Exists(q)).
+		(*expression)[0]->AddRef();
+		CExpression *exists = GPOS_NEW(mp) CExpression(mp,
+			GPOS_NEW(mp) CScalarSubqueryExists(mp), (*expression)[0]);
+		const BOOL matched = FMatchExpressionBinding(mp, rule,
+			def->PsymOperand(0), exists, model, depth + 1);
+		exists->Release();
+		return matched;
+	}
+	if (EdslexprExists == def->Edslexpr())
+	{
+		// Capture the complete native query, not its base tables or a flattened
+		// view. Correlated column references and demand-sensitive operators stay.
+		return COperator::EopScalarSubqueryExists == expression->Pop()->Eopid() &&
+			1 == expression->Arity() && (*expression)[0]->Pop()->FLogical() &&
+			FMatchExpressionBinding(mp, rule, def->PsymOperand(0),
+				(*expression)[0], model, depth + 1);
+	}
+	if (EdslexprCall == def->Edslexpr() || EdslexprCompare == def->Edslexpr())
+	{
+		// Compare lowers to a total predicate head. Immutable alone does not
+		// establish error freedom; other heads use ValueBool(Call(...)).
+		// Do not require total arguments: their errors remain in the model.
+		if (!CDSLMatchView::FScalarCall(expression) ||
+			(EdslexprCompare == def->Edslexpr() &&
+				(COperator::EopScalarCmp != expression->Pop()->Eopid() ||
+				 2 != expression->Arity() ||
+				 !CPredicateUtils::FBuiltInComparisonIsVeryStrict(
+					 CScalarCmp::PopConvert(expression->Pop())->MdIdOp())))) return false;
+		if (!FBindCallHead(model, def->PsymOperand(0), expression)) return false;
+		CAutoRef<CExpressionArray> arguments(PdrgpexprSlice(mp, expression->PdrgPexpr(), 0, expression->Arity()));
+		return FMatchValueArguments(mp, rule, def->PsymOperand(1), arguments.Value(), model, depth + 1);
+	}
+	if (EdslexprColumn == def->Edslexpr())
+	{
+		if (COperator::EopScalarIdent != expression->Pop()->Eopid() || 0 != expression->Arity())
+			return false;
+		return FBindColumn(mp, model, def->PsymOperand(0), CScalarIdent::PopConvert(expression->Pop())->Pcr());
+	}
+	if (EdslexprScalarSubquery == def->Edslexpr())
+	{
+		if (COperator::EopScalarSubquery != expression->Pop()->Eopid() || 1 != expression->Arity())
+			return false;
+		const auto *op = CScalarSubquery::PopConvert(expression->Pop());
+		if (op->FGeneratedByExist() || op->FGeneratedByQuantified() ||
+			!CDSLMatchView::FSelectedSubqueryInput((*expression)[0], op->Pcr())) return false;
+		return FBindColumn(mp, model, def->PsymOperand(0), op->Pcr()) &&
+			FMatchExpressionBinding(mp, rule, def->PsymOperand(1), (*expression)[0], model, depth + 1);
+	}
+	if (EdslexprAny == def->Edslexpr() || EdslexprAll == def->Edslexpr())
+	{
+		const auto expected = EdslexprAny == def->Edslexpr()
+			? COperator::EopScalarSubqueryAny : COperator::EopScalarSubqueryAll;
+		if (expected != expression->Pop()->Eopid() || 2 != expression->Arity()) return false;
+		CAutoRef<CExpressionArray> arguments(PdrgpexprSlice(mp, expression->PdrgPexpr(), 1, 2));
+		const auto *comparison = CScalarSubqueryQuantified::PopConvert(expression->Pop());
+		// Compare and quantified comparisons bind the same typed call head.
+		CAutoRef<CExpression> head(CDSLMatchView::PexprQuantifiedComparison(mp, expression));
+		return CDSLMatchView::FQuantifiedInputs(expression, (*expression)[0], arguments.Value(), comparison->Pcr()) &&
+			FBindCallHead(model, def->PsymOperand(0), head.Value()) &&
+			FBindColumn(mp, model, def->PsymOperand(2), comparison->Pcr()) &&
+			FMatchValueArguments(mp, rule, def->PsymOperand(1), arguments.Value(), model, depth + 1) &&
+			FMatchExpressionBinding(mp, rule, def->PsymOperand(3), (*expression)[0], model, depth + 1);
+	}
+	if (EdslexprBoolValue == def->Edslexpr() || EdslexprValueBool == def->Edslexpr())
+	{
+		// PostgreSQL Boolean values already are nullable scalar expressions.
+		// Do not turn UNKNOWN into the filter-only "not true" interpretation.
+		return IMDType::EtiBool == COptCtxt::PoctxtFromTLS()->Pmda()->RetrieveType(
+			CScalar::PopConvert(expression->Pop())->MdidType())->GetDatumType() &&
+			FMatchExpressionBinding(mp, rule, def->PsymOperand(0), expression, model, depth + 1);
+	}
+	if (EdslexprCase == def->Edslexpr())
+	{
+		if (COperator::EopScalarIf != expression->Pop()->Eopid() || 3 != expression->Arity())
+			return false;
+		const auto *result = CScalar::PopConvert(expression->Pop());
+		for (ULONG i = 1; i < 3; ++i)
+			if (!CDSLMatchView::FScalarValue((*expression)[i]) ||
+				!result->MdidType()->Equals(CScalar::PopConvert((*expression)[i]->Pop())->MdidType()))
+				return false;
+		if (!CDSLMatchView::FBooleanValue((*expression)[0]))
+			return false;
+		for (ULONG i = 0; i < 3; ++i)
+			if (!FMatchExpressionBinding(mp, rule, def->PsymOperand(i),
+				(*expression)[i], model, depth + 1))
+				return false;
+		return true;
+	}
+	if (EdslexprNullSafeEq == def->Edslexpr())
+	{
+		CColRefArray *left = nullptr;
+		CColRefArray *right = nullptr;
+		if (!CDSLMatchView::FNullSafeEqColumns(mp, expression, &left, &right))
+			return false;
+		const BOOL matched = model->FBind(def->PsymOperand(0), left) &&
+			model->FBind(def->PsymOperand(1), right);
+		left->Release();
+		right->Release();
+		return matched;
+	}
+	// Key partitions capture occurrences; they do not reassociate the complete ON.
+	if (EdslexprAnd == def->Edslexpr() && CPredicateUtils::FAnd(expression) &&
+		FMatchConjunctionPartition(mp, rule, def, expression, model, depth)) return true;
+	if ((EdslexprAnd == def->Edslexpr() || EdslexprOr == def->Edslexpr()) &&
+		2 < expression->Arity() && CUtils::FScalarBoolOp(expression,
+			EdslexprAnd == def->Edslexpr() ? CScalarBoolOp::EboolopAnd : CScalarBoolOp::EboolopOr))
+	{
+		// Expose a flat native Boolean as (ordered prefix, last operand).
+		// Only the audited total/repeatable domain admits this association;
+		// opaque, error-producing or volatile children retain exact matching.
+		if (!dslproperties::FQueryDemandInsensitive(expression)) return false;
+		auto *children = PdrgpexprSlice(mp, expression->PdrgPexpr(), 0, expression->Arity() - 1);
+		expression->Pop()->AddRef();
+		CExpression *prefix = GPOS_NEW(mp) CExpression(mp, expression->Pop(), children);
+		const BOOL matched = FMatchExpressionBinding(mp, rule, def->PsymOperand(0),
+			prefix, model, depth + 1) && FMatchExpressionBinding(mp, rule,
+			def->PsymOperand(1), (*expression)[expression->Arity() - 1], model, depth + 1);
+		prefix->Release();
+		return matched;
+	}
+	if (def->Arity() != expression->Arity() ||
+		!(EdslexprNotTrue == def->Edslexpr()
+			? COperator::EopScalarBooleanTest == expression->Pop()->Eopid() &&
+				CScalarBooleanTest::EbtIsNotTrue ==
+					CScalarBooleanTest::PopConvert(expression->Pop())->Ebt()
+			: CUtils::FScalarBoolOp(expression, EdslexprAnd == def->Edslexpr()
+			? CScalarBoolOp::EboolopAnd : EdslexprOr == def->Edslexpr()
+			? CScalarBoolOp::EboolopOr : CScalarBoolOp::EboolopNot)))
+	{
+		return false;
+	}
+	for (ULONG i = 0; i < def->Arity(); i++)
+	{
+		if (!FMatchExpressionBinding(mp, rule, def->PsymOperand(i),
+				(*expression)[i], model, depth + 1))
+			return false;
+	}
+	return true;
+}
+
+}  // namespace
+
+BOOL
+CDSLMatcher::FMatchPredicate(const CDSLSymbol *symbol, CExpression *expression,
+							CDSLModel *model) const
+{
+	return FMatchExpression(symbol, expression, model);
+}
+
+BOOL
+CDSLMatcher::FMatchExpression(const CDSLSymbol *symbol, CExpression *expression,
+							 CDSLModel *model) const
+{
+	if (nullptr != m_prule && m_prule->FUsesTypedBindings())
+	{
+		return FMatchExpressionBinding(m_mp, m_prule, symbol, expression, model);
+	}
+	if (EdslsymFunc == symbol->Esymkind())
+	{
+		CExpressionArray *functions = CDSLExprListUtils::PdrgpexprFunctions(m_mp, expression);
+		const BOOL matched = nullptr != functions && model->FBind(symbol, functions);
+		CRefCount::SafeRelease(functions);
+		return matched;
+	}
+	return model->FBind(symbol, expression);
+}

@@ -28,10 +28,8 @@
 
 using namespace gpopt;
 
-namespace
-{
 BOOL
-FCompensationChainEndsInLeftApply(const CDSLOp *pop)
+CDSLAggMatcher::FCompensationChainEndsInLeftApply(const CDSLOp *pop)
 {
 	while (nullptr != pop &&
 		   (EdslopProj == pop->Edslop() || EdslopAgg == pop->Edslop()) &&
@@ -41,7 +39,6 @@ FCompensationChainEndsInLeftApply(const CDSLOp *pop)
 	}
 	return nullptr != pop && EdslopLeftOuterApply == pop->Edslop();
 }
-}  // namespace
 
 //---------------------------------------------------------------------------
 //	@function:
