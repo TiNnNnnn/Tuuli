@@ -60,7 +60,7 @@ public:
 						ULONG ulFailedConstraint, ULONG ulMatchUs,
 						ULONG ulConstraintUs, ULONG ulInstantiateUs,
 						ULONG ulSourceFingerprint, ULONG ulTargetFingerprint,
-						const CDSLTargetInputOriginArray &targetInputOrigins = {},
+						CDSLTargetInputOriginArray targetInputOrigins = {},
 						CDSLPendingCTEs *pending = nullptr);
 	~CDSLRewriteDecision();
 

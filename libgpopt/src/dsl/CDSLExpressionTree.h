@@ -5,6 +5,16 @@
 
 namespace gpopt::dsltree
 {
+// Transfer the operator and reuse the original children, including Memo identities.
+inline CExpression *
+PexprWithOperator(CMemoryPool *mp, CExpression *source, COperator *op)
+{
+	auto *children = source->PdrgPexpr();
+	if (!children) return GPOS_NEW(mp) CExpression(mp, op);
+	children->AddRef();
+	return GPOS_NEW(mp) CExpression(mp, op, children);
+}
+
 // Borrow the parent, transfer the replacement, share the untouched siblings.
 inline CExpression *
 PexprWithChild(CMemoryPool *mp, CExpression *parent, ULONG side,

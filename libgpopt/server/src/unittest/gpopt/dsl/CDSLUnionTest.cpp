@@ -1813,6 +1813,29 @@ CDSLUnionTest::EresUnittest_NarySetOpUsesAssociativeView()
 				: GPOS_FAILED;
 		}
 	}
+	// Constructor probe only. A second read of the third input must be fresh
+	// even after the two inline occurrence slots have been filled.
+	{
+		CAutoRef<CDSLRule> repeat(PdslruleParseLocal(mp,
+			"Union*<a0 s0 a1 a2>(Input<t0>,Union<a2 s1 a3 a4>(Input<t1>,Input<t2>))|"
+			"Union<a8 s4 a9 a10>(Input<t4>,Union<a10 s5 a11 a12>(Input<t5>,"
+			"Union<a12 s6 a12 a12>(Input<t6>,Input<t7>)))|"
+			"t4 := t0;t5 := t1;t6 := t2;t7 := t2;a8 := a0;s4 := s0;"
+			"a9 := a1;a10 := a2;s5 := s1;a11 := a3;a12 := a4;SchemaFromAttrs(s6,a12)"));
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		GPOS_UNITTEST_ASSERT(repeat.Value() && CDSLMatcher(mp, repeat.Value()).FMatch(
+			repeat->PfragSrc()->PopRoot(), pexprNary, model.Value()) && checker.FCheck(repeat.Value(), model.Value()));
+		CDSLTargetInputOriginArray origins;
+		CAutoRef<CExpression> built(CDSLInstantiator(mp).PexprInstantiate(repeat.Value(), model.Value(), &origins));
+		// The nested target becomes a flat four-arm UNION ALL.
+		GPOS_UNITTEST_ASSERT(built.Value() && built->Arity() == 4 && origins.size() == 4);
+		auto *original = (*built.Value())[2];
+		auto *copy = (*built.Value())[3];
+		GPOS_UNITTEST_ASSERT(original == pexpr2 && copy != original &&
+			original->DeriveOutputColumns()->IsDisjoint(copy->DeriveOutputColumns()) &&
+			origins[3].m_template_path == "r/1/1/1" && origins[3].m_expression_path == "r/3");
+	}
+
 	// A captured suffix can also be an operand of a different target SetOp.
 	// Check the built operator and its positional contract independently of
 	// the rule's semantics. These constructor probes are never registered.

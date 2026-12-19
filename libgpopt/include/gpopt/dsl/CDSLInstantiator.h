@@ -53,8 +53,8 @@ class COrderSpec;
 //		Builds a rule's target expression from a populated model. Construct per
 //		instantiation with the (per-optimization) pool it should allocate in.
 //		One state/ownership model, separate implementation units:
-//		  Instantiator: lifecycle, dispatch, shared inputs and Memo contracts.
-//		  Bindings / Columns: typed construction and column identity/remapping.
+//		  Instantiator / Inputs: dispatch, input occurrences and Memo contracts.
+//		  Bindings / Constraints / Columns: construction, guards and remapping.
 //		  Compute / Projection / Relational / Join / Subquery: operator builders.
 //		  Legacy: constraint-defined expression recipes for unmigrated rules.
 //		Relational legacy adapters remain in the corresponding operator unit;
@@ -77,7 +77,9 @@ private:
 	// Source Input symbols already materialized while walking the target. A
 	// second target occurrence is a fresh relational occurrence and therefore
 	// needs independent CColRefs, even when TableEq points at the same source.
-	mutable std::unordered_set<const CDSLSymbol *> m_built_inputs;
+	mutable const CDSLSymbol *m_first_inputs[2] = {};
+	mutable std::unordered_set<const CDSLSymbol *> m_other_inputs;
+	BOOL FFirstOccurrence(const CDSLSymbol *source) const;
 	// Exact old-to-new column maps for repeated target Input nodes (owned).
 	mutable std::unordered_map<const CDSLOp *, UlongToColRefMap *>
 		m_input_col_maps;
@@ -191,6 +193,7 @@ private:
 
 	CColRefArray *PdrgpcrFreshenSetOpChild(const CDSLOp *slot, CExpression *&child,
 									      CColRefArray *input) const;
+	CColRef *PcrCopyOutput(const CDSLOp *slot, CColRef *column, UlongToColRefMap *mapping) const;
 	CColRefArray *PdrgpcrCopyOutputs(const CDSLOp *slot, CColRefArray *cols,
 							      UlongToColRefMap *mapping) const;
 	// Input<t>: the bound subtree (AddRef'd), copied for repeated occurrences.
@@ -269,6 +272,8 @@ private:
 		CExpression *pexprList, CExpression *pexprChild,
 		const CColRefArray *pdrgpcrAttrs, const CColRefArray *pdrgpcrSchema) const;
 
+	CExpression *PexprDropAggregateDistinct(CExpression *aggregate) const;
+
 	// Rebuild a Global CLogicalGbAgg for corpus Agg<a a f s p> or the extended
 	// Agg<a a a f s p>. The corpus form infers aggregate outputs from schema minus
 	// grouping columns. A non-TRUE HAVING is Select(GbAgg, predicate).
@@ -314,13 +319,6 @@ private:
 	COrderSpec *PosBuildSort(const CDSLOp *pop,
 							 const CDSLModel *pmodel,
 							 CExpression *pexprChild) const;
-
-	// Cascades requires an xform result ROOT to be a freshly-built CExpression
-	// (Pgexpr()==NULL). Operator-eliminating rules build a target whose root is a
-	// reused memo subtree; re-root it via an identity PexprCopyWithRemappedColumns
-	// (fresh nodes, colrefs unchanged). Consumes pexpr, returns the fresh-rooted
-	// expression (or pexpr unchanged if it was already fresh / NULL).
-	CExpression *PexprFreshRoot(CExpression *pexpr);
 
 public:
 	CDSLInstantiator(const CDSLInstantiator &) = delete;

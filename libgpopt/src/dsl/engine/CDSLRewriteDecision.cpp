@@ -14,7 +14,7 @@ CDSLRewriteDecision::CDSLRewriteDecision(
 	ULONG ulFailedConstraint, ULONG ulMatchUs, ULONG ulConstraintUs,
 	ULONG ulInstantiateUs, ULONG ulSourceFingerprint,
 	ULONG ulTargetFingerprint,
-	const CDSLTargetInputOriginArray &targetInputOrigins, CDSLPendingCTEs *pending)
+	CDSLTargetInputOriginArray targetInputOrigins, CDSLPendingCTEs *pending)
 	: m_status(status),
 	  m_pmodel(pmodel),
 	  m_pexprTarget(pexprTarget),
@@ -25,7 +25,7 @@ CDSLRewriteDecision::CDSLRewriteDecision(
 	  m_ulInstantiateUs(ulInstantiateUs),
 	  m_ulSourceFingerprint(ulSourceFingerprint),
 	  m_ulTargetFingerprint(ulTargetFingerprint),
-	  m_target_input_origins(targetInputOrigins)
+	  m_target_input_origins(std::move(targetInputOrigins))
 {
 	if (pending)
 	{

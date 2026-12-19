@@ -4,6 +4,7 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
+#include "../CDSLExpressionTree.h"
 
 #include <algorithm>
 
@@ -123,9 +124,7 @@ PexprRewriteNode(CMemoryPool *mp, CExpression *source, const RewriteChild &rewri
 		source->AddRef();
 		return source;
 	}
-	if (!source->Arity()) return GPOS_NEW(mp) CExpression(mp, op.Reset());
-	source->PdrgPexpr()->AddRef();
-	return GPOS_NEW(mp) CExpression(mp, op.Reset(), source->PdrgPexpr());
+	return dsltree::PexprWithOperator(mp, source, op.Reset());
 }
 
 CExpression *

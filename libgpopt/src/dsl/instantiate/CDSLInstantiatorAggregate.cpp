@@ -11,6 +11,7 @@
 #include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/CScalarAggFunc.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/operators/CScalarValuesList.h"
 
 using namespace gpopt;
 using namespace gpopt::dslinstantiator;
@@ -65,6 +66,97 @@ FMatchesAggregateSchema(CMemoryPool *mp, const CColRefArray *keys,
 		for (ULONG i = 0; i < part->Size(); ++i)
 			if ((*schema)[pos++] != (*part)[i]) return false;
 	return true;
+}
+// Rebuild a matched GbAgg while removing only aggregate DISTINCT semantics.
+// The relational child, grouping metadata, output columns, ordinary/direct
+// arguments and ORDER BY metadata are preserved; the DISTINCT flag and its
+// sort-group metadata are cleared on freshly built aggregate operators.
+CExpression *
+PexprWithoutDistinctAgg(CMemoryPool *mp, CExpression *pexprAgg)
+{
+	GPOS_ASSERT(COperator::EopLogicalGbAgg == pexprAgg->Pop()->Eopid());
+	CLogicalGbAgg *popGbAgg = CLogicalGbAgg::PopConvert(pexprAgg->Pop());
+	// Removing aggregate DISTINCT can change the order of aggregate inputs.
+	// A non-null grouping key makes every group a singleton even when an
+	// argument is computed, or the aggregate is order-sensitive.
+	const BOOL singleton = dslproperties::FGroupingIdentifiesInputRow(
+		mp, (*pexprAgg)[0], popGbAgg->Pdrgpcr());
+	if (!singleton)
+		return nullptr;
+
+	CExpression *pexprOldList = (*pexprAgg)[1];
+	CExpressionArray *pdrgpexprNewElems =
+		GPOS_NEW(mp) CExpressionArray(mp);
+
+	for (ULONG ul = 0; ul < pexprOldList->Arity(); ul++)
+	{
+		CExpression *pexprOldElem = (*pexprOldList)[ul];
+		CExpression *pexprOldFunc = (*pexprOldElem)[0];
+		CScalarAggFunc *popOldFunc =
+			CScalarAggFunc::PopConvert(pexprOldFunc->Pop());
+		if (!popOldFunc->IsDistinct())
+		{
+			pexprOldElem->AddRef();
+			pdrgpexprNewElems->Append(pexprOldElem);
+			continue;
+		}
+
+		popOldFunc->MDId()->AddRef();
+		popOldFunc->GetArgTypes()->AddRef();
+		IMDId *pmdidResolved = nullptr;
+		if (popOldFunc->FHasAmbiguousReturnType())
+		{
+			pmdidResolved = popOldFunc->MdidType();
+			pmdidResolved->AddRef();
+		}
+		CScalarAggFunc *popNewFunc = CUtils::PopAggFunc(
+			mp, popOldFunc->MDId(),
+			GPOS_NEW(mp)
+				CWStringConst(mp, popOldFunc->PstrAggFunc()->GetBuffer()),
+			false /*is_distinct*/, popOldFunc->Eaggfuncstage(),
+			popOldFunc->FSplit(), pmdidResolved, popOldFunc->AggKind(),
+			popOldFunc->GetArgTypes(), popOldFunc->FRepSafe(),
+			popOldFunc->IsAggStar());
+		CExpressionArray *pdrgpexprArgs = GPOS_NEW(mp) CExpressionArray(mp);
+		for (ULONG ulArg = 0; ulArg < pexprOldFunc->Arity(); ulArg++)
+		{
+			if (EaggfuncIndexDistinct == ulArg)
+			{
+				pdrgpexprArgs->Append(GPOS_NEW(mp) CExpression(
+					mp, GPOS_NEW(mp) CScalarValuesList(mp),
+					GPOS_NEW(mp) CExpressionArray(mp)));
+				continue;
+			}
+			CExpression *pexprArg = (*pexprOldFunc)[ulArg];
+			pexprArg->AddRef();
+			pdrgpexprArgs->Append(pexprArg);
+		}
+		CExpression *pexprNewFunc =
+			GPOS_NEW(mp) CExpression(mp, popNewFunc, pdrgpexprArgs);
+		pexprOldElem->Pop()->AddRef();
+		pdrgpexprNewElems->Append(GPOS_NEW(mp) CExpression(
+			mp, pexprOldElem->Pop(), pexprNewFunc));
+	}
+
+	CExpression *pexprNewList = GPOS_NEW(mp) CExpression(
+		mp, GPOS_NEW(mp) CScalarProjectList(mp), pdrgpexprNewElems);
+	// The adapter only matches the original user-level global aggregate. Keep
+	// its constructor form and stage: passing a null minimal-group array to the
+	// split-aggregate overload would silently turn it into the full group set.
+	GPOS_ASSERT(nullptr == popGbAgg->PdrgpcrMinimal());
+	popGbAgg->Pdrgpcr()->AddRef();
+	CColRefArray *pdrgpcrArgDQA = popGbAgg->PdrgpcrArgDQA();
+	if (nullptr != pdrgpcrArgDQA)
+	{
+		pdrgpcrArgDQA->AddRef();
+	}
+	CLogicalGbAgg *popNewAgg = GPOS_NEW(mp) CLogicalGbAgg(
+		mp, popGbAgg->Pdrgpcr(), popGbAgg->Egbaggtype(),
+		popGbAgg->FGeneratesDuplicates(), pdrgpcrArgDQA,
+		popGbAgg->AggStage());
+	(*pexprAgg)[0]->AddRef();
+	return GPOS_NEW(mp) CExpression(mp, popNewAgg, (*pexprAgg)[0],
+									pexprNewList);
 }
 }  // namespace
 
@@ -309,4 +401,33 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 		}
 	}
 	return pexprResult;
+}
+
+// The virtual DISTINCT projection stands for the dedup inside an outer
+// aggregate. Only removal of that exact projection can preserve the shell.
+CExpression *
+CDSLInstantiator::PexprDropAggregateDistinct(CExpression *aggregate) const
+{
+	const auto *source = m_prule->PfragSrc()->PopRoot();
+	const auto *target = m_prule->PfragTgt()->PopRoot();
+	if (source->Edslop() != EdslopProj || !source->FDistinct() ||
+		source->UlChildren() != 1 || (*source)[0]->Edslop() != EdslopInput)
+		return nullptr;
+
+	const CDSLOp *input = target;
+	if (target->Edslop() == EdslopProj)
+	{
+		if (target->FDistinct() || target->UlChildren() != 1 ||
+			target->Pdrgpsym()->Size() != 2 || source->Pdrgpsym()->Size() < 2)
+			return nullptr;
+		for (ULONG i = 0; i < 2; ++i)
+			if (PsymResolve((*target->Pdrgpsym())[i]) != PsymResolve((*source->Pdrgpsym())[i]))
+				return nullptr;
+		input = (*target)[0];
+	}
+	const auto *symbols = input->Pdrgpsym();
+	if (input->Edslop() != EdslopInput || !symbols || symbols->Size() != 1 ||
+		PsymResolve((*symbols)[0]) != PsymResolve((*(*source)[0]->Pdrgpsym())[0]))
+		return nullptr;
+	return PexprWithoutDistinctAgg(m_mp, aggregate);
 }

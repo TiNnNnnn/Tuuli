@@ -176,5 +176,5 @@ CDSLRuleEngine::PdecisionEvaluateDirect(CMemoryPool *mp,
 	return GPOS_NEW(mp) CDSLRewriteDecision(
 		pmodel, pexprTarget, status, nullptr, gpos::ulong_max, ulMatchUs,
 		ulConstraintUs, ulInstantiateUs, ulSourceFingerprint,
-		ulTargetFingerprint, inputOrigins, &pending);
+		ulTargetFingerprint, std::move(inputOrigins), &pending);
 }
