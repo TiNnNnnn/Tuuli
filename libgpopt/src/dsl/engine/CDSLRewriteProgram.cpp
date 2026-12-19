@@ -7,6 +7,9 @@
 #include "gpopt/dsl/CDSLRewriteProgram.h"
 #include "../CDSLExpressionTree.h"
 
+#include <algorithm>
+#include <optional>
+
 #include "gpos/common/CAutoRef.h"
 #include "gpos/error/CAutoTrace.h"
 #include "gpopt/base/COptCtxt.h"
@@ -37,13 +40,11 @@ CDSLRewriteProgram::CDSLRewriteProgram(
 
 CDSLRewriteProgram::~CDSLRewriteProgram()
 {
-	for (const SFiredEntry &entry : m_fired)
-		entry.source->Release();
-	for (auto &lineage : m_lineages)
-	{
-		for (CExpression *pexpr : lineage.second)
-			pexpr->Release();
-	}
+	for (const auto &entry : m_fired)
+		entry.second.expr->Release();
+	for (const auto &lineage : m_lineages)
+		for (const auto &entry : lineage.second)
+			entry.expr->Release();
 }
 
 std::string
@@ -125,32 +126,6 @@ CDSLRewriteProgram::SzRootSafetyFailure(CExpression *pexprSourceRoot,
 			pexprTargetRoot->DeriveOuterReferences()))
 		return "root_outer_references_expanded";
 	return nullptr;
-}
-
-BOOL
-CDSLRewriteProgram::FLineageContains(const std::string &path,
-									 CExpression *pexpr) const
-{
-	auto found = m_lineages.find(path);
-	if (m_lineages.end() == found)
-		return false;
-	const ULONG fingerprint = CExpression::HashValue(pexpr);
-	for (CExpression *previous : found->second)
-	{
-		if (CExpression::HashValue(previous) == fingerprint &&
-			previous->Matches(pexpr))
-			return true;
-	}
-	return false;
-}
-
-void
-CDSLRewriteProgram::RecordLineage(const std::string &path, CExpression *pexpr)
-{
-	if (FLineageContains(path, pexpr))
-		return;
-	pexpr->AddRef();
-	m_lineages[path].push_back(pexpr);
 }
 
 void
@@ -346,9 +321,8 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 	CAutoRef<CDSLRuleArray> candidates(m_pengine->PdrgpruleCandidates(
 		m_mp, pexprSource->Pop()->Eopid(), pexprSource,
 		false /*fFilterCBO: this scheduler applies its own RBO snapshot*/));
-	ULONG sourceFingerprint = 0;
-	BOOL haveFingerprint = false;
-	BOOL recordedSource = false;
+	std::optional<SExpressionKey> source;
+	Lineage *lineage = nullptr;
 	for (ULONG ulRule = 0; ulRule < ordered.size(); ulRule++)
 	{
 		const CDSLRule *prule = ordered[ulRule];
@@ -364,22 +338,23 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 		if (!policy.m_fFixpoint && m_nodeRuleApplications.count(nodeKey))
 			continue;
 
-		if (!haveFingerprint)
-		{
-			sourceFingerprint = CExpression::HashValue(pexprSource);
-			haveFingerprint = true;
-		}
-		if (!m_fired.insert({prule, sourceFingerprint, pexprSource}).second)
+		if (!source)
+			source.emplace(pexprSource);
+		if (!m_fired.emplace(prule, *source).second)
 		{
 			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, nullptr, pexprSource,
 									 nullptr, "fired_cache_skipped", nullptr);
 			continue;
 		}
 		pexprSource->AddRef();
-		if (!recordedSource)
+		if (nullptr == lineage)
 		{
-			RecordLineage(bindingPath, pexprSource);
-			recordedSource = true;
+			lineage = &m_lineages[bindingPath];
+			if (std::find(lineage->begin(), lineage->end(), *source) == lineage->end())
+			{
+				lineage->push_back(*source);
+				pexprSource->AddRef();
+			}
 		}
 		auto decision = m_pengine->Evaluate(
 			m_mp, prule, pexprSource, GPOS_FTRACE(EopttracePrintDSLRule) /* trace fingerprints */);
@@ -407,7 +382,8 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 									 pexprTarget, "safety_rejected", safetyFailure);
 			continue;
 		}
-		if (FLineageContains(bindingPath, pexprTarget))
+		const SExpressionKey target(pexprTarget);
+		if (std::find(lineage->begin(), lineage->end(), target) != lineage->end())
 		{
 			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
 									 pexprTarget, "cycle_rejected",
@@ -449,7 +425,8 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 			continue;
 		}
 
-		RecordLineage(bindingPath, pexprTarget);
+		lineage->push_back(target);
+		pexprTarget->AddRef();
 		ReserveBudget(nodeKey, prule, policy, addedNodes);
 		TraceObservedEdge(bindingPath, prule, pexprSource);
 		if (GPOS_FTRACE(EopttracePrintDSLRule))

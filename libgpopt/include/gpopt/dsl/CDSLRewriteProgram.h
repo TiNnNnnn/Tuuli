@@ -16,6 +16,7 @@
 #include <string>
 #include <unordered_map>
 #include <unordered_set>
+#include <utility>
 #include <vector>
 
 #include "gpos/base.h"
@@ -41,24 +42,31 @@ private:
 
 	using RuleList = std::vector<const CDSLRule *>;
 
-	struct SFiredEntry
+	// Both caches retain immutable expressions. Hashes only reject mismatches.
+	struct SExpressionKey
 	{
-		const CDSLRule *rule;
+		CExpression *expr;
 		ULONG fingerprint;
-		CExpression *source;
 
-		BOOL operator==(const SFiredEntry &other) const
+		explicit SExpressionKey(CExpression *expr)
+			: expr(expr), fingerprint(CExpression::HashValue(expr))
 		{
-			return rule == other.rule && fingerprint == other.fingerprint &&
-				source->Matches(other.source);
+		}
+
+		bool operator==(const SExpressionKey &other) const
+		{
+			return fingerprint == other.fingerprint && expr->Matches(other.expr);
 		}
 	};
+
+	using Lineage = std::vector<SExpressionKey>;
+	using SFiredEntry = std::pair<const CDSLRule *, SExpressionKey>;
 
 	struct SFiredHash
 	{
 		size_t operator()(const SFiredEntry &entry) const
 		{
-			return CombineHashes(HashPtr(entry.rule), entry.fingerprint);
+			return CombineHashes(HashPtr(entry.first), entry.second.fingerprint);
 		}
 	};
 
@@ -76,7 +84,7 @@ private:
 	// pass-through columns, but the complete rewritten tree must retain these.
 	const CColRefSet *m_pcrsRequired;
 	std::unordered_set<SFiredEntry, SFiredHash> m_fired;
-	std::unordered_map<std::string, std::vector<CExpression *> > m_lineages;
+	std::unordered_map<std::string, Lineage> m_lineages;
 	// Trace-only owner of each node in the current instantiated RBO tree.
 	std::unordered_map<std::string, SNodeProducer> m_node_producers;
 	std::unordered_map<const CDSLRule *, ULONG> m_ruleApplications;
@@ -97,8 +105,6 @@ private:
 								 CExpression *pexprTarget) const;
 	const CHAR *SzRootSafetyFailure(CExpression *pexprSourceRoot,
 									 CExpression *pexprTargetRoot) const;
-	BOOL FLineageContains(const std::string &path, CExpression *pexpr) const;
-	void RecordLineage(const std::string &path, CExpression *pexpr);
 	void TraceObservedEdge(const std::string &bindingPath, const CDSLRule *prule,
 						   CExpression *pexprSource) const;
 	void RecordTargetNodes(const std::string &path, const CDSLRule *prule,
