@@ -1,6 +1,7 @@
 //---------------------------------------------------------------------------
 // Lossless, addressable ORCA-plan view for DSL rule mining.
 //---------------------------------------------------------------------------
+#include "CDSLPlanText.h"
 #include "gpopt/xforms/CSubqueryHandler.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLPlanTemplate.h"
@@ -8,7 +9,6 @@
 #include "gpopt/base/CColRefTable.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <cstdint>
 #include <cstring>
 #include <map>
@@ -20,6 +20,7 @@
 #include "gpopt/base/CDrvdPropRelational.h"
 #include "gpos/error/CAutoTrace.h"
 #include "gpos/common/CAutoRef.h"
+#include "gpos/common/CAutoRg.h"
 #include "gpos/io/COstreamString.h"
 #include "gpos/string/CWStringDynamic.h"
 #include "gpopt/base/COptCtxt.h"
@@ -33,10 +34,8 @@
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
-#include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/dsl/CDSLRule.h"
-#include "gpopt/dsl/CDSLRuleParser.h"
 #include "gpopt/operators/CExpression.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CLogicalCTEAnchor.h"
@@ -70,6 +69,21 @@
 #include "naucrates/base/IDatumOid.h"
 
 using namespace gpopt;
+
+using dslplan::SymbolText;
+
+std::string
+dslplan::Text(CMemoryPool *mp, const WCHAR *value)
+{
+	CAutoRg<CHAR> text(CUtils::CreateMultiByteCharStringFromWCString(mp, const_cast<WCHAR *>(value)));
+	return text.Rgt();
+}
+
+std::string
+dslplan::SymbolText(CMemoryPool *mp, const CDSLSymbol *symbol)
+{
+	return Text(mp, symbol->PstrName()->GetBuffer());
+}
 
 namespace
 {
@@ -227,21 +241,13 @@ OperatorText(CMemoryPool *mp, const CExpression *expr)
 	CWStringDynamic printed(mp);
 	COstreamString os(&printed);
 	expr->Pop()->OsPrint(os);
-	CHAR *text = CUtils::CreateMultiByteCharStringFromWCString(
-		mp, const_cast<WCHAR *>(printed.GetBuffer()));
-	std::string result(text);
-	GPOS_DELETE_ARRAY(text);
-	return result;
+	return dslplan::Text(mp, printed.GetBuffer());
 }
 
 std::string
 MetadataId(CMemoryPool *mp, IMDId *id)
 {
-	CHAR *text = CUtils::CreateMultiByteCharStringFromWCString(
-		mp, const_cast<WCHAR *>(id->GetBuffer()));
-	std::string result = JsonString(text);
-	GPOS_DELETE_ARRAY(text);
-	return result;
+	return JsonString(dslplan::Text(mp, id->GetBuffer()));
 }
 
 void
@@ -681,7 +687,7 @@ AppendExpressionTree(CMemoryPool *mp, std::ostringstream *out,
 	BOOL complete = true;
 	while (!pending.empty())
 	{
-		const auto current = pending.back();
+		const auto current = std::move(pending.back());
 		pending.pop_back();
 		if (!first)
 			*out << ",";
@@ -708,7 +714,7 @@ AppendOnce(std::vector<std::string> *values, const std::string &value)
 }
 
 std::vector<std::string>
-DSLViews(const CExpression *expr)
+DSLViews(const CExpression *expr, BOOL leaf)
 {
 	std::vector<std::string> views;
 	const COperator::EOperatorId eopid = expr->Pop()->Eopid();
@@ -755,608 +761,11 @@ DSLViews(const CExpression *expr)
 				pending.push_back((*scalar)[i]);
 		}
 	}
-	if (views.empty() && CDSLPlanTemplate::RelationalChildren(expr).empty())
+	if (views.empty() && leaf)
 		views.push_back("Input");
 	return views;
 }
 
-BOOL
-FPathWithin(const std::string &path, const std::string &root)
-{
-	return path == root ||
-		(path.size() > root.size() && 0 == path.compare(0, root.size(), root) &&
-		 '/' == path[root.size()]);
-}
-
-std::unordered_set<std::string>
-RelationalPaths(const CExpression *expr)
-{
-	std::unordered_set<std::string> paths;
-	std::vector<std::pair<const CExpression *, std::string>> pending{{expr, "r"}};
-	while (!pending.empty())
-	{
-		const auto current = pending.back();
-		pending.pop_back();
-		paths.insert(current.second);
-		const auto children = CDSLPlanTemplate::RelationalChildren(current.first);
-		for (ULONG i = children.size(); i > 0; --i)
-			pending.emplace_back(children[i - 1], current.second + "/" +
-				std::to_string(i - 1));
-	}
-	return paths;
-}
-
-const CExpression *
-PexprAtPath(const CExpression *expr, const std::string &path)
-{
-	if ("r" == path)
-		return expr;
-	if (path.size() < 3 || 0 != path.compare(0, 2, "r/"))
-		return nullptr;
-	size_t begin = 2;
-	while (begin < path.size())
-	{
-		const size_t end = path.find('/', begin);
-		const std::string part = path.substr(begin, end - begin);
-		if (part.empty() || part.find_first_not_of("0123456789") != std::string::npos)
-			return nullptr;
-		const auto children = CDSLPlanTemplate::RelationalChildren(expr);
-		const unsigned long index = std::strtoul(part.c_str(), nullptr, 10);
-		if (index >= children.size())
-			return nullptr;
-		expr = children[index];
-		if (std::string::npos == end)
-			return expr;
-		begin = end + 1;
-	}
-	return nullptr;
-}
-
-EDslOpKind
-CanonicalKind(const CExpression *expr, BOOL *distinct)
-{
-	*distinct = false;
-	switch (expr->Pop()->Eopid())
-	{
-	case COperator::EopLogicalSelect: return EdslopFilter;
-		case COperator::EopLogicalProject:
-			if (2 != expr->Arity()) return EdslopSentinel;
-			if (CDSLExprListUtils::FComputeList((*expr)[1], (*expr)[0])) return EdslopCompute;
-			return CDSLExprListUtils::FSetProjectList((*expr)[1], (*expr)[0])
-				? EdslopProjectSet : EdslopSentinel;
-		case COperator::EopLogicalGbAgg:
-			if (2 == expr->Arity() && 0 == (*expr)[1]->Arity() &&
-				0 != CLogicalGbAgg::PopConvert(expr->Pop())->Pdrgpcr()->Size() &&
-				COperator::EgbaggtypeGlobal ==
-					CLogicalGbAgg::PopConvert(expr->Pop())->Egbaggtype())
-			{
-				*distinct = true;
-				return EdslopProj;
-			}
-			return EdslopAgg;
-		case COperator::EopLogicalGbAggDeduplicate: return EdslopAgg;
-		case COperator::EopLogicalSequenceProject:
-			return CLogicalSequenceProject::PopConvert(expr->Pop())->FHasFrameSpecs()
-				? EdslopWindowFrame : EdslopWindowRows;
-		case COperator::EopLogicalInnerJoin: return EdslopInnerJoin;
-		case COperator::EopLogicalLeftOuterJoin: return EdslopLeftJoin;
-		case COperator::EopLogicalFullOuterJoin: return EdslopFullJoin;
-		case COperator::EopLogicalLeftSemiJoin: return EdslopSemiJoin;
-		case COperator::EopLogicalLeftSemiApply:
-		case COperator::EopLogicalLeftSemiCorrelatedApply: return EdslopSemiApply;
-		case COperator::EopLogicalLeftAntiSemiJoin: return EdslopAntiJoin;
-		case COperator::EopLogicalLeftAntiSemiApply:
-		case COperator::EopLogicalLeftAntiSemiCorrelatedApply: return EdslopAntiApply;
-		case COperator::EopLogicalLeftAntiSemiJoinNotIn: return EdslopAntiJoinNotIn;
-		case COperator::EopLogicalLeftAntiSemiApplyNotIn: return EdslopAntiApplyNotIn;
-		case COperator::EopLogicalInnerApply:
-		case COperator::EopLogicalInnerCorrelatedApply: return EdslopInnerApply;
-		case COperator::EopLogicalLeftOuterApply:
-		case COperator::EopLogicalLeftOuterCorrelatedApply: return EdslopLeftOuterApply;
-		case COperator::EopLogicalUnion:
-			*distinct = true;
-			return EdslopUnion;
-		case COperator::EopLogicalUnionAll: return EdslopUnion;
-		case COperator::EopLogicalIntersect:
-			*distinct = true;
-			return EdslopIntersect;
-		case COperator::EopLogicalIntersectAll: return EdslopIntersect;
-		case COperator::EopLogicalDifference:
-			*distinct = true;
-			return EdslopExcept;
-		case COperator::EopLogicalDifferenceAll: return EdslopExcept;
-		case COperator::EopLogicalMaxOneRow: return EdslopMaxOneRow;
-		case COperator::EopLogicalCTEAnchor: return EdslopCTEAnchor;
-		default: return EdslopSentinel;
-	}
-}
-
-CDSLOp *
-PopInput(CMemoryPool *mp, ULONG *symbol_counts, ULONG *symbol_id)
-{
-	CDSLSymbolArray *symbols = GPOS_NEW(mp) CDSLSymbolArray(mp);
-	const std::string name = "t" + std::to_string(symbol_counts[EdslsymTable]++);
-	symbols->Append(GPOS_NEW(mp) CDSLSymbol(
-		mp, EdslsymTable, name.c_str(), (*symbol_id)++, EdslsideSource));
-	return GPOS_NEW(mp) CDSLOp(mp, EdslopInput, false, EdslsortNone,
-		EdslaggfuncUnknown, symbols, GPOS_NEW(mp) CDSLOpArray(mp));
-}
-
-CDSLOp *
-PopOperator(CMemoryPool *mp, EDslOpKind kind, BOOL distinct,
-	EDslSortDir sort, CDSLOpArray *children, ULONG *symbol_counts,
-	ULONG *symbol_id)
-{
-	CDSLSymbolArray *symbols = GPOS_NEW(mp) CDSLSymbolArray(mp);
-	// Inner/outer/full Join have several compatible wire forms.  The complete
-	// predicate form is the only one that losslessly describes both equality-only
-	// and residual predicates without inspecting their shape.
-	const BOOL predicate_join = EdslopInnerJoin == kind || EdslopLeftJoin == kind ||
-		EdslopFullJoin == kind;
-	const EDslSymbolKind join_symbols[] = {
-		EdslsymPred, EdslsymAttrs, EdslsymAttrs};
-	const ULONG symbol_count = predicate_join ? GPOS_ARRAY_SIZE(join_symbols)
-		: CDSLOpKindTable::UlSyms(kind);
-	for (ULONG i = 0; i < symbol_count; ++i)
-	{
-		const EDslSymbolKind symbol_kind = predicate_join
-			? join_symbols[i]
-			: (EdslopSort == kind && EdslsortSpec == sort
-				? EdslsymOrder
-				: CDSLOpKindTable::EsymkindAt(kind, i));
-		const std::string name(1, CDSLOpKindTable::WcSymPrefix(symbol_kind));
-		const std::string indexed = name + std::to_string(symbol_counts[symbol_kind]++);
-		symbols->Append(GPOS_NEW(mp) CDSLSymbol(mp, symbol_kind,
-			indexed.c_str(), (*symbol_id)++, EdslsideSource));
-	}
-	return GPOS_NEW(mp) CDSLOp(mp, kind, distinct, sort,
-		EdslaggfuncUnknown, symbols, children);
-}
-
-CDSLOp *
-PopSlice(CMemoryPool *mp, const CExpression *expr, const std::string &path,
-	const std::unordered_set<std::string> &cuts,
-	std::unordered_set<std::string> *used_cuts, ULONG *symbol_counts,
-	ULONG *symbol_id, std::string *error)
-{
-	if (cuts.end() != cuts.find(path))
-	{
-		used_cuts->insert(path);
-		return PopInput(mp, symbol_counts, symbol_id);
-	}
-	const auto relational = CDSLPlanTemplate::RelationalChildren(expr);
-	if (relational.empty())
-		return PopInput(mp, symbol_counts, symbol_id);
-	if (COperator::EopLogicalLimit == expr->Pop()->Eopid())
-	{
-		CDSLMatchView::SOrderLimit view;
-		if (1 != relational.size() ||
-			!CDSLMatchView::FOrderLimit(const_cast<CExpression *>(expr), &view))
-		{
-			*error = "no canonical DSL view for " + path + " (" +
-				expr->Pop()->SzId() + ")";
-			return nullptr;
-		}
-		CDSLOp *child = PopSlice(mp, relational[0], path + "/0", cuts,
-			used_cuts, symbol_counts, symbol_id, error);
-		if (nullptr == child)
-			return nullptr;
-
-		if (!view.m_pos->IsEmpty())
-		{
-			// Capture the complete order, including NULL placement and comparator
-			// identity. SortBy also composes with typed expression bindings.
-			CDSLOpArray *sort_children = GPOS_NEW(mp) CDSLOpArray(mp);
-			sort_children->Append(child);
-			child = PopOperator(mp, EdslopSort, false, EdslsortSpec,
-				sort_children, symbol_counts, symbol_id);
-		}
-		if (!view.m_fHasLimit)
-		{
-			if (!view.m_pos->IsEmpty())
-				return child;
-			child->Release();
-			*error = "empty LogicalLimit has no DSL view at " + path;
-			return nullptr;
-		}
-		CDSLOpArray *limit_children = GPOS_NEW(mp) CDSLOpArray(mp);
-		limit_children->Append(child);
-		return PopOperator(mp, EdslopLimit, false, EdslsortNone,
-			limit_children, symbol_counts, symbol_id);
-	}
-	if (COperator::EopLogicalSequenceProject == expr->Pop()->Eopid())
-	{
-		if (1 != relational.size())
-		{
-			*error = "canonical DSL arity mismatch at " + path;
-			return nullptr;
-		}
-		CDSLOp *child = PopSlice(mp, relational[0], path + "/0", cuts,
-			used_cuts, symbol_counts, symbol_id, error);
-		if (nullptr == child)
-			return nullptr;
-		CDSLOpArray *children = GPOS_NEW(mp) CDSLOpArray(mp);
-		children->Append(child);
-		BOOL distinct = false;
-		const EDslOpKind kind = CanonicalKind(expr, &distinct);
-		return PopOperator(mp, kind, false, EdslsortNone, children,
-			symbol_counts, symbol_id);
-	}
-	if ((COperator::EopLogicalUnion == expr->Pop()->Eopid() ||
-		 COperator::EopLogicalUnionAll == expr->Pop()->Eopid()) &&
-		relational.size() > 2)
-	{
-		std::vector<CDSLOp *> branches;
-		for (ULONG i = 0; i < relational.size(); ++i)
-		{
-			CDSLOp *branch = PopSlice(mp, relational[i], path + "/" +
-				std::to_string(i), cuts, used_cuts, symbol_counts, symbol_id, error);
-			if (nullptr == branch)
-			{
-				for (CDSLOp *built : branches)
-					built->Release();
-				return nullptr;
-			}
-			branches.push_back(branch);
-		}
-		CDSLOp *right = branches.back();
-		for (ULONG i = branches.size() - 1; i > 0; --i)
-		{
-			CDSLOpArray *children = GPOS_NEW(mp) CDSLOpArray(mp);
-			children->Append(branches[i - 1]);
-			children->Append(right);
-			right = PopOperator(mp, EdslopUnion,
-				1 == i && COperator::EopLogicalUnion == expr->Pop()->Eopid(),
-				EdslsortNone, children, symbol_counts, symbol_id);
-		}
-		return right;
-	}
-	if (COperator::EopLogicalSelect == expr->Pop()->Eopid() &&
-		relational.size() > 1)
-	{
-		const EDslOpKind candidates[] = {
-			EdslopExists, EdslopNotExists, EdslopAny, EdslopAll};
-		for (const EDslOpKind kind : candidates)
-		{
-			ULONG local_counts[EdslsymSentinel];
-			for (ULONG i = 0; i < EdslsymSentinel; ++i)
-				local_counts[i] = symbol_counts[i];
-			ULONG local_id = *symbol_id;
-			std::unordered_set<std::string> local_cuts = *used_cuts;
-			CDSLOpArray *children = GPOS_NEW(mp) CDSLOpArray(mp);
-			for (ULONG i = 0; i < 2; ++i)
-			{
-				CDSLOp *child = PopSlice(mp, relational[i], path + "/" +
-					std::to_string(i), cuts, &local_cuts, local_counts,
-					&local_id, error);
-				if (nullptr == child)
-				{
-					children->Release();
-					return nullptr;
-				}
-				children->Append(child);
-			}
-			CDSLOp *candidate = PopOperator(mp, kind, false, EdslsortNone,
-				children, local_counts, &local_id);
-			CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
-			CDSLMatcher matcher(mp);
-			const BOOL matched = matcher.FMatch(candidate,
-				const_cast<CExpression *>(expr), model);
-			model->Release();
-			if (matched)
-			{
-				for (ULONG i = 0; i < EdslsymSentinel; ++i)
-					symbol_counts[i] = local_counts[i];
-				*symbol_id = local_id;
-				*used_cuts = std::move(local_cuts);
-				error->clear();
-				return candidate;
-			}
-			candidate->Release();
-		}
-		// A subquery under a Boolean expression need not be a relational
-		// semi/anti filter. Fall through to the scalar-aware Filter template;
-		// FSlice still rejects unrepresented cuts and validates every capture.
-	}
-	BOOL distinct = false;
-	const EDslOpKind kind = CanonicalKind(expr, &distinct);
-	if (EdslopSentinel == kind)
-	{
-		*error = "no canonical DSL view for " + path + " (" + expr->Pop()->SzId() + ")";
-		return nullptr;
-	}
-	const ULONG child_count = CDSLOpKindTable::UlChildren(kind);
-	if (relational.size() < child_count ||
-		((EdslopUnion == kind || EdslopIntersect == kind || EdslopExcept == kind) &&
-		 relational.size() != child_count))
-	{
-		*error = "canonical DSL arity mismatch at " + path;
-		return nullptr;
-	}
-	CDSLOpArray *children = GPOS_NEW(mp) CDSLOpArray(mp);
-	for (ULONG i = 0; i < child_count; ++i)
-	{
-		CDSLOp *child = PopSlice(mp, relational[i], path + "/" +
-			std::to_string(i), cuts, used_cuts, symbol_counts, symbol_id, error);
-		if (nullptr == child)
-		{
-			children->Release();
-			return nullptr;
-		}
-		children->Append(child);
-	}
-	return PopOperator(mp, kind, distinct, EdslsortNone, children,
-		symbol_counts, symbol_id);
-}
-
-std::string
-SymbolText(CMemoryPool *mp, const CDSLSymbol *symbol)
-{
-	CHAR *text = CUtils::CreateMultiByteCharStringFromWCString(
-		mp, const_cast<WCHAR *>(symbol->PstrName()->GetBuffer()));
-	const std::string result(text);
-	GPOS_DELETE_ARRAY(text);
-	return result;
-}
-
-std::string
-TemplateText(CMemoryPool *mp, const CDSLOp *op, BOOL print_children = true)
-{
-	CWStringDynamic printed(mp);
-	COstreamString os(&printed);
-	op->OsPrint(os, print_children);
-	CHAR *text = CUtils::CreateMultiByteCharStringFromWCString(
-		mp, const_cast<WCHAR *>(printed.GetBuffer()));
-	const std::string result(text);
-	GPOS_DELETE_ARRAY(text);
-	return result;
-}
-
-std::string
-ValueTemplate(CMemoryPool *mp, const CExpression *expr, ULONG *symbol_counts,
-	BOOL *expanded);
-
-std::string
-PredicateTemplate(CMemoryPool *mp, const CExpression *expr, ULONG *symbol_counts,
-	BOOL *expanded)
-{
-	GPOS_CHECK_STACK_SIZE;
-	const BOOL negated_exists = COperator::EopScalarSubqueryNotExists == expr->Pop()->Eopid();
-	if ((COperator::EopScalarSubqueryAny == expr->Pop()->Eopid() ||
-		 COperator::EopScalarSubqueryAll == expr->Pop()->Eopid()) && 2 == expr->Arity())
-	{
-		*expanded = true;
-		const std::string head = "c" + std::to_string(symbol_counts[EdslsymCompareHead]++);
-		const std::string arguments = "Args(" + ValueTemplate(mp, (*expr)[1], symbol_counts, expanded) + ",Args())";
-		const std::string output = "a" + std::to_string(symbol_counts[EdslsymAttrs]++);
-		const std::string query = "t" + std::to_string(symbol_counts[EdslsymTable]++);
-		return std::string(COperator::EopScalarSubqueryAny == expr->Pop()->Eopid() ? "Any(" : "All(") +
-			head + ',' + arguments + ',' + output + ',' + query + ')';
-	}
-	if ((COperator::EopScalarSubqueryExists == expr->Pop()->Eopid() || negated_exists) &&
-		1 == expr->Arity() && (*expr)[0]->Pop()->FLogical())
-	{
-		*expanded = true;
-		const std::string exists = "Exists(t" + std::to_string(symbol_counts[EdslsymTable]++) + ')';
-		return negated_exists ? "Not(" + exists + ')' : exists;
-	}
-	if (((COperator::EopScalarIf == expr->Pop()->Eopid() && 3 == expr->Arity()) ||
-		(COperator::EopScalarIdent == expr->Pop()->Eopid() && 0 == expr->Arity()) ||
-		(COperator::EopScalarSubquery == expr->Pop()->Eopid() && 1 == expr->Arity()) ||
-		CDSLMatchView::FScalarCall(expr)) &&
-		IMDType::EtiBool == COptCtxt::PoctxtFromTLS()->Pmda()->RetrieveType(
-			CScalar::PopConvert(expr->Pop())->MdidType())->GetDatumType())
-	{
-		*expanded = true;
-		return "ValueBool(" + ValueTemplate(mp, expr, symbol_counts, expanded) + ')';
-	}
-	CColRefArray *left = nullptr;
-	CColRefArray *right = nullptr;
-	if (CDSLMatchView::FNullSafeEqColumns(mp, expr, &left, &right))
-	{
-		left->Release();
-		right->Release();
-		*expanded = true;
-		const ULONG first = symbol_counts[EdslsymAttrs]++;
-		const ULONG second = symbol_counts[EdslsymAttrs]++;
-		return "NullSafeEq(a" + std::to_string(first) + ",a" +
-			std::to_string(second) + ')';
-	}
-	const BOOL is_not = 1 == expr->Arity() &&
-		CUtils::FScalarBoolOp(const_cast<CExpression *>(expr), CScalarBoolOp::EboolopNot);
-	const BOOL is_not_true = 1 == expr->Arity() &&
-		COperator::EopScalarBooleanTest == expr->Pop()->Eopid() &&
-		CScalarBooleanTest::EbtIsNotTrue == CScalarBooleanTest::PopConvert(expr->Pop())->Ebt();
-	const BOOL is_and = 2 == expr->Arity() &&
-		CUtils::FScalarBoolOp(const_cast<CExpression *>(expr), CScalarBoolOp::EboolopAnd);
-	const BOOL is_or = 2 == expr->Arity() &&
-		CUtils::FScalarBoolOp(const_cast<CExpression *>(expr), CScalarBoolOp::EboolopOr);
-	if (!is_not && !is_not_true && !is_and && !is_or)
-		return "p" + std::to_string(symbol_counts[EdslsymPred]++);
-	*expanded = true;
-	std::string result = is_not ? "Not(" : is_not_true ? "NotTrue(" : is_and ? "And(" : "Or(";
-	for (ULONG i = 0; i < expr->Arity(); ++i)
-	{
-		if (i)
-			result += ',';
-		result += PredicateTemplate(mp, (*expr)[i], symbol_counts, expanded);
-	}
-	return result + ')';
-}
-
-std::string
-ValueTemplate(CMemoryPool *mp, const CExpression *expr, ULONG *symbol_counts,
-	BOOL *expanded)
-{
-	GPOS_CHECK_STACK_SIZE;
-	if (COperator::EopScalarIdent == expr->Pop()->Eopid() && 0 == expr->Arity())
-	{
-		*expanded = true;
-		return "Column(a" + std::to_string(symbol_counts[EdslsymAttrs]++) + ')';
-	}
-	if (COperator::EopScalarSubquery == expr->Pop()->Eopid() && 1 == expr->Arity())
-	{
-		*expanded = true;
-		const std::string output = "a" + std::to_string(symbol_counts[EdslsymAttrs]++);
-		return "Subquery(" + output + ",t" + std::to_string(symbol_counts[EdslsymTable]++) + ')';
-	}
-	if (CDSLMatchView::FScalarCall(expr))
-	{
-		*expanded = true;
-		const std::string head = "h" + std::to_string(symbol_counts[EdslsymCallHead]++);
-		std::vector<std::string> values;
-		for (ULONG i = 0; i < expr->Arity(); ++i)
-			values.push_back(ValueTemplate(mp, (*expr)[i], symbol_counts, expanded));
-		std::string arguments = "Args()";
-		for (auto it = values.rbegin(); it != values.rend(); ++it)
-			arguments = "Args(" + *it + ',' + arguments + ')';
-		return "Call(" + head + ',' + arguments + ')';
-	}
-	if (COperator::EopScalarIf == expr->Pop()->Eopid() && 3 == expr->Arity())
-	{
-		// Keep the ordered, lazy arms explicit. Unknown leaves remain captures.
-		std::string result = "Case(" + PredicateTemplate(mp, (*expr)[0], symbol_counts, expanded);
-		for (ULONG i = 1; i < 3; ++i)
-			result += ',' + ValueTemplate(mp, (*expr)[i], symbol_counts, expanded);
-		return result + ')';
-	}
-	const auto *type = COptCtxt::PoctxtFromTLS()->Pmda()->RetrieveType(
-		CScalar::PopConvert(expr->Pop())->MdidType());
-	if (IMDType::EtiBool == type->GetDatumType())
-		return "BoolValue(" + PredicateTemplate(mp, expr, symbol_counts, expanded) + ')';
-	return "n" + std::to_string(symbol_counts[EdslsymScalar]++);
-}
-
-// Follow the selected relational frontier, never inspect inside an Input cut.
-// Unsupported scalar subtrees stay opaque occurrences, not guessed semantics.
-BOOL
-FExpressionTemplate(CMemoryPool *mp, const CDSLOp *op,
-	const CExpression *expr, ULONG *symbol_counts, BOOL *expanded, std::string *text)
-{
-	GPOS_CHECK_STACK_SIZE;
-	if (EdslopInput == op->Edslop())
-	{
-		*text = TemplateText(mp, op);
-		return true;
-	}
-	if (COperator::EopLogicalLimit == expr->Pop()->Eopid())
-	{
-		CDSLMatchView::SOrderLimit view;
-		if (!CDSLMatchView::FOrderLimit(const_cast<CExpression *>(expr), &view))
-			return false;
-		const CDSLOp *child = op;
-		std::string prefix;
-		ULONG wrappers = 0;
-		// Consume exactly this fused node's wrappers, not a nested native Limit.
-		for (const EDslOpKind kind : {EdslopLimit, EdslopSort})
-		{
-			if (kind == EdslopLimit ? !view.m_fHasLimit : view.m_pos->IsEmpty())
-				continue;
-			if (child->Edslop() != kind || child->UlChildren() != 1)
-				return false;
-			prefix += TemplateText(mp, child, false) + "(";
-			child = (*child)[0];
-			++wrappers;
-		}
-		if (0 == wrappers)
-			return false;
-		std::string input;
-		if (!FExpressionTemplate(mp, child, view.m_pexprChild, symbol_counts, expanded, &input))
-			input = TemplateText(mp, child);
-		*text = prefix + input + std::string(wrappers, ')');
-		return true;
-	}
-	const EDslOpKind kind = op->Edslop();
-	const BOOL apply = EdslopInnerApply == kind || EdslopLeftOuterApply == kind ||
-		EdslopSemiApply == kind || EdslopAntiApply == kind;
-	const BOOL join = EdslopInnerJoin == kind || EdslopLeftJoin == kind ||
-		EdslopFullJoin == kind || EdslopSemiJoin == kind || EdslopAntiJoin == kind || apply;
-	const BOOL project = EdslopCompute == kind;
-	const BOOL expand_scalar = join || project || EdslopFilter == kind;
-	BOOL distinct = false;
-	if (CanonicalKind(expr, &distinct) != kind)
-		return false;
-	const ULONG children = op->UlChildren();
-	if (expand_scalar && children + 1 != expr->Arity())
-		return false;
-	if (!expand_scalar)
-	{
-		// Only traverse a one-to-one native/canonical frontier. Fused or folded
-		// views need their own mapping; do not infer it from matching op names.
-		const auto relational = CDSLPlanTemplate::RelationalChildren(expr);
-		if (relational.size() != children)
-			return false;
-		for (ULONG i = 0; i < children; ++i)
-			if (relational[i] != (*expr)[i])
-				return false;
-	}
-	BOOL local = false;
-	if (expand_scalar)
-	{
-		CColRefSet *available = GPOS_NEW(mp) CColRefSet(mp);
-		for (ULONG i = 0; i < children; ++i)
-			available->Union((*expr)[i]->DeriveOutputColumns());
-		local = available->ContainsAll((*expr)[children]->DeriveUsedColumns());
-		available->Release();
-		if (!local && EdslopFilter != kind && !project)
-			return false;
-	}
-	std::string inputs;
-	for (ULONG i = 0; i < children; ++i)
-	{
-		std::string child;
-		// Missing scalar expansion for a child is not a reason to hide the
-		// parent's expressions. Keep its canonical relational view intact;
-		// FSlice validates the complete mixed template with the real matcher.
-		if (!FExpressionTemplate(mp, (*op)[i], (*expr)[i], symbol_counts, expanded, &child))
-			child = TemplateText(mp, (*op)[i]);
-		if (i)
-			inputs += ',';
-		inputs += child;
-	}
-	if (!expand_scalar)
-	{
-		*text = TemplateText(mp, op, false);
-		if (0 < children)
-			*text += "(" + inputs + ")";
-		return true;
-	}
-	if (project)
-	{
-		// LogicalProject appends definitions while retaining its input columns.
-		// Expanding its values must preserve Compute, not turn it into SELECT.
-		// Outer references are valid; FSlice's production matcher checks fresh
-		// outputs and sibling independence, and captures the original scope.
-		// Unsupported value internals remain typed scalar captures, not guesses.
-		std::string list;
-		for (ULONG i = 0; i < (*expr)[1]->Arity(); ++i)
-		{
-			const CExpression *item = (*(*expr)[1])[i];
-			if (COperator::EopScalarProjectElement != item->Pop()->Eopid() || 1 != item->Arity())
-				return false;
-			const CExpression *value = (*item)[0];
-			list += "Item(" + ValueTemplate(mp, value, symbol_counts, expanded);
-			list += ",a" + std::to_string(symbol_counts[EdslsymAttrs]++) + ',';
-		}
-		// Keep the slice width-polymorphic: this capture binds any remaining
-		// items. A caller can close the list explicitly with Item().
-		list += SymbolText(mp, (*op->Pdrgpsym())[0]);
-		list.append((*expr)[1]->Arity(), ')');
-		*text = "Compute<" + list + " " + SymbolText(mp, (*op->Pdrgpsym())[1]) + " " +
-			SymbolText(mp, (*op->Pdrgpsym())[2]) + ">(" + inputs + ")";
-		*expanded = true;
-		return true;
-	}
-	*text = std::string(CDSLOpKindTable::SzName(kind)) + "<" +
-		PredicateTemplate(mp, (*expr)[children], symbol_counts, expanded);
-	const ULONG dependencies = apply ? 3 : EdslopFilter == kind && !local ? 2 : children;
-	for (ULONG i = 1; i <= dependencies; ++i)
-		*text += " " + SymbolText(mp, (*op->Pdrgpsym())[i]);
-	*text += ">(" + inputs + ")";
-	return true;
-}
-
-// Snapshot the successful production model before its symbols/carriers die.
 // A routed binding may contain a group-bound leaf rather than a complete tree.
 // Do not derive properties on that leaf or populate the live Memo's caches.
 BOOL
@@ -1404,17 +813,20 @@ CollectCapturePaths(const CDSLSymbol *symbol, const std::string &path,
 
 void
 CollectSourcePaths(const CDSLOp *op, const std::string &path,
-	const CDSLExpressionDefinitions *definitions, SourcePaths *paths)
+	const CDSLExpressionDefinitions *definitions, SourcePaths *paths,
+	std::vector<const CDSLSymbol *> *symbols = nullptr)
 {
 	ULONG ordinals[EdslsymSentinel] = {};
 	for (ULONG i = 0; i < op->Pdrgpsym()->Size(); ++i)
 	{
 		const CDSLSymbol *symbol = (*op->Pdrgpsym())[i];
+		if (nullptr != symbols)
+			symbols->push_back(symbol);
 		CollectCapturePaths(symbol, path + '/' + CDSLOpKindTable::WcSymPrefix(symbol->Esymkind()) +
 			':' + std::to_string(ordinals[symbol->Esymkind()]++), definitions, paths);
 	}
 	for (ULONG i = 0; i < op->UlChildren(); ++i)
-		CollectSourcePaths((*op)[i], path + '/' + std::to_string(i), definitions, paths);
+		CollectSourcePaths((*op)[i], path + '/' + std::to_string(i), definitions, paths, symbols);
 }
 
 void
@@ -1684,6 +1096,15 @@ CDSLPlanTemplate::SerializeCaptured(CMemoryPool *mp, const CExpression *expr)
 }
 
 std::string
+dslplan::TemplateBindings(const CDSLOp *source, const CDSLModel *model)
+{
+	std::vector<const CDSLSymbol *> symbols;
+	SourcePaths paths;
+	CollectSourcePaths(source, "r", nullptr, &paths, &symbols);
+	return SourceBindings(model->Pmp(), symbols, model, &paths);
+}
+
+std::string
 CDSLPlanTemplate::MatchedSourceBindings(const CDSLRule *rule, const CDSLModel *model)
 {
 	GPOS_ASSERT(nullptr != rule && nullptr != model);
@@ -1814,12 +1235,12 @@ CDSLPlanTemplate::Serialize(CMemoryPool *mp, const CExpression *expr, BOOL *is_c
 	while (!pending.empty())
 	{
 		GPOS_CHECK_ABORT;
-		const auto current = pending.back();
+		const auto current = std::move(pending.back());
 		pending.pop_back();
 		const CExpression *node = current.first;
 		const std::string &path = current.second;
 		const auto relational = RelationalChildren(node);
-		const auto views = DSLViews(node);
+		const auto views = DSLViews(node, relational.empty());
 		if (!first_node)
 			out << ",";
 		first_node = false;
@@ -1877,148 +1298,6 @@ CDSLPlanTemplate::Serialize(CMemoryPool *mp, const CExpression *expr, BOOL *is_c
 	out << ",\"complete\":" << (complete ? "true" : "false") << '}';
 	if (is_complete) *is_complete = complete;
 	return out.str();
-}
-
-BOOL
-CDSLPlanTemplate::FValidateSelection(
-	const CExpression *expr, const std::string &root_path,
-	const std::vector<std::string> &cut_paths, std::string *error)
-{
-	GPOS_ASSERT(nullptr != expr);
-	const auto paths = RelationalPaths(expr);
-	if (paths.end() == paths.find(root_path))
-	{
-		if (nullptr != error)
-			*error = "root path does not exist";
-		return false;
-	}
-	std::unordered_set<std::string> cuts;
-	for (const std::string &cut : cut_paths)
-	{
-		if (paths.end() == paths.find(cut))
-		{
-			if (nullptr != error)
-				*error = "cut path does not exist: " + cut;
-			return false;
-		}
-		if (!FPathWithin(cut, root_path))
-		{
-			if (nullptr != error)
-				*error = "cut path is outside selected root: " + cut;
-			return false;
-		}
-		if (!cuts.insert(cut).second)
-		{
-			if (nullptr != error)
-				*error = "duplicate cut path: " + cut;
-			return false;
-		}
-	}
-	for (const std::string &left : cuts)
-		for (const std::string &right : cuts)
-			if (left != right && FPathWithin(left, right))
-			{
-				if (nullptr != error)
-					*error = "cut paths must form an antichain";
-				return false;
-			}
-	if (nullptr != error)
-		error->clear();
-	return true;
-}
-
-BOOL
-CDSLPlanTemplate::FSlice(
-	CMemoryPool *mp, CExpression *expr, const std::string &root_path,
-	const std::vector<std::string> &cut_paths, std::string *dsl,
-	std::string *error, std::string *source_bindings)
-{
-	GPOS_ASSERT(nullptr != mp && nullptr != expr && nullptr != dsl && nullptr != error);
-	if (nullptr != source_bindings) source_bindings->clear();
-	if (!FValidateSelection(expr, root_path, cut_paths, error))
-		return false;
-	CExpression *root = const_cast<CExpression *>(PexprAtPath(expr, root_path));
-	GPOS_ASSERT(nullptr != root);
-	std::unordered_set<std::string> cuts(cut_paths.begin(), cut_paths.end());
-	std::unordered_set<std::string> used_cuts;
-	ULONG symbol_counts[EdslsymSentinel] = {};
-	ULONG symbol_id = 0;
-	CDSLOp *source = PopSlice(mp, root, root_path, cuts, &used_cuts,
-		symbol_counts, &symbol_id, error);
-	if (nullptr == source)
-		return false;
-	if (used_cuts.size() != cuts.size())
-	{
-		source->Release();
-		*error = "a cut path is not represented by the canonical DSL view";
-		return false;
-	}
-	std::string expression_template;
-	BOOL expanded = false;
-	if (FExpressionTemplate(mp, source, root, symbol_counts,
-		&expanded, &expression_template) && expanded)
-	{
-		// A temporary carrier rule exercises the real parser and matcher. It is
-		// not an equivalence claim, is never registered and is never instantiated.
-		const CDSLOp *input = source;
-		while (0 != input->UlChildren())
-			input = (*input)[0];
-		GPOS_ASSERT(EdslopInput == input->Edslop());
-		const std::string target = "t" + std::to_string(symbol_counts[EdslsymTable]);
-		const std::string carrier = expression_template + "|Input<" + target +
-			">|" + target + " := " + SymbolText(mp, (*input->Pdrgpsym())[0]);
-		CWStringDynamic parse_error(mp);
-		CDSLRule *rule = CDSLRuleParser::PdslruleParse(mp, carrier.c_str(), nullptr, &parse_error);
-		CDSLModel *model = nullptr;
-		CDSLMatcher matcher(mp, rule);
-		const BOOL matched = nullptr != rule &&
-			matcher.FMatchSource(root, &model);
-		if (matched && nullptr != source_bindings)
-		{
-			*source_bindings = MatchedSourceBindings(rule, model);
-		}
-		CRefCount::SafeRelease(model);
-		CRefCount::SafeRelease(rule);
-		source->Release();
-		if (!matched)
-		{
-			*error = "expression template failed production parser/matcher validation";
-			return false;
-		}
-		*dsl = expression_template;
-		error->clear();
-		return true;
-	}
-	CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
-	CDSLMatcher matcher(mp);
-	const BOOL matched = matcher.FMatch(source, root, model);
-	if (matched && nullptr != source_bindings)
-	{
-		std::vector<const CDSLSymbol *> symbols;
-		std::vector<const CDSLOp *> pending{source};
-		while (!pending.empty())
-		{
-			const CDSLOp *node = pending.back();
-			pending.pop_back();
-			for (ULONG i = 0; i < node->Pdrgpsym()->Size(); ++i)
-				symbols.push_back((*node->Pdrgpsym())[i]);
-			for (ULONG i = node->UlChildren(); i > 0; --i) pending.push_back((*node)[i - 1]);
-		}
-		SourcePaths paths;
-		CollectSourcePaths(source, "r", nullptr, &paths);
-		*source_bindings = SourceBindings(mp, symbols, model, &paths);
-	}
-	model->Release();
-	if (!matched)
-	{
-		source->Release();
-		*error = "canonical DSL view does not match selected source";
-		return false;
-	}
-	*dsl = TemplateText(mp, source);
-	source->Release();
-	error->clear();
-	return true;
 }
 
 std::string

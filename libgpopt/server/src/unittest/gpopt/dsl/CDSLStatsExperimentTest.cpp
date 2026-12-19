@@ -42,6 +42,7 @@
 #include "gpopt/operators/CScalarBoolOp.h"
 #include "gpopt/operators/CScalarBooleanTest.h"
 #include "gpopt/operators/CScalarSubqueryExists.h"
+#include "gpopt/operators/CScalarSubqueryNotExists.h"
 #include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarSubqueryAny.h"
 #include "gpopt/operators/CScalarSubqueryAll.h"
@@ -87,6 +88,7 @@ CDSLStatsExperimentTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(CDSLStatsExperimentTest::EresUnittest_CachedLogicalContext),
 		GPOS_UNITTEST_FUNC(CDSLStatsExperimentTest::EresUnittest_ShapesAndBindings),
 		GPOS_UNITTEST_FUNC(CDSLStatsExperimentTest::EresUnittest_PlanTemplateContext),
+		GPOS_UNITTEST_FUNC(CDSLStatsExperimentTest::EresUnittest_SubquerySlices),
 		GPOS_UNITTEST_FUNC(CDSLStatsExperimentTest::EresUnittest_PlanTemplateSymbols),
 		GPOS_UNITTEST_FUNC(CDSLStatsExperimentTest::EresUnittest_PlanTemplateLeafLayout),
 		GPOS_UNITTEST_FUNC(CDSLStatsExperimentTest::EresUnittest_PlanTemplateSharedInputs),
@@ -781,6 +783,48 @@ CDSLStatsExperimentTest::EresUnittest_PlanTemplateExpressions()
 	get->Release();
 	GPOS_UNITTEST_ASSERT(ok);
 	return ok ? GPOS_OK : GPOS_FAILED;
+}
+
+GPOS_RESULT
+CDSLStatsExperimentTest::EresUnittest_SubquerySlices()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fixture(mp);
+	CAutoRef<CExpression> inner(fixture.PexprLogicalGet("leaf", 1));
+	for (ULONG depth = 0; depth < 3; ++depth)
+	{
+		CAutoRef<CExpression> left(fixture.PexprLogicalGet("outer", 1));
+		CAutoRef<CExpression> test(GPOS_NEW(mp) CExpression(mp,
+			GPOS_NEW(mp) CScalarSubqueryNotExists(mp), inner.Reset()));
+		inner = fixture.PexprLogicalSelect(left.Value(), test.Value());
+	}
+	std::string text, error;
+	// The rejected Exists alternatives must not consume symbols or cuts.
+	GPOS_UNITTEST_ASSERT(CDSLPlanTemplate::FSlice(mp, inner.Value(), "r",
+		{"r/1/1/1", "r/0"}, &text, &error));
+	GPOS_UNITTEST_ASSERT(text ==
+		"NotExists(Input<t0>,NotExists(Input<t1>,NotExists(Input<t2>,Input<t3>)))");
+	GPOS_UNITTEST_ASSERT(CDSLPlanTemplate::FSlice(mp, inner.Value(), "r/1",
+		{"r/1/1"}, &text, &error) && text == "NotExists(Input<t0>,Input<t1>)");
+	for (const char *path : {"", "r/", "r//0", "r/0/", "r/01", "r/1a", "r/-1",
+							"r/2", "r/18446744073709551616"})
+	{
+		GPOS_UNITTEST_ASSERT(!CDSLPlanTemplate::FValidateSelection(inner.Value(), path, {}, &error));
+		GPOS_UNITTEST_ASSERT(error == "root path does not exist");
+	}
+
+	CAutoRef<CExpression> outer(fixture.PexprLogicalGet("lhs", 1));
+	CAutoRef<CExpression> either(GPOS_NEW(mp) CExpression(mp,
+		GPOS_NEW(mp) CScalarBoolOp(mp, CScalarBoolOp::EboolopOr),
+		CUtils::PexprScalarConstBool(mp, false),
+		GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubqueryExists(mp), inner.Reset())));
+	CAutoRef<CExpression> filter(fixture.PexprLogicalSelect(outer.Value(), either.Value()));
+	GPOS_UNITTEST_ASSERT(CDSLPlanTemplate::FSlice(mp, filter.Value(), "r", {}, &text, &error));
+	GPOS_UNITTEST_ASSERT(0 == text.find("Filter<") && text.find("Input<t0>") != std::string::npos);
+	GPOS_UNITTEST_ASSERT(!CDSLPlanTemplate::FSlice(mp, filter.Value(), "r", {"r/1"}, &text, &error));
+	GPOS_UNITTEST_ASSERT(error == "a cut path is not represented by the canonical DSL view");
+	return GPOS_OK;
 }
 
 GPOS_RESULT
