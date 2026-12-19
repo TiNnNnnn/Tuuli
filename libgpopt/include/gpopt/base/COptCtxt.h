@@ -40,6 +40,7 @@ namespace gpopt
 using namespace gpos;
 
 class CDSLPolicySnapshot;
+class CDSLOp;
 class CDSLRule;
 class CDSLRewriteDecision;
 class CDSLStatsExperimentSnapshot;
@@ -281,6 +282,10 @@ private:
 	std::unordered_map<std::string, ULONG> m_dsl_experiment_context_ids;
 
 	UlongToUlongMap *m_dsl_generated_alternatives_by_rule;
+	// Alternative bindings of one memo expression share names, never subtrees.
+	const CGroupExpression *m_dsl_copy_origin = nullptr;
+	std::unordered_map<const CDSLOp *, std::unordered_map<ULONG, CColRef *>>
+		m_dsl_copy_columns;
 	std::unordered_map<ULONG, std::unordered_map<ULONG, ULONG>>
 		m_dsl_generated_alternatives_by_node_rule;
 	std::unordered_map<const CExpression *, SDSLPendingAlternative>
@@ -324,6 +329,8 @@ public:
 						   const CHAR *szActual, ULONG ulRouteSequence);
 	void RecordDSLBindingTiming(ULONG ulElapsedUs, ULONG ulBindings);
 	void RecordDSLCandidateTiming(ULONG ulElapsedUs, ULONG ulCandidates);
+	CColRef *PcrDSLCopy(const CGroupExpression *origin, const CDSLOp *slot,
+					    CColRef *source);
 	void RegisterDSLPendingAlternative(const CExpression *pexpr,
 									 const CDSLRule *prule,
 									 const CDSLTargetInputOriginArray &inputOrigins);

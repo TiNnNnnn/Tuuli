@@ -353,8 +353,8 @@ CDSLMatchView::FSplitJoinPredicate(
 }
 
 CExpression *
-CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp,
-								CExpression *pexprSetOp)
+CDSLMatchView::PexprUnionAllTail(CMemoryPool *mp, CExpression *pexprSetOp,
+								 CColRefArray *aliases)
 {
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != pexprSetOp);
@@ -378,7 +378,24 @@ CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp,
 
 	// Repeated reads in one arm may carry different values in later arms.
 	CColRefArray *pdrgpcrTailOutput = (*pdrgpdrgpcrSource)[1];
-	if (CUtils::FHasDuplicates(pdrgpcrTailOutput))
+	if (nullptr != aliases)
+	{
+		if (!CColRef::Equals(aliases, popSource->PdrgpcrOutput()) ||
+			aliases->Size() != pdrgpcrTailOutput->Size() || CUtils::FHasDuplicates(aliases))
+			return nullptr;
+		for (ULONG i = 0; i < aliases->Size(); ++i)
+		{
+			const auto *from = (*pdrgpcrTailOutput)[i];
+			const auto *to = (*aliases)[i];
+			if (!from->RetrieveType()->MDId()->Equals(to->RetrieveType()->MDId()) ||
+				from->TypeModifier() != to->TypeModifier() ||
+				(*pexprSetOp)[1]->DeriveOutputColumns()->FMember(to))
+				return nullptr;
+		}
+		pdrgpcrTailOutput = aliases;
+		pdrgpcrTailOutput->AddRef();
+	}
+	else if (CUtils::FHasDuplicates(pdrgpcrTailOutput))
 	{
 		pdrgpcrTailOutput = CUtils::PdrgpcrCopy(mp, pdrgpcrTailOutput, true);
 	}
@@ -398,7 +415,7 @@ CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp,
 		if (1 == ul && pdrgpcrInput != pdrgpcrTailOutput)
 		{
 			// UnionAll uses its first child's columns as its own outputs. Give
-			// each repeated position its new name on the child itself.
+			// each renamed position its output column on the child itself.
 			CExpressionArray *items = GPOS_NEW(mp) CExpressionArray(mp);
 			for (ULONG pos = 0; pos < pdrgpcrInput->Size(); pos++)
 			{
@@ -407,19 +424,32 @@ CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp,
 					CUtils::PexprScalarIdent(mp, (*pdrgpcrInput)[pos])));
 			}
 			child = CUtils::PexprLogicalProject(mp, child,
-				GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), items), true);
+				GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), items),
+				nullptr == aliases);
 			pdrgpcrInput = pdrgpcrTailOutput;
 		}
 		pdrgpcrInput->AddRef();
 		pdrgpdrgpcrTail->Append(pdrgpcrInput);
 		pdrgpexprTail->Append(child);
 	}
-	CExpression *pexprTail = GPOS_NEW(mp) CExpression(
+	return GPOS_NEW(mp) CExpression(
 		mp,
 		GPOS_NEW(mp) CLogicalUnionAll(
 			mp, pdrgpcrTailOutput, pdrgpdrgpcrTail),
 		pdrgpexprTail);
+}
 
+CExpression *
+CDSLMatchView::PexprBinarySetOp(CMemoryPool *mp, CExpression *pexprSetOp)
+{
+	CExpression *pexprTail = PexprUnionAllTail(mp, pexprSetOp, nullptr);
+	if (nullptr == pexprTail)
+		return nullptr;
+
+	auto *popSource = CLogicalSetOp::PopConvert(pexprSetOp->Pop());
+	auto *pdrgpdrgpcrSource = popSource->PdrgpdrgpcrInput();
+	auto *pdrgpcrTailOutput = CLogicalSetOp::PopConvert(pexprTail->Pop())->PdrgpcrOutput();
+	const auto eopid = popSource->Eopid();
 	CColRef2dArray *pdrgpdrgpcrBinary =
 		GPOS_NEW(mp) CColRef2dArray(mp, 2);
 	(*pdrgpdrgpcrSource)[0]->AddRef();

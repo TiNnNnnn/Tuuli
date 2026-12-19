@@ -70,6 +70,7 @@ class CDSLInstantiator
 {
 private:
 	CMemoryPool *m_mp;
+	const CGroupExpression *m_origin;
 
 	// target-symbol -> source-symbol alias map, built from the rule's *Eq
 	// constraints (owned; released in dtor).
@@ -210,7 +211,11 @@ private:
 	CExpression *PexprBuild(const CDSLOp *pop, const CDSLModel *pmodel) const;
 	CExpression *PexprBuildBind(const CDSLOp *pop, const CDSLModel *pmodel) const;
 
-	// Input<t>: the bound subtree (AddRef'd).
+	CColRefArray *PdrgpcrFreshenSetOpChild(const CDSLOp *slot, CExpression *&child,
+									      CColRefArray *input) const;
+	CColRefArray *PdrgpcrCopyOutputs(const CDSLOp *slot, CColRefArray *cols,
+							      UlongToColRefMap *mapping) const;
+	// Input<t>: the bound subtree (AddRef'd), copied for repeated occurrences.
 	CExpression *PexprBuildInput(const CDSLOp *pop,
 								 const CDSLModel *pmodel) const;
 
@@ -330,7 +335,7 @@ private:
 public:
 	CDSLInstantiator(const CDSLInstantiator &) = delete;
 
-	explicit CDSLInstantiator(CMemoryPool *mp);
+	explicit CDSLInstantiator(CMemoryPool *mp, const CGroupExpression *origin = nullptr);
 
 	~CDSLInstantiator();
 

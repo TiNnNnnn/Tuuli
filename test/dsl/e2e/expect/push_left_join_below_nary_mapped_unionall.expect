@@ -71,6 +71,22 @@
             "CLogicalSelect",
             "CLogicalGet",
             "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalLeftOuterJoin",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalLeftOuterJoin",
+            "CLogicalUnionAll",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
           ]
         }
       ],
@@ -85,6 +101,58 @@
           "CXformPushJoinBelowLeftUnionAll"
         ]
       }
+    },
+    {
+      "name": "replacement_tail",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformDSLRule_UnionAll"
+      ],
+      "stats_experiment": "push_left_join_below_nary_mapped_unionall_tail.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "d3c4238efedfb6ec",
+          "dst_rule": "d3c4238efedfb6ec",
+          "target_path": "r/1",
+          "dst_binding_path": "r",
+          "path_kind": "instantiated_expression",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "d3c4238efedfb6ec",
+          "route_sequence": 19,
+          "operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalUnionAll",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalLeftOuterJoin",
+            "CLogicalProject",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalLeftOuterJoin",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ]
     }
   ],
   "rows": {

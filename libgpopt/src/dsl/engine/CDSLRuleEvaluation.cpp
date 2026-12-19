@@ -108,7 +108,7 @@ CDSLRuleEngine::PdecisionEvaluateDirect(CMemoryPool *mp,
 		stageTimer.Restart();
 	CDSLTargetInputOriginArray inputOrigins;
 	CDSLPendingCTEs pending;
-	CExpression *pexprTarget = CDSLInstantiator(mp).PexprInstantiate(
+	CExpression *pexprTarget = CDSLInstantiator(mp, pexpr->Pgexpr()).PexprInstantiate(
 		prule, pmodel, fTrace ? &inputOrigins : nullptr, &pending);
 	if (nullptr != pexprTarget && nullptr != pexpr->Pgexpr() &&
 		prule->FUsesTypedBindings())

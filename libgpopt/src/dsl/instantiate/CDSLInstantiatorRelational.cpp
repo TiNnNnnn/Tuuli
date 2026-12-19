@@ -170,19 +170,21 @@ PdrgpcrAliasSetOpChild(CMemoryPool *mp, CExpression *&child, CColRefArray *input
 	return ports;
 }
 
+}  // namespace
+
 // Freshen a branch without turning a scan column into a computed column.
 // Repeated positions keep the same identity within this branch.
 CColRefArray *
-PdrgpcrFreshenSetOpChild(CMemoryPool *mp, CExpression *&child, CColRefArray *input)
+CDSLInstantiator::PdrgpcrFreshenSetOpChild(const CDSLOp *slot, CExpression *&child,
+										  CColRefArray *input) const
 {
-	CAutoRef<UlongToColRefMap> mapping(GPOS_NEW(mp) UlongToColRefMap(mp));
-	CColRefArray *fresh = CUtils::PdrgpcrRemapAndCreate(mp, input, mapping.Value());
-	CExpression *copy = child->PexprCopyWithRemappedColumns(mp, mapping.Value(), false);
+	CAutoRef<UlongToColRefMap> mapping(GPOS_NEW(m_mp) UlongToColRefMap(m_mp));
+	CColRefArray *fresh = PdrgpcrCopyOutputs(slot, input, mapping.Value());
+	CExpression *copy = child->PexprCopyWithRemappedColumns(m_mp, mapping.Value(), false);
 	child->Release();
 	child = copy;
 	return fresh;
 }
-}  // namespace
 
 CExpression *
 CDSLInstantiator::PexprBuildFilterPredicate(
@@ -512,7 +514,7 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 				{
 					CColRefArray *fresh = aliasAggregate
 						? PdrgpcrAliasSetOpChild(m_mp, pexprRight, rgpdrgpcrInput[1])
-						: PdrgpcrFreshenSetOpChild(m_mp, pexprRight, rgpdrgpcrInput[1]);
+						: PdrgpcrFreshenSetOpChild(pop, pexprRight, rgpdrgpcrInput[1]);
 					rgpexprTarget[1] = pexprRight;
 					rgpdrgpcrInput[1]->Release();
 					rgpdrgpcrInput[1] = fresh;
@@ -588,7 +590,7 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 			GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), items), false);
 
 		rgpdrgpcrInput[1] = PdrgpcrFreshenSetOpChild(
-			m_mp, rgpexprTarget[1], rgpdrgpcrInput[0]);
+			pop, rgpexprTarget[1], rgpdrgpcrInput[0]);
 		rgpdrgpcrInput[0] = pdrgpcrOutput;
 		pdrgpcrOutput->AddRef();
 		fOwnsInputMappings = true;

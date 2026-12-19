@@ -1,0 +1,7 @@
+experiment: captured-tail-outer
+discover: false
+template_source_tree: CLogicalLeftOuterJoin/3 CLogicalUnionAll/2 CLogicalProject/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarConst/0 CScalarProjectList/2 CScalarProjectElement/1 CScalarIdent/0 CScalarProjectElement/1 CScalarIdent/0 CLogicalSelect/2 CLogicalGet/0 CScalarBoolOp/2 CScalarNullTest/1 CScalarIdent/0 CScalarNullTest/1 CScalarIdent/0 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0
+template_root: r
+template_bindings: true
+trace_rule_edges: true
+cardinalities:

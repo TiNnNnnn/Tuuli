@@ -132,8 +132,9 @@ PexprWithoutDistinctAgg(CMemoryPool *mp, CExpression *pexprAgg)
 //	@function:
 //		CDSLInstantiator::CDSLInstantiator
 //---------------------------------------------------------------------------
-CDSLInstantiator::CDSLInstantiator(CMemoryPool *mp)
+CDSLInstantiator::CDSLInstantiator(CMemoryPool *mp, const CGroupExpression *origin)
 	: m_mp(mp),
+	  m_origin(origin),
 	  m_phmAlias(nullptr),
 	  m_phmDerivedCols(nullptr),
 	  m_phmDerivedPreds(nullptr),
@@ -316,14 +317,27 @@ CDSLInstantiator::PexprFinalizeSharedInputs(CExpression *pexpr) const
 	return pexpr;
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLInstantiator::PexprBuildInput
-//
-//	@doc:
-//		Input<t>: reuse the relational subtree bound to t (resolved through the
-//		alias map). AddRef-graft it into the target.
-//---------------------------------------------------------------------------
+// Only the copied column names are shared. Nested remapping stays local
+// because different bindings can expose different child expressions.
+CColRefArray *
+CDSLInstantiator::PdrgpcrCopyOutputs(const CDSLOp *slot, CColRefArray *cols,
+								    UlongToColRefMap *mapping) const
+{
+	if (m_origin)
+	{
+		auto *ctx = COptCtxt::PoctxtFromTLS();
+		for (ULONG i = 0; i < cols->Size(); ++i)
+		{
+			auto *col = (*cols)[i];
+			ULONG id = col->Id();
+			if (!mapping->Find(&id))
+				mapping->Insert(GPOS_NEW(m_mp) ULONG(id),
+								ctx->PcrDSLCopy(m_origin, slot, col));
+		}
+	}
+	return CUtils::PdrgpcrRemapAndCreate(m_mp, cols, mapping);
+}
+
 CExpression *
 CDSLInstantiator::PexprBuildInput(const CDSLOp *pop,
 								  const CDSLModel *pmodel) const
@@ -396,8 +410,7 @@ CDSLInstantiator::PexprBuildInput(const CDSLOp *pop,
 		return nullptr;  // One mapping cannot both rename and preserve the same column.
 	CColRefArray *pdrgpcrFrom = pexpr->DeriveOutputColumns()->Pdrgpcr(m_mp);
 	UlongToColRefMap *phm = GPOS_NEW(m_mp) UlongToColRefMap(m_mp);
-	CColRefArray *pdrgpcrTo =
-		CUtils::PdrgpcrCopy(m_mp, pdrgpcrFrom, false, phm);
+	CColRefArray *pdrgpcrTo = PdrgpcrCopyOutputs(pop, pdrgpcrFrom, phm);
 	// Range-local columns are fresh. References to an enclosing query keep its identity.
 	CColRefSetIter outer(*outerRefs);
 	while (outer.Advance())

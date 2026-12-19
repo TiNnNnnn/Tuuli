@@ -1569,7 +1569,13 @@ CDSLUnionTest::EresUnittest_JoinDistributionBuildsFreshBranches()
 		GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 		if (nullptr != prule)
 		{
-			CDSLInstantiator instantiator(mp);
+			auto entry = [&](CExpression *leaf) {
+				leaf->Pop()->AddRef();
+				return GPOS_NEW(mp) CGroupExpression(mp, leaf->Pop(),
+					GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr, false);
+			};
+			CAutoRef<CGroupExpression> origin(entry(pexprLeft0)), other(entry(pexprLeft1));
+			CDSLInstantiator instantiator(mp, origin.Value());
 			pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
 			GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
 			if (nullptr != pexprTarget &&
@@ -1602,6 +1608,18 @@ CDSLUnionTest::EresUnittest_JoinDistributionBuildsFreshBranches()
 					? GPOS_OK
 					: GPOS_FAILED;
 				CColRefArray *second = (*popTarget->PdrgpdrgpcrInput())[1];
+				// Another binding of this join can reuse these ports. A different
+				// memo expression or a standalone rewrite needs independent names.
+				for (auto *scope : {origin.Value(), other.Value(),
+									static_cast<CGroupExpression *>(nullptr)})
+				{
+					CDSLInstantiator next(mp, scope);
+					CAutoRef<CExpression> copy(next.PexprInstantiate(prule, pmodel));
+					GPOS_UNITTEST_ASSERT(copy.Value() && copy.Value() != pexprTarget);
+					auto *set = CLogicalSetOp::PopConvert(copy->Pop());
+					auto *ports = (*set->PdrgpdrgpcrInput())[1];
+					GPOS_UNITTEST_ASSERT(CColRef::Equals(ports, second) == (scope == origin.Value()));
+				}
 				for (ULONG i = 0; i < second->Size(); ++i)
 				{
 					GPOS_UNITTEST_ASSERT(pexprJoin1->DeriveOutputColumns()->FMember((*second)[i]));

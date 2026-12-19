@@ -549,6 +549,18 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 			nullptr != PopSetProjectionSource(m_prule->PfragSrc()->PopRoot(),
 				psymAttrs, psymSchema))
 		{
+			// Keep a positional rename on the first arm so later rules can
+			// still match the remaining UNION ALL at its root.
+			auto *set = pmodel->PexprNaryUnionSource(pexprChild);
+			if (!pop->FDistinct() && nullptr != set &&
+				CColRef::Equals(attrs, CLogicalSetOp::PopConvert(pexprChild->Pop())->PdrgpcrOutput()))
+			{
+				if (auto *tail = CDSLMatchView::PexprUnionAllTail(m_mp, set, schema))
+				{
+					pexprChild->Release();
+					return tail;
+				}
+			}
 			CExpressionArray *items = GPOS_NEW(m_mp) CExpressionArray(m_mp);
 			BOOL compatible = true;
 			for (ULONG i = 0; compatible && i < schema->Size(); ++i)

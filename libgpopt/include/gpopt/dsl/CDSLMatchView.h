@@ -210,6 +210,11 @@ public:
 	static CExpression *PexprCorrelatedInnerJoinFilter(
 		CMemoryPool *mp, CExpression *pexprJoin, BOOL fCompletePredicate = false);
 
+	// A tail uses fresh columns for repeated reads, or the original output
+	// schema when a positional projection restores the set's column names.
+	static CExpression *PexprUnionAllTail(CMemoryPool *mp, CExpression *pexprSetOp,
+										CColRefArray *aliases);
+
 	// Expose an n-ary Union/UnionAll as a binary head plus a UnionAll tail.
 	// Set-op associativity makes this view exact, and using a bag-union tail is
 	// valid for both outer UNION DISTINCT and UNION ALL. The caller owns the
