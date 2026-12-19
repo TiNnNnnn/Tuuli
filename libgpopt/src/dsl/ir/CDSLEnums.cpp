@@ -38,7 +38,7 @@ CDSLConstraintKindTable::FColumnDerivation(EDslConstraintKind kind)
 {
 	return EdslconAttrsEmpty == kind || EdslconAttrsUnion == kind ||
 		EdslconSchemaUnion == kind || EdslconAttrsIntersect == kind ||
-		EdslconOutputAttrs == kind || EdslconSchemaFromAttrs == kind ||
+		EdslconOutputAttrs == kind || EdslconKeyAttrs == kind || EdslconSchemaFromAttrs == kind ||
 		EdslconFuncAttrs == kind;
 }
 
@@ -212,6 +212,7 @@ const SDslConDesc rg_con_desc[] = {
 	{EdslconPredicateNullRejecting, "PredicateNullRejecting", 2},
 	{EdslconPredicateNot, "PredicateNot", 2},
 	{EdslconSliceCompose, "SliceCompose", 6},
+	{EdslconKeyAttrs, "KeyAttrs", 2},
 };
 
 const ULONG ul_num_cons = GPOS_ARRAY_SIZE(rg_con_desc);
@@ -611,6 +612,7 @@ CDSLConstraintKindTable::EsymkindDerivedOutput(
 			return 1 == ulPosition || 2 == ulPosition ? EdslsymFrameBound
 													  : EdslsymSentinel;
 		case EdslconAttrsEmpty:
+		case EdslconKeyAttrs:
 		case EdslconOutputAttrs:
 			return 0 == ulPosition ? EdslsymAttrs : EdslsymSentinel;
 		case EdslconSchemaFromAttrs:
@@ -706,6 +708,7 @@ CDSLConstraintKindTable::FCheckerSupported(EDslConstraintKind edslcon)
 		case EdslconFullPartitionFrame:
 		case EdslconBoundedRowsFrame:
 		case EdslconRowsFrame:
+		case EdslconKeyAttrs:
 		case EdslconOutputAttrs:
 		case EdslconSchemaFromAttrs:
 		case EdslconPredicateDomainSplit:

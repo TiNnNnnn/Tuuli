@@ -1,5 +1,5 @@
 # Isolate the PushGbDedupBelowJoin replacement matrix from the earlier
 # LeftSemiJoin2InnerJoinUnderGb replacement. All unspecified rules retain the
 # default CBO policy.
-- rule: 2f1594ef8d7dd7f7
+- rule: f4f88c66b44af0d7
   enabled: false

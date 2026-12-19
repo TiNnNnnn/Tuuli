@@ -1,4 +1,5 @@
 // Relational keys, nullability and correlation operands derived from a matched input.
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 
 #include "gpopt/base/CCastUtils.h"
@@ -332,6 +333,32 @@ FExpressionUniqueOnAttrs(CMemoryPool *mp, CExpression *pexpr,
 	return unique || pexpr->DeriveMaxCard() <= CMaxCard(1);
 }
 }  // namespace
+
+CColRefArray *
+CDSLColumnDomain::PdrgpcrKey(CMemoryPool *mp, CExpression *relation)
+{
+	if (nullptr == relation)
+		return nullptr;
+	const auto *keys = relation->DeriveKeyCollection();
+	if (nullptr != keys && 0 < keys->Keys())
+	{
+		// Empty grouping sets can expose an empty key; hashing requires at least one column.
+		CAutoRef<CColRefSet> empty(GPOS_NEW(mp) CColRefSet(mp));
+		auto *key = keys->FKey(empty.Value()) ? GPOS_NEW(mp) CColRefArray(mp)
+											 : keys->PdrgpcrHashableKey(mp);
+		if (nullptr == key)
+			key = keys->PdrgpcrKey(mp);
+		CAutoRef<CColRefSet> columns(GPOS_NEW(mp) CColRefSet(mp, key));
+		if (FExpressionUniqueOnAttrs(mp, relation, columns.Value()))
+			return key;
+		key->Release();
+	}
+	if (relation->DeriveMaxCard() <= CMaxCard(1))
+		return GPOS_NEW(mp) CColRefArray(mp);
+	// Join and fixed-column evidence can establish a key absent from the collection.
+	auto *outputs = relation->DeriveOutputColumns();
+	return FExpressionUniqueOnAttrs(mp, relation, outputs) ? outputs->Pdrgpcr(mp) : nullptr;
+}
 
 BOOL
 CDSLConstraintChecker::FCheckCorrelationEquality(

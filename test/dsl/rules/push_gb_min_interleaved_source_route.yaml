@@ -1,6 +1,5 @@
 experiment: aggregate-functional-capture
 discover: false
-template_route: 9
 template_fingerprint: 9bc384bc3579813f
 template_root: r
 template_bindings: true

@@ -166,6 +166,11 @@ CDSLInstantiator::PdrgpcrFromColumnConstraint(const CDSLConstraint *pconDef,
 		}
 		return dynamic_cast<CColRefArray *>(m_phmDerivedCols->Find(psym));
 	}
+	if (EdslconKeyAttrs == pconDef->Edslcon())
+	{
+		const auto *table = PsymResolve((*pconDef->Pdrgpsym())[1]);
+		return PdrgpcrCacheColumns(psym, CDSLColumnDomain::PdrgpcrKey(m_mp, pmodel->PexprTable(table)));
+	}
 	if (EdslconOutputAttrs == pconDef->Edslcon())
 	{
 		const CDSLSymbol *psymTable =

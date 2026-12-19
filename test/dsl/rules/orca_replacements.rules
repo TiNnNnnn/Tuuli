@@ -255,7 +255,7 @@ Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a2 a8 a10 f1 s1 p1>(Bind<n2 a3>(Input<t1>
 
 # Direct source replaces legacy_hash=a99abbe636845413 (including predicate-only legacy_hash=b9355da14af5a789).
 # CONDITIONAL_NATIVE_INSTANCE / BAG_OUTCOME_EQ: complete predicate, retained physical row key; no virtual source DISTINCT.
-SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj*<a2 s0>(InnerJoin<p1 a3 a4>(Input<t2>,Input<t3>))|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;AttrsIntersect(a2,t0,t0);SchemaFromAttrs(s0,a2);Unique(t0,a2);AttrsSub(a0,t0);AttrsSub(a1,t1);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
+SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj*<a2 s0>(InnerJoin<p1 a3 a4>(Input<t2>,Input<t3>))|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;OutputAttrs(a5,t0);KeyAttrs(a6,t0);AttrsUnion(a2,a5,a6);SchemaFromAttrs(s0,a2);Unique(t0,a2);AttrsSub(a0,t0);AttrsSub(a1,t1);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
 
 # A unique inner join key is sufficient for pure outer-key grouping pushdown:
 # unmatched outer keys disappear on both sides, so no Reference premise is needed.

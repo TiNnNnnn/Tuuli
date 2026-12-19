@@ -671,6 +671,15 @@ PdrgpconBuild(SBuildCtx &bctx,
 			pdrgpcon->Release();
 			return nullptr;
 		}
+		if (EdslconKeyAttrs == edslcon &&
+			(EdslsymAttrs != (*pdrgpsym)[0]->Esymkind() ||
+			 EdslsymTable != (*pdrgpsym)[1]->Esymkind()))
+		{
+			bctx.Fail("KeyAttrs expects attrs and a table");
+			pdrgpsym->Release();
+			pdrgpcon->Release();
+			return nullptr;
+		}
 		if (EdslconOutputAttrs == edslcon &&
 			(EdslsymAttrs != (*pdrgpsym)[0]->Esymkind() ||
 			 (EdslsymTable != (*pdrgpsym)[1]->Esymkind() &&

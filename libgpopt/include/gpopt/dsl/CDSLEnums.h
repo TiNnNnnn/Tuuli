@@ -256,6 +256,7 @@ enum EDslConstraintKind
 	// SliceCompose(outer_count, outer_offset, inner_count, inner_offset,
 	//              result_count, result_offset): composition of finite slices.
 	EdslconSliceCompose,
+	EdslconKeyAttrs,  // KeyAttrs(attrs, relation): a selected derived key.
 	EdslconSentinel
 };
 

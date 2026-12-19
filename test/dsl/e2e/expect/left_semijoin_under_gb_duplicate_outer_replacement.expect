@@ -10,7 +10,7 @@
       "Predicates or inputs without deterministic, error-free evidence"
     ],
     "dsl_rule_hashes": [
-      "2f1594ef8d7dd7f7"
+      "f4f88c66b44af0d7"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "trace": true,
       "policy": "isolate_distinct_semijoin.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"2f1594ef8d7dd7f7\""
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
       ],
       "alternative": [
         "CXformLeftSemiJoin2InnerJoinUnderGb",
@@ -53,17 +53,21 @@
       ],
       "policy": "isolate_distinct_semijoin.policy",
       "stats_experiment": "semi_join_duplicate_source_route.yaml",
-      "native_observation": "source_outputs",
+      "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "row_interface": "dsl_outputs",
+        "scan_row_model": "physical_attribute_basis_v2"
+      },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"2f1594ef8d7dd7f7\""
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
       ],
       "alternative": [
         "CXformDSLRule_InSub"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "2f1594ef8d7dd7f7",
+          "rule_hash": "f4f88c66b44af0d7",
           "route_sequence": 6,
           "operators": [
             "CLogicalLeftSemiJoin",

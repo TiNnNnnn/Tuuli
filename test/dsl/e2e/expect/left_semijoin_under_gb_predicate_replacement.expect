@@ -10,7 +10,7 @@
       "Predicates or inputs without deterministic, error-free evidence"
     ],
     "dsl_rule_hashes": [
-      "2f1594ef8d7dd7f7"
+      "f4f88c66b44af0d7"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "trace": true,
       "policy": "isolate_distinct_semijoin.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"2f1594ef8d7dd7f7\""
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
       ],
       "alternative": [
         "CXformLeftSemiJoin2InnerJoinUnderGb",
@@ -53,7 +53,7 @@
       ],
       "policy": "isolate_distinct_semijoin.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"2f1594ef8d7dd7f7\""
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
       ],
       "alternative": [
         "CXformDSLRule_InSub"

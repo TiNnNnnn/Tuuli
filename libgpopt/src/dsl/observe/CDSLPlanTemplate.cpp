@@ -1497,7 +1497,7 @@ SharedInputs(CMemoryPool *mp, const CDSLRule *rule, const CExpression *target,
 // Unsupported payloads remain explicit; this does not validate a lowering.
 std::string
 SourceBindings(CMemoryPool *mp, const std::vector<const CDSLSymbol *> &symbols,
-	const CDSLModel *model, const SourcePaths *paths)
+	const CDSLModel *model, const SourcePaths *paths, const CDSLRule *rule = nullptr)
 {
 	std::ostringstream out;
 	BOOL complete = true;
@@ -1517,6 +1517,23 @@ SourceBindings(CMemoryPool *mp, const std::vector<const CDSLSymbol *> &symbols,
 		{
 			out << ",\"expression\":";
 			complete &= AppendBoundExpression(mp, &out, expression);
+			if (nullptr != rule && EdslsymTable == symbol->Esymkind())
+			{
+				for (ULONG j = 0; j < rule->Pdrgpcon()->Size(); ++j)
+				{
+					const auto *con = (*rule->Pdrgpcon())[j];
+					if (EdslconKeyAttrs != con->Edslcon() || symbol !=
+						rule->Pexprdefs()->PsymRefRoot((*con->Pdrgpsym())[1]))
+						continue;
+					CAutoRef<CColRefArray> key(CDSLColumnDomain::PdrgpcrKey(mp, expression));
+					if (nullptr != key.Value())
+					{
+						out << ",\"selected_key\":";
+						AppendColumns(mp, &out, key.Value());
+					}
+					break;
+				}
+			}
 		}
 		else if (nullptr != value && (EdslsymAttrs == symbol->Esymkind() ||
 			EdslsymSchema == symbol->Esymkind() || EdslsymRank == symbol->Esymkind()))
@@ -1675,7 +1692,7 @@ CDSLPlanTemplate::MatchedSourceBindings(const CDSLRule *rule, const CDSLModel *m
 		symbols.push_back((*rule->PfragSrc()->Pdrgpsym())[i]);
 	SourcePaths paths;
 	CollectSourcePaths(rule->PfragSrc()->PopRoot(), "r", rule->Pexprdefs(), &paths);
-	return SourceBindings(model->Pmp(), symbols, model, &paths);
+	return SourceBindings(model->Pmp(), symbols, model, &paths, rule);
 }
 
 std::string

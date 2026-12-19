@@ -578,7 +578,8 @@ private:
 
 	// translate a project list expression into a DXL proj list node
 	CDXLNode *PdxlnProjList(const CExpression *pexprProjList,
-							const CColRefSet *pcrsOutput);
+							const CColRefSet *pcrsOutput,
+							BOOL omit_unused_aliases = false);
 
 	// create a project list for a result node from a tuple of a
 	// const table get operator

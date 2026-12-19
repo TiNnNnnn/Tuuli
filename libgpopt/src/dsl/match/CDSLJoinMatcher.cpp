@@ -22,6 +22,7 @@
 #include "gpos/common/CAutoRef.h"
 
 #include "gpopt/base/CColRefSet.h"
+#include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CPropConstraint.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
@@ -591,6 +592,19 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 		}
 	}
 
+	// An inner-join alternative in a semi-join Memo group exposes only its preserved side.
+	// Bind a two-sided DSL relation only when its observable row is available above the join.
+	if (fInner && nullptr != pexprJoin->Pgexpr() && 3 == pexprJoin->Arity())
+	{
+		const auto *outputs = pexprJoin->DeriveOutputColumns();
+		for (ULONG side = 0; side < 2; ++side)
+		{
+			CColRefSetIter cols(*(*pexprJoin)[side]->DeriveOutputColumns());
+			while (cols.Advance())
+				if (CDSLColumnDomain::FObservable(cols.Pcr()) && !outputs->FMember(cols.Pcr()))
+					return false;
+		}
+	}
 	// Join symbols are equality keys followed by optional output/schema and/or
 	// residual predicate plus its left/right dependency vectors.
 	CDSLSymbolArray *pdrgpsym = popJoin->Pdrgpsym();

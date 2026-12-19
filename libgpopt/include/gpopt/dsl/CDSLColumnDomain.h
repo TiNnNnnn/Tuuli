@@ -29,6 +29,7 @@ public:
 	static CColRefSet *PcrsBinding(CMemoryPool *mp, CRefCount *binding);
 	// One output per grouping column, in first-occurrence order. Caller owns the array.
 	static CColRefArray *PdrgpcrGroupingColumns(CMemoryPool *mp, CColRefArray *keys);
+	static CColRefArray *PdrgpcrKey(CMemoryPool *mp, CExpression *relation);
 	static BOOL FObservable(const CColRef *column);
 	static CColRefArray *PdrgpcrOutput(CMemoryPool *mp, const CColRefSet *outputs);
 };

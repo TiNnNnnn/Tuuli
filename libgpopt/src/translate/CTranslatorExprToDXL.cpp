@@ -3132,7 +3132,8 @@ CTranslatorExprToDXL::PdxlnComputeScalar(
 	CDXLNode *pdxlnPrL = nullptr;
 	if (nullptr == colref_array || CUtils::FHasDuplicates(colref_array))
 	{
-		pdxlnPrL = PdxlnProjList(pexprProjList, pcrsOutput);
+		pdxlnPrL = PdxlnProjList(pexprProjList, pcrsOutput,
+								 nullptr == colref_array /* omit_unused_aliases */);
 	}
 	else
 	{
@@ -7764,7 +7765,8 @@ CTranslatorExprToDXL::PdxlnProjList(const CExpression *pexprProjList,
 //---------------------------------------------------------------------------
 CDXLNode *
 CTranslatorExprToDXL::PdxlnProjList(const CExpression *pexprProjList,
-									const CColRefSet *pcrsRequired)
+									const CColRefSet *pcrsRequired,
+									BOOL omit_unused_aliases)
 {
 	CDXLScalarProjList *pdxlopPrL = GPOS_NEW(m_mp) CDXLScalarProjList(m_mp);
 	CDXLNode *proj_list_dxlnode = GPOS_NEW(m_mp) CDXLNode(m_mp, pdxlopPrL);
@@ -7781,13 +7783,21 @@ CTranslatorExprToDXL::PdxlnProjList(const CExpression *pexprProjList,
 
 			// translate proj elem
 			CDXLNode *pdxlnProjElem = PdxlnProjElem(pexprProjElem);
+			const CColRef *output =
+				CScalarProjectElement::PopConvert(pexprProjElem->Pop())->Pcr();
+			// A semi join can omit the input of a dead alias. Check the translated
+			// scalar because an ORCA identifier can resolve to a subplan.
+			if (omit_unused_aliases && !pcrsRequired->FMember(output) &&
+				EdxlopScalarIdent == (*pdxlnProjElem)[0]->GetOperator()->GetDXLOperator())
+			{
+				pdxlnProjElem->Release();
+				continue;
+			}
 			proj_list_dxlnode->AddChild(pdxlnProjElem);
 
 			// exclude proj elem col ref from the output column set as it has been
 			// processed already
-			const CScalarProjectElement *popScPrEl =
-				CScalarProjectElement::PopConvert(pexprProjElem->Pop());
-			pcrsOutput->Exclude(popScPrEl->Pcr());
+			pcrsOutput->Exclude(output);
 		}
 	}
 

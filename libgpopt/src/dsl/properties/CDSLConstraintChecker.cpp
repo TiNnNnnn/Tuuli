@@ -1715,6 +1715,15 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 			return true;
 		case EdslconRankAttrs:
 			return FCheckRankAttrs(pcon, pmodel);
+		case EdslconKeyAttrs:
+		{
+			const auto *symbols = pcon->Pdrgpsym();
+			CAutoRef<CColRefArray> key(CDSLColumnDomain::PdrgpcrKey(
+				m_mp, pmodel->PexprTable(prule->Pexprdefs()->PsymRefRoot((*symbols)[1]))));
+			const auto *attrs = pmodel->PdrgpcrAttrs((*symbols)[0]);
+			return nullptr != key.Value() && (nullptr == attrs
+				? EdslsideTarget == (*symbols)[0]->Eside() : CColRef::Equals(attrs, key.Value()));
+		}
 		case EdslconOutputAttrs:
 			return FCheckOutputAttrs(pcon, pmodel);
 		case EdslconSchemaFromAttrs:
