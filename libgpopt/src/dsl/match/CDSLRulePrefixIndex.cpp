@@ -571,6 +571,21 @@ CDSLRulePrefixIndex::AppendAvailableEntries(const SNode *node, MatchedRules &ent
 	}
 }
 
+CDSLRulePrefixIndex::SExactEdge::EAdapterFlags
+CDSLRulePrefixIndex::SExactEdge::Wrapper(COperator::EOperatorId op, ULONG arity) const
+{
+	if ((m_ulAdapterFlags & EafProjectPeelLimit) &&
+		COperator::EopLogicalLimit == op && 3 == arity)
+		return EafProjectPeelLimit;
+	if ((m_ulAdapterFlags & EafProjectPeelAgg) &&
+		COperator::EopLogicalGbAgg == op && 2 == arity)
+		return EafProjectPeelAgg;
+	if ((m_ulAdapterFlags & EafGbAggPeelProject) &&
+		COperator::EopLogicalProject == op && 2 == arity)
+		return EafGbAggPeelProject;
+	return EafNone;
+}
+
 void
 CDSLRulePrefixIndex::MatchFirstChild(CMemoryPool *mp, const SExactEdge *edge,
 									CExpression *child, MatchedRules &entries,
@@ -578,28 +593,17 @@ CDSLRulePrefixIndex::MatchFirstChild(CMemoryPool *mp, const SExactEdge *edge,
 {
 	const auto *state = edge->m_pnodeChild;
 	MatchOne(mp, state, child, entries, next);
+	if (!edge->HasWrapper()) return;
 
-	// Try each ORDER/LIMIT level under a Project. The full matcher validates
-	// these views and keeps the original wrappers in the binding.
-	const ULONG flags = edge->m_ulAdapterFlags;
-	if (flags & SExactEdge::EafProjectPeelLimit)
+	// Only ORDER/LIMIT can expose more than one level of wrappers.
+	const auto wrapper = edge->Wrapper(child->Pop()->Eopid(), child->Arity());
+	if (SExactEdge::EafNone == wrapper) return;
+	do
 	{
-		auto *peeled = child;
-		while (COperator::EopLogicalLimit == peeled->Pop()->Eopid() &&
-			   3 == peeled->Arity())
-		{
-			peeled = (*peeled)[0];
-			MatchOne(mp, state, peeled, entries, next);
-		}
-	}
-
-	// Project over GbAgg and Proj* over Project expose only the immediate input.
-	if (2 == child->Arity() &&
-		(((flags & SExactEdge::EafProjectPeelAgg) &&
-		  COperator::EopLogicalGbAgg == child->Pop()->Eopid()) ||
-		 ((flags & SExactEdge::EafGbAggPeelProject) &&
-		  COperator::EopLogicalProject == child->Pop()->Eopid())))
-		MatchOne(mp, state, (*child)[0], entries, next);
+		child = (*child)[0];
+		MatchOne(mp, state, child, entries, next);
+	} while (SExactEdge::EafProjectPeelLimit == wrapper &&
+			 wrapper == edge->Wrapper(child->Pop()->Eopid(), child->Arity()));
 }
 
 void

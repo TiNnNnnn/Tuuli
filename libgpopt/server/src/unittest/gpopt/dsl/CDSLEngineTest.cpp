@@ -226,6 +226,8 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	pdrgprule->Release();
 	pexpr->Release();
 	GPOS_DELETE(pindex);
+	CDSLRulePrefixIndex fallbackOnly(mp);
+	fallbackOnly.Insert(pruleFallback, 0, COperator::EopLogicalInnerJoin);
 	pruleFallback->Release();
 	pruleRight->Release();
 	pruleLeft->Release();
@@ -731,6 +733,11 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		fValid = (*repeated)[i]->Matches((*pdrgpexprBindings)[i]) &&
 			(*(*repeated)[i])[1]->Pgexpr() == (*(*pdrgpexprBindings)[i])[1]->Pgexpr();
 	repeated->Release();
+	auto *fallbackBindings = fallbackOnly.PdrgpexprBindings(mp, pgexprRoot);
+	fValid = fValid && 1 == fallbackBindings->Size() &&
+		(*fallbackBindings)[0]->Pgexpr() == pgexprRoot &&
+		(*fallbackBindings)[0]->Matches((*pdrgpexprBindings)[0]);
+	fallbackBindings->Release();
 	pdrgpexprBindings->Release();
 	GPOS_DELETE(pindex);
 	pruleAdapter->Release();

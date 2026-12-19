@@ -80,6 +80,13 @@ private:
 		}
 
 		~SExactEdge();
+
+		BOOL HasWrapper() const
+		{
+			return m_ulAdapterFlags &
+				(EafProjectPeelLimit | EafProjectPeelAgg | EafGbAggPeelProject);
+		}
+		EAdapterFlags Wrapper(COperator::EOperatorId op, ULONG arity) const;
 	};
 
 	using SRuleEntryArray = CDynamicPtrArray<SRuleEntry, CleanupDelete>;
@@ -87,37 +94,10 @@ private:
 	using NextNodes = std::vector<const SNode *>;
 	using MatchedRules = std::vector<const SRuleEntry *>;
 
-	struct SBindingState
-	{
-		const SNode *m_pnode;
-		CExpression *m_pexpr;  // owned
-
-		SBindingState(const SNode *pnode, CExpression *pexpr)
-			: m_pnode(pnode), m_pexpr(pexpr)
-		{
-		}
-
-		~SBindingState() { m_pexpr->Release(); }
-	};
-
-	struct SChildBindingState
-	{
-		const SNode *m_pnode;
-		CExpressionArray *m_pdrgpexpr;  // owned
-
-		SChildBindingState(const SNode *pnode,
-						 CExpressionArray *pdrgpexpr)
-			: m_pnode(pnode), m_pdrgpexpr(pdrgpexpr)
-		{
-		}
-
-		~SChildBindingState() { m_pdrgpexpr->Release(); }
-	};
-
-	using SBindingStateArray =
-		CDynamicPtrArray<SBindingState, CleanupDelete>;
-	using SChildBindingStateArray =
-		CDynamicPtrArray<SChildBindingState, CleanupDelete>;
+	template <class T>
+	struct SBinding;
+	using Bindings = std::vector<SBinding<CExpression>>;
+	using ChildBindings = std::vector<SBinding<CExpressionArray>>;
 
 	struct SNode
 	{
@@ -194,22 +174,17 @@ private:
 	// Consume one relational memo group (or one fixed root group expression)
 	// while advancing through the serialized source-template trie.
 	void AppendGroupStates(CMemoryPool *mp, const SNode *node, CGroup *group,
-						   SBindingStateArray *states, BOOL opaqueOnly = false) const;
+						   Bindings &states, BOOL opaqueOnly = false) const;
 	void AppendGExprStates(CMemoryPool *mp, const SNode *node,
-						   CGroupExpression *pgexpr, SBindingStateArray *states,
+						   CGroupExpression *pgexpr, Bindings &states,
 						   CExpression *view = nullptr) const;
-	static void AppendChildStates(CMemoryPool *mp, SChildBindingState *prefix,
-								  SBindingStateArray *matches,
-								  SChildBindingStateArray *next,
+	static void AppendChildStates(CMemoryPool *mp, SBinding<CExpressionArray> &prefix,
+								  Bindings &matches, ChildBindings &next,
 								  CExpression *tail = nullptr);
 
 	// Consume the relation below native wrappers and rebuild each original shell.
 	void AppendAdaptedChild(CMemoryPool *mp, const SNode *node, CGroup *group,
-							ULONG flags, SBindingStateArray *states) const;
-	static void AppendWrappedStates(CMemoryPool *mp,
-								 CGroupExpression *pgexprWrapper,
-								 SBindingStateArray *pdrgpstateInner,
-								 SBindingStateArray *pdrgpstateResult);
+							const SExactEdge *edge, Bindings &states) const;
 
 public:
 	CDSLRulePrefixIndex(const CDSLRulePrefixIndex &) = delete;
