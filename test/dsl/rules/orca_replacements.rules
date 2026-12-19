@@ -589,15 +589,11 @@ SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<
 # Apply the same observer scope and HAVING determinism guards as SemiApply.
 AntiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|AntiJoin<p3 a7 a8>(Input<t2>,Agg<a9 a10 a12 f1 s1 p4>(Input<t3>))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsUnion(a7,a0,a2);AttrsUnion(a8,a1,a5);AttrsUnion(a9,a3,a5);a10 := a4;f1 := f0;AttrsUnion(a13,a9,a11);SchemaFromAttrs(s1,a13);p4 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a3);AttrsNonEmpty(a5);AttrsSub(a0,t0);AttrsSub(a1,s0);AttrsSub(a3,t1);AttrsSub(a4,t1);AttrsSub(a5,t1);AttrsSub(a2,t0);Deterministic(p0);Deterministic(p2);Deterministic(p3);ErrorFree(p0);ErrorFree(a4);ErrorFree(f0);ErrorFree(p1);ErrorFree(p2);ErrorFree(p3);ErrorFree(a10);ErrorFree(f1);ErrorFree(p4);a12 := a11;ErrorFree(t1);Deterministic(t1);OutputAttrs(a14,t0);OutputAttrs(a15,t1);DepsDisjoint(t1,a14);DepsDisjoint(a14,a15);a16 := ScalarDeps(p1);AttrsIntersect(a17,a5,a16);AttrsSub(a17,s0);a18 := ScalarDeps(p0);AttrsIntersect(a19,a5,a18);AttrsSub(a19,s0);Deterministic(p1);DepsDisjoint(p1,a14)
 
-# Replaces the complete pure-grouping domain of CXformPushGbBelowUnionAll.
-# The outer grouping may be any subset of the UnionAll row. Explicit output
-# bindings preserve the reduced target schema and set-op position maps. This
-# exact RuleIR was proved OUTCOME_EQ by FormalSQL/Rocq on 2026-09-29.
-# FORMALSQL_PROVED legacy_hash=087956dddbb45aec; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate e870cb67b84ffffc27c136b1f67c62afd1ddc6fd1f89107ada7a3470635f0fee. Generic projection pushdown over UNION ALL.
-Proj*<a0 s0>(Union<a1 s1 a10 a11>(Input<t0>,Input<t1>))|Union*<a2 s2 a12 a13>(Proj*<a3 s3>(Input<t2>),Proj*<a4 s4>(Input<t3>))|AttrsSub(a0,a1);AttrsSub(a0,s1);t2 := t0;t3 := t1;a2 := a0;s2 := s0;a3 := a0;s3 := s0;a4 := a0;s4 := s0;a12 := a0;a13 := a0
+# Group each UNION ALL arm on the mapped keys and retain the final grouping.
+Proj*<a0 s0>(Union<a1 s1 a2 a3>(Input<t0>,Input<t1>))|Proj*<a4 s2>(Union<a4 s2 a4 a4>(Proj*<a4 s2>(Input<t2>),Proj*<a4 s2>(Input<t3>)))|AttrsSub(a0,a1);AttrsSub(a0,s1);t2 := t0;t3 := t1;a4 := a0;s2 := s0;p0 := NullSafeEq(a0,a0);ErrorFree(p0)
 
-# Replaces the pure-grouping domain of CXformPushGbBelowUnion. The outer
-# grouping may be any subset of the Union distinct row; explicit output
+# Pushes pure grouping below UNION DISTINCT. Narrower rows require safe
+# comparisons and input evaluation in the native binding. Explicit output
 # bindings preserve the reduced target schema and set-op position maps. This
 # exact RuleIR was proved OUTCOME_EQ by FormalSQL/Rocq on 2026-09-29.
 # FORMALSQL_PROVED legacy_hash=d76f474be0b3a964; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate 3f3b05abb73e92892e3fdd3c54654bc6279dff8ba72ef100b81104c335cbb145. Generic projection pushdown over UNION DISTINCT.
@@ -850,6 +846,9 @@ ProjectSet<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Compute<e3 a3 s3>(ProjectSet<
 
 # DIRECT(expression-rewrite): carry independent total scalar fields across adjacent set expansions while retaining both call groups and the other scalar fields in order.
 ProjectSet<e0 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|ProjectSet<e6 a2 s2>(ProjectSet<ExprConcat(e1,e3) a3 s3>(Input<t1>))|ExprConcat(e2,e5) := e0;ExprConcat(e7,e9) := e5;ExprConcat(e3,e4) := e9;t1 := t0;e10 := ExprConcat(e7,e4);e6 := ExprConcat(e2,e10);ErrorFree(e7);Deterministic(e7);ErrorFree(e4);Deterministic(e4);a9 := ScalarDeps(e2);a10 := ScalarDeps(e10);AttrsUnion(a2,a9,a10);OutputAttrs(a8,e2);SchemaFromAttrs(s5,a8);OutputAttrs(a11,e10);SchemaFromAttrs(s6,a11);SchemaUnion(s2,s5,s6);a4 := ScalarDeps(e3);DepsDisjoint(a4,s1);ErrorFree(e3);Deterministic(e3);OutputAttrs(a6,e3);AttrsNonEmpty(a6);SchemaFromAttrs(s4,a6);AttrsUnion(a3,a1,a4);SchemaUnion(s3,s1,s4)
+
+# Keep arm evaluation in order. Only the removed grouping comparison must be total.
+Proj*<a0 s0>(Union<a0 s1 a1 a2>(Input<t0>,Proj*<a2 s2>(Union<a2 s3 a3 a4>(Input<t1>,Input<t2>))))|Proj*<a5 s4>(Union<a5 s6 a6 a7>(Input<t3>,Union<a7 s5 a8 a9>(Input<t4>,Input<t5>)))|t3 := t0;t4 := t1;t5 := t2;a5 := a0;s4 := s0;a6 := a1;a7 := a2;s5 := s3;a8 := a3;a9 := a4;p0 := NullSafeEq(a2,a2);ErrorFree(p0);s6 := s1
 
 # GROUP BY () emits one row even when its input is empty.
 Agg<a0 a1 a2 f0 s0 p0>(Union<a3 s1 a4 a5>(Input<t0>,Input<t1>))|Agg<a6 a7 a8 f1 s2 p1>(Union<a6 s3 a6 a6>(Agg<a6 a7 a8 f1 s2 p2>(Input<t2>),Agg<a6 a7 a8 f1 s2 p2>(Input<t3>)))|AttrsEmpty(a0);AttrsEmpty(a2);t2 := t0;t3 := t1;a6 := a0;a7 := a1;a8 := a2;f1 := f0;s2 := s0;p1 := p0;SchemaFromAttrs(s3,a6);p2 := NullSafeEq(a0,a0)

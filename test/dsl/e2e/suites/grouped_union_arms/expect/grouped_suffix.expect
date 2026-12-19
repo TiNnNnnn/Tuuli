@@ -1,0 +1,77 @@
+{
+  "description": "Four input arms share one grouping key. The suffix consumes the previous DSL candidate while preserving NULL and duplicates across input arms.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformPushGbBelowUnionAll",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b8d238534963ca6b\""
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "cc430231897694dc",
+          "dst_rule": "cc430231897694dc"
+        },
+        {
+          "src_rule": "cc430231897694dc",
+          "dst_rule": "b8d238534963ca6b"
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    }
+  ],
+  "rows": {
+    "dsl": false,
+    "output": [
+      "-1",
+      "1",
+      "2",
+      "3"
+    ],
+    "postgres_output": [
+      "-1",
+      "1",
+      "2",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "-1",
+        "1",
+        "2",
+        "3"
+      ],
+      "replacement": [
+        "-1",
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  }
+}

@@ -1,0 +1,7 @@
+SELECT k
+FROM (
+    SELECT k FROM gb_l
+    UNION ALL SELECT k FROM gb_r
+    UNION ALL SELECT 12 / (k - 1) FROM gb_l
+) AS u
+GROUP BY k ORDER BY 1;

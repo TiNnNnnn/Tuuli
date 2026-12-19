@@ -144,6 +144,9 @@ PexprGroupingInput(CMemoryPool *mp, CExpression *source, CExpression *child, CCo
 		return nullptr;
 	CExpression *input = CDSLMatchView::PexprDedupInput(source);
 	const BOOL unsplitOuter = input == (*source)[0];
+	// Rebuilding an unchanged input must not invent a minimal grouping key.
+	if (input != child && input->Matches(child))
+		input = child;
 	while (input != child)
 	{
 		if (COperator::EopLogicalGbAgg != input->Pop()->Eopid() ||
@@ -640,20 +643,10 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 		if (auto *dedup = PopRestrictedDedup(m_mp, m_prule, pmodel, psymSchema, schema, project))
 			return GPOS_NEW(m_mp) CExpression(m_mp, dedup, project,
 				GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
-		// A set operation binds its full output row, with no claim of minimality.
-		// Leave that key available to SimplifyGbAgg.
+		// DISTINCT declares the grouping columns. It supplies no minimal-key proof.
 		schema->AddRef();
-		CLogicalGbAgg *group = nullptr;
-		if (CUtils::FLogicalSetOp(project->Pop()) &&
-			CColRef::Equals(schema, CLogicalSetOp::PopConvert(project->Pop())->PdrgpcrOutput()))
-			group = GPOS_NEW(m_mp) CLogicalGbAgg(m_mp, schema, COperator::EgbaggtypeGlobal);
-		else
-		{
-			schema->AddRef();
-			group = GPOS_NEW(m_mp) CLogicalGbAgg(m_mp, schema, schema, COperator::EgbaggtypeGlobal);
-		}
-		return GPOS_NEW(m_mp) CExpression(m_mp, group, project, GPOS_NEW(m_mp) CExpression(m_mp,
-				GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
+		return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, project,
+			GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
 	}
 	if (nullptr != carrier && !pop->FDistinct())
 	{
@@ -940,14 +933,21 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
 				GPOS_NEW(m_mp) CExpression(m_mp, carrier->Pop(), pexprChild, (*carrier)[1]));
 		}
 
-		// The rewritten key is already the rule-selected minimal grouping. Keep
-		// that provenance on the generated GbAgg so the Proj* source matcher does
-		// not consume its own result and alternate equivalent join keys forever.
-		pdrgpcrAttrs->AddRef();
 		pdrgpcrAttrs->AddRef();
 		CExpression *pexprEmptyList = GPOS_NEW(m_mp) CExpression(
 			m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp),
 			GPOS_NEW(m_mp) CExpressionArray(m_mp));
+		// Only the outer DISTINCT still groups the set output. Its copies on
+		// individual arms need fixed keys to avoid reapplying the same rewrite.
+		if (captured_grouping && pop == m_prule->PfragTgt()->PopRoot() &&
+			CUtils::FLogicalSetOp(pexprChild->Pop()) &&
+			psymAttrs == (*group_source->Pdrgpsym())[0] &&
+			CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema))
+		{
+			pcrsGrouping->Release();
+			return CUtils::PexprLogicalGbAggGlobal(m_mp, pdrgpcrAttrs, pexprChild, pexprEmptyList);
+		}
+		pdrgpcrAttrs->AddRef();
 		CExpression *pexprGbAgg = GPOS_NEW(m_mp) CExpression(
 			m_mp,
 			GPOS_NEW(m_mp) CLogicalGbAgg(

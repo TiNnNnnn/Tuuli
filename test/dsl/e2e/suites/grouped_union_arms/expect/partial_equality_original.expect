@@ -1,0 +1,67 @@
+{
+  "description": "Grouping after UNION ALL retains 2 as the representative for -2.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "xform_trace": true,
+      "memo_trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "xform: CXformPushGbBelowUnionAll,"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "xform_trace": true,
+      "memo_trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "xform: CXformPushGbBelowUnionAll,"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\"",
+        "xform: CXformPushGbBelowUnionAll,"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbBelowUnionAll"
+    ],
+    "output": [
+      "2"
+    ],
+    "postgres_output": [
+      "2"
+    ],
+    "plan_outputs": {
+      "negative": [
+        "2"
+      ],
+      "replacement": [
+        "2"
+      ],
+      "native": [
+        "2"
+      ]
+    }
+  }
+}

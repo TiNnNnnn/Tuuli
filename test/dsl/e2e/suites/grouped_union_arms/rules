@@ -1,0 +1,5 @@
+# syntax: v2
+# Keep the outer distinct while grouping both input ports.
+Proj*<a0 s0>(Union<a1 s1 a2 a3>(Input<t0>,Input<t1>))|Proj*<a4 s2>(Union<a4 s2 a4 a4>(Proj*<a4 s2>(Input<t2>),Proj*<a4 s2>(Input<t3>)))|AttrsSub(a0,a1);AttrsSub(a0,s1);t2 := t0;t3 := t1;a4 := a0;s2 := s0;p0 := NullSafeEq(a0,a0);ErrorFree(p0)
+# Drop an inner distinct when the consuming port reads the retained keys.
+Proj*<a0 s0>(Union<a0 s1 a1 a2>(Input<t0>,Proj*<a2 s2>(Union<a2 s3 a3 a4>(Input<t1>,Input<t2>))))|Proj*<a5 s4>(Union<a5 s6 a6 a7>(Input<t3>,Union<a7 s5 a8 a9>(Input<t4>,Input<t5>)))|t3 := t0;t4 := t1;t5 := t2;a5 := a0;s4 := s0;a6 := a1;a7 := a2;s5 := s3;a8 := a3;a9 := a4;p0 := NullSafeEq(a2,a2);ErrorFree(p0);s6 := s1

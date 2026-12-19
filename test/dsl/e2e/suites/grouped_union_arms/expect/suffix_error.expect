@@ -1,0 +1,71 @@
+{
+  "description": "Removing a redundant key group keeps the error raised by the last arm.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "xform: CXformPushGbBelowUnionAll,"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformPushGbBelowUnionAll",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b8d238534963ca6b\""
+      ],
+      "not_contains": [
+        "xform: CXformPushGbBelowUnionAll,"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "cc430231897694dc",
+          "dst_rule": "b8d238534963ca6b"
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbBelowUnion",
+      "CXformPushGbBelowUnionAll",
+      "CXformUnion2UnionAll",
+      "CXformCollapseGbAgg"
+    ],
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ],
+      "replacement": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

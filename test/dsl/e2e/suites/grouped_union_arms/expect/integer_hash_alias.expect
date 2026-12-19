@@ -1,0 +1,76 @@
+{
+  "description": "Grouping a stored integer alias uses its verified equality and hash implementations.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformPushGbBelowUnionAll",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "stats_experiment": "grouped_union_scans.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "cc430231897694dc",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalUnionAll",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalUnionAll",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "dsl": false,
+    "output": [
+      "3"
+    ],
+    "postgres_output": [
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3"
+      ],
+      "replacement": [
+        "3"
+      ]
+    }
+  }
+}

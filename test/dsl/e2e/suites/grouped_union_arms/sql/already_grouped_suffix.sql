@@ -1,0 +1,7 @@
+SELECT coalesce(k, -1)
+FROM (
+    SELECT k FROM gb_l GROUP BY k
+    UNION ALL SELECT k FROM gb_r GROUP BY k
+    UNION ALL SELECT k FROM gb_l GROUP BY k
+) AS u
+GROUP BY k ORDER BY 1;

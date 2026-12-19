@@ -658,8 +658,8 @@ CDSLInSubTest::EresUnittest_SemiJoinToInnerJoin()
 		GPOS_UNITTEST_ASSERT(COperator::EopLogicalGbAgg == (*join)[1]->Pop()->Eopid());
 		GPOS_UNITTEST_ASSERT(CColRef::Equals(pdrgpcrRight,
 			CLogicalGbAgg::PopConvert((*join)[1]->Pop())->Pdrgpcr()));
-		GPOS_UNITTEST_ASSERT(CColRef::Equals(pdrgpcrRight,
-			CLogicalGbAgg::PopConvert((*join)[1]->Pop())->PdrgpcrMinimal()));
+		// The native semijoin groups on both equality columns without marking a minimal key.
+		GPOS_UNITTEST_ASSERT(nullptr == CLogicalGbAgg::PopConvert((*join)[1]->Pop())->PdrgpcrMinimal());
 		target->Release();
 		typedModel->Release();
 	}

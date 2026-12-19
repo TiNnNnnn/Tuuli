@@ -17,6 +17,7 @@
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/operators/CLogicalApply.h"
+#include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalLeftSemiApplyIn.h"
 #include "gpopt/operators/CLogicalSequenceProject.h"
 #include "gpopt/operators/CLogicalLeftSemiJoin.h"
@@ -33,6 +34,7 @@
 #include "gpopt/operators/CScalarConst.h"
 #include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/optimizer/COptimizerConfig.h"
 #include "gpopt/xforms/CXformUtils.h"
 
 using namespace gpopt;
@@ -40,6 +42,69 @@ using namespace gpopt::dslinstantiator;
 
 namespace
 {
+BOOL
+FGroupedOn(CExpression *expr, const CColRefArray *keys)
+{
+	if (COperator::EopLogicalGbAgg != expr->Pop()->Eopid())
+		return false;
+	auto *group = CLogicalGbAgg::PopConvert(expr->Pop());
+	return group->FGlobal() && !group->FGeneratesDuplicates() &&
+		CColRef::Equals(group->Pdrgpcr(), keys);
+}
+
+BOOL
+FAddsGrouping(CExpression *binding, CExpression *const *target)
+{
+	BOOL added = false;
+	for (ULONG i = 0; i < 2; ++i)
+	{
+		if (target[i] == (*binding)[i])
+			continue;
+		if (COperator::EopLogicalGbAgg != target[i]->Pop()->Eopid() ||
+			2 != target[i]->Arity() || (*target[i])[0] != (*binding)[i] ||
+			0 != (*target[i])[1]->Arity())
+			return false;
+		added = true;
+	}
+	return added;
+}
+
+// Apply the optimizer's fan-out limit to the original set, before its binary
+// view can turn one grouping pushdown into a sequence of smaller ones.
+BOOL
+FSetGroupingAllowed(const CDSLModel *model, CExpression *binding,
+					const CColRefArray *keys)
+{
+	auto *source = model->PexprNaryUnionSource((*binding)[1]);
+	if (nullptr == source)
+		source = binding;
+	const auto *hint = COptCtxt::PoctxtFromTLS()->GetOptimizerConfig()->GetHint();
+	if (source->Arity() > hint->UlPushGroupByBelowSetopThreshold())
+		return false;
+
+	// A synthetic suffix can hide that every original arm already groups on
+	// the requested positions. In that case there is no local group to add.
+	auto *set = CLogicalSetOp::PopConvert(source->Pop());
+	for (ULONG i = 0; i < source->Arity(); ++i)
+	{
+		auto *op = (*source)[i]->Pop();
+		if (COperator::EopLogicalGbAgg != op->Eopid())
+			return true;
+		auto *group = CLogicalGbAgg::PopConvert(op);
+		if (!group->FGlobal() || group->FGeneratesDuplicates() ||
+			group->Pdrgpcr()->Size() != keys->Size())
+			return true;
+		auto *input = (*set->PdrgpdrgpcrInput())[i];
+		for (ULONG j = 0; j < keys->Size(); ++j)
+		{
+			const ULONG pos = set->PdrgpcrOutput()->IndexOf((*keys)[j]);
+			if (pos >= input->Size() || (*input)[pos] != (*group->Pdrgpcr())[j])
+				return true;
+		}
+	}
+	return false;
+}
+
 // Window metadata and expressions must use the rebuilt child's columns, and
 // appended outputs must remain fresh even when a captured shell is reused.
 BOOL
@@ -263,17 +328,23 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 
 	CExpressionArray *pdrgpexprBindings = pmodel->PdrgpexprUnionBindings();
 	CExpression *rgpexprTarget[2] = {pexprLeft, pexprRight};
+	CExpression *grouped = nullptr;
 	CColRefArray *declaredOutput = 2 <= pop->Pdrgpsym()->Size()
 		? PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[0]), pmodel) : nullptr;
 	for (ULONG i = 0; declaredOutput && pdrgpexprBindings && i < pdrgpexprBindings->Size(); ++i)
 	{
 		auto *binding = (*pdrgpexprBindings)[i];
-		if (!dslproperties::FCanNarrowDistinctUnion(m_mp, binding, declaredOutput))
+		const BOOL addsGrouping = pop->Eopid() == binding->Pop()->Eopid() &&
+			2 == binding->Arity() && FAddsGrouping(binding, rgpexprTarget);
+		if (!dslproperties::FCanNarrowDistinctUnion(m_mp, binding, declaredOutput) ||
+			(addsGrouping && !FSetGroupingAllowed(pmodel, binding, declaredOutput)))
 		{
 			pexprLeft->Release();
 			pexprRight->Release();
 			return nullptr;
 		}
+		if (addsGrouping)
+			grouped = binding;
 	}
 
 	CColRefArray *pdrgpcrOutput = nullptr;
@@ -501,6 +572,17 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 	for (ULONG ul = 0; ul < 2; ul++)
 	{
 		CExpression *pexprChild = rgpexprTarget[ul];
+		// The explicit input map hides aggregate outputs that a standalone
+		// DISTINCT would have to project away. Keep the original computation.
+		if (!swapped && nullptr != grouped && pexprChild != (*grouped)[ul] &&
+			FGroupedOn(pexprChild, rgpdrgpcrInput[ul]) &&
+			FGroupedOn((*grouped)[ul], rgpdrgpcrInput[ul]))
+		{
+			CExpression *input = (*grouped)[ul];
+			input->AddRef();
+			pexprChild->Release();
+			pexprChild = input;
+		}
 		// UNION ALL contributes its arms in order under either kind of UNION.
 		// A captured suffix retains the original maps before its binary-view aliases.
 		CExpression *source = pmodel->PexprNaryUnionSource(pexprChild);

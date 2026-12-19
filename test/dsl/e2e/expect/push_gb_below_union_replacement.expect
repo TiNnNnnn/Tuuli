@@ -4,10 +4,14 @@
     "xforms": [
       "CXformPushGbBelowUnion"
     ],
-    "scope": "Pure global grouping over Union distinct with grouping attrs drawn from the complete set-op output",
-    "status": "verified_full_replacement",
+    "scope": "Pure global grouping over two UNION DISTINCT inputs with total grouping comparisons and safe input expressions when projecting a subset of the row",
+    "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "bf7357563a7b7249"
+    ],
+    "excluded_native_domains": [
+      "Discarded keys with fallible comparisons or expressions",
+      "General multi-input candidate coverage"
     ]
   },
   "plans": [

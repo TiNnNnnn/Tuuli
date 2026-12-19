@@ -4,10 +4,10 @@
     "xforms": [
       "CXformPushGbBelowUnionAll"
     ],
-    "scope": "Complete pure Global grouping domain of CXformPushGbBelowUnionAll; aggregate functions remain outside the native xform itself",
-    "status": "verified_full_replacement",
+    "scope": "Global grouping on the integer subset of a two-input UNION ALL, including computed input columns",
+    "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "25e64f2301e0bc41"
+      "cc430231897694dc"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"25e64f2301e0bc41\""
+        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\""
       ],
       "alternative": [
         "CXformPushGbBelowUnionAll",
@@ -51,14 +51,14 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"25e64f2301e0bc41\""
+        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "25e64f2301e0bc41",
+          "rule_hash": "cc430231897694dc",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalUnionAll",
@@ -69,7 +69,8 @@
           ],
           "source_fingerprint": "63e4c1ff08751a8e",
           "target_operators": [
-            "CLogicalUnion",
+            "CLogicalGbAgg",
+            "CLogicalUnionAll",
             "CLogicalGbAgg",
             "CLogicalProject",
             "CLogicalGet",
