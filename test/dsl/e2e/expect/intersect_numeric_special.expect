@@ -17,6 +17,17 @@
       ]
     },
     {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join"
+      ],
+      "not_contains": [
+        "Xform: CXformIntersect2Join"
+      ]
+    },
+    {
       "name": "replacement",
       "trace": true,
       "disable_xforms": [
@@ -24,6 +35,9 @@
         "CXformImplementSetOp"
       ],
       "policy": "isolate_intersect2join.policy",
+      "stats_experiment": "intersect_values.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0b18c35ac61e866c\"",
@@ -31,7 +45,80 @@
       ],
       "alternative": [
         "CXformDSLRule_Intersect"
-      ]
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "0b18c35ac61e866c",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalIntersect",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersect2Join"
+        ]
+      }
+    },
+    {
+      "name": "preaggregate",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersect2join_preaggregate.policy",
+      "stats_experiment": "intersect_values.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"33db04f31d749c40\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Intersect"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "33db04f31d749c40",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalIntersect",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalConstTableGet",
+            "CLogicalGbAgg",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersect2Join"
+        ]
+      }
     }
   ],
   "rows": {
@@ -59,7 +146,19 @@
         "NaN",
         ""
       ],
+      "negative": [
+        "-Infinity",
+        "1",
+        "NaN",
+        ""
+      ],
       "replacement": [
+        "-Infinity",
+        "1",
+        "NaN",
+        ""
+      ],
+      "preaggregate": [
         "-Infinity",
         "1",
         "NaN",

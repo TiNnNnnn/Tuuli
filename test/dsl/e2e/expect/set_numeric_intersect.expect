@@ -1,0 +1,159 @@
+{
+  "description": "INTERSECT over nullable numeric and integer keys, observing SQL numeric equality",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformIntersect2Join"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join"
+      ],
+      "not_contains": [
+        "Xform: CXformIntersect2Join"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersect2join.policy",
+      "stats_experiment": "intersect_zero.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"0b18c35ac61e866c\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Intersect"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "0b18c35ac61e866c",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalIntersect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersect2Join"
+        ]
+      }
+    },
+    {
+      "name": "preaggregate",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersect2join_preaggregate.policy",
+      "stats_experiment": "intersect_zero.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"33db04f31d749c40\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Intersect"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "33db04f31d749c40",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalIntersect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersect2Join"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersect2Join",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersect2join.policy",
+    "output": [
+      "-Infinity,2",
+      "1,3",
+      "NaN,1",
+      ",3"
+    ],
+    "postgres_output": [
+      "-Infinity,2",
+      "1,3",
+      "NaN,1",
+      ",3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "-Infinity,2",
+        "1,3",
+        "NaN,1",
+        ",3"
+      ],
+      "negative": [
+        "-Infinity,2",
+        "1,3",
+        "NaN,1",
+        ",3"
+      ],
+      "replacement": [
+        "-Infinity,2",
+        "1,3",
+        "NaN,1",
+        ",3"
+      ],
+      "preaggregate": [
+        "-Infinity,2",
+        "1,3",
+        "NaN,1",
+        ",3"
+      ]
+    }
+  }
+}

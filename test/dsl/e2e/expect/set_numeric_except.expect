@@ -1,0 +1,95 @@
+{
+  "description": "EXCEPT over nullable numeric and integer keys, observing SQL numeric equality",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "policy": "isolate_difference2antijoin.policy",
+      "stats_experiment": "difference_zero.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Difference"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4f1106349f31fd0e",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalDifference",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifference2LeftAntiSemiJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifference2LeftAntiSemiJoin"
+    ],
+    "policy": "isolate_difference2antijoin.policy",
+    "output": [
+      "2.5,4",
+      "Infinity,2"
+    ],
+    "postgres_output": [
+      "2.5,4",
+      "Infinity,2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2.5,4",
+        "Infinity,2"
+      ],
+      "negative": [
+        "2.5,4",
+        "Infinity,2"
+      ],
+      "replacement": [
+        "2.5,4",
+        "Infinity,2"
+      ]
+    }
+  }
+}

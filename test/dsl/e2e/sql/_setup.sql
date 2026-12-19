@@ -375,3 +375,10 @@ INSERT INTO dsl_fd_domain VALUES
     (2, 'a', 'ff:ff:ff:ff:ff:ff:ff:ff', '{A,a}', 'middle', 'empty', '{}'),
     (3, 'Z', '00:00:00:00:00:00:00:00', '{}', 'first', '[4,6]', '{[4,6]}'),
     (4, NULL, NULL, NULL, NULL, NULL, NULL);
+
+CREATE TABLE dsl_numeric_pair_left(a numeric, b integer);
+CREATE TABLE dsl_numeric_pair_right(a numeric, b integer);
+INSERT INTO dsl_numeric_pair_left VALUES
+    ('NaN', 1), ('NaN', 1), ('Infinity', 2), ('-Infinity', 2), (1.00, 3), (2.50, 4), (NULL, 3);
+INSERT INTO dsl_numeric_pair_right VALUES
+    ('NaN', 1), ('-Infinity', 2), (1.0, 3), (NULL, 3);

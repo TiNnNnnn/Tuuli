@@ -7,7 +7,7 @@
     "scope": "Zero-column EXCEPT DISTINCT over total, repeatable scans and filters",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "bbca236752e2719a"
+      "4f1106349f31fd0e"
     ]
   },
   "plans": [
@@ -31,7 +31,7 @@
       "policy": "isolate_difference2antijoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\""
+        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
       ],
       "alternative": [
         "CXformDifference2LeftAntiSemiJoin",
@@ -64,14 +64,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\""
+        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
       ],
       "alternative": [
         "CXformDSLRule_Difference"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "bbca236752e2719a",
+          "rule_hash": "4f1106349f31fd0e",
           "operators": [
             "CLogicalDifference",
             "CLogicalGet",

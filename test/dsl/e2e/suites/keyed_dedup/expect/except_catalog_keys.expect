@@ -1,0 +1,98 @@
+{
+  "description": "EXCEPT on nullable user-defined enum and range keys using their default catalog operators",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_difference2antijoin.policy",
+      "stats_experiment": "difference_zero.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\"",
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformDSLRule_Difference"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4f1106349f31fd0e",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalDifference",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifference2LeftAntiSemiJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifference2LeftAntiSemiJoin"
+    ],
+    "policy": "isolate_difference2antijoin.policy",
+    "output": [
+      "keep,\"[2,4)\""
+    ],
+    "postgres_output": [
+      "keep,\"[2,4)\""
+    ],
+    "plan_outputs": {
+      "native": [
+        "keep,\"[2,4)\""
+      ],
+      "negative": [
+        "keep,\"[2,4)\""
+      ],
+      "replacement": [
+        "keep,\"[2,4)\""
+      ]
+    }
+  }
+}

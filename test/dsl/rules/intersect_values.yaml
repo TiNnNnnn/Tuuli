@@ -1,0 +1,6 @@
+experiment: set-literal-rows
+discover: false
+template_source_tree: CLogicalIntersect/2 CLogicalConstTableGet/0 CLogicalConstTableGet/0
+template_root: r
+template_bindings: true
+cardinalities:

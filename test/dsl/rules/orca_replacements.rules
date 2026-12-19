@@ -18,9 +18,9 @@ Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a5 s1>(InnerJoin<p0 a3 a4>(In
 # Replace CXformDifference2LeftAntiSemiJoin with the anti-existence sibling of
 # the Intersect rule. The same ordered null-safe equality definition handles
 # duplicate and nullable composite rows without an operator-specific matcher.
-# Legacy WeTune ProveDslRule: EQ, SQLSOLVER, verified 2026-09-05.
-# FORMALSQL_PROVED legacy_hash=8d2c9ab8c0754c3d; FormalSQL/Rocq BAG_EQ: kernel-checked 2026-10-13. Certificate e839e85ce35e2ac3cfa14d2e85d5ea6b071f19072334befcef9c9138dfd55db0. The same shared DISTINCT set contract covers anti-membership without an Except-specific proof.
-Except*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a5 s1>(AntiJoin<p0 a3 a4>(Input<t2>,Input<t3>))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a3 := a1;a4 := a2;a5 := a1;s1 := s0;p0 := NullSafeEq(a3,a4);ErrorFree(p0);Deterministic(p0)
+# STRENGTHENED legacy_hash=8d2c9ab8c0754c3d; added: ErrorFree(t0) Deterministic(t0) ErrorFree(t1) Deterministic(t1)
+# Early termination requires total and repeatable inputs. FormalSQL/Rocq BAG_EQ: kernel-checked 2026-12-05. Certificate 296c28abb5434db74f21b8b29d3c6c10032167f40e10b8c6d171fd272cccf005. The same shared DISTINCT set contract covers anti-membership without an Except-specific proof.
+Except*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a5 s1>(AntiJoin<p0 a3 a4>(Input<t2>,Input<t3>))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a3 := a1;a4 := a2;a5 := a1;s1 := s0;p0 := NullSafeEq(a3,a4);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
 
 # Replace CXformIntersectAll2LeftSemiJoin. ROW_NUMBER gives each duplicate an
 # occurrence tag, so the null-safe semi join retains min(left_count,right_count).

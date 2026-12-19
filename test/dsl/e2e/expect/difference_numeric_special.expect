@@ -17,6 +17,17 @@
       ]
     },
     {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
       "name": "replacement",
       "trace": true,
       "disable_xforms": [
@@ -24,14 +35,43 @@
         "CXformImplementSetOp"
       ],
       "policy": "isolate_difference2antijoin.policy",
+      "stats_experiment": "difference_values.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\"",
+        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\"",
         "Hash Cond: (NOT ("
       ],
       "alternative": [
         "CXformDSLRule_Difference"
-      ]
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4f1106349f31fd0e",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalDifference",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifference2LeftAntiSemiJoin"
+        ]
+      }
     }
   ],
   "rows": {
@@ -50,6 +90,10 @@
     ],
     "plan_outputs": {
       "native": [
+        "2.5",
+        "Infinity"
+      ],
+      "negative": [
         "2.5",
         "Infinity"
       ],

@@ -7,7 +7,7 @@
     "scope": "Binary Except distinct over equally typed ordered rows, including nullable composite rows",
     "status": "verified_full_replacement",
     "dsl_rule_hashes": [
-      "bbca236752e2719a"
+      "4f1106349f31fd0e"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "policy": "isolate_difference2antijoin.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\""
+        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
       ],
       "alternative": [
         "CXformDifference2LeftAntiSemiJoin",
@@ -52,14 +52,14 @@
       "stats_experiment": "difference_source_route.yaml",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"bbca236752e2719a\""
+        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
       ],
       "alternative": [
         "CXformDSLRule_Difference"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "bbca236752e2719a",
+          "rule_hash": "4f1106349f31fd0e",
           "route_sequence": 1,
           "operators": [
             "CLogicalDifference",
