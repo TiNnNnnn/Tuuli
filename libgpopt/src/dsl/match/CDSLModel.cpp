@@ -289,7 +289,7 @@ CDSLModel::FCopyExpressionBindingsTo(CDSLModel *target) const
 	// Validate both maps before copying any bindings from a speculative match.
 	for (BOOL copy : {false, true})
 	{
-		const auto transfer = [&](const CDSLSymbolMap<CRefCount> &from, CDSLSymbolMap<CRefCount> &to) {
+		const auto transfer = [&](const auto &from, auto &to) {
 			if (!copy && to.Size() == 0) return true;
 			return from.FAll([&](const CDSLSymbol *key, CRefCount *value) {
 				if (auto *existing = to.Find(key)) return existing == value;

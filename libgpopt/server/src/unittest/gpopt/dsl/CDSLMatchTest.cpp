@@ -17,6 +17,7 @@
 #include <string>
 
 #include "gpos/base.h"
+#include "gpos/common/CAutoRef.h"
 #include "gpos/memory/CAutoMemoryPool.h"
 #include "gpos/string/CWStringDynamic.h"
 #include "gpos/test/CUnittest.h"
@@ -265,6 +266,22 @@ CDSLMatchTest::EresUnittest_ModelOptionalBindings()
 	value->AddRef();
 	GPOS_UNITTEST_ASSERT(model->FSetVirtualIdentityProj(schema, value));
 	GPOS_UNITTEST_ASSERT(value == model->PexprVirtualIdentityProj(schema));
+	// Cross the inline storage boundary. Symbol identity is its address,
+	// including when two symbols were assigned the same local ID.
+	CAutoRef<CDSLModel> copy(GPOS_NEW(mp) CDSLModel(mp));
+	for (ULONG i = 0; i < 7; ++i)
+	{
+		auto *pred = GPOS_NEW(mp) CDSLSymbol(mp, EdslsymPred, "p", 0, EdslsideSource);
+		symbols->Append(pred);
+		GPOS_UNITTEST_ASSERT(model->FBind(pred, value));
+		if (i == 6) GPOS_UNITTEST_ASSERT(copy->FBind(pred, different));
+	}
+	GPOS_UNITTEST_ASSERT(model->Size() == 7 && !model->FCopyExpressionBindingsTo(copy.Value()));
+	GPOS_UNITTEST_ASSERT(copy->Size() == 1);
+	CAutoRef<CDSLModel> all(GPOS_NEW(mp) CDSLModel(mp));
+	GPOS_UNITTEST_ASSERT(model->FCopyExpressionBindingsTo(all.Value()) && all->Size() == 7);
+	for (ULONG i = symbols->Size() - 7; i < symbols->Size(); ++i)
+		GPOS_UNITTEST_ASSERT(all->PexprPred((*symbols)[i]) == value);
 	different->Release();
 	value->Release();
 	model->Release();
