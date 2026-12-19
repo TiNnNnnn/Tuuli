@@ -1298,6 +1298,16 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	else
 	{
 		pexprHaving->Release();
+		// Applying the empty global group to its own singleton adds no rows or columns.
+		if (0 == pdrgpcrGroup->Size() && 0 == pdrgpexprFuncs->Size() &&
+			COperator::EopLogicalGbAgg == pexprChild->Pop()->Eopid() &&
+			!CLogicalGbAgg::PopConvert(pexprChild->Pop())->FGeneratesDuplicates() &&
+			FSameGlobalDedup(m_mp, pexprChild, pdrgpcrGroup))
+		{
+			pexprChild->AddRef();
+			pexprResult->Release();
+			return pexprChild;
+		}
 	}
 	return pexprResult;
 }

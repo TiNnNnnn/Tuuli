@@ -244,7 +244,7 @@ CDSLRulePrefixIndex::SNode *
 CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 								   BOOL fSourceRoot, BOOL *pfComplete,
 								   ULONG ulAdapterFlags, BOOL fLiteral, BOOL fFilterViews,
-								   SNode **directAggregate)
+								   SNode **directAggregate, BOOL followAggregates)
 {
 	GPOS_ASSERT(nullptr != pnode);
 	GPOS_ASSERT(nullptr != pop);
@@ -258,7 +258,7 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 	{
 		SNode *limit = PnodeExact(pnode, COperator::EopLogicalLimit, 1);
 		return PnodeInsertOp(limit, (*(*pop)[0])[0], false, pfComplete,
-			0, true /*literal*/, fFilterViews, directAggregate);
+			0, true /*literal*/, fFilterViews, directAggregate, followAggregates);
 	}
 
 	// Root-level adapters still have a stable physical prefix in their direct
@@ -377,6 +377,15 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 	// with explicit bindings. It is not a literal one-node physical prefix.
 	// Keep the adapter prefix and also bind the input of a direct Global GbAgg
 	// when the template inspects it. Its matching alternative may be in the memo.
+	// The direct aggregate path can inspect nested memo alternatives. The
+	// adapter prefix is registered separately for Select-over-GbAgg (HAVING).
+	if (followAggregates && EdslopAgg == pop->Edslop() && 1 == pop->UlChildren())
+	{
+		SNode *group = PnodeExact(pnode, COperator::EopLogicalGbAgg, 1,
+								 SExactEdge::EafGbAggGlobal);
+		return PnodeInsertOp(group, (*pop)[0], false, pfComplete, 0,
+							 fLiteral, fFilterViews, nullptr, true);
+	}
 	if (nullptr != directAggregate && EdslopAgg == pop->Edslop() &&
 		1 == pop->UlChildren() && EdslopInput != (*pop)[0]->Edslop())
 	{
@@ -422,7 +431,7 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 		BOOL fChildComplete = false;
 		pnodeCurrent =
 			PnodeInsertOp(pnodeCurrent, (*pop)[ul], false, &fChildComplete,
-						 0, fLiteral, fFilterViews, directAggregate);
+						 0, fLiteral, fFilterViews, directAggregate, followAggregates);
 		if (!fChildComplete)
 		{
 			*pfComplete = false;
@@ -493,13 +502,18 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 			prefix = (*popRoot)[0];
 		}
 		SNode *directAggregate = nullptr;
-		pnodeTerminal = PnodeInsertOp(pnodeTerminal, prefix, false,
+		SNode *start = pnodeTerminal;
+		pnodeTerminal = PnodeInsertOp(start, prefix, false,
 			&fComplete, 0, true /*literal*/,
 			!prule->Pexprdefs()->FHasMatchBindings(), &directAggregate);
 		if (nullptr != directAggregate)
 		{
 			directAggregate->m_pdrgpentry->Append(
 				GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal));
+			SNode *inspected = PnodeInsertOp(start, prefix, false, &fComplete, 0,
+				true, !prule->Pexprdefs()->FHasMatchBindings(), nullptr, true);
+			if (inspected != directAggregate && inspected != pnodeTerminal)
+				inspected->m_pdrgpentry->Append(GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal));
 		}
 	}
 	else if (popRoot->Eopid() == eopidBucket || fDedupAggView ||

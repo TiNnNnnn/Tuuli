@@ -284,13 +284,37 @@ CDSLAggMatcher::FMatchAggregate(const CDSLOp *popAgg,
 {
 	CLogicalGbAgg *popGbAgg = CLogicalGbAgg::PopConvert(pexprAgg->Pop());
 	CExpression *pexprAggList = (*pexprAgg)[1];
-	if (COperator::EgbaggtypeGlobal != popGbAgg->Egbaggtype() ||
-		COperator::EopScalarProjectList != pexprAggList->Pop()->Eopid() ||
-		0 == pexprAggList->Arity())
+	dslir::SAggSymbols symbols;
+	if (!dslir::SAggSymbols::FRead(popAgg, &symbols) ||
+		COperator::EgbaggtypeGlobal != popGbAgg->Egbaggtype() ||
+		COperator::EopScalarProjectList != pexprAggList->Pop()->Eopid())
 	{
 		return false;
 	}
 	const CDSLRule *rule = m_pmatcher->Prule();
+	if (0 == pexprAggList->Arity())
+	{
+		// GROUP BY () returns one row on empty input. Only an explicit empty
+		// aggregate output contract admits this case.
+		if (nullptr == rule || !rule->FUsesTypedBindings() ||
+			EdslaggfuncUnknown != popAgg->Edslaggfunc() ||
+			COperator::EopLogicalGbAgg != pexprAgg->Pop()->Eopid() ||
+			popGbAgg->FGeneratesDuplicates() || 0 != popGbAgg->Pdrgpcr()->Size())
+			return false;
+		BOOL emptyOutputs = false;
+		for (ULONG i = 0; i < rule->Pdrgpcon()->Size(); ++i)
+		{
+			const auto *con = (*rule->Pdrgpcon())[i];
+			if (EdslconAttrsEmpty == con->Edslcon() &&
+				(*con->Pdrgpsym())[0] == symbols.outputs)
+			{
+				emptyOutputs = true;
+				break;
+			}
+		}
+		if (!emptyOutputs)
+			return false;
+	}
 	if (nullptr != rule && rule->FUsesTypedBindings())
 	{
 		// The typed Group's ordered SELECT contains grouping columns followed
@@ -311,12 +335,6 @@ CDSLAggMatcher::FMatchAggregate(const CDSLOp *popAgg,
 	// prevent a real Agg from matching.  Instantiation preserves the full
 	// grouping columns and intentionally does not copy child-dependent minimal
 	// grouping metadata across a rewrite.
-
-	dslir::SAggSymbols symbols;
-	if (!dslir::SAggSymbols::FRead(popAgg, &symbols))
-	{
-		return false;
-	}
 
 	CColRefArray *pdrgpcrAggOut = GPOS_NEW(m_mp) CColRefArray(m_mp);
 	CColRefSet *pcrsAggInputs = GPOS_NEW(m_mp) CColRefSet(m_mp);

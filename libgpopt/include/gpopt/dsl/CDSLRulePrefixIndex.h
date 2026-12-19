@@ -155,7 +155,7 @@ private:
 	SNode *PnodeInsertOp(SNode *pnode, const CDSLOp *pop, BOOL fSourceRoot,
 						 BOOL *pfComplete, ULONG ulAdapterFlags = 0,
 						 BOOL fLiteral = false, BOOL fFilterViews = false,
-						 SNode **directAggregate = nullptr);
+						 SNode **directAggregate = nullptr, BOOL followAggregates = false);
 
 	static BOOL FRuleAvailable(const SRuleEntry *pentry);
 	static BOOL FNodeHasAvailableTerminal(const SNode *pnode);

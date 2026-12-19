@@ -1,0 +1,55 @@
+{
+  "description": "Zero-key SQL grouping produces one row even when every arm is empty",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformPushGbBelowUnionAll",
+        "CXformUnion2UnionAll",
+        "CXformCollapseGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fa2157d4ae43931\"",
+        "CLogicalUnionAll Output: (), Input: [(), ()]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    }
+  ],
+  "rows": {
+    "dsl": false,
+    "output": [
+      "1"
+    ],
+    "postgres_output": [
+      "1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1"
+      ],
+      "replacement": [
+        "1"
+      ]
+    }
+  }
+}
