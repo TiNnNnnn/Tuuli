@@ -17,6 +17,9 @@ BOOL
 FColSetContainsArray(const CColRefSet *pcrs,
 					 const CColRefArray *pdrgpcr);
 
+BOOL
+FSameGlobalDedup(CMemoryPool *mp, CExpression *expression, CColRefArray *grouping);
+
 // Consume child and list; remove only self-aliases already supplied by child.
 CExpression *
 PexprProjectWithoutSelfAliases(CMemoryPool *mp, CExpression *child,
