@@ -7,8 +7,6 @@
 #include "gpopt/dsl/CDSLRewriteProgram.h"
 #include "../CDSLExpressionTree.h"
 
-#include <utility>
-
 #include "gpos/common/CAutoRef.h"
 #include "gpos/error/CAutoTrace.h"
 #include "gpopt/base/COptCtxt.h"
@@ -52,54 +50,30 @@ std::string
 CDSLRewriteProgram::StrPath(const Path &path)
 {
 	std::string result("r");
-	for (ULONG child : path)
-	{
-		result.append("/");
-		result.append(std::to_string(child));
-	}
+	for (const auto &step : path)
+		result.append("/").append(std::to_string(step.child));
 	return result;
 }
 
 CExpression *
-CDSLRewriteProgram::PexprResolve(CExpression *pexprRoot, const Path &path)
+CDSLRewriteProgram::PexprReplace(CExpression *root, const Path &path,
+								 CExpression *target) const
 {
-	CExpression *pexpr = pexprRoot;
-	for (ULONG child : path)
+	for (const auto &step : path)
 	{
-		if (nullptr == pexpr || child >= pexpr->Arity())
+		if (root != step.parent || step.child >= root->Arity())
 			return nullptr;
-		pexpr = (*pexpr)[child];
-	}
-	return pexpr;
-}
-
-CExpression *
-CDSLRewriteProgram::PexprReplace(CExpression *pexprRoot, const Path &path,
-								 CExpression *pexprReplacement) const
-{
-	GPOS_ASSERT(nullptr != pexprRoot);
-	GPOS_ASSERT(nullptr != pexprReplacement);
-	if (path.empty())
-		return pexprReplacement;
-
-	std::vector<CExpression *> ancestors;
-	ancestors.reserve(path.size());
-	CExpression *pexpr = pexprRoot;
-	for (ULONG child : path)
-	{
-		if (child >= pexpr->Arity())
-		{
-			pexprReplacement->Release();
-			return nullptr;
-		}
-		ancestors.push_back(pexpr);
-		pexpr = (*pexpr)[child];
+		root = (*root)[step.child];
 	}
 
-	for (auto i = path.size(); i > 0; --i)
-		pexprReplacement = dsltree::PexprWithChild(
-			m_mp, ancestors[i - 1], path[i - 1], pexprReplacement);
-	return pexprReplacement;
+	target->AddRef();
+	for (auto it = path.rbegin(); it != path.rend(); ++it)
+	{
+		auto *parent = dsltree::PexprWithChild(m_mp, it->parent, it->child, target);
+		GPOS_ASSERT((*parent)[it->child] == target);
+		target = parent;
+	}
+	return target;
 }
 
 ULONG
@@ -211,7 +185,7 @@ CDSLRewriteProgram::TraceObservedEdge(const std::string &bindingPath,
 
 void
 CDSLRewriteProgram::RecordTargetNodes(
-	const Path &path, const CDSLRule *prule, CExpression *pexprTarget,
+	const std::string &path, const CDSLRule *prule, CExpression *pexprTarget,
 	const std::string &targetPath,
 	const CDSLTargetInputOriginArray &inputOrigins)
 {
@@ -219,28 +193,25 @@ CDSLRewriteProgram::RecordTargetNodes(
 	{
 		if (input.m_expression_path == targetPath)
 		{
-			m_node_producers[StrPath(path)] = {
+			m_node_producers[path] = {
 				prule, input.m_template_path, "input_exposes"};
 			return;
 		}
 	}
 	if (pexprTarget->Pop()->FLogical())
-		m_node_producers[StrPath(path)] = {
+		m_node_producers[path] = {
 			prule, targetPath, "followed_by"};
 	for (ULONG child = 0; child < pexprTarget->Arity(); ++child)
 	{
-		Path childPath = path;
-		childPath.push_back(child);
-		RecordTargetNodes(childPath, prule, (*pexprTarget)[child],
-						  targetPath + "/" + std::to_string(child),
-						  inputOrigins);
+		const auto suffix = "/" + std::to_string(child);
+		RecordTargetNodes(path + suffix, prule, (*pexprTarget)[child],
+						  targetPath + suffix, inputOrigins);
 	}
 }
 
 void
-CDSLRewriteProgram::DiscardTargetNodes(const Path &path)
+CDSLRewriteProgram::DiscardTargetNodes(const std::string &prefix)
 {
-	const std::string prefix = StrPath(path);
 	for (auto producer = m_node_producers.begin();
 		 producer != m_node_producers.end();)
 	{
@@ -309,7 +280,8 @@ CDSLRewriteProgram::ReserveBudget(const std::string &nodeKey, const CDSLRule *ru
 
 void
 CDSLRewriteProgram::ObserveReadyAlternatives(
-	const Path &path, CExpression *pexprRoot, CExpression *pexprSource,
+	const Path &path, const std::string &bindingPath, CExpression *pexprRoot,
+	CExpression *pexprSource,
 	const CDSLRule *pruleSelected,
 	const RuleList &ordered, const CDSLRuleArray *candidates, ULONG ulFirst)
 {
@@ -319,7 +291,6 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 	{
 		return;
 	}
-	const std::string bindingPath = StrPath(path);
 
 	for (ULONG ul = ulFirst; ul < ordered.size(); ul++)
 	{
@@ -340,7 +311,6 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 			continue;
 		}
 
-		pexprTarget->AddRef();
 		CExpression *pexprShadowRoot =
 			PexprReplace(pexprRoot, path, pexprTarget);
 		if (nullptr == pexprShadowRoot ||
@@ -350,7 +320,6 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 			continue;
 		}
 
-		GPOS_ASSERT(pexprTarget == PexprResolve(pexprShadowRoot, path));
 		m_pengine->TraceRBOOutcome(
 			m_mp, prule, &policy, &decision, pexprSource, pexprTarget,
 			"applicable_rbo", "source_replaced_by_prior_rule", pruleSelected,
@@ -372,7 +341,7 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 	*ppexprNewRoot = nullptr;
 	if (m_fHardBudgetExhausted || !pexprSource->Pop()->FLogical())
 		return false;
-	const std::string bindingPath = StrPath(path);
+	std::string bindingPath;
 
 	CAutoRef<CDSLRuleArray> candidates(m_pengine->PdrgpruleCandidates(
 		m_mp, pexprSource->Pop()->Eopid(), pexprSource,
@@ -386,6 +355,8 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 		if (!FCandidate(candidates.Value(), prule))
 			continue;
 
+		if (bindingPath.empty())
+			bindingPath = StrPath(path);
 		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
 		std::string nodeKey;
 		if (!policy.m_fFixpoint || 0 != policy.m_ulBudgetPerNode)
@@ -458,7 +429,6 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 			continue;
 		}
 
-		pexprTarget->AddRef();
 		CExpression *pexprNewRoot =
 			PexprReplace(pexprRoot, path, pexprTarget);
 		if (nullptr == pexprNewRoot)
@@ -468,7 +438,6 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 				"safety_rejected", "replacement_path_invalid");
 			continue;
 		}
-		GPOS_ASSERT(pexprTarget == PexprResolve(pexprNewRoot, path));
 		const CHAR *rootSafetyFailure =
 			SzRootSafetyFailure(pexprRoot, pexprNewRoot);
 		if (nullptr != rootSafetyFailure)
@@ -485,16 +454,16 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 		TraceObservedEdge(bindingPath, prule, pexprSource);
 		if (GPOS_FTRACE(EopttracePrintDSLRule))
 		{
-			DiscardTargetNodes(path);
-			RecordTargetNodes(path, prule, pexprTarget, "r",
+			DiscardTargetNodes(bindingPath);
+			RecordTargetNodes(bindingPath, prule, pexprTarget, "r",
 							  decision.TargetInputOrigins());
 		}
 		m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
 								 pexprTarget, "applied_rbo",
 								 "source_alternative_replaced", nullptr, pexprRoot,
 								 bindingPath.c_str());
-		ObserveReadyAlternatives(path, pexprRoot, pexprSource, prule, ordered,
-							 candidates.Value(), ulRule + 1);
+		ObserveReadyAlternatives(path, bindingPath, pexprRoot, pexprSource,
+								 prule, ordered, candidates.Value(), ulRule + 1);
 		decision.PublishSharedInputs();
 		*ppexprNewRoot = pexprNewRoot;
 		return true;
@@ -509,46 +478,45 @@ CDSLRewriteProgram::FRunPass(const RuleList &rules, EDslRuleOrder order,
 	if (rules.empty())
 		return false;
 
-	struct SWorkItem
-	{
-		Path path;
-		BOOL afterChildren;
-	};
 	const BOOL bottomUp = EdslorderBottomUp == order;
 	BOOL changed = false;
-	std::vector<SWorkItem> worklist = {{{}, false}};
-	while (!worklist.empty() && !m_fHardBudgetExhausted)
+	Path path;
+	auto *node = *root;
+	ULONG next = 0;
+	while (!m_fHardBudgetExhausted)
 	{
 		GPOS_CHECK_ABORT;
-		SWorkItem item = std::move(worklist.back());
-		worklist.pop_back();
-		auto *node = PexprResolve(*root, item.path);
-		if (nullptr == node)
-			continue;
-
-		if (bottomUp && !item.afterChildren)
-			worklist.push_back({item.path, true});
-		else
+		// Top-down tries a node on entry, bottom-up after its last child.
+		const bool visit = bottomUp ? next == node->Arity() : next == 0;
+		CExpression *replacement = nullptr;
+		if (visit && FApplyAtNode(rules, path, *root, node, &replacement))
 		{
-			CExpression *replacement = nullptr;
-			if (FApplyAtNode(rules, item.path, *root, node, &replacement))
+			// The replacement rebuilt all ancestors. Rebind before releasing them.
+			node = replacement;
+			for (auto &step : path)
 			{
-				(*root)->Release();
-				*root = replacement;
-				changed = true;
-				// A replacement starts a new visit, including its new children.
-				worklist.push_back({std::move(item.path), false});
-				continue;
+				step.parent = node;
+				node = (*node)[step.child];
 			}
-			if (bottomUp)
-				continue;
+			(*root)->Release();
+			*root = replacement;
+			changed = true;
+			next = 0;
 		}
-
-		for (ULONG child = node->Arity(); 0 < child; --child)
+		else if (next < node->Arity())
 		{
-			worklist.push_back({item.path, false});
-			worklist.back().path.push_back(child - 1);
+			path.push_back({node, next});
+			node = (*node)[next];
+			next = 0;
 		}
+		else if (!path.empty())
+		{
+			node = path.back().parent;
+			next = path.back().child + 1;
+			path.pop_back();
+		}
+		else
+			break;
 	}
 	return changed;
 }

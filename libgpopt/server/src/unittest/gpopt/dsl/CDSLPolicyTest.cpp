@@ -277,6 +277,21 @@ CDSLPolicyTest::EresUnittest_RewriteProgram()
 				result->DeriveOutputColumns()->Equals(source->DeriveOutputColumns());
 			result->Release();
 		}
+		if (test.fixpoint && !test.perRule && !test.perNode)
+		{
+			// Replacing the right branch must keep the already rewritten left branch.
+			auto *right = buildNestedSelect();
+			auto *join = fixture.PexprLogicalInnerJoin(source, right, (*source)[1]);
+			CDSLRewriteProgram program(mp, engine, snapshot);
+			auto *result = program.PexprRewrite(join);
+			valid = valid && 4 == program.UlApplications() &&
+				result->Pop() == join->Pop() &&
+				(*result)[0] == (*(*source)[0])[0] &&
+				(*result)[1] == (*(*right)[0])[0] && (*result)[2] == (*join)[2];
+			result->Release();
+			join->Release();
+			right->Release();
+		}
 		source->Release();
 		GPOS_DELETE(snapshot);
 		policy->Release();

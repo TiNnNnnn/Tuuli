@@ -32,7 +32,12 @@ using namespace gpos;
 class CDSLRewriteProgram
 {
 private:
-	using Path = std::vector<ULONG>;
+	struct SStep
+	{
+		CExpression *parent;  // borrowed from the current root
+		ULONG child;
+	};
+	using Path = std::vector<SStep>;
 
 	using RuleList = std::vector<const CDSLRule *>;
 
@@ -84,8 +89,6 @@ private:
 	BOOL m_fHardBudgetExhausted;
 
 	static std::string StrPath(const Path &path);
-	static CExpression *PexprResolve(CExpression *pexprRoot,
-									 const Path &path);
 	CExpression *PexprReplace(CExpression *pexprRoot, const Path &path,
 							  CExpression *pexprReplacement) const;
 	static ULONG UlNodes(CExpression *pexpr);
@@ -98,11 +101,11 @@ private:
 	void RecordLineage(const std::string &path, CExpression *pexpr);
 	void TraceObservedEdge(const std::string &bindingPath, const CDSLRule *prule,
 						   CExpression *pexprSource) const;
-	void RecordTargetNodes(const Path &path, const CDSLRule *prule,
+	void RecordTargetNodes(const std::string &path, const CDSLRule *prule,
 						 CExpression *pexprTarget,
 						 const std::string &targetPath,
 						 const CDSLTargetInputOriginArray &inputOrigins);
-	void DiscardTargetNodes(const Path &path);
+	void DiscardTargetNodes(const std::string &prefix);
 	BOOL FCandidate(const CDSLRuleArray *pdrgCandidates,
 					const CDSLRule *prule) const;
 	BOOL FBudgetAvailable(const std::string &nodeKey, const CDSLRule *rule,
@@ -110,7 +113,8 @@ private:
 	void ReserveBudget(const std::string &nodeKey, const CDSLRule *rule,
 					   const SDSLRulePolicy &policy, ULONG addedNodes);
 	void ObserveReadyAlternatives(
-		const Path &path, CExpression *pexprRoot, CExpression *pexprSource,
+		const Path &path, const std::string &bindingPath, CExpression *pexprRoot,
+		CExpression *pexprSource,
 		const CDSLRule *pruleSelected, const RuleList &ordered,
 		const CDSLRuleArray *candidates, ULONG ulFirst);
 
