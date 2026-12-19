@@ -1,0 +1,149 @@
+{
+  "description": "A non-null int4 key bounds COUNT before and after a grouping-key filter",
+  "replacement": {
+    "xforms": [
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "scope": "A single-consumer CTE grouped by parent_id with COUNT(id) over a primary-key scan",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0fab0293bf556f94",
+      "abd25bbf2beae59f"
+    ],
+    "excluded_native_domains": [
+      "Scalar aggregates, predicates on aggregate outputs, outer reads and potentially failing aggregate finalization"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "not_contains": [
+        "Xform: CXformInlineCTEConsumer\n",
+        "Xform: CXformInlineCTEConsumerUnderSelect\n"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "stats_experiment": "cte_inline_filter_key_count.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "TYPED_GROUP_OWNERS_V1",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"abd25bbf2beae59f\""
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "abd25bbf2beae59f",
+          "relation": "input_exposes",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "abd25bbf2beae59f",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_filter_group_key.policy",
+    "output": [
+      "10,2",
+      "20,1"
+    ],
+    "postgres_output": [
+      "10,2",
+      "20,1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "10,2",
+        "20,1"
+      ],
+      "shadow": [
+        "10,2",
+        "20,1"
+      ],
+      "negative": [
+        "10,2",
+        "20,1"
+      ],
+      "replacement": [
+        "10,2",
+        "20,1"
+      ]
+    }
+  }
+}

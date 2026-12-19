@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "0fab0293bf556f94",
-      "037c6bd83e1f388c"
+      "abd25bbf2beae59f"
     ],
     "excluded_native_domains": [
       "Scalar aggregates, predicates on aggregate outputs, outer reads and potentially failing aggregate finalization"
@@ -64,15 +64,19 @@
         "CXformInlineCTEConsumerUnderSelect"
       ],
       "stats_experiment": "cte_inline_filter_group_key.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "TYPED_GROUP_OWNERS_V1",
+      "native_template_proof_route": "automatic",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
-        "\"status\":\"applied\",\"rule_hash\":\"037c6bd83e1f388c\""
+        "\"status\":\"applied\",\"rule_hash\":\"abd25bbf2beae59f\""
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
           "src_rule": "0fab0293bf556f94",
-          "dst_rule": "037c6bd83e1f388c",
+          "dst_rule": "abd25bbf2beae59f",
           "relation": "input_exposes",
           "dst_binding_path": "r/0",
           "to_captured_candidate": true
@@ -84,7 +88,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "037c6bd83e1f388c",
+          "rule_hash": "abd25bbf2beae59f",
           "operators": [
             "CLogicalSelect",
             "CLogicalGbAgg",
