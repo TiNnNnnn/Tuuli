@@ -3055,6 +3055,44 @@ CDSLProjTest::EresUnittest_InstantiateRebindsTargetAttrs()
 	pmodel->Release();
 	pexprProject->Release();
 
+	// Repeated inputs must map consistently, including an unchanged occurrence.
+	// Exercise both orders and a valid repeated substitution through the builder.
+	{
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp,
+			"Proj<a0 s0>(Proj<a1 s1>(Input<t0>))|Proj<a2 s2>(Input<t1>)|"
+			"TableEq(t1,t0);AttrsEq(a2,a1);SchemaEq(s2,s0)"));
+		GPOS_UNITTEST_ASSERT(rule.Value());
+		const auto *root = rule->PfragSrc()->PopRoot();
+		const auto *nested = (*root)[0];
+		const auto *input = (*nested)[0];
+		for (ULONG variant = 0; variant < 3; ++variant)
+		{
+			CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+			CAutoRef<CColRefArray> from(GPOS_NEW(mp) CColRefArray(mp));
+			CAutoRef<CColRefArray> to(GPOS_NEW(mp) CColRefArray(mp));
+			for (ULONG i = 0; i < 2; ++i)
+			{
+				from->Append((*pdrgpcrLeft)[0]);
+				to->Append((*pdrgpcrLeft)[i == variant ? 0 : 1]);
+			}
+			GPOS_UNITTEST_ASSERT(model->FBind((*input->Pdrgpsym())[0], pexprLeft));
+			GPOS_UNITTEST_ASSERT(model->FBind((*root->Pdrgpsym())[0], from.Value()));
+			GPOS_UNITTEST_ASSERT(model->FBind((*nested->Pdrgpsym())[0], to.Value()));
+			auto *list = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp),
+				CUtils::PexprScalarProjectElement(mp, pcrOutput,
+					CUtils::PexprScalarIdent(mp, (*pdrgpcrLeft)[0])));
+			GPOS_UNITTEST_ASSERT(model->FSetProjList((*root->Pdrgpsym())[1], list));
+			CDSLInstantiator builder(mp);
+			CAutoRef<CExpression> result(builder.PexprInstantiate(rule.Value(), model.Value()));
+			GPOS_UNITTEST_ASSERT((variant == 2) == (result.Value() != nullptr));
+			if (result.Value())
+			{
+				auto *item = (*(*result.Value())[1])[0];
+				GPOS_UNITTEST_ASSERT(CScalarIdent::PopConvert((*item)[0]->Pop())->Pcr() == (*pdrgpcrLeft)[1]);
+			}
+		}
+	}
+
 	// A preceding key substitution may already use the other key's output
 	// identity. Rebinding it back must yield pass-through, not right := right.
 	pexprProject = PexprProjectWithScalar(

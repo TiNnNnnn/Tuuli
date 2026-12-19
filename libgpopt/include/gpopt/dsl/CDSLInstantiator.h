@@ -178,15 +178,6 @@ private:
 									 const CDSLModel *pmodel,
 									 CExpression *pexprOuter) const;
 
-	// Find the source Proj that owns a schema symbol. Target Proj attrs can name
-	// a different (but constraint-equivalent) input vector, so its saved scalar
-	// project list must be rebound from this source Proj's attrs.
-	const CDSLOp *PopSourceProjForSchema(
-		const CDSLOp *pop, const CDSLSymbol *psymSchema) const;
-	CExpression *PexprRemapProjectList(const CDSLSymbol *psymTargetAttrs,
-									 const CDSLSymbol *psymSchema,
-									 const CDSLModel *pmodel) const;
-
 	// recursively build the target subtree rooted at pop, reading bindings from
 	// pmodel (resolving target symbols through the alias map). Returns NULL if a
 	// needed binding is missing or the operator kind is not yet supported.
@@ -246,6 +237,14 @@ private:
 	// preserving the project element output/schema columns.
 	CExpression *PexprBuildProj(const CDSLOp *pop,
 								const CDSLModel *pmodel) const;
+
+	struct SProjection;
+	CExpression *PexprBuildTypedProj(const SProjection &p,
+		const CDSLModel *model, CExpression *child) const;
+	CExpression *PexprBuildDistinctProj(const SProjection &p,
+		const CDSLModel *model, CExpression *child) const;
+	CExpression *PexprRebindProjection(const SProjection &p,
+		const CDSLModel *model, CExpression *child) const;
 
 	// Compute<e a s>: rebuild an exact ORCA ComputeScalar/LET node from the
 	// captured expression list. The child keeps all of its columns; <a> names

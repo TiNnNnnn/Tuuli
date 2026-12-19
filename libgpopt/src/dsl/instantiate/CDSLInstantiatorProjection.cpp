@@ -30,6 +30,18 @@ using namespace gpopt::dslinstantiator;
 namespace
 {
 
+const CDSLOp *
+PopSourceProjForSchema(const CDSLOp *op, const CDSLSymbol *schema)
+{
+	const auto *symbols = op->Pdrgpsym();
+	if (op->Edslop() == EdslopProj && symbols &&
+		(symbols->Size() == 2 || symbols->Size() == 3) && (*symbols)[1] == schema)
+		return op;
+	for (ULONG i = 0; i < op->UlChildren(); ++i)
+		if (const auto *found = PopSourceProjForSchema((*op)[i], schema)) return found;
+	return nullptr;
+}
+
 // A SetOp's explicit input vector and output schema define an ordered SELECT
 // program. Merely having two equally sized column vectors does not.
 const CDSLOp *
@@ -172,202 +184,17 @@ FProjectListIsColumnOnly(const CExpression *pexprProjectList)
 	return true;
 }
 
-// Copy a recorded LogicalLimit chain while replacing its deepest relational
-// child. Operators retain their exact order specs/global flags and scalar
-// offset/count expressions; the recorded source tree itself is never mutated.
+// Consume the child while preserving the order, flags, offset and count.
 CExpression *
-PexprRestoreLimitShell(CMemoryPool *mp, CExpression *pexprShell,
-					   CExpression *pexprChild)
+PexprRestoreLimitShell(CMemoryPool *mp, CExpression *shell, CExpression *child)
 {
-	GPOS_ASSERT(COperator::EopLogicalLimit == pexprShell->Pop()->Eopid());
-	GPOS_ASSERT(3 == pexprShell->Arity());
-
-	CExpression *pexprRestoredChild = nullptr;
-	if (COperator::EopLogicalLimit == (*pexprShell)[0]->Pop()->Eopid() &&
-		3 == (*pexprShell)[0]->Arity())
-	{
-		pexprRestoredChild =
-			PexprRestoreLimitShell(mp, (*pexprShell)[0], pexprChild);
-	}
-	else
-	{
-		pexprChild->AddRef();
-		pexprRestoredChild = pexprChild;
-	}
-	pexprShell->Pop()->AddRef();
-	(*pexprShell)[1]->AddRef();
-	(*pexprShell)[2]->AddRef();
-	return GPOS_NEW(mp) CExpression(mp, pexprShell->Pop(),
-									pexprRestoredChild, (*pexprShell)[1],
-									(*pexprShell)[2]);
-}
-
-// Remap only the scalar inputs of a project list. Project-element operators
-// define the shell's stable output schema and must not be substituted merely
-// because an equivalent input column is selected by the target rule.
-CExpression *
-PexprRemapProjectListInputs(CMemoryPool *mp, CExpression *pexprList,
-							 UlongToColRefMap *colref_mapping)
-{
-	if (COperator::EopScalarProjectList != pexprList->Pop()->Eopid())
-	{
-		return nullptr;
-	}
-
-	CExpressionArray *pdrgpexprElems = GPOS_NEW(mp) CExpressionArray(mp);
-	for (ULONG ul = 0; ul < pexprList->Arity(); ul++)
-	{
-		CExpression *pexprElem = (*pexprList)[ul];
-		if (COperator::EopScalarProjectElement !=
-				pexprElem->Pop()->Eopid() ||
-			1 != pexprElem->Arity())
-		{
-			pdrgpexprElems->Release();
-			return nullptr;
-		}
-		CExpression *pexprScalar =
-			PexprRemapPredicate(mp, (*pexprElem)[0], colref_mapping);
-		pexprElem->Pop()->AddRef();
-		pdrgpexprElems->Append(GPOS_NEW(mp) CExpression(
-			mp, pexprElem->Pop(), pexprScalar));
-	}
-	return GPOS_NEW(mp) CExpression(
-		mp, GPOS_NEW(mp) CScalarProjectList(mp), pdrgpexprElems);
-}
-
-
-// A GbAgg grouping CColRef is both an input identity and an output identity.
-// Replacing it in the operator would leak the target-side column into the
-// parent memo group. When a rewritten child no longer produces a grouping
-// column, define that stable source identity from its mapped target column in a
-// projection below the aggregate instead. The projection is omitted when all
-// grouping identities remain available.
-CExpression *
-PexprEnsureAggGroupingColumns(CMemoryPool *mp, CExpression *pexprChild,
-							  CColRefArray *pdrgpcrGrouping,
-							  UlongToColRefMap *colref_mapping)
-{
-	CColRefSet *pcrsChild = pexprChild->DeriveOutputColumns();
-	CExpressionArray *pdrgpexprElems = GPOS_NEW(mp) CExpressionArray(mp);
-	for (ULONG ul = 0; ul < pdrgpcrGrouping->Size(); ul++)
-	{
-		CColRef *pcrSource = (*pdrgpcrGrouping)[ul];
-		if (pcrsChild->FMember(pcrSource))
-		{
-			continue;
-		}
-
-		const ULONG ulSourceId = pcrSource->Id();
-		CColRef *pcrTarget = colref_mapping->Find(&ulSourceId);
-		if (nullptr == pcrTarget || !pcrsChild->FMember(pcrTarget) ||
-			!pcrSource->RetrieveType()->MDId()->Equals(
-				pcrTarget->RetrieveType()->MDId()) ||
-			pcrSource->TypeModifier() != pcrTarget->TypeModifier())
-		{
-			pdrgpexprElems->Release();
-			return nullptr;
-		}
-
-		CExpression *pexprIdent = GPOS_NEW(mp) CExpression(
-			mp, GPOS_NEW(mp) CScalarIdent(mp, pcrTarget));
-		pdrgpexprElems->Append(GPOS_NEW(mp) CExpression(
-			mp, GPOS_NEW(mp) CScalarProjectElement(mp, pcrSource),
-			pexprIdent));
-	}
-
-	if (0 == pdrgpexprElems->Size())
-	{
-		pdrgpexprElems->Release();
-		pexprChild->AddRef();
-		return pexprChild;
-	}
-
-	CExpression *pexprList = GPOS_NEW(mp) CExpression(
-		mp, GPOS_NEW(mp) CScalarProjectList(mp), pdrgpexprElems);
-	pexprChild->AddRef();
-	return GPOS_NEW(mp) CExpression(
-		mp, GPOS_NEW(mp) CLogicalProject(mp), pexprChild, pexprList);
-}
-
-// Restore Project(GbAgg(...)) around a rewritten deepest input. Aggregate
-// scalar arguments follow the target attrs, while grouping and project-element
-// output identities remain the source schema exposed to parent operators.
-CExpression *
-PexprRestoreProjectAggShell(CMemoryPool *mp, CExpression *pexprShell,
-							CExpression *pexprChild,
-							UlongToColRefMap *colref_mapping)
-{
-	const COperator::EOperatorId eopid = pexprShell->Pop()->Eopid();
-	GPOS_ASSERT(COperator::EopLogicalProject == eopid ||
-				COperator::EopLogicalGbAgg == eopid);
-	GPOS_ASSERT(2 == pexprShell->Arity());
-
-	CExpression *pexprRestoredChild = nullptr;
-	if (COperator::EopLogicalGbAgg == (*pexprShell)[0]->Pop()->Eopid())
-	{
-		pexprRestoredChild = PexprRestoreProjectAggShell(
-			mp, (*pexprShell)[0], pexprChild, colref_mapping);
-	}
-	else
-	{
-		pexprChild->AddRef();
-		pexprRestoredChild = pexprChild;
-	}
-	if (nullptr == pexprRestoredChild)
-	{
-		return nullptr;
-	}
-
-	COperator *popRestored = nullptr;
-	if (COperator::EopLogicalGbAgg == eopid)
-	{
-		CLogicalGbAgg *popGbAgg =
-			CLogicalGbAgg::PopConvert(pexprShell->Pop());
-		CExpression *pexprGroupingChild = PexprEnsureAggGroupingColumns(
-			mp, pexprRestoredChild, popGbAgg->Pdrgpcr(), colref_mapping);
-		pexprRestoredChild->Release();
-		pexprRestoredChild = pexprGroupingChild;
-		if (nullptr == pexprRestoredChild)
-		{
-			return nullptr;
-		}
-		pexprShell->Pop()->AddRef();
-		popRestored = pexprShell->Pop();
-	}
-	else
-	{
-		pexprShell->Pop()->AddRef();
-		popRestored = pexprShell->Pop();
-	}
-
-	CExpression *pexprList = nullptr;
-	// A restored aggregate exposes its stable source identities again, so an
-	// outer Project should keep using its original scalar inputs when they are
-	// available. Aggregate arguments, by contrast, consume the rewritten child
-	// and must follow the target-side mapping.
-	if (COperator::EopLogicalProject == eopid &&
-		pexprRestoredChild->DeriveOutputColumns()->ContainsAll(
-			(*pexprShell)[1]->DeriveUsedColumns()))
-	{
-		(*pexprShell)[1]->AddRef();
-		pexprList = (*pexprShell)[1];
-	}
-	else
-	{
-		pexprList = PexprRemapProjectListInputs(
-			mp, (*pexprShell)[1], colref_mapping);
-	}
-	if (nullptr == pexprList ||
-		!pexprRestoredChild->DeriveOutputColumns()->ContainsAll(
-			pexprList->DeriveUsedColumns()))
-	{
-		CRefCount::SafeRelease(pexprList);
-		popRestored->Release();
-		pexprRestoredChild->Release();
-		return nullptr;
-	}
-	return GPOS_NEW(mp) CExpression(mp, popRestored,
-									pexprRestoredChild, pexprList);
+	GPOS_ASSERT(COperator::EopLogicalLimit == shell->Pop()->Eopid() && shell->Arity() == 3);
+	if (COperator::EopLogicalLimit == (*shell)[0]->Pop()->Eopid() && (*shell)[0]->Arity() == 3)
+		child = PexprRestoreLimitShell(mp, (*shell)[0], child);
+	shell->Pop()->AddRef();
+	(*shell)[1]->AddRef();
+	(*shell)[2]->AddRef();
+	return GPOS_NEW(mp) CExpression(mp, shell->Pop(), child, (*shell)[1], (*shell)[2]);
 }
 }  // namespace
 
@@ -396,35 +223,42 @@ CExpression *
 gpopt::dslinstantiator::PexprProjectWithoutSelfAliases(CMemoryPool *mp, CExpression *child,
 								 CExpression *list)
 {
-	CExpressionArray *elements = GPOS_NEW(mp) CExpressionArray(mp);
-	for (ULONG ul = 0; ul < list->Arity(); ul++)
+	// Allocate a replacement vector only after encountering the first self-alias.
+	CAutoRef<CExpressionArray> elements;
+	for (ULONG i = 0; i < list->Arity(); ++i)
 	{
-		CExpression *element = (*list)[ul];
-		CColRef *output = CScalarProjectElement::PopConvert(element->Pop())->Pcr();
-		if (COperator::EopScalarIdent == (*element)[0]->Pop()->Eopid() &&
-			output == CScalarIdent::PopConvert((*element)[0]->Pop())->Pcr())
+		auto *element = (*list)[i];
+		auto *output = CScalarProjectElement::PopConvert(element->Pop())->Pcr();
+		auto *value = (*element)[0];
+		if (COperator::EopScalarIdent == value->Pop()->Eopid() &&
+			output == CScalarIdent::PopConvert(value->Pop())->Pcr())
 		{
 			if (!child->DeriveOutputColumns()->FMember(output))
 			{
-				elements->Release();
 				list->Release();
 				child->Release();
 				return nullptr;
 			}
-			continue;
+			if (!elements.Value())
+			{
+				elements = GPOS_NEW(mp) CExpressionArray(mp);
+				for (ULONG j = 0; j < i; ++j)
+				{
+					(*list)[j]->AddRef();
+					elements->Append((*list)[j]);
+				}
+			}
 		}
-		element->AddRef();
-		elements->Append(element);
+		else if (elements.Value())
+		{
+			element->AddRef();
+			elements->Append(element);
+		}
 	}
-	if (elements->Size() != list->Arity())
+	if (elements.Value())
 	{
 		list->Release();
-		list = GPOS_NEW(mp) CExpression(
-			mp, GPOS_NEW(mp) CScalarProjectList(mp), elements);
-	}
-	else
-	{
-		elements->Release();
+		list = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), elements.Reset());
 	}
 	// An empty Project is an identity carrier, not another computation. Keep
 	// one carrier for its interface, without stacking it on an identical one.
@@ -438,576 +272,289 @@ gpopt::dslinstantiator::PexprProjectWithoutSelfAliases(CMemoryPool *mp, CExpress
 		mp, GPOS_NEW(mp) CLogicalProject(mp), child, list);
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLInstantiator::PexprBuildProj
-//
-//	@doc:
-//		Proj<a s>: rebuild the relational child and the SOURCE-matched project list.
-//		The list's project-element operators (and therefore schema/output CColRefs)
-//		stay unchanged, while scalar children are remapped positionally from the
-//		source Proj attrs to the target Proj attrs. This implements proven equality
-//		column substitutions such as projecting the other side of an inner-join
-//		equality; merely grafting the old list would report "applied" without doing
-//		the requested rewrite.
-//---------------------------------------------------------------------------
-CExpression *
-CDSLInstantiator::PexprBuildProj(const CDSLOp *pop,
-								 const CDSLModel *pmodel) const
+// Borrowed bindings for this projection. The rebuilt relational input is owned
+// by the selected builder and transferred to the returned expression.
+struct CDSLInstantiator::SProjection
 {
-	if (1 != pop->UlChildren() || nullptr == pop->Pdrgpsym() ||
-		(2 != pop->Pdrgpsym()->Size() &&
-		 !(m_prule->FUsesTypedBindings() && 3 == pop->Pdrgpsym()->Size())))
+	const CDSLOp *target;
+	const CDSLOp *source;
+	const CDSLSymbol *attrsSymbol;
+	const CDSLSymbol *schemaSymbol;
+	CColRefArray *attrs;
+	CColRefArray *schema;
+	CExpression *list;
+	CExpression *carrier;
+
+	BOOL FCapturedGrouping() const
 	{
+		return source && source->FDistinct() && target->FDistinct() &&
+			source->Pdrgpsym()->Size() == 2 && target->Pdrgpsym()->Size() == 2 &&
+			attrs && schema && (carrier || (attrsSymbol == (*source->Pdrgpsym())[0] &&
+				CColRef::Equals(attrs, schema)));
+	}
+};
+
+CExpression *
+CDSLInstantiator::PexprBuildProj(const CDSLOp *pop, const CDSLModel *model) const
+{
+	const auto *symbols = pop->Pdrgpsym();
+	const BOOL typed = m_prule->FUsesTypedBindings();
+	if (pop->UlChildren() != 1 || !symbols ||
+		(symbols->Size() != 2 && !(typed && symbols->Size() == 3)))
 		return nullptr;
-	}
 
-	CExpression *pexprChild = PexprBuild((*pop)[0], pmodel);
-	if (nullptr == pexprChild)
-	{
-		return nullptr;
-	}
+	CAutoRef<CExpression> child(PexprBuild((*pop)[0], model));
+	if (!child.Value()) return nullptr;
+	const auto *attrs = PsymResolve((*symbols)[0]);
+	const auto *schema = PsymResolve((*symbols)[1]);
+	auto *list = model->PexprProjList(schema);
+	auto *shell = model->PexprProjAggShell(schema);
+	const auto *source = (typed || shell || list)
+		? PopSourceProjForSchema(m_prule->PfragSrc()->PopRoot(), schema) : nullptr;
+	SProjection p{pop, source, attrs, schema, PdrgpcrResolveCols(attrs, model),
+		PdrgpcrResolveCols(schema, model), list, model->PexprVirtualIdentityProj(schema)};
 
-	const CDSLSymbol *psymAttrs = PsymResolve((*pop->Pdrgpsym())[0]);
-	const CDSLSymbol *psymSchema = PsymResolve((*pop->Pdrgpsym())[1]);
-	// A captured two-slot Proj* is pure grouping, even when its keys change.
-	// Reuse the common grouping builder and its source-schema restoration.
-	// Explicit SELECT programs and computed captures keep the typed path.
-	const CDSLOp *group_source = m_prule->FUsesTypedBindings()
-		? PopSourceProjForSchema(m_prule->PfragSrc()->PopRoot(), psymSchema) : nullptr;
-	CColRefArray *group_attrs = PdrgpcrResolveCols(psymAttrs, pmodel);
-	CColRefArray *group_schema = PdrgpcrResolveCols(psymSchema, pmodel);
-	CExpression *carrier = pmodel->PexprVirtualIdentityProj(psymSchema);
-	const BOOL captured_grouping = nullptr != group_source && pop->FDistinct() &&
-		group_source->FDistinct() && 2 == pop->Pdrgpsym()->Size() &&
-		2 == group_source->Pdrgpsym()->Size() &&
-		nullptr != group_attrs && nullptr != group_schema &&
-		(nullptr != carrier ||
-		 (psymAttrs == (*group_source->Pdrgpsym())[0] &&
-		  CColRef::Equals(group_attrs, group_schema)));
-	if (m_prule->FUsesTypedBindings() && !captured_grouping)
-	{
-		// Captured and rebuilt SELECT programs both carry their own exact
-		// dependencies and ordered output identities.
-		const CDSLOp *source = PopSourceProjForSchema(
-			m_prule->PfragSrc()->PopRoot(), psymSchema);
-		CExpression *list = pmodel->PexprProjList(psymSchema);
-		if (3 == pop->Pdrgpsym()->Size())
-			list = PexprResolveExpr((*pop->Pdrgpsym())[2], pmodel);
-		else if (nullptr != list)
-			list->AddRef();
-		CColRefArray *schema = PdrgpcrResolveCols(psymSchema, pmodel);
-		CColRefArray *attrs = PdrgpcrResolveCols(psymAttrs, pmodel);
-		if (nullptr == source && nullptr == list && 2 == pop->Pdrgpsym()->Size() &&
-			nullptr != attrs && nullptr != schema && attrs->Size() == schema->Size() &&
-			nullptr != PopSetProjectionSource(m_prule->PfragSrc()->PopRoot(),
-				psymAttrs, psymSchema))
-		{
-			// Keep a positional rename on the first arm so later rules can
-			// still match the remaining UNION ALL at its root.
-			auto *set = pmodel->PexprNaryUnionSource(pexprChild);
-			if (!pop->FDistinct() && nullptr != set &&
-				CColRef::Equals(attrs, CLogicalSetOp::PopConvert(pexprChild->Pop())->PdrgpcrOutput()))
-			{
-				if (auto *tail = CDSLMatchView::PexprUnionAllTail(m_mp, set, schema))
-				{
-					pexprChild->Release();
-					return tail;
-				}
-			}
-			CExpressionArray *items = GPOS_NEW(m_mp) CExpressionArray(m_mp);
-			BOOL compatible = true;
-			for (ULONG i = 0; compatible && i < schema->Size(); ++i)
-			{
-				compatible = (*attrs)[i]->RetrieveType()->MDId()->Equals(
-					(*schema)[i]->RetrieveType()->MDId()) &&
-					(*attrs)[i]->TypeModifier() == (*schema)[i]->TypeModifier();
-				if (compatible)
-					items->Append(CUtils::PexprScalarProjectElement(m_mp, (*schema)[i],
-						CUtils::PexprScalarIdent(m_mp, (*attrs)[i])));
-			}
-			if (compatible)
-			{
-				list = GPOS_NEW(m_mp) CExpression(m_mp,
-					GPOS_NEW(m_mp) CScalarProjectList(m_mp), items);
-			}
-			else
-				items->Release();
-		}
-		// Without a captured SELECT program, only an exact ordered column
-		// identity is defined. Never infer a computed value or positional alias.
-		if ((nullptr == source || nullptr != carrier) &&
-			nullptr == list && 2 == pop->Pdrgpsym()->Size() &&
-			nullptr != attrs && nullptr != schema && CColRef::Equals(attrs, schema))
-		{
-			// A grouping key may repeat a column. A scalar list cannot define it twice.
-			if (pop->FDistinct() && CUtils::FHasDuplicates(schema))
-			{
-				if (!FColSetContainsArray(pexprChild->DeriveOutputColumns(), schema))
-				{
-					pexprChild->Release();
-					return nullptr;
-				}
-				if (FSameGlobalDedup(m_mp, pexprChild, schema))
-					return pexprChild;
-				schema->AddRef();
-				return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, pexprChild,
-					GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
-			}
-			CExpressionArray *items = GPOS_NEW(m_mp) CExpressionArray(m_mp);
-			for (ULONG i = 0; i < schema->Size(); ++i)
-				items->Append(CUtils::PexprScalarProjectElement(m_mp, (*schema)[i],
-					CUtils::PexprScalarIdent(m_mp, (*schema)[i])));
-			list = GPOS_NEW(m_mp) CExpression(m_mp,
-				GPOS_NEW(m_mp) CScalarProjectList(m_mp), items);
-		}
-		BOOL outputs_match = CDSLExprListUtils::FTypedProjectList(list) &&
-			CDSLExprListUtils::FRowScalar(list) &&
-			CDSLExprListUtils::FProjectListColumns(m_mp, list, attrs, schema);
-		for (ULONG i = 0; outputs_match && i < schema->Size(); ++i)
-		{
-			CExpression *value = (*(*list)[i])[0];
-			outputs_match = !pexprChild->DeriveOutputColumns()->FMember((*schema)[i]) ||
-				 (COperator::EopScalarIdent == value->Pop()->Eopid() &&
-				  CScalarIdent::PopConvert(value->Pop())->Pcr() == (*schema)[i]);
-		}
-		if (!outputs_match ||
-			!(3 == pop->Pdrgpsym()->Size()
-				? FProjectListScope(PsymResolve((*pop->Pdrgpsym())[2]), pmodel,
-					list, pexprChild, attrs, schema)
-				: pexprChild->DeriveOutputColumns()->ContainsAll(list->DeriveUsedColumns())))
-		{
-			CRefCount::SafeRelease(list);
-			pexprChild->Release();
-			return nullptr;
-		}
-		if (pop->FDistinct() && 0 == schema->Size())
-		{
-			list->Release();
-			// A zero-column DISTINCT returns one empty tuple iff an input exists.
-			// LIMIT can stop reading early, so preserve errors and volatile work.
-			if (dslproperties::FQueryDemandInsensitive(pexprChild))
-				return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, pexprChild);
-			pexprChild->Release();
-			return nullptr;
-		}
-		CExpression *project = PexprProjectWithoutSelfAliases(m_mp, pexprChild, list);
-		if (nullptr == project || (!pop->FDistinct() &&
-			nullptr == carrier))
-			return project;
-		if (0 == (*project)[1]->Arity())
-		{
-			pexprChild = (*project)[0];
-			pexprChild->AddRef();
-			project->Release();
-			project = pexprChild;
-		}
-		if (!pop->FDistinct())
-			return project;
-		if (FSameGlobalDedup(m_mp, project, schema))
-			return project;
-		if (auto *dedup = PopRestrictedDedup(m_mp, m_prule, pmodel, psymSchema, schema, project))
-			return GPOS_NEW(m_mp) CExpression(m_mp, dedup, project,
-				GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
-		// DISTINCT declares the grouping columns. It supplies no minimal-key proof.
-		schema->AddRef();
-		return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, project,
-			GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
-	}
-	if (nullptr != carrier && !pop->FDistinct())
-	{
-		CColRefArray *pdrgpcrAttrs =
-			PdrgpcrResolveCols(psymAttrs, pmodel);
-		CColRefArray *pdrgpcrSchema =
-			PdrgpcrResolveCols(psymSchema, pmodel);
-		CColRefSet *pcrsRequired = GPOS_NEW(m_mp) CColRefSet(m_mp);
-		if (nullptr != pdrgpcrSchema)
-		{
-			pcrsRequired->Include(pdrgpcrSchema);
-		}
-		const BOOL fIdentity = nullptr != pdrgpcrAttrs &&
-			nullptr != pdrgpcrSchema &&
-			CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema) &&
-			pexprChild->DeriveOutputColumns()->ContainsAll(pcrsRequired);
-		pcrsRequired->Release();
-		if (!fIdentity)
-		{
-			pexprChild->Release();
-			return nullptr;
-		}
-		return pexprChild;
-	}
-	CExpression *pexprAggShell = pmodel->PexprProjAggShell(psymSchema);
-	if (nullptr != pexprAggShell)
-	{
-		const CDSLOp *popSourceProj = PopSourceProjForSchema(
-			m_prule->PfragSrc()->PopRoot(), psymSchema);
-		if (nullptr == popSourceProj || nullptr == popSourceProj->Pdrgpsym() ||
-			2 != popSourceProj->Pdrgpsym()->Size())
-		{
-			pexprChild->Release();
-			return nullptr;
-		}
-		CColRefArray *pdrgpcrSourceAttrs = PdrgpcrResolveCols(
-			(*popSourceProj->Pdrgpsym())[0], pmodel);
-		CColRefArray *pdrgpcrTargetAttrs =
-			PdrgpcrResolveCols(psymAttrs, pmodel);
-		if (nullptr == pdrgpcrSourceAttrs ||
-			nullptr == pdrgpcrTargetAttrs ||
-			pdrgpcrSourceAttrs->Size() != pdrgpcrTargetAttrs->Size())
-		{
-			pexprChild->Release();
-			return nullptr;
-		}
+	// A captured two-slot Proj* keeps the original grouping operator.
+	if (typed && !p.FCapturedGrouping())
+		return PexprBuildTypedProj(p, model, child.Reset());
 
-		UlongToColRefMap *colref_mapping =
-			GPOS_NEW(m_mp) UlongToColRefMap(m_mp);
-		CColRefSet *pcrsTarget = GPOS_NEW(m_mp) CColRefSet(m_mp);
-		BOOL fValid = true;
-		for (ULONG ul = 0; fValid && ul < pdrgpcrSourceAttrs->Size(); ul++)
-		{
-			CColRef *pcrSource = (*pdrgpcrSourceAttrs)[ul];
-			CColRef *pcrTarget = (*pdrgpcrTargetAttrs)[ul];
-			pcrsTarget->Include(pcrTarget);
-			if (!pcrSource->RetrieveType()->MDId()->Equals(
-					pcrTarget->RetrieveType()->MDId()) ||
-				pcrSource->TypeModifier() != pcrTarget->TypeModifier())
-			{
-				fValid = false;
-				break;
-			}
-			if (pcrSource == pcrTarget)
-			{
-				continue;
-			}
-			const ULONG ulSourceId = pcrSource->Id();
-			CColRef *pcrExisting = colref_mapping->Find(&ulSourceId);
-			if (nullptr != pcrExisting)
-			{
-				fValid = pcrExisting == pcrTarget;
-				continue;
-			}
-			BOOL fInserted GPOS_ASSERTS_ONLY = colref_mapping->Insert(
-				GPOS_NEW(m_mp) ULONG(ulSourceId), pcrTarget);
-			GPOS_ASSERT(fInserted);
-		}
-		fValid = fValid &&
-			pexprChild->DeriveOutputColumns()->ContainsAll(pcrsTarget);
-		pcrsTarget->Release();
-		if (!fValid)
-		{
-			colref_mapping->Release();
-			pexprChild->Release();
-			return nullptr;
-		}
+	if (p.carrier && !pop->FDistinct())
+		return p.attrs && p.schema && CColRef::Equals(p.attrs, p.schema) &&
+			FColSetContainsArray(child->DeriveOutputColumns(), p.schema)
+			? child.Reset() : nullptr;
 
-		CExpression *pexprRestored = PexprRestoreProjectAggShell(
-			m_mp, pexprAggShell, pexprChild, colref_mapping);
-		colref_mapping->Release();
-		pexprChild->Release();
-		return pexprRestored;
-	}
-	CExpression *pexprLimitShell =
-		pmodel->PexprProjLimitShell(psymSchema);
-	if (nullptr != pexprLimitShell)
+	if (shell)
 	{
-		CExpression *pexprWrapped =
-			PexprRestoreLimitShell(m_mp, pexprLimitShell, pexprChild);
-		pexprChild->Release();
-		pexprChild = pexprWrapped;
+		const auto *inputs = source && source->Pdrgpsym()->Size() == 2
+			? PdrgpcrResolveCols((*source->Pdrgpsym())[0], model) : nullptr;
+		return PexprRestoreProject(m_mp, shell, child.Value(), inputs, p.attrs);
 	}
+	if (auto *limit = model->PexprProjLimitShell(schema))
+		child = PexprRestoreLimitShell(m_mp, limit, child.Reset());
 
-	// Proj* is ORCA's pure-dedup Global GbAgg. Unlike the special root-level
-	// elimination rule, a Proj* nested in Union/Join must be rebuilt, not dropped.
 	if (pop->FDistinct())
+		return PexprBuildDistinctProj(p, model, child.Reset());
+	if (p.list) return PexprRebindProjection(p, model, child.Reset());
+
+	// LogicalProject adds computed columns. An existing schema needs no operator.
+	return p.attrs && p.schema && p.schema->Size() &&
+		FColArraysSameSet(m_mp, p.attrs, p.schema) &&
+		FColSetContainsArray(child->DeriveOutputColumns(), p.schema)
+		? child.Reset() : nullptr;
+}
+
+CExpression *
+CDSLInstantiator::PexprRebindProjection(const SProjection &p,
+	const CDSLModel *model, CExpression *child) const
+{
+	const auto *inputs = p.source && p.source->Pdrgpsym()->Size() == 2
+		? PdrgpcrResolveCols((*p.source->Pdrgpsym())[0], model) : nullptr;
+	return PexprRebindProject(m_mp, child, inputs, p.attrs, p.list);
+}
+
+// Explicit set ports can rename columns positionally. Other two-slot
+// projections without a captured computation must be exact identities.
+CExpression *
+CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
+	const CDSLModel *model, CExpression *input) const
+{
+	CAutoRef<CExpression> child(input);
+	const BOOL distinct = p.target->FDistinct();
+	const auto *symbols = p.target->Pdrgpsym();
+	const auto *items = symbols->Size() == 3 ? (*symbols)[2] : nullptr;
+	CAutoRef<CExpression> list;
+	CColRefArray *attrs = p.attrs;
+	CColRefArray *schema = p.schema;
+	if (items)
 	{
-		CColRefArray *pdrgpcrAttrsBound =
-			PdrgpcrResolveCols(psymAttrs, pmodel);
-		CColRefArray *pdrgpcrSchemaBound =
-			PdrgpcrResolveCols(psymSchema, pmodel);
-		if (nullptr == pdrgpcrAttrsBound || nullptr == pdrgpcrSchemaBound ||
-			0 == pdrgpcrSchemaBound->Size() ||
-			pdrgpcrAttrsBound->Size() != pdrgpcrSchemaBound->Size())
+		list = PexprResolveExpr(items, model);
+		// Resolving constructed items can allocate fresh output identities.
+		if (!schema) schema = PdrgpcrResolveCols(p.schemaSymbol, model);
+		if (!attrs) attrs = PdrgpcrResolveCols(p.attrsSymbol, model);
+	}
+	else if (p.list)
+	{
+		p.list->AddRef();
+		list = p.list;
+	}
+	else if (attrs && schema && attrs->Size() == schema->Size())
+	{
+		const BOOL setPort = !p.source && PopSetProjectionSource(
+			m_prule->PfragSrc()->PopRoot(), p.attrsSymbol, p.schemaSymbol);
+		if (setPort)
 		{
-			pexprChild->Release();
+			// Preserve the remaining UNION ALL for subsequent matches.
+			auto *set = model->PexprNaryUnionSource(input);
+			if (!distinct && set && CColRef::Equals(attrs,
+					CLogicalSetOp::PopConvert(input->Pop())->PdrgpcrOutput()))
+				if (auto *tail = CDSLMatchView::PexprUnionAllTail(m_mp, set, schema)) return tail;
+		}
+		else if ((p.source && !p.carrier) || !CColRef::Equals(attrs, schema))
 			return nullptr;
+		else if (distinct && CUtils::FHasDuplicates(schema))
+		{
+			// Grouping may repeat a key, a scalar list cannot define it twice.
+			if (!FColSetContainsArray(input->DeriveOutputColumns(), schema)) return nullptr;
+			if (FSameGlobalDedup(m_mp, input, schema)) return child.Reset();
+			schema->AddRef();
+			return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, child.Reset(),
+				GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
 		}
 
-		// A target projection can move from a SetOp output into one of its
-		// branches. Resolve that positional edge before checking the concrete
-		// child: output CColRefs are commonly the first branch's identities and
-		// therefore cannot be used directly in later branches.
-		CAutoRef<CColRefArray> aMappedAttrs;
-		CAutoRef<CColRefArray> aMappedSchema;
-		CColRefArray *pdrgpcrAttrs = pdrgpcrAttrsBound;
-		CColRefArray *pdrgpcrSchema = pdrgpcrSchemaBound;
-		CExpression *pexprBoundProjectList =
-			pmodel->PexprProjList(psymSchema);
-		CExpression *groupingInput = nullptr;
-		if (captured_grouping && nullptr != carrier &&
-			COperator::EopLogicalGbAgg == carrier->Pop()->Eopid() &&
-			FGroupingColumnsMatch(m_mp, CLogicalGbAgg::PopConvert(carrier->Pop())->Pdrgpcr(), pdrgpcrAttrs) &&
-			CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema) &&
-			!FColSetContainsArray((*carrier)[0]->DeriveOutputColumns(), pdrgpcrAttrs))
+		CAutoRef<CExpressionArray> aliases(GPOS_NEW(m_mp) CExpressionArray(m_mp));
+		for (ULONG i = 0; i < schema->Size(); ++i)
 		{
-			// Outer keys belong to the captured scope and have no SetOp input position.
-			groupingInput = PexprGroupingInput(m_mp, carrier, pexprChild, pdrgpcrAttrs);
-			if (nullptr == groupingInput)
-			{
-				pexprChild->Release();
-				return nullptr;
-			}
+			if (!FSameColumnType((*attrs)[i], (*schema)[i])) return nullptr;
+			aliases->Append(CUtils::PexprScalarProjectElement(m_mp, (*schema)[i],
+				CUtils::PexprScalarIdent(m_mp, (*attrs)[i])));
 		}
-		const BOOL fMapSetOpPosition = nullptr == groupingInput &&
-			(nullptr == pexprBoundProjectList || FProjectListIsColumnOnly(pexprBoundProjectList));
-		if (fMapSetOpPosition &&
-			!FColSetContainsArray(pexprChild->DeriveOutputColumns(),
-								  pdrgpcrAttrsBound))
-		{
-			aMappedAttrs = PdrgpcrMapToTarget(
-				(*pop)[0], pexprChild, pdrgpcrAttrsBound, pmodel);
-			pdrgpcrAttrs = aMappedAttrs.Value();
-		}
-		if (fMapSetOpPosition &&
-			!FColSetContainsArray(pexprChild->DeriveOutputColumns(),
-								  pdrgpcrSchemaBound))
-		{
-			aMappedSchema = PdrgpcrMapToTarget(
-				(*pop)[0], pexprChild, pdrgpcrSchemaBound, pmodel);
-			pdrgpcrSchema = aMappedSchema.Value();
-		}
-		if (nullptr == pdrgpcrAttrs || nullptr == pdrgpcrSchema ||
-			pdrgpcrAttrs->Size() != pdrgpcrSchema->Size())
-		{
-			pexprChild->Release();
+		list = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), aliases.Reset());
+	}
+
+	if (!CDSLExprListUtils::FTypedProjectList(list.Value()) ||
+		!CDSLExprListUtils::FRowScalar(list.Value()) ||
+		!CDSLExprListUtils::FProjectListColumns(m_mp, list.Value(), attrs, schema))
+		return nullptr;
+	const auto *outputs = input->DeriveOutputColumns();
+	for (ULONG i = 0; i < schema->Size(); ++i)
+	{
+		auto *value = (*(*list.Value())[i])[0];
+		if (outputs->FMember((*schema)[i]) &&
+			(COperator::EopScalarIdent != value->Pop()->Eopid() ||
+			 CScalarIdent::PopConvert(value->Pop())->Pcr() != (*schema)[i]))
 			return nullptr;
-		}
+	}
+	if (items ? !FProjectListScope(PsymResolve(items), model, list.Value(), input, attrs, schema)
+			  : !outputs->ContainsAll(list->DeriveUsedColumns()))
+		return nullptr;
 
-		// Proj* over a matched computed Proj means SELECT DISTINCT e(a), not
-		// DISTINCT a. Rebuild the exact captured expression list first and group
-		// by its output schema. attrs remain the expression dependencies while the
-		// saved scalar tree remains the expression itself.
-		CExpression *pexprBoundProjList =
-			pmodel->PexprProjList(psymSchema);
-		if (nullptr != pexprBoundProjList &&
-			!FProjectListIsColumnOnly(pexprBoundProjList))
-		{
-			CExpression *pexprTargetProjList =
-				PexprRemapProjectList(psymAttrs, psymSchema, pmodel);
-			if (nullptr == pexprTargetProjList ||
-				!pexprChild->DeriveOutputColumns()->ContainsAll(
-					pexprTargetProjList->DeriveUsedColumns()))
-			{
-				CRefCount::SafeRelease(pexprTargetProjList);
-				pexprChild->Release();
-				return nullptr;
-			}
+	// LIMIT 1 implements zero-column DISTINCT only when early termination is safe.
+	if (distinct && !schema->Size())
+		return dslproperties::FQueryDemandInsensitive(input)
+			? CExpressionUtils::PexprDistinctEmptyTuple(m_mp, child.Reset()) : nullptr;
+	auto *project = PexprProjectWithoutSelfAliases(m_mp, child.Reset(), list.Reset());
+	if (!project || (!distinct && !p.carrier)) return project;
+	if (!(*project)[1]->Arity())
+	{
+		auto *base = (*project)[0];
+		base->AddRef();
+		project->Release();
+		project = base;
+	}
+	if (!distinct || FSameGlobalDedup(m_mp, project, schema)) return project;
+	auto *empty = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp));
+	if (auto *dedup = PopRestrictedDedup(m_mp, m_prule, model, p.schemaSymbol, schema, project))
+		return GPOS_NEW(m_mp) CExpression(m_mp, dedup, project, empty);
+	schema->AddRef();
+	return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, project, empty);
+}
 
-			CExpression *pexprProject = PexprProjectWithoutSelfAliases(
-				m_mp, pexprChild, pexprTargetProjList);
-			if (nullptr == pexprProject)
-			{
-				return nullptr;
-			}
-			CColRefSet *pcrsSchema = GPOS_NEW(m_mp) CColRefSet(m_mp);
-			pcrsSchema->Include(pdrgpcrSchema);
-			const BOOL fSchemaProduced =
-				pexprProject->DeriveOutputColumns()->ContainsAll(pcrsSchema);
-			pcrsSchema->Release();
-			if (!fSchemaProduced)
-			{
-				pexprProject->Release();
-				return nullptr;
-			}
+// A fixed-key DISTINCT on a projected branch cannot infer a smaller key.
+static CExpression *
+PexprFixedDistinct(CMemoryPool *mp, CExpression *child, CColRefArray *keys)
+{
+	keys->AddRef();
+	keys->AddRef();
+	auto *op = GPOS_NEW(mp) CLogicalGbAgg(mp, keys, keys,
+		COperator::EgbaggtypeGlobal, false, nullptr);
+	auto *empty = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp),
+		GPOS_NEW(mp) CExpressionArray(mp));
+	return GPOS_NEW(mp) CExpression(mp, op, child, empty);
+}
 
-			pdrgpcrSchema->AddRef();
-			pdrgpcrSchema->AddRef();
-			CExpression *pexprEmptyList = GPOS_NEW(m_mp) CExpression(
-				m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp),
-				GPOS_NEW(m_mp) CExpressionArray(m_mp));
-			return GPOS_NEW(m_mp) CExpression(
-				m_mp,
-				GPOS_NEW(m_mp) CLogicalGbAgg(
-					m_mp, pdrgpcrSchema, pdrgpcrSchema,
-					COperator::EgbaggtypeGlobal,
-					false /* fGeneratesDuplicates */,
-					nullptr /* pdrgpcrArgDQA */),
-				pexprProject, pexprEmptyList);
-		}
+CExpression *
+CDSLInstantiator::PexprBuildDistinctProj(const SProjection &p,
+	const CDSLModel *model, CExpression *input) const
+{
+	CAutoRef<CExpression> child(input);
+	if (!p.attrs || !p.schema || !p.schema->Size() || p.attrs->Size() != p.schema->Size())
+		return nullptr;
 
-		CColRefSet *pcrsChild = pexprChild->DeriveOutputColumns();
-		CColRefSet *pcrsGrouping = GPOS_NEW(m_mp) CColRefSet(m_mp);
-		// The target attrs may deliberately name an equivalent join-key column
-		// while SchemaEq keeps the source projection schema. Proj* has no scalar
-		// project list in ORCA; its concrete operation is therefore grouping by
-		// the resolved attrs. Requiring attrs == schema rejected precisely these
-		// proven column-substitution rules before they could enter the memo.
-		pcrsGrouping->Include(pdrgpcrAttrs);
-		BOOL fValid = nullptr != groupingInput || pcrsChild->ContainsAll(pcrsGrouping);
-		if (!fValid)
-		{
-			pcrsGrouping->Release();
-			pexprChild->Release();
+	const BOOL captured = m_prule->FUsesTypedBindings() && p.FCapturedGrouping();
+	CExpression *groupInput = nullptr;
+	if (captured && p.carrier && COperator::EopLogicalGbAgg == p.carrier->Pop()->Eopid() &&
+		FGroupingColumnsMatch(m_mp, CLogicalGbAgg::PopConvert(p.carrier->Pop())->Pdrgpcr(), p.attrs) &&
+		CColRef::Equals(p.attrs, p.schema) &&
+		!FColSetContainsArray((*p.carrier)[0]->DeriveOutputColumns(), p.attrs))
+	{
+		// Outer keys belong to the captured scope and have no SetOp position.
+		groupInput = PexprGroupingInput(m_mp, p.carrier, input, p.attrs);
+		if (!groupInput) return nullptr;
+	}
+
+	// DISTINCT over computed values groups the outputs, never their dependencies.
+	if (p.list && !FProjectListIsColumnOnly(p.list))
+	{
+		CAutoRef<CExpression> project(PexprRebindProjection(p, model, child.Reset()));
+		if (!project.Value() || !FColSetContainsArray(project->DeriveOutputColumns(), p.schema))
 			return nullptr;
-		}
-		for (ULONG ul = 0; ul < pdrgpcrSchema->Size(); ul++)
-		{
-			CColRef *pcrOutput = (*pdrgpcrSchema)[ul];
-			CColRef *pcrInput = (*pdrgpcrAttrs)[ul];
-			if (pcrOutput != pcrInput &&
-				(!pcrOutput->RetrieveType()->MDId()->Equals(
-					 pcrInput->RetrieveType()->MDId()) ||
-				 pcrOutput->TypeModifier() != pcrInput->TypeModifier()))
-			{
-				pcrsGrouping->Release();
-				pexprChild->Release();
-				return nullptr;
-			}
-		}
+		return PexprFixedDistinct(m_mp, project.Reset(), p.schema);
+	}
 
-		if (nullptr == groupingInput && captured_grouping && CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema))
-			groupingInput = PexprGroupingInput(m_mp, carrier, pexprChild, pdrgpcrAttrs);
-		// An unchanged input can supply an already-canonical DISTINCT. When
-		// removing an intervening group, keep the captured outer operator instead.
-		if ((nullptr == groupingInput || (*carrier)[0] == pexprChild) &&
-			FSameGlobalDedup(m_mp, pexprChild, pdrgpcrAttrs) &&
-			FColSetContainsArray(pexprChild->DeriveOutputColumns(), pdrgpcrSchema))
-		{
-			pcrsGrouping->Release();
-			return pexprChild;
-		}
+	// A SetOp output often uses the first arm's identities. Resolve the input
+	// positions before testing the other arms' available columns.
+	const auto *outputs = input->DeriveOutputColumns();
+	CAutoRef<CColRefArray> mappedAttrs, mappedSchema;
+	CColRefArray *attrs = p.attrs;
+	CColRefArray *schema = p.schema;
+	if (!groupInput && !FColSetContainsArray(outputs, attrs))
+	{
+		mappedAttrs = PdrgpcrMapToTarget((*p.target)[0], input, attrs, model);
+		attrs = mappedAttrs.Value();
+	}
+	if (!groupInput && !FColSetContainsArray(outputs, schema))
+	{
+		mappedSchema = PdrgpcrMapToTarget((*p.target)[0], input, schema, model);
+		schema = mappedSchema.Value();
+	}
+	if (!attrs || !schema || attrs->Size() != schema->Size() ||
+		(!groupInput && !FColSetContainsArray(outputs, attrs)))
+		return nullptr;
+	for (ULONG i = 0; i < schema->Size(); ++i)
+		if (!FSameColumnType((*attrs)[i], (*schema)[i])) return nullptr;
 
-		if (nullptr != groupingInput)
-		{
-			CExpression *oldInput = (*carrier)[0];
-			if (groupingInput != pexprChild)
-			{
-				groupingInput->AddRef();
-				pexprChild->Release();
-				pexprChild = groupingInput;
-			}
-			// Removing a direct global group leaves Select(TRUE) in the native Memo.
-			if (oldInput != groupingInput &&
-				COperator::EopLogicalGbAgg == oldInput->Pop()->Eopid() &&
-				CLogicalGbAgg::PopConvert(oldInput->Pop())->FGlobal())
-				pexprChild = CUtils::PexprLogicalSelect(m_mp, pexprChild,
-					CUtils::PexprScalarConstBool(m_mp, true));
-			pcrsGrouping->Release();
-			carrier->Pop()->AddRef();
-			(*carrier)[1]->AddRef();
-			return PexprApplyMinimalGrouping(psymAttrs, psymSchema,
-				GPOS_NEW(m_mp) CExpression(m_mp, carrier->Pop(), pexprChild, (*carrier)[1]));
-		}
+	const BOOL sameKeys = CColRef::Equals(attrs, schema);
+	if (!groupInput && captured && sameKeys)
+		groupInput = PexprGroupingInput(m_mp, p.carrier, input, attrs);
+	if ((!groupInput || (*p.carrier)[0] == input) && FSameGlobalDedup(m_mp, input, attrs) &&
+		FColSetContainsArray(outputs, schema))
+		return child.Reset();
 
-		pdrgpcrAttrs->AddRef();
-		CExpression *pexprEmptyList = GPOS_NEW(m_mp) CExpression(
-			m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp),
+	if (groupInput)
+	{
+		// A removed direct global group leaves Select(TRUE) in the native Memo.
+		auto *oldInput = (*p.carrier)[0];
+		groupInput->AddRef();
+		if (oldInput != groupInput && COperator::EopLogicalGbAgg == oldInput->Pop()->Eopid() &&
+			CLogicalGbAgg::PopConvert(oldInput->Pop())->FGlobal())
+			groupInput = CUtils::PexprLogicalSelect(m_mp, groupInput,
+				CUtils::PexprScalarConstBool(m_mp, true));
+		p.carrier->Pop()->AddRef();
+		(*p.carrier)[1]->AddRef();
+		return PexprApplyMinimalGrouping(p.attrsSymbol, p.schemaSymbol,
+			GPOS_NEW(m_mp) CExpression(m_mp, p.carrier->Pop(), groupInput, (*p.carrier)[1]));
+	}
+
+	// Only the outer DISTINCT still groups the complete set output.
+	if (captured && p.target == m_prule->PfragTgt()->PopRoot() &&
+		CUtils::FLogicalSetOp(input->Pop()) && p.attrsSymbol == (*p.source->Pdrgpsym())[0] && sameKeys)
+	{
+		attrs->AddRef();
+		auto *empty = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp),
 			GPOS_NEW(m_mp) CExpressionArray(m_mp));
-		// Only the outer DISTINCT still groups the set output. Its copies on
-		// individual arms need fixed keys to avoid reapplying the same rewrite.
-		if (captured_grouping && pop == m_prule->PfragTgt()->PopRoot() &&
-			CUtils::FLogicalSetOp(pexprChild->Pop()) &&
-			psymAttrs == (*group_source->Pdrgpsym())[0] &&
-			CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema))
-		{
-			pcrsGrouping->Release();
-			return CUtils::PexprLogicalGbAggGlobal(m_mp, pdrgpcrAttrs, pexprChild, pexprEmptyList);
-		}
-		pdrgpcrAttrs->AddRef();
-		CExpression *pexprGbAgg = GPOS_NEW(m_mp) CExpression(
-			m_mp,
-			GPOS_NEW(m_mp) CLogicalGbAgg(
-				m_mp, pdrgpcrAttrs, pdrgpcrAttrs,
-				COperator::EgbaggtypeGlobal,
-				false /* fGeneratesDuplicates */, nullptr /* pdrgpcrArgDQA */),
-			pexprChild, pexprEmptyList);
-
-		if (FColArraysSameSet(m_mp, pdrgpcrAttrs, pdrgpcrSchema))
-		{
-			pcrsGrouping->Release();
-			return pexprGbAgg;
-		}
-
-		// Restore the source-visible schema after grouping on substituted keys.
-		// CLogicalProject is compute-scalar (not column pruning), but that is
-		// sufficient: the memo's required columns request the original schema and
-		// the substituted grouping columns may remain as harmless extra outputs.
-		CExpressionArray *pdrgpexprPrEl =
-			GPOS_NEW(m_mp) CExpressionArray(m_mp);
-		for (ULONG ul = 0; ul < pdrgpcrSchema->Size(); ul++)
-		{
-			CColRef *pcrOutput = (*pdrgpcrSchema)[ul];
-			CColRef *pcrInput = (*pdrgpcrAttrs)[ul];
-			if (pcrOutput == pcrInput || pcrsGrouping->FMember(pcrOutput))
-			{
-				continue;
-			}
-			pdrgpexprPrEl->Append(GPOS_NEW(m_mp) CExpression(
-				m_mp, GPOS_NEW(m_mp) CScalarProjectElement(m_mp, pcrOutput),
-				GPOS_NEW(m_mp) CExpression(
-					m_mp, GPOS_NEW(m_mp) CScalarIdent(m_mp, pcrInput))));
-		}
-		if (0 == pdrgpexprPrEl->Size())
-		{
-			pcrsGrouping->Release();
-			pdrgpexprPrEl->Release();
-			return pexprGbAgg;
-		}
-		pcrsGrouping->Release();
-		CExpression *pexprProjectList = GPOS_NEW(m_mp) CExpression(
-			m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), pdrgpexprPrEl);
-		return GPOS_NEW(m_mp) CExpression(
-			m_mp, GPOS_NEW(m_mp) CLogicalProject(m_mp), pexprGbAgg,
-			pexprProjectList);
+		return CUtils::PexprLogicalGbAggGlobal(m_mp, attrs, child.Reset(), empty);
 	}
 
-	CExpression *pexprProjList = pmodel->PexprProjList(psymSchema);
-	if (nullptr == pexprProjList)
-	{
-		// ORCA has no column-pruning logical Project. A target Proj without a
-		// matched scalar list is therefore a pass-through view whenever its exact
-		// attrs/schema are already produced by the child. This covers both a
-		// Proj* -> Proj dedup drop and projections that hide generated columns.
-		CColRefArray *pdrgpcrAttrs =
-			PdrgpcrResolveCols(psymAttrs, pmodel);
-		CColRefArray *pdrgpcrSchema =
-			PdrgpcrResolveCols(psymSchema, pmodel);
-		if (nullptr == pdrgpcrAttrs || nullptr == pdrgpcrSchema ||
-			0 == pdrgpcrSchema->Size() ||
-			!FColArraysSameSet(m_mp, pdrgpcrAttrs, pdrgpcrSchema))
-		{
-			pexprChild->Release();
-			return nullptr;
-		}
-
-		CColRefSet *pcrsSchema = GPOS_NEW(m_mp) CColRefSet(m_mp);
-		pcrsSchema->Include(pdrgpcrSchema);
-		const BOOL fContains =
-			pexprChild->DeriveOutputColumns()->ContainsAll(pcrsSchema);
-		pcrsSchema->Release();
-		if (!fContains)
-		{
-			pexprChild->Release();
-			return nullptr;
-		}
-		return pexprChild;
-	}
-
-	CExpression *pexprTargetProjList =
-		PexprRemapProjectList(psymAttrs, psymSchema, pmodel);
-	if (nullptr == pexprTargetProjList)
-	{
-		pexprChild->Release();
-		return nullptr;
-	}
-
-	if (!pexprChild->DeriveOutputColumns()->ContainsAll(
-			pexprTargetProjList->DeriveUsedColumns()))
-	{
-		pexprTargetProjList->Release();
-		pexprChild->Release();
-		return nullptr;
-	}
-
-	return PexprProjectWithoutSelfAliases(m_mp, pexprChild, pexprTargetProjList);
+	auto *group = PexprFixedDistinct(m_mp, child.Reset(), attrs);
+	if (sameKeys) return group;
+	// Expose any missing source identities after grouping on substituted keys.
+	CAutoRef<CColRefSet> keys(GPOS_NEW(m_mp) CColRefSet(m_mp, attrs));
+	if (FColSetContainsArray(keys.Value(), schema)) return group;
+	auto *items = GPOS_NEW(m_mp) CExpressionArray(m_mp);
+	for (ULONG i = 0; i < schema->Size(); ++i)
+		if (!keys->FMember((*schema)[i]))
+			items->Append(CUtils::PexprScalarProjectElement(m_mp, (*schema)[i],
+				CUtils::PexprScalarIdent(m_mp, (*attrs)[i])));
+	auto *list = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), items);
+	return GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CLogicalProject(m_mp), group, list);
 }

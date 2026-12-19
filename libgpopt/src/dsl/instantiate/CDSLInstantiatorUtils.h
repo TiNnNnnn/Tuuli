@@ -20,6 +20,22 @@ FColSetContainsArray(const CColRefSet *pcrs,
 BOOL
 FSameGlobalDedup(CMemoryPool *mp, CExpression *expression, CColRefArray *grouping);
 
+inline BOOL
+FSameColumnType(const CColRef *from, const CColRef *to)
+{
+	return from == to || (from->RetrieveType()->MDId()->Equals(to->RetrieveType()->MDId()) &&
+		from->TypeModifier() == to->TypeModifier());
+}
+
+// Rebind consumes child. Restore borrows child and the captured aggregate shell.
+CExpression *
+PexprRebindProject(CMemoryPool *mp, CExpression *child, const CColRefArray *source,
+	const CColRefArray *target, CExpression *list);
+
+CExpression *
+PexprRestoreProject(CMemoryPool *mp, CExpression *shell, CExpression *child,
+	const CColRefArray *source, const CColRefArray *target);
+
 // Consume child and list; remove only self-aliases already supplied by child.
 CExpression *
 PexprProjectWithoutSelfAliases(CMemoryPool *mp, CExpression *child,
