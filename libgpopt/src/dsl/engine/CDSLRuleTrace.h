@@ -19,11 +19,7 @@ enum EDslTraceStage
 
 void
 TraceDSLRule(CMemoryPool *mp, ULONG ulRuleId, EDslTraceStage edsltrace,
-			 const CDSLRule *prule, const CDSLModel *pmodel,
-			 const CExpression *pexprSrc, const CExpression *pexprTgt,
-			 const CDSLConstraint *pconFailed = nullptr,
-			 ULONG ulFailed = gpos::ulong_max, ULONG ulMatchUs = 0,
-			 ULONG ulConstraintUs = 0, ULONG ulInstantiateUs = 0,
+			 const CDSLRule *prule, const CExpression *pexprSrc,
 			 const CDSLRewriteDecision *decision = nullptr);
 }  // namespace gpopt
 

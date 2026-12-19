@@ -1,0 +1,154 @@
+// CBO-only legality and reservation checks after shared rule evaluation.
+#include "gpopt/dsl/CDSLRuleEngine.h"
+
+#include "CDSLRuleTrace.h"
+#include "gpos/common/CAutoRef.h"
+#include "gpopt/base/CColRefSetIter.h"
+#include "gpopt/base/COptCtxt.h"
+#include "gpopt/dsl/CDSLColumnDomain.h"
+#include "gpopt/dsl/CDSLPolicy.h"
+#include "gpopt/operators/CExpressionHandle.h"
+#include "gpopt/operators/CLogical.h"
+#include "gpopt/search/CGroup.h"
+#include "gpopt/search/CGroupExpression.h"
+#include "naucrates/traceflags/traceflags.h"
+
+using namespace gpopt;
+
+namespace
+{
+// A DSL target is inserted into the source expression's Memo group. Reused
+// target subtrees may already belong to the Memo; none may depend on that
+// source group, otherwise insertion would add a relational back-edge and
+// deadlock exploration/implementation job queues. Fresh target nodes are
+// traversed until their memo-bound frontier is reached.
+BOOL
+FTargetDependsOnGroup(CMemoryPool *mp, CExpression *pexpr,
+					  CGroup *pgroupTarget)
+{
+	if (nullptr != pexpr->Pgexpr())
+	{
+		return CGroup::FReachable(mp, pexpr->Pgexpr()->Pgroup(),
+							  pgroupTarget);
+	}
+	for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
+	{
+		if (FTargetDependsOnGroup(mp, (*pexpr)[ul], pgroupTarget))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+// The operator's current outputs and the Memo group's cached interface can
+// differ after pruning. Typed bindings must preserve their observable overlap.
+BOOL
+FOutputMismatch(CMemoryPool *mp, const CDSLRule *rule, CExpression *source,
+				CExpression *target)
+{
+	CExpressionHandle handle(mp);
+	handle.Attach(source);
+	CAutoRef<CColRefSet> outputs(
+		CLogical::PopConvert(source->Pop())->DeriveOutputColumns(mp, handle));
+	const auto *memo = nullptr == source->Pgexpr() ? nullptr : source->DeriveOutputColumns();
+	const auto *from = rule->PfragSrc()->PopRoot();
+	const auto *to = rule->PfragTgt()->PopRoot();
+	const BOOL distinctRows = nullptr != memo &&
+		EdslopProj == from->Edslop() && from->FDistinct() &&
+		EdslopProj == to->Edslop() && to->FDistinct();
+	const auto *emitted = target->DeriveOutputColumns();
+	CColRefSetIter iter(*outputs);
+	while (iter.Advance())
+	{
+		auto *col = iter.Pcr();
+		if (!CDSLColumnDomain::FObservable(col))
+			continue;
+		const BOOL visible = nullptr == memo || memo->FMember(col);
+		const BOOL present = emitted->FMember(col);
+		// DISTINCT can consume private grouping keys but cannot expose them.
+		if ((visible && !present) || (distinctRows && !visible && present))
+			return true;
+	}
+	return false;
+}
+
+BOOL
+FCanInsert(CMemoryPool *mp, const CDSLRule *rule, CExpression *source,
+		   CExpression *target)
+{
+	const BOOL mismatch = rule->FUsesTypedBindings() &&
+		FOutputMismatch(mp, rule, source, target);
+	if (!mismatch && (nullptr == source->Pgexpr() ||
+		!FTargetDependsOnGroup(mp, target, source->Pgexpr()->Pgroup())))
+		return true;
+
+	if (GPOS_FTRACE(EopttracePrintDSLRule))
+	{
+		GPOS_TRACE_FORMAT(
+			"DSL_INSTANTIATE_TRACE rule_hash=%s status=rejected reason=%s",
+			rule->SzIdentity(), mismatch ? "missing_source_operator_outputs"
+										: "target_depends_on_source_group");
+	}
+	return false;
+}
+}  // namespace
+
+CExpression *
+CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
+						   CExpression *pexpr) const
+{
+	GPOS_ASSERT(nullptr != mp);
+	GPOS_ASSERT(nullptr != prule);
+	GPOS_ASSERT(nullptr != pexpr);
+
+	COptCtxt *poctxt = COptCtxt::PoctxtFromTLS();
+	const auto *snapshot = poctxt->PdslPolicySnapshot();
+	const auto *policy = nullptr == snapshot ? nullptr : snapshot->Ppolicy(prule);
+	if (nullptr != policy &&
+		(!policy->m_fEnabled || EdslplacementCBO != policy->m_edslplacement))
+	{
+		return nullptr;
+	}
+	const ULONG ulRuleId = UlRuleId(prule);
+	const ULONG ulNodeId = nullptr == pexpr->Pgexpr()
+		? gpos::ulong_max
+		: pexpr->Pgexpr()->Pgroup()->Id();
+	if (poctxt->FDSLAlternativeBudgetExhausted(ulRuleId, policy, ulNodeId))
+	{
+		// This binding was deliberately not inspected. Keep it distinct from
+		// budget_exhausted, which follows a complete source match and target build.
+		TraceDSLRule(mp, ulRuleId, EdsltraceBudgetSkipped, prule, pexpr);
+		return nullptr;
+	}
+
+	auto decision = Evaluate(mp, prule, pexpr);
+	EDslTraceStage stage = EdsltraceInstantiateRejected;
+	switch (decision.Status())
+	{
+		case EdsldecisionMatchRejected:
+			stage = EdsltraceMatchRejected;
+			break;
+		case EdsldecisionConstraintRejected:
+			stage = EdsltraceConstraintRejected;
+			break;
+		case EdsldecisionDuplicate:
+			stage = EdsltraceDuplicate;
+			break;
+		case EdsldecisionInstantiateRejected:
+			break;
+		case EdsldecisionReady:
+			if (FCanInsert(mp, prule, pexpr, decision.PexprTarget()))
+				stage = poctxt->FReserveDSLAlternative(ulRuleId, policy, ulNodeId)
+					? EdsltraceApplied : EdsltraceBudgetExhausted;
+			break;
+	}
+	TraceDSLRule(mp, ulRuleId, stage, prule, pexpr, &decision);
+	if (EdsltraceApplied != stage)
+		return nullptr;
+
+	CExpression *result = decision.PexprDetachTarget();
+	if (GPOS_FTRACE(EopttracePrintDSLRule))
+		poctxt->RegisterDSLPendingAlternative(result, prule, decision.TargetInputOrigins());
+	return result;
+}

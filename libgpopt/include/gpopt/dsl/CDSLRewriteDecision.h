@@ -1,14 +1,4 @@
-//---------------------------------------------------------------------------
-//	MONSOON DSL rule engine
-//
-//	@filename:
-//		CDSLRewriteDecision.h
-//
-//	@doc:
-//		Scheduler-neutral result of match -> constraints -> instantiate.  The
-//		CBO adapter and the forthcoming pre-Memo RBO scheduler consume the same
-//		decision and independently perform budget reservation/insertion/replacement.
-//---------------------------------------------------------------------------
+// One binding's evaluation. Only its scheduler can publish the target and CTEs.
 #ifndef GPOPT_CDSLRewriteDecision_H
 #define GPOPT_CDSLRewriteDecision_H
 
@@ -36,50 +26,50 @@ enum EDslRewriteDecisionStatus
 
 class CDSLRewriteDecision
 {
+public:
+	struct SDetails
+	{
+		const CDSLConstraint *failedConstraint = nullptr;
+		ULONG failedIndex = gpos::ulong_max;
+		ULONG matchUs = 0;
+		ULONG constraintUs = 0;
+		ULONG instantiateUs = 0;
+		ULONG sourceFingerprint = 0;
+		ULONG targetFingerprint = 0;
+		CDSLTargetInputOriginArray inputOrigins;
+		std::string inputContext;
+	};
+
 private:
 	EDslRewriteDecisionStatus m_status;
 	CDSLModel *m_pmodel;
 	CExpression *m_pexprTarget;
-	const CDSLConstraint *m_pconFailed;
-	ULONG m_ulFailedConstraint;
-	ULONG m_ulMatchUs;
-	ULONG m_ulConstraintUs;
-	ULONG m_ulInstantiateUs;
-	ULONG m_ulSourceFingerprint;
-	ULONG m_ulTargetFingerprint;
-	CDSLTargetInputOriginArray m_target_input_origins;
-	std::string m_input_context;
+	SDetails m_details;
 	CDSLPendingCTEs m_pending_ctes;
 
 public:
 	CDSLRewriteDecision(const CDSLRewriteDecision &) = delete;
 
-	CDSLRewriteDecision(CDSLModel *pmodel, CExpression *pexprTarget,
-						EDslRewriteDecisionStatus status,
-						const CDSLConstraint *pconFailed,
-						ULONG ulFailedConstraint, ULONG ulMatchUs,
-						ULONG ulConstraintUs, ULONG ulInstantiateUs,
-						ULONG ulSourceFingerprint, ULONG ulTargetFingerprint,
-						CDSLTargetInputOriginArray targetInputOrigins = {},
+	CDSLRewriteDecision(CDSLModel *pmodel, EDslRewriteDecisionStatus status,
+						SDetails &&details, CExpression *target = nullptr,
 						CDSLPendingCTEs *pending = nullptr);
 	~CDSLRewriteDecision();
 
 	EDslRewriteDecisionStatus Status() const { return m_status; }
 	CDSLModel *Pmodel() const { return m_pmodel; }
 	CExpression *PexprTarget() const { return m_pexprTarget; }
-	const CDSLConstraint *PconFailed() const { return m_pconFailed; }
-	ULONG UlFailedConstraint() const { return m_ulFailedConstraint; }
-	ULONG UlMatchUs() const { return m_ulMatchUs; }
-	ULONG UlConstraintUs() const { return m_ulConstraintUs; }
-	ULONG UlInstantiateUs() const { return m_ulInstantiateUs; }
-	ULONG UlSourceFingerprint() const { return m_ulSourceFingerprint; }
-	ULONG UlTargetFingerprint() const { return m_ulTargetFingerprint; }
-	void SetInputContext(std::string context) { m_input_context = std::move(context); }
-	const std::string &InputContext() const { return m_input_context; }
+	const CDSLConstraint *PconFailed() const { return m_details.failedConstraint; }
+	ULONG UlFailedConstraint() const { return m_details.failedIndex; }
+	ULONG UlMatchUs() const { return m_details.matchUs; }
+	ULONG UlConstraintUs() const { return m_details.constraintUs; }
+	ULONG UlInstantiateUs() const { return m_details.instantiateUs; }
+	ULONG UlSourceFingerprint() const { return m_details.sourceFingerprint; }
+	ULONG UlTargetFingerprint() const { return m_details.targetFingerprint; }
+	const std::string &InputContext() const { return m_details.inputContext; }
 	const CDSLTargetInputOriginArray &
 	TargetInputOrigins() const
 	{
-		return m_target_input_origins;
+		return m_details.inputOrigins;
 	}
 
 	void PublishSharedInputs() { m_pending_ctes.ids.clear(); }
@@ -89,7 +79,6 @@ public:
 
 	// Transfer the binding model when a representation adapter rebuilds the
 	// scheduler-neutral decision around an equivalent source view.
-	CDSLModel *PmodelDetach();
 };
 }  // namespace gpopt
 

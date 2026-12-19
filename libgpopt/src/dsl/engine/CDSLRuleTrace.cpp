@@ -41,11 +41,7 @@ SzDSLTraceStage(EDslTraceStage edsltrace)
 
 void
 gpopt::TraceDSLRule(CMemoryPool *mp, ULONG ulRuleId, EDslTraceStage edsltrace,
-			 const CDSLRule *prule, const CDSLModel *pmodel,
-			 const CExpression *pexprSrc, const CExpression *pexprTgt,
-			 const CDSLConstraint *pconFailed,
-			 ULONG ulFailed, ULONG ulMatchUs,
-			 ULONG ulConstraintUs, ULONG ulInstantiateUs,
+			 const CDSLRule *prule, const CExpression *pexprSrc,
 			 const CDSLRewriteDecision *decision)
 {
 	if (!GPOS_FTRACE(EopttracePrintDSLRule))
@@ -53,6 +49,15 @@ gpopt::TraceDSLRule(CMemoryPool *mp, ULONG ulRuleId, EDslTraceStage edsltrace,
 		return;
 	}
 
+	// A pre-match budget skip is the only event without a decision.
+	GPOS_ASSERT((nullptr == decision) == (EdsltraceBudgetSkipped == edsltrace));
+	const auto *pmodel = decision ? decision->Pmodel() : nullptr;
+	const auto *pexprTgt = decision ? decision->PexprTarget() : nullptr;
+	const auto *pconFailed = decision ? decision->PconFailed() : nullptr;
+	const ULONG ulFailed = decision ? decision->UlFailedConstraint() : gpos::ulong_max;
+	const ULONG ulMatchUs = decision ? decision->UlMatchUs() : 0;
+	const ULONG ulConstraintUs = decision ? decision->UlConstraintUs() : 0;
+	const ULONG ulInstantiateUs = decision ? decision->UlInstantiateUs() : 0;
 	const CHAR *szStage = SzDSLTraceStage(edsltrace);
 	const BOOL fVerbose = GPOS_FTRACE(EopttracePrintXformResults);
 	COptCtxt *poctxt = COptCtxt::PoctxtFromTLS();

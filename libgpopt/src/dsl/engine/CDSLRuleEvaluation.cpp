@@ -39,44 +39,33 @@ FMatchesMemoDescendant(CExpression *source, CExpression *target)
 }
 }  // namespace
 
-CDSLRewriteDecision *
-CDSLRuleEngine::PdecisionEvaluate(CMemoryPool *mp, const CDSLRule *prule,
-								  CExpression *pexpr,
-								  BOOL fFingerprint) const
-{
-	std::string context;
-	if (GPOS_FTRACE(EopttracePrintDSLRule))
-	{
-		const CHAR *path = COptCtxt::PoctxtFromTLS()->GetOptimizerConfig()
-			->GetHint()->SzDSLStatsExperimentPath();
-		if (nullptr != path && '\0' != path[0])
-			context = CDSLStatsExperimentSnapshot::InputContext(pexpr, mp);
-	}
-	CDSLRewriteDecision *decision = PdecisionEvaluateDirect(mp, prule, pexpr, fFingerprint);
-	decision->SetInputContext(std::move(context));
-	return decision;
-}
-
-CDSLRewriteDecision *
-CDSLRuleEngine::PdecisionEvaluateDirect(CMemoryPool *mp,
-										const CDSLRule *prule,
-										CExpression *pexpr,
-										BOOL fFingerprint) const
+CDSLRewriteDecision
+CDSLRuleEngine::Evaluate(CMemoryPool *mp, const CDSLRule *prule,
+						 CExpression *pexpr, BOOL fFingerprint) const
 {
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != prule);
 	GPOS_ASSERT(nullptr != pexpr);
-	CDSLModel *pmodel = nullptr;
+	CDSLRewriteDecision::SDetails details;
 	const BOOL fTrace = GPOS_FTRACE(EopttracePrintDSLRule);
-	CWallClock stageTimer(fTrace);
-	// Fingerprints are required by the RBO cycle guard, but computing them for
-	// every rejected Cascades binding would add work to the legacy CBO path.
-	const ULONG ulSourceFingerprint =
-		fFingerprint ? CExpression::HashValue(pexpr) : 0;
-	CDSLMatcher matcher(mp, prule);
-	if (!matcher.FMatchSource(pexpr, &pmodel))
+	if (fTrace)
 	{
-		const ULONG ulMatchUs = fTrace ? stageTimer.ElapsedUS() : 0;
+		const CHAR *path = COptCtxt::PoctxtFromTLS()->GetOptimizerConfig()
+			->GetHint()->SzDSLStatsExperimentPath();
+		if (nullptr != path && '\0' != path[0])
+			details.inputContext = CDSLStatsExperimentSnapshot::InputContext(pexpr, mp);
+	}
+
+	CWallClock stageTimer(fTrace);
+	if (fFingerprint)
+		details.sourceFingerprint = CExpression::HashValue(pexpr);
+	CDSLModel *pmodel = nullptr;
+	CDSLMatcher matcher(mp, prule);
+	const BOOL matched = matcher.FMatchSource(pexpr, &pmodel);
+	if (fTrace)
+		details.matchUs = stageTimer.ElapsedUS();
+	if (!matched)
+	{
 		if (fTrace && matcher.FHasFailure() &&
 			EdslopSentinel != matcher.EdslopFailureExpected() &&
 			nullptr != matcher.SzFailureActual())
@@ -87,29 +76,23 @@ CDSLRuleEngine::PdecisionEvaluateDirect(CMemoryPool *mp,
 				(ULONG) matcher.EdslopFailureExpected(), matcher.SzFailureActual(),
 				poctxt->UlDSLRouteSequence(pexpr));
 		}
-		return GPOS_NEW(mp) CDSLRewriteDecision(
-			pmodel, nullptr, EdsldecisionMatchRejected, nullptr,
-			gpos::ulong_max, ulMatchUs, 0, 0, ulSourceFingerprint, 0);
+		return CDSLRewriteDecision(pmodel, EdsldecisionMatchRejected, std::move(details));
 	}
-	const ULONG ulMatchUs = fTrace ? stageTimer.ElapsedUS() : 0;
+
 	if (fTrace)
 		stageTimer.Restart();
-	const CDSLConstraint *pconFailed = nullptr;
-	ULONG ulFailed = gpos::ulong_max;
-	if (!CDSLConstraintChecker(pmodel->Pmp()).FCheck(prule, pmodel, &pconFailed, &ulFailed))
-	{
-		const ULONG ulConstraintUs = fTrace ? stageTimer.ElapsedUS() : 0;
-		return GPOS_NEW(mp) CDSLRewriteDecision(
-			pmodel, nullptr, EdsldecisionConstraintRejected, pconFailed,
-			ulFailed, ulMatchUs, ulConstraintUs, 0, ulSourceFingerprint, 0);
-	}
-	const ULONG ulConstraintUs = fTrace ? stageTimer.ElapsedUS() : 0;
+	const BOOL valid = CDSLConstraintChecker(pmodel->Pmp()).FCheck(
+		prule, pmodel, &details.failedConstraint, &details.failedIndex);
+	if (fTrace)
+		details.constraintUs = stageTimer.ElapsedUS();
+	if (!valid)
+		return CDSLRewriteDecision(pmodel, EdsldecisionConstraintRejected, std::move(details));
+
 	if (fTrace)
 		stageTimer.Restart();
-	CDSLTargetInputOriginArray inputOrigins;
 	CDSLPendingCTEs pending;
 	CExpression *pexprTarget = CDSLInstantiator(mp, pexpr->Pgexpr()).PexprInstantiate(
-		prule, pmodel, fTrace ? &inputOrigins : nullptr, &pending);
+		prule, pmodel, fTrace ? &details.inputOrigins : nullptr, &pending);
 	if (nullptr != pexprTarget && nullptr != pexpr->Pgexpr() &&
 		prule->FUsesTypedBindings())
 	{
@@ -155,26 +138,20 @@ CDSLRuleEngine::PdecisionEvaluateDirect(CMemoryPool *mp,
 			pexprTarget = CUtils::PexprLogicalSelect(
 				mp, pexprTarget, CUtils::PexprScalarConstBool(mp, true));
 		}
-		for (SDSLTargetInputOrigin &input : inputOrigins)
+		for (SDSLTargetInputOrigin &input : details.inputOrigins)
 		{
 			input.m_expression_path.insert(1, "/0");
 		}
 	}
-	const ULONG ulInstantiateUs = fTrace ? stageTimer.ElapsedUS() : 0;
+	if (fTrace)
+		details.instantiateUs = stageTimer.ElapsedUS();
 	if (nullptr == pexprTarget)
 	{
-		return GPOS_NEW(mp) CDSLRewriteDecision(
-			pmodel, nullptr, EdsldecisionInstantiateRejected, nullptr,
-			gpos::ulong_max, ulMatchUs, ulConstraintUs, ulInstantiateUs,
-			ulSourceFingerprint, 0);
+		details.inputOrigins.clear();
+		return CDSLRewriteDecision(pmodel, EdsldecisionInstantiateRejected, std::move(details));
 	}
-	const ULONG ulTargetFingerprint =
-		fFingerprint ? CExpression::HashValue(pexprTarget) : 0;
-	const EDslRewriteDecisionStatus status = pexprTarget->Matches(pexpr)
-		? EdsldecisionDuplicate
-		: EdsldecisionReady;
-	return GPOS_NEW(mp) CDSLRewriteDecision(
-		pmodel, pexprTarget, status, nullptr, gpos::ulong_max, ulMatchUs,
-		ulConstraintUs, ulInstantiateUs, ulSourceFingerprint,
-		ulTargetFingerprint, std::move(inputOrigins), &pending);
+	if (fFingerprint)
+		details.targetFingerprint = CExpression::HashValue(pexprTarget);
+	const auto status = pexprTarget->Matches(pexpr) ? EdsldecisionDuplicate : EdsldecisionReady;
+	return CDSLRewriteDecision(pmodel, status, std::move(details), pexprTarget, &pending);
 }

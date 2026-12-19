@@ -7,6 +7,7 @@
 #include "gpopt/dsl/CDSLRewriteProgram.h"
 #include "../CDSLExpressionTree.h"
 
+#include "gpos/common/CAutoRef.h"
 #include "gpos/error/CAutoTrace.h"
 #include "gpopt/base/COptCtxt.h"
 #include "naucrates/traceflags/traceflags.h"
@@ -361,18 +362,16 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 	{
 		const CDSLRule *prule = ordered[ul];
 		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
-		CDSLRewriteDecision *decision = m_pengine->PdecisionEvaluate(
+		auto decision = m_pengine->Evaluate(
 			m_mp, prule, pexprSource, true /*fingerprint*/);
-		if (EdsldecisionReady != decision->Status())
+		if (EdsldecisionReady != decision.Status())
 		{
-			GPOS_DELETE(decision);
 			continue;
 		}
 
-		CExpression *pexprTarget = decision->PexprTarget();
+		CExpression *pexprTarget = decision.PexprTarget();
 		if (nullptr != SzSafetyFailure(policy, pexprSource, pexprTarget))
 		{
-			GPOS_DELETE(decision);
 			continue;
 		}
 
@@ -383,18 +382,16 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 			nullptr != SzRootSafetyFailure(pexprRoot, pexprShadowRoot))
 		{
 			CRefCount::SafeRelease(pexprShadowRoot);
-			GPOS_DELETE(decision);
 			continue;
 		}
 
 		CExpression *pexprShadowNode = PexprResolve(pexprShadowRoot, path);
 		m_pengine->TraceRBOOutcome(
-			m_mp, prule, &policy, decision, pexprSource, pexprShadowNode,
+			m_mp, prule, &policy, &decision, pexprSource, pexprShadowNode,
 			"applicable_rbo", "source_replaced_by_prior_rule", pruleSelected,
 			pexprRoot, bindingPath.c_str());
 		m_ulApplicableAlternatives++;
 		pexprShadowRoot->Release();
-		GPOS_DELETE(decision);
 	}
 }
 
@@ -412,14 +409,14 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 		return false;
 	const std::string bindingPath = StrPath(path);
 
-	CDSLRuleArray *candidates = m_pengine->PdrgpruleCandidates(
+	CAutoRef<CDSLRuleArray> candidates(m_pengine->PdrgpruleCandidates(
 		m_mp, pexprSource->Pop()->Eopid(), pexprSource,
-		false /*fFilterCBO: this scheduler applies its own RBO snapshot*/);
+		false /*fFilterCBO: this scheduler applies its own RBO snapshot*/));
 	std::vector<const CDSLRule *> ordered;
 	for (const CDSLRule *prule : m_psnapshot->RboRules(phase))
 	{
 		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
-		if (order == policy.m_edslorder && FCandidate(candidates, prule))
+		if (order == policy.m_edslorder && FCandidate(candidates.Value(), prule))
 			ordered.push_back(prule);
 	}
 
@@ -441,40 +438,37 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 		}
 		RecordFired(prule, sourceFingerprint, pexprSource);
 		RecordLineage(path, pexprSource);
-		CDSLRewriteDecision *decision = m_pengine->PdecisionEvaluate(
-			m_mp, prule, pexprSource, true /*fingerprint*/);
-		if (EdsldecisionReady != decision->Status())
+		auto decision = m_pengine->Evaluate(
+			m_mp, prule, pexprSource, GPOS_FTRACE(EopttracePrintDSLRule) /* trace fingerprints */);
+		if (EdsldecisionReady != decision.Status())
 		{
 			const CHAR *status = "instantiate_rejected";
-			if (EdsldecisionMatchRejected == decision->Status())
+			if (EdsldecisionMatchRejected == decision.Status())
 				status = "match_rejected";
-			else if (EdsldecisionConstraintRejected == decision->Status())
+			else if (EdsldecisionConstraintRejected == decision.Status())
 				status = "constraint_rejected";
-			else if (EdsldecisionDuplicate == decision->Status())
+			else if (EdsldecisionDuplicate == decision.Status())
 				status = "duplicate";
-			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, decision, pexprSource,
-									 decision->PexprTarget(), status, nullptr,
+			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
+									 decision.PexprTarget(), status, nullptr,
 									 nullptr, pexprRoot, bindingPath.c_str());
-			GPOS_DELETE(decision);
 			continue;
 		}
 
-		CExpression *pexprTarget = decision->PexprTarget();
+		CExpression *pexprTarget = decision.PexprTarget();
 		const CHAR *safetyFailure =
 			SzSafetyFailure(policy, pexprSource, pexprTarget);
 		if (nullptr != safetyFailure)
 		{
-			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, decision, pexprSource,
+			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
 									 pexprTarget, "safety_rejected", safetyFailure);
-			GPOS_DELETE(decision);
 			continue;
 		}
 		if (FLineageContains(path, pexprTarget))
 		{
-			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, decision, pexprSource,
+			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
 									 pexprTarget, "cycle_rejected",
 									 "target_seen_in_lineage");
-			GPOS_DELETE(decision);
 			continue;
 		}
 		const ULONG sourceNodes = UlNodes(pexprSource);
@@ -486,10 +480,9 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 			(0 != m_ulHardAddedNodes &&
 			 m_ulAddedNodes + addedNodes > m_ulHardAddedNodes))
 		{
-			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, decision, pexprSource,
+			m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
 									 pexprTarget, "budget_skipped", nullptr,
 									 nullptr, pexprRoot, bindingPath.c_str());
-			GPOS_DELETE(decision);
 			continue;
 		}
 
@@ -499,9 +492,8 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 		if (nullptr == pexprNewRoot)
 		{
 			m_pengine->TraceRBOOutcome(
-				m_mp, prule, &policy, decision, pexprSource, nullptr,
+				m_mp, prule, &policy, &decision, pexprSource, nullptr,
 				"safety_rejected", "replacement_path_invalid");
-			GPOS_DELETE(decision);
 			continue;
 		}
 		CExpression *pexprNewNode = PexprResolve(pexprNewRoot, path);
@@ -510,10 +502,9 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 		if (nullptr != rootSafetyFailure)
 		{
 			m_pengine->TraceRBOOutcome(
-				m_mp, prule, &policy, decision, pexprSource, pexprNewNode,
+				m_mp, prule, &policy, &decision, pexprSource, pexprNewNode,
 				"safety_rejected", rootSafetyFailure);
 			pexprNewRoot->Release();
-			GPOS_DELETE(decision);
 			continue;
 		}
 
@@ -524,21 +515,18 @@ CDSLRewriteProgram::FApplyAtNode(EDslRulePhase phase, EDslRuleOrder order,
 		{
 			DiscardTargetNodes(path);
 			RecordTargetNodes(path, prule, pexprNewNode, "r",
-							  decision->TargetInputOrigins());
+							  decision.TargetInputOrigins());
 		}
-		m_pengine->TraceRBOOutcome(m_mp, prule, &policy, decision, pexprSource,
+		m_pengine->TraceRBOOutcome(m_mp, prule, &policy, &decision, pexprSource,
 								 pexprNewNode, "applied_rbo",
 								 "source_alternative_replaced", nullptr, pexprRoot,
 								 bindingPath.c_str());
 		ObserveReadyAlternatives(path, pexprRoot, pexprSource, prule, ordered,
 							 ulRule + 1);
-		decision->PublishSharedInputs();
+		decision.PublishSharedInputs();
 		*ppexprNewRoot = pexprNewRoot;
-		GPOS_DELETE(decision);
-		candidates->Release();
 		return true;
 	}
-	candidates->Release();
 	return false;
 }
 

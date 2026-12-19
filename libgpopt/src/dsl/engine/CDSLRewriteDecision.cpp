@@ -9,23 +9,12 @@
 using namespace gpopt;
 
 CDSLRewriteDecision::CDSLRewriteDecision(
-	CDSLModel *pmodel, CExpression *pexprTarget,
-	EDslRewriteDecisionStatus status, const CDSLConstraint *pconFailed,
-	ULONG ulFailedConstraint, ULONG ulMatchUs, ULONG ulConstraintUs,
-	ULONG ulInstantiateUs, ULONG ulSourceFingerprint,
-	ULONG ulTargetFingerprint,
-	CDSLTargetInputOriginArray targetInputOrigins, CDSLPendingCTEs *pending)
+	CDSLModel *pmodel, EDslRewriteDecisionStatus status, SDetails &&details,
+	CExpression *target, CDSLPendingCTEs *pending)
 	: m_status(status),
 	  m_pmodel(pmodel),
-	  m_pexprTarget(pexprTarget),
-	  m_pconFailed(pconFailed),
-	  m_ulFailedConstraint(ulFailedConstraint),
-	  m_ulMatchUs(ulMatchUs),
-	  m_ulConstraintUs(ulConstraintUs),
-	  m_ulInstantiateUs(ulInstantiateUs),
-	  m_ulSourceFingerprint(ulSourceFingerprint),
-	  m_ulTargetFingerprint(ulTargetFingerprint),
-	  m_target_input_origins(std::move(targetInputOrigins))
+	  m_pexprTarget(target),
+	  m_details(std::move(details))
 {
 	if (pending)
 	{
@@ -33,21 +22,13 @@ CDSLRewriteDecision::CDSLRewriteDecision(
 	}
 	GPOS_ASSERT(nullptr != pmodel);
 	GPOS_ASSERT((EdsldecisionReady == status || EdsldecisionDuplicate == status) ==
-				(nullptr != pexprTarget));
+				(nullptr != target));
 }
 
 CDSLRewriteDecision::~CDSLRewriteDecision()
 {
 	CRefCount::SafeRelease(m_pexprTarget);
 	CRefCount::SafeRelease(m_pmodel);
-}
-
-CDSLModel *
-CDSLRewriteDecision::PmodelDetach()
-{
-	CDSLModel *pmodel = m_pmodel;
-	m_pmodel = nullptr;
-	return pmodel;
 }
 
 CExpression *

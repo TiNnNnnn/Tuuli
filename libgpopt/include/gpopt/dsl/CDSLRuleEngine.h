@@ -86,11 +86,6 @@ private:
 		return static_cast<ULONG>(root) <= COperator::EopSentinel ? m_indexes[root] : nullptr;
 	}
 
-	// Keep decision provenance tied to the supplied source expression.
-	CDSLRewriteDecision *PdecisionEvaluateDirect(
-		CMemoryPool *mp, const CDSLRule *prule, CExpression *pexpr,
-		BOOL fFingerprint) const;
-
 public:
 	CDSLRuleEngine(const CDSLRuleEngine &) = delete;
 
@@ -158,12 +153,16 @@ public:
 	// three-stage rewrite
 	//------------------------------------------------------------------
 
-	// Scheduler-neutral evaluation. It does not inspect or reserve a CBO/RBO
-	// budget and never inserts/replaces an expression. Caller owns the result.
-	CDSLRewriteDecision *PdecisionEvaluate(CMemoryPool *mp,
-										 const CDSLRule *prule,
-										 CExpression *pexpr,
-										 BOOL fFingerprint = false) const;
+	// Evaluation owns the binding and target until a scheduler accepts it.
+	CDSLRewriteDecision Evaluate(CMemoryPool *mp, const CDSLRule *rule,
+								 CExpression *source, BOOL fingerprint = false) const;
+
+	// Retained for callers that hold a decision beyond the current scope.
+	CDSLRewriteDecision *PdecisionEvaluate(CMemoryPool *mp, const CDSLRule *rule,
+										 CExpression *source, BOOL fingerprint = false) const
+	{
+		return GPOS_NEW(mp) CDSLRewriteDecision(Evaluate(mp, rule, source, fingerprint));
+	}
 
 	// Emit the scheduler-specific final state of one RBO decision. Evaluation
 	// statuses and replacement outcomes share one machine-readable schema.
