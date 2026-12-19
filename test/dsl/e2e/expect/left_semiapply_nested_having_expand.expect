@@ -34,6 +34,8 @@
       "policy": "isolate_group_semiapply_expand.policy",
       "stats_experiment": "left_semiapply_nested_having_expand.yaml",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "TYPED_GROUPING_BASIS_V1",
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
