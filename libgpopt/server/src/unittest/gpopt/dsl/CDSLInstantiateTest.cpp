@@ -108,7 +108,7 @@ BuildSelectOverAtoms(CDSLTestFixture &fix, ULONG ulCols, ULONG ulAtoms,
 	CExpression *pexprGet = fix.PexprLogicalGet("t0", ulCols, &pdrgpcrOut);
 
 	CColRef *rgpcr[8];
-	GPOS_ASSERT(ulAtoms <= 8 && ulAtoms <= ulCols);
+	GPOS_UNITTEST_ASSERT(ulAtoms <= 8 && ulAtoms <= ulCols);
 	for (ULONG ul = 0; ul < ulAtoms; ul++)
 	{
 		rgpcr[ul] = (*pdrgpcrOut)[ul];
@@ -551,7 +551,7 @@ EresComputeAliasFusionVariant(ComputeAliasValue kind, BOOL multiple = false)
 	CDSLTestFixture fix(mp);
 	const BOOL call = ComputeAliasValue::Call == kind;
 	const BOOL junction = ComputeAliasValue::And == kind || ComputeAliasValue::Or == kind;
-	GPOS_ASSERT(!multiple || junction);
+	GPOS_UNITTEST_ASSERT(!multiple || junction);
 	// Same native Compute rule as the FormalSQL public-DSL proof regression.
 	auto template_value = [&](const CHAR *left, const CHAR *right) -> std::string {
 		const std::string value = "Column(" + std::string(left) + ")";
@@ -2249,7 +2249,7 @@ CDSLInstantiateTest::EresUnittest_SelectItems()
 					(distinct ? "*" : "") + "<a1 s1 e1>(Input<t1>)|"
 					"a1 := a0;s1 := s0;e1 := e0;t1 := t0";
 				CDSLRule *project_rule = PdslruleParseLocal(mp, project_text.c_str());
-				GPOS_ASSERT(nullptr != project_rule);
+				GPOS_UNITTEST_ASSERT(nullptr != project_rule);
 				CDSLModel *project_model = GPOS_NEW(mp) CDSLModel(mp);
 				const CDSLOp *project_pattern = project_rule->PfragSrc()->PopRoot();
 				ok &= CDSLMatcher(mp, project_rule).FMatch(project_pattern, source, project_model) == match_valid;
@@ -2322,7 +2322,7 @@ CDSLInstantiateTest::EresUnittest_SelectItems()
 					">(Input<t0>,Input<t1>)|" + op + "<" + target_slots +
 					">(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1" +
 					(apply ? ";a5 := a2" : "")).c_str());
-				GPOS_ASSERT(nullptr != join_rule);
+				GPOS_UNITTEST_ASSERT(nullptr != join_rule);
 				CColRefArray *right_columns = nullptr;
 				CExpression *right = fix.PexprLogicalGet("row_scope_right", 1, &right_columns);
 				COperator *join_op = nullptr;
@@ -3366,7 +3366,7 @@ CDSLInstantiateTest::EresUnittest_LegacyBindingBoundary()
 		"t1 := t0;a1 := a0;a2 := a0;p2 := NotTrue(p0);p1 := NotTrue(p2)"})
 	{
 		CDSLRule *rule = PdslruleParseLocal(mp, text);
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		for (ULONG value = 0; value < 3; value++)
 		{
 			CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
@@ -3405,7 +3405,7 @@ CDSLInstantiateTest::EresUnittest_LegacyBindingBoundary()
 	CDSLRule *capture = PdslruleParseLocal(mp,
 		"Filter<Not(p0) a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|"
 		"t1 := t0;a1 := a0;p1 := p0");
-	GPOS_ASSERT(nullptr != capture);
+	GPOS_UNITTEST_ASSERT(nullptr != capture);
 	CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 	const CDSLSymbol *pattern = (*capture->PfragSrc()->PopRoot()->Pdrgpsym())[0];
 	CExpression *leaf = CUtils::PexprScalarConstBool(mp, false);
@@ -3449,7 +3449,7 @@ CDSLInstantiateTest::EresUnittest_ExpressionBindings()
 	}
 	BOOL ok = true;
 	CDSLRuleEngine *engine = CDSLRuleEngine::Instance();
-	GPOS_ASSERT(nullptr != engine);
+	GPOS_UNITTEST_ASSERT(nullptr != engine);
 	for (ULONG shape = 0; shape < 3; shape++)
 	{
 		CExpression *get = nullptr, *baseSelect = nullptr;
@@ -3883,14 +3883,14 @@ CDSLInstantiateTest::EresUnittest_PredicateNegationNullSemantics()
 			std::string("Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|") +
 			"Deterministic(p1);ErrorFree(p1);" + constraints[kind];
 		CDSLRule *rule = PdslruleParseLocal(mp, dsl.c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		const CDSLSymbol *input = (*rule->PfragSrc()->PopRoot()->Pdrgpsym())[0];
 		const CDSLSymbol *output = (*rule->PfragTgt()->PopRoot()->Pdrgpsym())[0];
 		for (ULONG value = 0; value < 3; ++value)
 		{
 			CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 			CDSLConstraintChecker checker(mp);
-			GPOS_ASSERT(!checker.FCheck(rule, model));
+			GPOS_UNITTEST_ASSERT(!checker.FCheck(rule, model));
 			CExpression *leaf = CUtils::PexprScalarConstBool(mp, value == 1, value == 2);
 			model->FBind(input, leaf);
 			const BOOL checked = checker.FCheck(rule, model);

@@ -48,7 +48,7 @@ BuildSelectOverAtoms(CDSLTestFixture &fix, ULONG ulCols, ULONG ulAtoms,
 	CExpression *pexprGet = fix.PexprLogicalGet("t0", ulCols, &pdrgpcrOut);
 
 	CColRef *rgpcr[8];
-	GPOS_ASSERT(ulAtoms <= 8 && ulAtoms <= ulCols);
+	GPOS_UNITTEST_ASSERT(ulAtoms <= 8 && ulAtoms <= ulCols);
 	for (ULONG ul = 0; ul < ulAtoms; ul++)
 	{
 		rgpcr[ul] = (*pdrgpcrOut)[ul];

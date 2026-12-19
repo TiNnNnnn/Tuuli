@@ -827,7 +827,7 @@ CDSLAggTest::EresUnittest_CopySplitGlobalGbAgg()
 	CColRefArray *pdrgpcrMinimal = GPOS_NEW(mp) CColRefArray(mp);
 	CLogicalGbAgg *popOriginal = GPOS_NEW(mp) CLogicalGbAgg(
 		mp, pdrgpcrGroup, pdrgpcrMinimal, COperator::EgbaggtypeGlobal);
-	GPOS_ASSERT(popOriginal->FGlobal());
+	GPOS_UNITTEST_ASSERT(popOriginal->FGlobal());
 	GPOS_UNITTEST_ASSERT(!popOriginal->FGeneratesDuplicates());
 
 	UlongToColRefMap *colref_mapping = GPOS_NEW(mp) UlongToColRefMap(mp);
@@ -836,9 +836,9 @@ CDSLAggTest::EresUnittest_CopySplitGlobalGbAgg()
 	colref_mapping->Release();
 
 	CLogicalGbAgg *popGbAggCopy = CLogicalGbAgg::PopConvert(popCopy);
-	GPOS_ASSERT(popGbAggCopy->FGlobal());
+	GPOS_UNITTEST_ASSERT(popGbAggCopy->FGlobal());
 	GPOS_UNITTEST_ASSERT(!popGbAggCopy->FGeneratesDuplicates());
-	GPOS_ASSERT(nullptr == popGbAggCopy->PdrgpcrArgDQA());
+	GPOS_UNITTEST_ASSERT(nullptr == popGbAggCopy->PdrgpcrArgDQA());
 
 	popCopy->Release();
 	popOriginal->Release();
@@ -2181,12 +2181,12 @@ CDSLAggTest::EresUnittest_MatchSplitDedupInput()
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule = PdslruleParseLocal(mp, GPOPT_DSL_DISTINCT_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	GPOS_RESULT eres = GPOS_OK;
 	CDSLRule *typed = PdslruleParseLocal(mp,
 		"Proj*<a0 s0>(Input<t0>)|Proj*<a1 s1>(Input<t1>)|"
 		"t1 := t0;a1 := a0;s1 := s0");
-	GPOS_ASSERT(nullptr != typed);
+	GPOS_UNITTEST_ASSERT(nullptr != typed);
 	enum
 	{
 		NestedLocal,

@@ -487,19 +487,19 @@ CDSLInSubTest::EresUnittest_ResidualInSubTarget()
 
 	CDSLRule *prule =
 		PruleParse(mp, GPOPT_DSL_RESIDUAL_INSUB_TARGET_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprJoin,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprJoin,
 							 pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiJoin ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiJoin ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(3 == (*pexprTarget)[2]->DeriveUsedColumns()->Size());
+	GPOS_UNITTEST_ASSERT(3 == (*pexprTarget)[2]->DeriveUsedColumns()->Size());
 
 	pexprTarget->Release();
 	pmodel->Release();
@@ -537,20 +537,20 @@ CDSLInSubTest::EresUnittest_ResidualSemiJoinBindings()
 
 	CDSLRule *prule =
 		PruleParse(mp, GPOPT_DSL_RESIDUAL_INSUB_MATCH_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSemi,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSemi,
 							 pmodel));
 	const CDSLOp *popInSub = prule->PfragSrc()->PopRoot();
 	CDSLSymbolArray *pdrgpsym = popInSub->Pdrgpsym();
-	GPOS_ASSERT(1 == pmodel->PdrgpcrAttrs((*pdrgpsym)[0])->Size());
-	GPOS_ASSERT(1 == pmodel->PdrgpcrAttrs((*pdrgpsym)[1])->Size());
-	GPOS_ASSERT(2 == pmodel->PexprPred((*pdrgpsym)[2])
+	GPOS_UNITTEST_ASSERT(1 == pmodel->PdrgpcrAttrs((*pdrgpsym)[0])->Size());
+	GPOS_UNITTEST_ASSERT(1 == pmodel->PdrgpcrAttrs((*pdrgpsym)[1])->Size());
+	GPOS_UNITTEST_ASSERT(2 == pmodel->PexprPred((*pdrgpsym)[2])
 					 ->DeriveUsedColumns()
 					 ->Size());
-	GPOS_ASSERT(2 == pmodel->PdrgpcrAttrs((*pdrgpsym)[3])->Size());
-	GPOS_ASSERT(0 == pmodel->PdrgpcrAttrs((*pdrgpsym)[4])->Size());
+	GPOS_UNITTEST_ASSERT(2 == pmodel->PdrgpcrAttrs((*pdrgpsym)[3])->Size());
+	GPOS_UNITTEST_ASSERT(0 == pmodel->PdrgpcrAttrs((*pdrgpsym)[4])->Size());
 	pmodel->Release();
 	prule->Release();
 	pexprSemi->Release();
@@ -589,49 +589,49 @@ CDSLInSubTest::EresUnittest_SemiJoinToInnerJoin()
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_SEMIJOIN_TO_INNERJOIN_RULE);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							 pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalProject == pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalProject == pexprTarget->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				(*pexprTarget)[0]->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalGbAgg ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGbAgg ==
 				(*(*pexprTarget)[0])[1]->Pop()->Eopid());
-	GPOS_ASSERT(2 == CLogicalGbAgg::PopConvert(
+	GPOS_UNITTEST_ASSERT(2 == CLogicalGbAgg::PopConvert(
 						 (*(*pexprTarget)[0])[1]->Pop())
 						 ->Pdrgpcr()
 						 ->Size());
 	CExpression *pexprTargetPred = (*(*pexprTarget)[0])[2];
-	GPOS_ASSERT(4 == pexprTargetPred->DeriveUsedColumns()->Size());
-	GPOS_ASSERT(pexprTargetPred->DeriveUsedColumns()->FMember(
+	GPOS_UNITTEST_ASSERT(4 == pexprTargetPred->DeriveUsedColumns()->Size());
+	GPOS_UNITTEST_ASSERT(pexprTargetPred->DeriveUsedColumns()->FMember(
 		(*pdrgpcrLeft)[0]));
-	GPOS_ASSERT(pexprTargetPred->DeriveUsedColumns()->FMember(
+	GPOS_UNITTEST_ASSERT(pexprTargetPred->DeriveUsedColumns()->FMember(
 		(*pdrgpcrLeft)[1]));
-	GPOS_ASSERT(pexprTargetPred->DeriveUsedColumns()->FMember(
+	GPOS_UNITTEST_ASSERT(pexprTargetPred->DeriveUsedColumns()->FMember(
 		(*pdrgpcrRight)[0]));
-	GPOS_ASSERT(pexprTargetPred->DeriveUsedColumns()->FMember(
+	GPOS_UNITTEST_ASSERT(pexprTargetPred->DeriveUsedColumns()->FMember(
 		(*pdrgpcrRight)[1]));
 
 	// The same proved Proj(InSub) rule must also run at the memo's bare
 	// SemiJoin group, where ORCA represents column pruning as required columns
 	// rather than a logical Project node.
 	CDSLModel *pmodelIdentity = GPOS_NEW(mp) CDSLModel(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSemi,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSemi,
 							 pmodelIdentity));
-	GPOS_ASSERT(checker.FCheck(prule, pmodelIdentity));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodelIdentity));
 	CDSLInstantiator identityInstantiator(mp);
 	CExpression *pexprIdentityTarget =
 		identityInstantiator.PexprInstantiate(prule, pmodelIdentity);
-	GPOS_ASSERT(nullptr != pexprIdentityTarget);
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprIdentityTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				pexprIdentityTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalGbAgg ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGbAgg ==
 				(*pexprIdentityTarget)[1]->Pop()->Eopid());
-	GPOS_ASSERT(2 == CLogicalGbAgg::PopConvert(
+	GPOS_UNITTEST_ASSERT(2 == CLogicalGbAgg::PopConvert(
 						 (*pexprIdentityTarget)[1]->Pop())
 						 ->Pdrgpcr()
 						 ->Size());
@@ -768,20 +768,20 @@ CDSLInSubTest::EresUnittest_PreApplyNestedResidual()
 			continue;
 		}
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(prule, pmodel));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 		CDSLInstantiator instantiator(mp);
 		CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-		GPOS_ASSERT(nullptr != pexprTarget);
+		GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
 		CExpression *pexprJoin = implicit_project ? pexprTarget : (*pexprTarget)[0];
 		if (aggregate)
 		{
-			GPOS_ASSERT(COperator::EopLogicalGbAgg == pexprJoin->Pop()->Eopid());
+			GPOS_UNITTEST_ASSERT(COperator::EopLogicalGbAgg == pexprJoin->Pop()->Eopid());
 			pexprJoin = (*pexprJoin)[0];
 		}
-		GPOS_ASSERT(COperator::EopLogicalInnerJoin == pexprJoin->Pop()->Eopid());
-		GPOS_ASSERT(COperator::EopLogicalSelect == (*pexprJoin)[0]->Pop()->Eopid());
-		GPOS_ASSERT((*(*pexprJoin)[0])[1]->Matches(pexprResidual));
-		GPOS_ASSERT(pexprTarget->DeriveOuterReferences()->Size() == 0);
+		GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin == pexprJoin->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == (*pexprJoin)[0]->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT((*(*pexprJoin)[0])[1]->Matches(pexprResidual));
+		GPOS_UNITTEST_ASSERT(pexprTarget->DeriveOuterReferences()->Size() == 0);
 		pexprTarget->Release();
 		pmodel->Release();
 		prule->Release();
@@ -823,21 +823,21 @@ CDSLInSubTest::EresUnittest_PreApplyIndependentResiduals()
 		"TableEq(t3,t0);TableEq(t4,t1);TableEq(t5,t2);AttrsEq(a2,a0);AttrsEq(a3,a1)");
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource, pmodel));
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource, pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
 	CExpression *pexprLevel = pexprTarget;
 	for (ULONG ul = 0; ul < 2; ul++)
 	{
-		GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn == pexprLevel->Pop()->Eopid());
-		GPOS_ASSERT(COperator::EopLogicalSelect == (*pexprLevel)[0]->Pop()->Eopid());
-		GPOS_ASSERT((*(*pexprLevel)[0])[1]->Matches(predicates[ul]));
+		GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn == pexprLevel->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == (*pexprLevel)[0]->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT((*(*pexprLevel)[0])[1]->Matches(predicates[ul]));
 		pexprLevel = (*pexprLevel)[1];
 	}
-	GPOS_ASSERT(pexprTarget->DeriveOuterReferences()->Size() == 0);
+	GPOS_UNITTEST_ASSERT(pexprTarget->DeriveOuterReferences()->Size() == 0);
 	pexprTarget->Release();
 	pmodel->Release();
 	prule->Release();
@@ -929,27 +929,27 @@ CDSLInSubTest::EresUnittest_SemiJoinComputedKeyToInnerJoin()
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							 pmodel));
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalProject == pexprTarget->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalProject == pexprTarget->Pop()->Eopid());
 	CExpression *pexprJoin = (*pexprTarget)[0];
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin == pexprJoin->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin == pexprJoin->Pop()->Eopid());
 	CExpression *pexprDedup = (*pexprJoin)[1];
-	GPOS_ASSERT(COperator::EopLogicalGbAgg == pexprDedup->Pop()->Eopid());
-	GPOS_ASSERT(1 == CLogicalGbAgg::PopConvert(pexprDedup->Pop())
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGbAgg == pexprDedup->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(1 == CLogicalGbAgg::PopConvert(pexprDedup->Pop())
 						 ->Pdrgpcr()
 						 ->Size());
-	GPOS_ASSERT(pcrComputed == (*CLogicalGbAgg::PopConvert(pexprDedup->Pop())
+	GPOS_UNITTEST_ASSERT(pcrComputed == (*CLogicalGbAgg::PopConvert(pexprDedup->Pop())
 								 ->Pdrgpcr())[0]);
 	CExpression *pexprComputedProject = (*pexprDedup)[0];
-	GPOS_ASSERT(COperator::EopLogicalProject ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalProject ==
 				pexprComputedProject->Pop()->Eopid());
 	CExpression *pexprComputedScalar = (*(*pexprComputedProject)[1])[0];
-	GPOS_ASSERT(COperator::EopScalarCoalesce ==
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarCoalesce ==
 				(*pexprComputedScalar)[0]->Pop()->Eopid());
 
 	// The registered binding rule must preserve the selected value before
@@ -1019,11 +1019,11 @@ CDSLInSubTest::EresUnittest_RejectsCorrelatedSemiJoinView()
 	CExpression *pexprSource = fix.PexprLogicalProject(pexprSemi, pdrgpcrTop);
 	pdrgpcrTop->Release();
 
-	GPOS_ASSERT(0 < pexprSemi->DeriveOuterReferences()->Size());
+	GPOS_UNITTEST_ASSERT(0 < pexprSemi->DeriveOuterReferences()->Size());
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_SEMIJOIN_TO_INNERJOIN_RULE);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							  pmodel));
 
 	pmodel->Release();
@@ -1061,7 +1061,7 @@ CDSLInSubTest::EresUnittest_RejectsSameSideSemiJoinPredicate()
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_SEMIJOIN_TO_INNERJOIN_RULE);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							  pmodel));
 
 	pmodel->Release();
@@ -1106,19 +1106,19 @@ CDSLInSubTest::EresUnittest_DecorrelatedSemiJoinRemap()
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_INSUB_JOIN_REMAP_RULE);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 								 pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiJoin ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiJoin ==
 				pexprTarget->Pop()->Eopid());
 	CColRefSet *pcrsPred = (*pexprTarget)[2]->DeriveUsedColumns();
-	GPOS_ASSERT(!pcrsPred->FMember((*pdrgpcrLeft)[0]));
-	GPOS_ASSERT(pcrsPred->FMember((*pdrgpcrRight)[0]));
-	GPOS_ASSERT(pcrsPred->FMember((*pdrgpcrInner)[0]));
+	GPOS_UNITTEST_ASSERT(!pcrsPred->FMember((*pdrgpcrLeft)[0]));
+	GPOS_UNITTEST_ASSERT(pcrsPred->FMember((*pdrgpcrRight)[0]));
+	GPOS_UNITTEST_ASSERT(pcrsPred->FMember((*pdrgpcrInner)[0]));
 
 	pexprTarget->Release();
 	pmodel->Release();
@@ -1163,21 +1163,21 @@ CDSLInSubTest::EresUnittest_InSubAsSimpleFilterCarrier()
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_FILTER_CARRIER_REMAP_RULE);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 								 pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				(*pexprTarget)[0]->Pop()->Eopid());
 	CColRefSet *pcrsPred = (*pexprTarget)[2]->DeriveUsedColumns();
-	GPOS_ASSERT(pcrsPred->FMember((*pdrgpcrLeft)[0]));
-	GPOS_ASSERT(!pcrsPred->FMember((*pdrgpcrRight)[0]));
-	GPOS_ASSERT(pcrsPred->FMember((*pdrgpcrInner)[0]));
+	GPOS_UNITTEST_ASSERT(pcrsPred->FMember((*pdrgpcrLeft)[0]));
+	GPOS_UNITTEST_ASSERT(!pcrsPred->FMember((*pdrgpcrRight)[0]));
+	GPOS_UNITTEST_ASSERT(pcrsPred->FMember((*pdrgpcrInner)[0]));
 
 	pexprTarget->Release();
 	pmodel->Release();
@@ -1228,29 +1228,29 @@ CDSLInSubTest::EresUnittest_PushedDownJoinRemap()
 	pexprJoinPred->Release();
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_INSUB_JOIN_REMAP_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				(*pexprTarget)[0]->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalLeftOuterJoin ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftOuterJoin ==
 				(*(*pexprTarget)[0])[0]->Pop()->Eopid());
 	CColRefSet *pcrsPred = (*pexprTarget)[2]->DeriveUsedColumns();
-	GPOS_ASSERT(!pcrsPred->FMember((*pdrgpcrLeft)[0]));
-	GPOS_ASSERT(pcrsPred->FMember((*pdrgpcrRight)[0]));
-	GPOS_ASSERT(pcrsPred->FMember((*pdrgpcrInner)[0]));
-	GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+	GPOS_UNITTEST_ASSERT(!pcrsPred->FMember((*pdrgpcrLeft)[0]));
+	GPOS_UNITTEST_ASSERT(pcrsPred->FMember((*pdrgpcrRight)[0]));
+	GPOS_UNITTEST_ASSERT(pcrsPred->FMember((*pdrgpcrInner)[0]));
+	GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 		pexprTarget->DeriveOutputColumns()));
 
 	pexprTarget->Release();
@@ -1301,10 +1301,10 @@ CDSLInSubTest::EresUnittest_RejectsNullSupplyingRoute()
 	pexprJoinPred->Release();
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_INSUB_JOIN_REMAP_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 								pmodel));
 
 	pmodel->Release();
@@ -1357,22 +1357,22 @@ CDSLInSubTest::EresUnittest_PreApplyBelowBinaryJoinSpineRemap()
 	pexprRootPred->Release();
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_INSUB_JOIN_REMAP_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 								pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				(*pexprTarget)[0]->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				(*(*pexprTarget)[0])[0]->Pop()->Eopid());
 
 	pexprTarget->Release();
@@ -1425,21 +1425,21 @@ CDSLInSubTest::EresUnittest_CorrelatedExistsCanonicalization()
 	pexprExists->Release();
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_CORPUS_INSUB_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(CPredicateUtils::FNotNullCheckOnColumn(
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(CPredicateUtils::FNotNullCheckOnColumn(
 		(*pexprTarget)[1], (*pdrgpcrOuter)[0]));
-	GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+	GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 		pexprTarget->DeriveOutputColumns()));
 
 	// The registered binding rule must share the correlated EXISTS view, not
@@ -1553,21 +1553,21 @@ CDSLInSubTest::EresUnittest_PostApplyCorrelatedExistsCanonicalization()
 			mp, pexprOuter, pexprInnerProject, (*pdrgpcrInner)[0],
 			COperator::EopScalarSubqueryExists);
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_CORPUS_INSUB_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(CPredicateUtils::FNotNullCheckOnColumn(
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(CPredicateUtils::FNotNullCheckOnColumn(
 		(*pexprTarget)[1], (*pdrgpcrOuter)[0]));
-	GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+	GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 		pexprTarget->DeriveOutputColumns()));
 
 	pexprTarget->Release();
@@ -1606,14 +1606,14 @@ CDSLInSubTest::EresUnittest_PostApplyCorpusElimination()
 			COperator::EopScalarSubqueryAny, pexprPred);
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_CORPUS_INSUB_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
 	// Same base table is insufficient: the outer Input includes a filter.
-	GPOS_ASSERT(!checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(!checker.FCheck(prule, pmodel));
 	pmodel->Release();
 	CExpression *pexprInnerResidual = fix.PexprPredAtom((*pdrgpcrInner)[1]);
 	CExpression *pexprFilteredInner = fix.PexprLogicalSelect((*pexprSource)[1], pexprInnerResidual);
@@ -1626,13 +1626,13 @@ CDSLInSubTest::EresUnittest_PostApplyCorpusElimination()
 	pexprSource->Release();
 	pexprSource = pexprEqualInputs;
 	pmodel = GPOS_NEW(mp) CDSLModel(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource, pmodel));
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalGet == (*pexprTarget)[0]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGet == (*pexprTarget)[0]->Pop()->Eopid());
 
 	pexprTarget->Release();
 	pmodel->Release();
@@ -1674,20 +1674,20 @@ CDSLInSubTest::EresUnittest_PostApplyRepeatedInElimination()
 			COperator::EopScalarSubqueryAny, pexprPred1);
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_REPEATED_IN_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalGet == (*pexprTarget)[0]->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGet == (*pexprTarget)[0]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
 
 	pexprTarget->Release();
 	pmodel->Release();
@@ -1736,20 +1736,20 @@ CDSLInSubTest::EresUnittest_PreApplyRepeatedInElimination()
 	pexprAny1->Release();
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_REPEATED_IN_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
-	GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 		pexprTarget->DeriveOutputColumns()));
 
 	// Both flattened conjuncts must be captured separately. An identity here
@@ -1797,7 +1797,7 @@ CDSLInSubTest::EresUnittest_ExpressionBindings()
 		"InSubFilter<a0>(Input<t0>,Filter<p0 a1>(Input<t1>))|"
 		"InSubFilter<a2>(Input<t2>,Filter<Not(Not(p0)) a3>(Input<t3>))|"
 		"t2 := t0;t3 := t1;a2 := a0;a3 := a1");
-	GPOS_ASSERT(nullptr != rule);
+	GPOS_UNITTEST_ASSERT(nullptr != rule);
 	CDSLMatcher matcher(mp, rule);
 	BOOL ok = true;
 	for (ULONG shape = 0; shape < 8; shape++)
@@ -1905,7 +1905,7 @@ CDSLInSubTest::EresUnittest_ProjectedExpressionBindings()
 		"InSubFilter<a0>(Input<t0>,Proj<a1 s0>(Filter<p0 a2>(Input<t1>)))|"
 		"InSubFilter<a3>(Input<t2>,Proj<a4 s1>(Filter<Not(Not(p0)) a5>(Input<t3>)))|"
 		"t2 := t0;t3 := t1;a3 := a0;a4 := a1;s1 := s0;a5 := a2");
-	GPOS_ASSERT(nullptr != rule);
+	GPOS_UNITTEST_ASSERT(nullptr != rule);
 	CDSLMatcher matcher(mp, rule);
 	BOOL ok = true;
 	for (ULONG shape = 0; shape < 3; shape++)
@@ -1962,7 +1962,7 @@ CDSLInSubTest::EresUnittest_ProjectedExpressionBindings()
 				"InSubFilter<a0>(Input<t0>,Proj<a1 s0>(Filter<p0 a2>(Input<t1>)))|"
 				"InSubFilter<a3>(Input<t2>,Filter<p1 a4>(Input<t3>))|"
 				"t2 := t0;t3 := t1;a3 := a0;a4 := a2;p1 := p0");
-			GPOS_ASSERT(nullptr != drop);
+			GPOS_UNITTEST_ASSERT(nullptr != drop);
 			CDSLModel *dropModel = GPOS_NEW(mp) CDSLModel(mp);
 			CDSLMatcher dropMatcher(mp, drop);
 			ok &= dropMatcher.FMatch(drop->PfragSrc()->PopRoot(), source, dropModel);
@@ -2088,15 +2088,15 @@ CDSLInSubTest::EresUnittest_PreApplyCorpusElimination()
 	pexprWhere->Release();
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_CORPUS_INSUB_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
 				prule->EopidSrcRoot());
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(!checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(!checker.FCheck(prule, pmodel));
 	pmodel->Release();
 	// Preserve the residual test with genuinely equal (alias-renamed) inputs.
 	CExpression *pexprInnerResidual = fix.PexprEqPred((*pdrgpcrInner)[1], (*pdrgpcrInner)[0]);
@@ -2112,16 +2112,16 @@ CDSLInSubTest::EresUnittest_PreApplyCorpusElimination()
 	pexprSource->Release();
 	pexprSource = pexprEqualInputs;
 	pmodel = GPOS_NEW(mp) CDSLModel(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource, pmodel));
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[1]->Pop()->Eopid());
-	GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[1]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 		pexprTarget->DeriveOutputColumns()));
 
 	pexprTarget->Release();
@@ -2157,13 +2157,13 @@ CDSLInSubTest::EresUnittest_RejectsDifferentTable()
 	pexprAny->Release();
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_CORPUS_INSUB_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(!checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(!checker.FCheck(prule, pmodel));
 
 	pmodel->Release();
 	prule->Release();
@@ -2193,23 +2193,23 @@ CDSLInSubTest::EresUnittest_PostApplyIdentity()
 			COperator::EopScalarSubqueryAny, pexprPred);
 
 	CDSLRule *prule = PruleParse(mp, GPOPT_DSL_INSUB_IDENTITY_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopScalarSubqueryAny ==
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarSubqueryAny ==
 				CLogicalApply::PopConvert(pexprTarget->Pop())
 					->EopidOriginSubq());
-	GPOS_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
 
 	pexprTarget->Release();
 	pmodel->Release();

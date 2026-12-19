@@ -902,7 +902,7 @@ CDSLExistsTest::EresUnittest_TypedScalarExists()
 	CDSLRule *rule = CDSLRuleParser::PdslruleParse(mp,
 		"Filter<Not(Not(Exists(t1))) a0>(Input<t0>)|"
 		"Filter<Exists(t3) a1>(Input<t2>)|t2 := t0;t3 := t1;a1 := a0", "EQ", &error);
-	GPOS_ASSERT(nullptr != rule);
+	GPOS_UNITTEST_ASSERT(nullptr != rule);
 	for (ULONG correlated = 0; correlated < 2; ++correlated)
 	{
 		CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
@@ -918,15 +918,15 @@ CDSLExistsTest::EresUnittest_TypedScalarExists()
 			outer, CUtils::PexprNegate(mp, CUtils::PexprNegate(mp, exists)));
 		CDSLMatcher matcher(mp, rule);
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
-		GPOS_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(rule, model));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 		CDSLInstantiator inst(mp);
 		CExpression *target = inst.PexprInstantiate(rule, model);
-		GPOS_ASSERT(nullptr != target && COperator::EopLogicalSelect == target->Pop()->Eopid());
-		GPOS_ASSERT(COperator::EopScalarSubqueryExists == (*target)[1]->Pop()->Eopid());
-		GPOS_ASSERT((*(*target)[1])[0] == query);
-		GPOS_ASSERT(source->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()));
+		GPOS_UNITTEST_ASSERT(nullptr != target && COperator::EopLogicalSelect == target->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(COperator::EopScalarSubqueryExists == (*target)[1]->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT((*(*target)[1])[0] == query);
+		GPOS_UNITTEST_ASSERT(source->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()));
 		// The same typed TABLE capture must also feed a relational target Input.
 		// Both polarities retain the complete correlated query, not a synthetic Get.
 		for (ULONG variant = 0; variant < 4; ++variant)
@@ -943,7 +943,7 @@ CDSLExistsTest::EresUnittest_TypedScalarExists()
 				: "Filter<Exists(t1) a0>(Input<t0>)|"
 				  "Exists(Input<t2>,Input<t3>)|t2 := t0;t3 := t1");
 			CDSLRule *bridge = CDSLRuleParser::PdslruleParse(mp, text, "EQ", &error);
-			GPOS_ASSERT(nullptr != bridge);
+			GPOS_UNITTEST_ASSERT(nullptr != bridge);
 			outer->AddRef();
 			exists->AddRef();
 			CExpression *predicate = nested
@@ -953,17 +953,17 @@ CDSLExistsTest::EresUnittest_TypedScalarExists()
 				GPOS_NEW(mp) CLogicalSelect(mp), outer, predicate);
 			CDSLModel *bridge_model = GPOS_NEW(mp) CDSLModel(mp);
 			CDSLMatcher bridge_matcher(mp, bridge);
-			GPOS_ASSERT(bridge_matcher.FMatch(bridge->PfragSrc()->PopRoot(), bridge_source, bridge_model));
-			GPOS_ASSERT(checker.FCheck(bridge, bridge_model));
+			GPOS_UNITTEST_ASSERT(bridge_matcher.FMatch(bridge->PfragSrc()->PopRoot(), bridge_source, bridge_model));
+			GPOS_UNITTEST_ASSERT(checker.FCheck(bridge, bridge_model));
 			CDSLInstantiator bridge_inst(mp);
 			CExpression *bridge_target = bridge_inst.PexprInstantiate(bridge, bridge_model);
-			GPOS_ASSERT(nullptr != bridge_target);
-			GPOS_ASSERT(COperator::EopLogicalSelect == bridge_target->Pop()->Eopid());
-			GPOS_ASSERT((negated ? COperator::EopScalarSubqueryNotExists
+			GPOS_UNITTEST_ASSERT(nullptr != bridge_target);
+			GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == bridge_target->Pop()->Eopid());
+			GPOS_UNITTEST_ASSERT((negated ? COperator::EopScalarSubqueryNotExists
 				: COperator::EopScalarSubqueryExists) == (*bridge_target)[1]->Pop()->Eopid());
-			GPOS_ASSERT((*bridge_target)[0] == outer && (*(*bridge_target)[1])[0] == query);
-			GPOS_ASSERT(source->DeriveOutputColumns()->Equals(bridge_target->DeriveOutputColumns()));
-			GPOS_ASSERT(checker.FCheck(bridge, bridge_model));
+			GPOS_UNITTEST_ASSERT((*bridge_target)[0] == outer && (*(*bridge_target)[1])[0] == query);
+			GPOS_UNITTEST_ASSERT(source->DeriveOutputColumns()->Equals(bridge_target->DeriveOutputColumns()));
+			GPOS_UNITTEST_ASSERT(checker.FCheck(bridge, bridge_model));
 			// Compact native NOT EXISTS and explicit NOT(EXISTS) feed the same
 			// typed query capture. This is representation matching, not unnesting.
 			if (negated && !nested)
@@ -974,11 +974,11 @@ CDSLExistsTest::EresUnittest_TypedScalarExists()
 					GPOS_NEW(mp) CLogicalSelect(mp), outer,
 					GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubqueryNotExists(mp), query));
 				CDSLModel *compact_model = GPOS_NEW(mp) CDSLModel(mp);
-				GPOS_ASSERT(bridge_matcher.FMatch(bridge->PfragSrc()->PopRoot(), compact, compact_model));
-				GPOS_ASSERT(checker.FCheck(bridge, compact_model));
+				GPOS_UNITTEST_ASSERT(bridge_matcher.FMatch(bridge->PfragSrc()->PopRoot(), compact, compact_model));
+				GPOS_UNITTEST_ASSERT(checker.FCheck(bridge, compact_model));
 				CDSLInstantiator compact_inst(mp);
 				CExpression *compact_target = compact_inst.PexprInstantiate(bridge, compact_model);
-				GPOS_ASSERT(nullptr != compact_target &&
+				GPOS_UNITTEST_ASSERT(nullptr != compact_target &&
 					COperator::EopLogicalSelect == compact_target->Pop()->Eopid() &&
 					(*(*compact_target)[1])[0] == query);
 				compact_target->Release();
@@ -991,8 +991,8 @@ CDSLExistsTest::EresUnittest_TypedScalarExists()
 			bridge->Release();
 		}
 		std::string exported, export_error;
-		GPOS_ASSERT(CDSLPlanTemplate::FSlice(mp, source, "r", {"r/0"}, &exported, &export_error));
-		GPOS_ASSERT(std::string::npos != exported.find("Not(Not(Exists("));
+		GPOS_UNITTEST_ASSERT(CDSLPlanTemplate::FSlice(mp, source, "r", {"r/0"}, &exported, &export_error));
+		GPOS_UNITTEST_ASSERT(std::string::npos != exported.find("Not(Not(Exists("));
 		// Negated/native non-subquery inputs must not masquerade as Exists.
 		const CDSLSymbol *exists_symbol = nullptr;
 		for (ULONG i = 0; i < rule->Pexprdefs()->UlDefinitions(); ++i)
@@ -1001,24 +1001,24 @@ CDSLExistsTest::EresUnittest_TypedScalarExists()
 			if (EdslexprExists == def->Edslexpr() && CDSLExpressionDefinitions::EMatch == def->Binding())
 				exists_symbol = def->PsymOutput();
 		}
-		GPOS_ASSERT(nullptr != exists_symbol);
+		GPOS_UNITTEST_ASSERT(nullptr != exists_symbol);
 		CDSLModel *conflict = GPOS_NEW(mp) CDSLModel(mp);
 		conflict->FBind(rule->Pexprdefs()->Pdef(exists_symbol)->PsymOperand(0), outer);
-		GPOS_ASSERT(!matcher.FMatchExpression(exists_symbol, exists, conflict));
+		GPOS_UNITTEST_ASSERT(!matcher.FMatchExpression(exists_symbol, exists, conflict));
 		conflict->Release();
 		CDSLRule *opaque = CDSLRuleParser::PdslruleParse(mp,
 			"Filter<p0 a0>(Input<t0>)|Filter<Not(Not(p0)) a1>(Input<t1>)|"
 			"t1 := t0;a1 := a0", "EQ", &error);
-		GPOS_ASSERT(nullptr != opaque);
+		GPOS_UNITTEST_ASSERT(nullptr != opaque);
 		CDSLModel *opaque_model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher opaque_matcher(mp, opaque);
-		GPOS_ASSERT(opaque_matcher.FMatch(opaque->PfragSrc()->PopRoot(), source, opaque_model));
+		GPOS_UNITTEST_ASSERT(opaque_matcher.FMatch(opaque->PfragSrc()->PopRoot(), source, opaque_model));
 		CDSLInstantiator opaque_inst(mp);
 		CExpression *opaque_target = opaque_inst.PexprInstantiate(opaque, opaque_model);
-		GPOS_ASSERT(nullptr != opaque_target && COperator::EopLogicalSelect == opaque_target->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(nullptr != opaque_target && COperator::EopLogicalSelect == opaque_target->Pop()->Eopid());
 		// Adding double negation preserves the complete captured predicate, not
 		// merely the subquery's base relation or an implicit Apply conversion.
-		GPOS_ASSERT((*(*(*opaque_target)[1])[0])[0] == (*source)[1]);
+		GPOS_UNITTEST_ASSERT((*(*(*opaque_target)[1])[0])[0] == (*source)[1]);
 		opaque_target->Release();
 		opaque_model->Release();
 		opaque->Release();
@@ -1029,31 +1029,31 @@ CDSLExistsTest::EresUnittest_TypedScalarExists()
 		for (CExpression *value : wrong)
 		{
 			CDSLModel *rejected = GPOS_NEW(mp) CDSLModel(mp);
-			GPOS_ASSERT(!matcher.FMatchExpression(exists_symbol, value, rejected));
+			GPOS_UNITTEST_ASSERT(!matcher.FMatchExpression(exists_symbol, value, rejected));
 			rejected->Release();
 			if (COperator::EopScalarSubqueryNotExists == value->Pop()->Eopid())
 			{
 				CDSLRule *negated = CDSLRuleParser::PdslruleParse(mp,
 					"Filter<Not(Exists(t1)) a0>(Input<t0>)|"
 					"Filter<Not(Not(Not(Exists(t1)))) a1>(Input<t2>)|t2 := t0;a1 := a0", "EQ", &error);
-				GPOS_ASSERT(nullptr != negated);
+				GPOS_UNITTEST_ASSERT(nullptr != negated);
 				outer->AddRef();
 				value->AddRef();
 				CExpression *negative_source = GPOS_NEW(mp) CExpression(mp,
 					GPOS_NEW(mp) CLogicalSelect(mp), outer, value);
 				CDSLModel *negative_model = GPOS_NEW(mp) CDSLModel(mp);
 				CDSLMatcher negative_matcher(mp, negated);
-				GPOS_ASSERT(negative_matcher.FMatch(negated->PfragSrc()->PopRoot(), negative_source, negative_model));
+				GPOS_UNITTEST_ASSERT(negative_matcher.FMatch(negated->PfragSrc()->PopRoot(), negative_source, negative_model));
 				CDSLInstantiator negative_inst(mp);
 				CExpression *negative_target = negative_inst.PexprInstantiate(negated, negative_model);
-				GPOS_ASSERT(nullptr != negative_target);
+				GPOS_UNITTEST_ASSERT(nullptr != negative_target);
 				CExpression *predicate = (*negative_target)[1];
 				for (ULONG i = 0; i < 3; ++i)
 				{
-					GPOS_ASSERT(CUtils::FScalarBoolOp(predicate, CScalarBoolOp::EboolopNot));
+					GPOS_UNITTEST_ASSERT(CUtils::FScalarBoolOp(predicate, CScalarBoolOp::EboolopNot));
 					predicate = (*predicate)[0];
 				}
-				GPOS_ASSERT(COperator::EopScalarSubqueryExists == predicate->Pop()->Eopid() && (*predicate)[0] == query);
+				GPOS_UNITTEST_ASSERT(COperator::EopScalarSubqueryExists == predicate->Pop()->Eopid() && (*predicate)[0] == query);
 				negative_target->Release();
 				negative_model->Release();
 				negative_source->Release();
@@ -1111,7 +1111,7 @@ CDSLExistsTest::EresUnittest_ExpressionDefinedExistence()
 			mp, fNegated ? GPOPT_DSL_EXPRESSION_DEFINED_NOT_EXISTS_RULE
 							 : GPOPT_DSL_EXPRESSION_DEFINED_EXISTS_RULE,
 			"EQ", &strErr);
-		GPOS_ASSERT(nullptr != prule);
+		GPOS_UNITTEST_ASSERT(nullptr != prule);
 		CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, prule);
 		GPOS_UNITTEST_ASSERT(
@@ -1169,21 +1169,21 @@ CDSLExistsTest::EresUnittest_ExpressionDefinedExistence()
 			candidate->Release();
 			rejected->Release();
 		}
-		GPOS_ASSERT(checker.FCheck(prule, pmodel));
-		GPOS_ASSERT(pmodel->PexprTable(input) == pexprInner);
+		GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
+		GPOS_UNITTEST_ASSERT(pmodel->PexprTable(input) == pexprInner);
 
 		CDSLInstantiator instantiator(mp);
 		CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-		GPOS_ASSERT(nullptr != pexprTarget);
+		GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
 		const auto expectedApply = (3 == shape)
 			? (fNegated ? COperator::EopLogicalLeftAntiSemiCorrelatedApply : COperator::EopLogicalLeftSemiCorrelatedApply)
 			: (fNegated ? COperator::EopLogicalLeftAntiSemiApply : COperator::EopLogicalLeftSemiApply);
-		GPOS_ASSERT(expectedApply == pexprTarget->Pop()->Eopid());
-		GPOS_ASSERT((fNegated ? COperator::EopScalarSubqueryNotExists
+		GPOS_UNITTEST_ASSERT(expectedApply == pexprTarget->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT((fNegated ? COperator::EopScalarSubqueryNotExists
 							  : COperator::EopScalarSubqueryExists) ==
 					dynamic_cast<CLogicalApply *>(pexprTarget->Pop())
 						->EopidOriginSubq());
-		GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+		GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 			pexprTarget->DeriveOutputColumns()));
 
 		// Typed construction preserves the full scalar query, including
@@ -1367,34 +1367,34 @@ CDSLExistsTest::EresUnittest_CorpusAggProjRoundTrip()
 	CWStringDynamic strErr(mp);
 	CDSLRule *prule = CDSLRuleParser::PdslruleParse(
 		mp, GPOPT_DSL_CORPUS_EXISTS_AGG_PROJ_RULE, "EQ", &strErr);
-	GPOS_ASSERT(nullptr != prule);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApply ==
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApply ==
 				prule->EopidSrcRoot());
 
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApply ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApply ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalGbAgg == (*pexprTarget)[0]->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalLimit == (*pexprTarget)[1]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGbAgg == (*pexprTarget)[0]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLimit == (*pexprTarget)[1]->Pop()->Eopid());
 	// EXISTS does not observe target-list values, so an ordinary scalar Project
 	// is removed before the Limit carrier is constructed.
-	GPOS_ASSERT(COperator::EopLogicalGet ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGet ==
 				(*(*pexprTarget)[1])[0]->Pop()->Eopid());
-	GPOS_ASSERT(CUtils::FScalarConstTrue((*pexprTarget)[2]));
-	GPOS_ASSERT(COperator::EopScalarSubqueryExists ==
+	GPOS_UNITTEST_ASSERT(CUtils::FScalarConstTrue((*pexprTarget)[2]));
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarSubqueryExists ==
 				dynamic_cast<CLogicalApply *>(pexprTarget->Pop())
 					->EopidOriginSubq());
-	GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+	GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 		pexprTarget->DeriveOutputColumns()));
 
 	pexprTarget->Release();
@@ -1440,30 +1440,30 @@ CDSLExistsTest::EresUnittest_PreApplyCorpusAggProjRoundTrip()
 	CWStringDynamic strErr(mp);
 	CDSLRule *prule = CDSLRuleParser::PdslruleParse(
 		mp, GPOPT_DSL_CORPUS_EXISTS_AGG_PROJ_RULE, "EQ", &strErr);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApply ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApply ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalGbAgg == (*pexprTarget)[0]->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalLimit == (*pexprTarget)[1]->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalGet ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGbAgg == (*pexprTarget)[0]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLimit == (*pexprTarget)[1]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGet ==
 				(*(*pexprTarget)[1])[0]->Pop()->Eopid());
-	GPOS_ASSERT(CUtils::FScalarConstTrue((*pexprTarget)[2]));
-	GPOS_ASSERT(COperator::EopScalarSubqueryExists ==
+	GPOS_UNITTEST_ASSERT(CUtils::FScalarConstTrue((*pexprTarget)[2]));
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarSubqueryExists ==
 				dynamic_cast<CLogicalApply *>(pexprTarget->Pop())
 					->EopidOriginSubq());
-	GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+	GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 		pexprTarget->DeriveOutputColumns()));
 
 	pexprTarget->Release();
@@ -1515,30 +1515,30 @@ CDSLExistsTest::EresUnittest_PreApplyPreservesResidual()
 	CWStringDynamic strErr(mp);
 	CDSLRule *prule = CDSLRuleParser::PdslruleParse(
 		mp, GPOPT_DSL_CORPUS_EXISTS_AGG_PROJ_RULE, "EQ", &strErr);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	// The sibling predicate is part of the matched Agg's HAVING binding,
 	// so it survives target construction without an unscoped residual slot.
 
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApply ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApply ==
 				pexprTarget->Pop()->Eopid());
 	// Normalization pushes an outer-only sibling predicate below SemiApply. It
 	// must remain attached to the outer Agg rather than being discarded.
-	GPOS_ASSERT(COperator::EopLogicalSelect ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect ==
 				(*pexprTarget)[0]->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalGbAgg ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalGbAgg ==
 				(*(*pexprTarget)[0])[0]->Pop()->Eopid());
-	GPOS_ASSERT((*(*pexprTarget)[0])[1]->Matches(pexprResidual));
-	GPOS_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
+	GPOS_UNITTEST_ASSERT((*(*pexprTarget)[0])[1]->Matches(pexprResidual));
+	GPOS_UNITTEST_ASSERT(pexprSource->DeriveOutputColumns()->Equals(
 		pexprTarget->DeriveOutputColumns()));
 
 	pexprTarget->Release();
@@ -1576,20 +1576,20 @@ CDSLExistsTest::EresUnittest_PreApplyNotExistsDistinctDrop()
 	CWStringDynamic strErr(mp);
 	CDSLRule *prule = CDSLRuleParser::PdslruleParse(
 		mp, GPOPT_DSL_NOT_EXISTS_DISTINCT_DROP_RULE, "EQ", &strErr);
-	GPOS_ASSERT(nullptr != prule);
-	GPOS_ASSERT(COperator::EopLogicalLeftAntiSemiApply ==
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftAntiSemiApply ==
 				prule->EopidSrcRoot());
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	GPOS_UNITTEST_ASSERT(!pmodel->FDedupDrop());
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
 	// New bindings preserve the scalar subquery; unnesting is a separate rule.
 	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
 	GPOS_UNITTEST_ASSERT((*pexprTarget)[0] == pexprOuter);
@@ -1645,18 +1645,18 @@ CDSLExistsTest::EresUnittest_PostApplyNotExistsDistinctDrop()
 	CWStringDynamic strErr(mp);
 	CDSLRule *prule = CDSLRuleParser::PdslruleParse(
 		mp, GPOPT_DSL_NOT_EXISTS_DISTINCT_DROP_RULE, "EQ", &strErr);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	GPOS_UNITTEST_ASSERT(!pmodel->FDedupDrop());
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
 	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
 	GPOS_UNITTEST_ASSERT((*pexprTarget)[0] == pexprOuter);
 	GPOS_UNITTEST_ASSERT(COperator::EopScalarSubqueryNotExists == (*pexprTarget)[1]->Pop()->Eopid());
@@ -1690,10 +1690,10 @@ CDSLExistsTest::EresUnittest_ExistsPolarityIsolation()
 		"NotExists(Input<t0>,Input<t1>)|NotExists(Input<t2>,Input<t3>)|"
 		"TableEq(t2,t0);TableEq(t3,t1)",
 		"EQ", &strErr);
-	GPOS_ASSERT(nullptr != pruleNotExists);
+	GPOS_UNITTEST_ASSERT(nullptr != pruleNotExists);
 	CDSLModel *pmodelPositive = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcherNotExists(mp, pruleNotExists);
-	GPOS_ASSERT(!matcherNotExists.FMatch(
+	GPOS_UNITTEST_ASSERT(!matcherNotExists.FMatch(
 		pruleNotExists->PfragSrc()->PopRoot(), pexprPositive, pmodelPositive));
 
 	CExpression *pexprOuter2 = fix.PexprLogicalGet("polarity_outer2", 1);
@@ -1709,10 +1709,10 @@ CDSLExistsTest::EresUnittest_ExistsPolarityIsolation()
 		"Exists(Input<t0>,Input<t1>)|Exists(Input<t2>,Input<t3>)|"
 		"TableEq(t2,t0);TableEq(t3,t1)",
 		"EQ", &strErrExists);
-	GPOS_ASSERT(nullptr != pruleExists);
+	GPOS_UNITTEST_ASSERT(nullptr != pruleExists);
 	CDSLModel *pmodelNegative = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcherExists(mp, pruleExists);
-	GPOS_ASSERT(!matcherExists.FMatch(pruleExists->PfragSrc()->PopRoot(),
+	GPOS_UNITTEST_ASSERT(!matcherExists.FMatch(pruleExists->PfragSrc()->PopRoot(),
 								   pexprNegative, pmodelNegative));
 
 	pmodelNegative->Release();

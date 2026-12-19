@@ -162,7 +162,7 @@ BuildProjectOverGet(CDSLTestFixture &fix, ULONG ulCols, ULONG ulProj,
 	CColRefArray *pdrgpcrOut = nullptr;
 	CExpression *pexprGet = fix.PexprLogicalGet("t0", ulCols, &pdrgpcrOut);
 
-	GPOS_ASSERT(ulProj <= ulCols);
+	GPOS_UNITTEST_ASSERT(ulProj <= ulCols);
 	CColRefArray *pdrgpcrProj = GPOS_NEW(fix.Pmp()) CColRefArray(fix.Pmp());
 	for (ULONG ul = 0; ul < ulProj; ul++)
 	{
@@ -423,7 +423,7 @@ CDSLProjTest::EresUnittest_ExpressionDefinedScalarSubquery()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule = PdslruleParseLocal(
 		mp, GPOPT_DSL_EXPRESSION_DEFINED_PROJECT_SUBQUERY_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrOuter = nullptr;
 	CExpression *pexprOuter =
@@ -552,7 +552,7 @@ CDSLProjTest::EresUnittest_ExpressionDefinedScalarSubquery()
 			pexprGeneratedInner));
 	CDSLModel *pmodelGenerated = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcherGenerated(mp, prule);
-	GPOS_ASSERT(!matcherGenerated.FMatch(
+	GPOS_UNITTEST_ASSERT(!matcherGenerated.FMatch(
 		prule->PfragSrc()->PopRoot(), pexprGeneratedSource, pmodelGenerated));
 	pmodelGenerated->Release();
 	pexprGeneratedSource->Release();
@@ -571,7 +571,7 @@ CDSLProjTest::EresUnittest_ExpressionDefinedScalarSubquery()
 			pexprReturnedInner));
 	CDSLModel *pmodelReturned = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcherReturned(mp, prule);
-	GPOS_ASSERT(!matcherReturned.FMatch(
+	GPOS_UNITTEST_ASSERT(!matcherReturned.FMatch(
 		prule->PfragSrc()->PopRoot(), pexprReturnedSource, pmodelReturned));
 	pmodelReturned->Release();
 	pexprReturnedSource->Release();
@@ -588,7 +588,7 @@ CDSLProjTest::EresUnittest_ExpressionDefinedSubqueryChain()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule = PdslruleParseLocal(
 		mp, GPOPT_DSL_EXPRESSION_DEFINED_PROJECT_SUBQUERY_CHAIN_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CExpression *pexprOuter = fix.PexprLogicalGet("project_chain_outer", 1);
 	CColRefArray *pdrgpcrScalar = nullptr;
@@ -702,7 +702,7 @@ CDSLProjTest::EresUnittest_CollapseIdentityProject()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule = PdslruleParseLocal(
 		mp, GPOPT_DSL_COLLAPSE_IDENTITY_PROJECT_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrInput = nullptr;
 	CExpression *pexprGet =
@@ -791,7 +791,7 @@ CDSLProjTest::EresUnittest_ComputeExactRoundTrip()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_COMPUTE_IDENTITY_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrInput = nullptr;
 	CExpression *pexprGet =
@@ -1069,7 +1069,7 @@ EresComputeFilterBindings(BOOL typed, BOOL subquery, BOOL correlated_items)
 					"a1;a4 := a2;"
 					"DepsDisjoint(p0,s0);ErrorFree(e0);Deterministic(e0)"
 				  : GPOPT_DSL_COMPUTE_FILTER_COMMUTE_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrOuter = nullptr;
 	CColRefArray *pdrgpcrInner = nullptr;
@@ -1714,7 +1714,7 @@ CDSLProjTest::EresUnittest_CollapseIndependentCompute()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule = PdslruleParseLocal(
 		mp, GPOPT_DSL_COLLAPSE_INDEPENDENT_COMPUTE_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrInput = nullptr;
 	CExpression *pexprGet =
@@ -1809,7 +1809,7 @@ CDSLProjTest::EresUnittest_SplitPartiallyIndependentCompute()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_SPLIT_COMPUTE_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrInput = nullptr;
 	CExpression *pexprGet =
@@ -2193,7 +2193,7 @@ CDSLProjTest::EresUnittest_ConstructTypedNullExpressions()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_TYPED_NULL_COMPUTE_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CExpression *pexprGet = nullptr;
 	CExpression *pexprProject = nullptr;
@@ -2242,7 +2242,7 @@ CDSLProjTest::EresUnittest_ConstructTypedNullExpressions()
 	prule = PdslruleParseLocal(mp,
 		"Proj<a0 s0>(Input<t0>)|Compute<e0 a1 s1>(Input<t1>)|"
 		"ExprNulls(e0,a0,a2)");
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	const auto *symbols = (*prule->Pdrgpcon())[0]->Pdrgpsym();
 	const IMDType *types[] = {fix.PcrCreateInt4("null_template")->RetrieveType(),
 		fix.Pmda()->PtMDType<IMDTypeBool>()};
@@ -2415,7 +2415,7 @@ CDSLProjTest::EresUnittest_CollapseGbAggRuleBoundaries()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_COLLAPSE_DEDUP_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrInput = GPOS_NEW(mp) CColRefArray(mp);
 	for (const char *name : {"k", "v", "x"})
@@ -2603,7 +2603,7 @@ EresJoinKeyBinding(BOOL shared, BOOL reverse)
 		  "AttrsSub(a0,t0);AttrsSub(a1,t1);t2 := t0;t3 := t1;"
 		  "a3 := a0;a4 := a1;a5 := a0;s1 := s0"
 		: GPOPT_DSL_PROJ_REBIND_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrLeft = nullptr;
 	CColRefArray *pdrgpcrRight = nullptr;
@@ -2714,7 +2714,7 @@ CDSLProjTest::EresUnittest_PreservesHiddenLimitShell()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_PROJ_REBIND_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrLeft = nullptr;
 	CExpression *pexprLeft =
@@ -2802,7 +2802,7 @@ EresGeneratedDedup(BOOL specialized)
 		mp,
 		"Proj*<a0 s0>(Input<t0>)|Proj*<a1 s1>(Input<t1>)|"
 		"TableEq(t1,t0);AttrsEq(a1,a0);SchemaEq(s1,s0)");
-	GPOS_ASSERT(nullptr != pruleNested && nullptr != pruleRoot &&
+	GPOS_UNITTEST_ASSERT(nullptr != pruleNested && nullptr != pruleRoot &&
 				nullptr != prulePreserve);
 
 	CColRefArray *pdrgpcrInput = nullptr;
@@ -2919,7 +2919,7 @@ CDSLProjTest::EresUnittest_InstantiateRebindsDistinctKeys()
 		"Proj*<a5 s1>(InnerJoin<a3 a4>(Input<t2>,Input<t3>))|"
 		"AttrsSub(a0,t0);AttrsSub(a1,t1);t2 := t0;t3 := t1;"
 		"a3 := a0;a4 := a1;a5 := a1;s1 := s0");
-	GPOS_ASSERT(nullptr != rule);
+	GPOS_UNITTEST_ASSERT(nullptr != rule);
 	GPOS_RESULT result = GPOS_OK;
 	for (ULONG width : {1, 2})
 	{
@@ -2987,7 +2987,7 @@ CDSLProjTest::EresUnittest_InstantiateRebindsTargetAttrs()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_PROJ_REBIND_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrLeft = nullptr;
 	CColRefArray *pdrgpcrRight = nullptr;
@@ -3061,14 +3061,14 @@ CDSLProjTest::EresUnittest_InstantiateRebindsTargetAttrs()
 		mp, pexprJoin, (*pdrgpcrRight)[0],
 		CUtils::PexprScalarIdent(mp, (*pdrgpcrLeft)[0]));
 	pmodel = GPOS_NEW(mp) CDSLModel(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprProject, pmodel));
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprProject, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalProject == pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(0 == (*pexprTarget)[1]->Arity());
-	GPOS_ASSERT(pexprTarget->DeriveOutputColumns()->FMember((*pdrgpcrRight)[0]));
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalProject == pexprTarget->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(0 == (*pexprTarget)[1]->Arity());
+	GPOS_UNITTEST_ASSERT(pexprTarget->DeriveOutputColumns()->FMember((*pdrgpcrRight)[0]));
 	pexprTarget->Release();
 	pmodel->Release();
 	pexprProject->Release();
@@ -3213,7 +3213,7 @@ CDSLProjTest::EresUnittest_TrivialSelectContinuesDedupChain()
 
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_PROJ_DEDUP_CHAIN_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrInput = nullptr;
 	CExpression *pexprGet = fix.PexprLogicalGet(
@@ -3274,7 +3274,7 @@ CDSLProjTest::EresUnittest_DroppedDedupFeedsParentProject()
 		PdslruleParseLocal(mp, GPOPT_DSL_PROJ_DEDUP_CHAIN_RULE);
 	CDSLRule *pruleRoot =
 		PdslruleParseLocal(mp, GPOPT_DSL_ROOT_DEDUP_DROP_RULE);
-	GPOS_ASSERT(nullptr != pruleNested && nullptr != pruleRoot);
+	GPOS_UNITTEST_ASSERT(nullptr != pruleNested && nullptr != pruleRoot);
 
 	CColRefArray *pdrgpcrUnique = nullptr;
 	CExpression *pexprUnique =

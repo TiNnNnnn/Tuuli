@@ -149,7 +149,7 @@ CDSLJoinElimTest::EresUnittest_MinimalGroupingAggregateRemapped()
 		"Proj<a3 s1>(Input<t2>)|"
 		"AttrsEq(a0,a2);AttrsSub(a0,t0);AttrsSub(a1,t1);"
 		"AttrsSub(a2,t0);TableEq(t2,t1);AttrsEq(a3,a1);SchemaEq(s1,s0)");
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrLeft = nullptr;
 	CColRefArray *pdrgpcrRight = nullptr;
@@ -245,7 +245,7 @@ CDSLJoinElimTest::EresUnittest_AggregateInputRemapped()
 		"Proj<a3 s1>(Input<t2>)|"
 		"AttrsEq(a0,a2);AttrsSub(a0,t0);AttrsSub(a1,t1);"
 		"AttrsSub(a2,t0);TableEq(t2,t1);AttrsEq(a3,a1);SchemaEq(s1,s0)");
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrLeft = nullptr;
 	CColRefArray *pdrgpcrRight = nullptr;
@@ -318,7 +318,7 @@ CDSLJoinElimTest::EresUnittest_LeftJoinElimBelowAgg()
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule =
 		PdslruleParseLocal(mp, GPOPT_DSL_LEFTJOIN_ELIM_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcrT0 = nullptr;
 	CExpression *pexprGetT0 =

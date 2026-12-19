@@ -779,7 +779,7 @@ CDSLStatsExperimentTest::EresUnittest_PlanTemplateExpressions()
 	join_predicate->Release();
 	right->Release();
 	get->Release();
-	GPOS_ASSERT(ok);
+	GPOS_UNITTEST_ASSERT(ok);
 	return ok ? GPOS_OK : GPOS_FAILED;
 }
 
@@ -1288,7 +1288,7 @@ CDSLStatsExperimentTest::EresUnittest_RehashAlreadyEquivalentGroups()
 				"TableEq(t1,t0);AttrsEq(a1,a0);PredicateEq(p1,p0)";
 			CDSLRule *rule = CDSLRuleParser::PdslruleParse(mp, identity, "EQ", nullptr);
 			CDSLRule *alias = CDSLRuleParser::PdslruleParse(mp, identity, "EQ", nullptr);
-			GPOS_ASSERT(nullptr != rule && nullptr != alias);
+			GPOS_UNITTEST_ASSERT(nullptr != rule && nullptr != alias);
 			CMemo memo(mp);
 			const auto insert = [&](CExpression *expr, CGroup *owner, CGroupArray *children,
 				CGroupExpression **result = nullptr)
@@ -1305,15 +1305,15 @@ CDSLStatsExperimentTest::EresUnittest_RehashAlreadyEquivalentGroups()
 					origin, false);
 				CGroupExpression *canonical = nullptr;
 				CGroup *group = memo.PgroupInsert(owner, expr, gexpr, &canonical);
-				GPOS_ASSERT(nullptr != gexpr->Pgroup());
-				GPOS_ASSERT(canonical == gexpr);
+				GPOS_UNITTEST_ASSERT(nullptr != gexpr->Pgroup());
+				GPOS_UNITTEST_ASSERT(canonical == gexpr);
 				const ULONG size = memo.UlGrpExprs();
 				expr->Pop()->AddRef();
 				children->AddRef();
 				CGroupExpression *duplicate = GPOS_NEW(mp) CGroupExpression(mp,
 					expr->Pop(), children, CXform::ExfInvalid, nullptr, false);
 				CGroup *same = memo.PgroupInsert(group, expr, duplicate, &canonical);
-				GPOS_ASSERT(same == group && canonical == gexpr &&
+				GPOS_UNITTEST_ASSERT(same == group && canonical == gexpr &&
 					nullptr == duplicate->Pgroup() && size == memo.UlGrpExprs());
 				duplicate->Release();
 				if (nullptr != result)
@@ -1359,12 +1359,12 @@ CDSLStatsExperimentTest::EresUnittest_RehashAlreadyEquivalentGroups()
 					path.c_str(), "memo_consumes", "memo_inserted", i + 1);
 				context->RegisterDSLGroupExpressionOrigin(parentExpr, alias,
 					path.c_str(), "memo_consumes", "memo_inserted", i + 1);
-				GPOS_ASSERT(context->DSLGroupExpressionOrigins(parentExpr)->size() == 1);
+				GPOS_UNITTEST_ASSERT(context->DSLGroupExpressionOrigins(parentExpr)->size() == 1);
 				// Same rule/path, different producing attempt: retain both only
 				// while tracing. Canonical rule aliases of one attempt still dedup.
 				context->RegisterDSLGroupExpressionOrigin(parentExpr, alias,
 					path.c_str(), "memo_consumes", "memo_inserted", i + 5);
-				GPOS_ASSERT(context->DSLGroupExpressionOrigins(parentExpr)->size() == (dsl ? 2 : 1));
+				GPOS_UNITTEST_ASSERT(context->DSLGroupExpressionOrigins(parentExpr)->size() == (dsl ? 2 : 1));
 				filter->Release();
 			}
 			for (ULONG i = 0; i < memo.UlpGroups(); ++i)

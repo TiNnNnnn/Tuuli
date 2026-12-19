@@ -178,7 +178,7 @@ PexprSetOpById(CMemoryPool *mp, COperator::EOperatorId eopid,
 			   CColRefArray *pdrgpcrLeft, CExpression *pexprRight,
 			   CColRefArray *pdrgpcrRight, CColRefArray *output = nullptr)
 {
-	GPOS_ASSERT(pdrgpcrLeft->Size() == pdrgpcrRight->Size());
+	GPOS_UNITTEST_ASSERT(pdrgpcrLeft->Size() == pdrgpcrRight->Size());
 	CColRefArray *pdrgpcrOutput = PdrgpcrCopy(mp, nullptr == output ? pdrgpcrLeft : output);
 	CColRef2dArray *pdrgpdrgpcrInput = GPOS_NEW(mp) CColRef2dArray(mp);
 	pdrgpdrgpcrInput->Append(PdrgpcrCopy(mp, pdrgpcrLeft));
@@ -216,7 +216,7 @@ PexprSetOpById(CMemoryPool *mp, COperator::EOperatorId eopid,
 				CLogicalDifferenceAll(mp, pdrgpcrOutput, pdrgpdrgpcrInput);
 			break;
 		default:
-			GPOS_ASSERT(!"unsupported test set operation");
+			GPOS_UNITTEST_ASSERT(!"unsupported test set operation");
 	}
 	return GPOS_NEW(mp) CExpression(mp, pop, pdrgpexpr);
 }

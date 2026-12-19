@@ -622,7 +622,7 @@ CDSLJoinTest::EresUnittest_PhysicalApply()
 			expected = COperator::EopPhysicalLeftAntiSemiNLJoinNotIn;
 			break;
 		default:
-			GPOS_ASSERT(false);
+			GPOS_UNITTEST_ASSERT(false);
 		}
 		GPOS_UNITTEST_ASSERT(pattern->MatchesOperator(kind));
 		CAutoRef<CExpression> expr(
@@ -2737,7 +2737,7 @@ EresNestedKeyedJoin(const CHAR *rule)
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule = PdslruleParseLocal(mp, rule);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CColRefArray *pdrgpcr0 = nullptr;
 	CColRefArray *pdrgpcr1 = nullptr;
@@ -2756,20 +2756,20 @@ EresNestedKeyedJoin(const CHAR *rule)
 
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 							   pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				(*pexprTarget)[0]->Pop()->Eopid());
-	GPOS_ASSERT((*pexprTarget)[2]->Matches(pexprOuterPred));
-	GPOS_ASSERT((*(*pexprTarget)[0])[2]->Matches(pexprInnerPred));
-	GPOS_ASSERT(!pexprOuterPred->Matches(pexprInnerPred));
+	GPOS_UNITTEST_ASSERT((*pexprTarget)[2]->Matches(pexprOuterPred));
+	GPOS_UNITTEST_ASSERT((*(*pexprTarget)[0])[2]->Matches(pexprInnerPred));
+	GPOS_UNITTEST_ASSERT(!pexprOuterPred->Matches(pexprInnerPred));
 
 	pexprTarget->Release();
 	pmodel->Release();
@@ -2999,7 +2999,7 @@ CDSLJoinTest::EresUnittest_ReferenceAcceptsReflexiveBaseColumn()
 	CDSLTestFixture fix(mp);
 
 	CDSLRule *prule = PdslruleParseLocal(mp, GPOPT_DSL_JOIN_REFERENCE_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CTableDescriptor *ptabdesc =
 		fix.PtabdescCreate("self_reference", 2, gpos::ulong_max, false);
@@ -3050,7 +3050,7 @@ CDSLJoinTest::EresUnittest_ReferenceRejectsFilteredReflexiveTarget()
 	CDSLTestFixture fix(mp);
 
 	CDSLRule *prule = PdslruleParseLocal(mp, GPOPT_DSL_JOIN_REFERENCE_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 
 	CTableDescriptor *ptabdesc =
 		fix.PtabdescCreate("filtered_self_reference", 2, gpos::ulong_max, false);

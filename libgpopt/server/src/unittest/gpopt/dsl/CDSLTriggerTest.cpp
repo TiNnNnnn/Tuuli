@@ -140,7 +140,7 @@ CDSLTriggerTest::EresUnittest_JoinKindRequiresExplicitRule()
 	for (const CHAR *text : rules)
 	{
 		CDSLRule *rule = PdslruleParseLocal(mp, text);
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CDSLRewriteDecision *decision =
 			CDSLRuleEngine::Instance()->PdecisionEvaluate(mp, rule, source, true);
 		valid = valid && EdsldecisionMatchRejected == decision->Status() &&

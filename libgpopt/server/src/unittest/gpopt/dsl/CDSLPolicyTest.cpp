@@ -100,7 +100,7 @@ CDSLPolicyTest::EresUnittest_CBOPriority()
 		"Proj*<a0 s0>(Input<t0>)|Input<t1>|TableEq(t1,t0)"})
 	{
 		CDSLRule *rule = Parse(mp, text);
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		rules->Append(rule);
 	}
 	BOOL valid = true;
@@ -116,10 +116,10 @@ CDSLPolicyTest::EresUnittest_CBOPriority()
 			if (mode == 2)
 				text += "  enabled: false\n";
 			policy = CDSLPolicyLoader::PpolicyLoadBuffer(mp, text.c_str(), &errors);
-			GPOS_ASSERT(nullptr != policy);
+			GPOS_UNITTEST_ASSERT(nullptr != policy);
 		}
 		CDSLPolicySnapshot *snapshot = CDSLPolicySnapshot::PsnapshotCompile(mp, rules, policy, &errors);
-		GPOS_ASSERT(nullptr != snapshot);
+		GPOS_UNITTEST_ASSERT(nullptr != snapshot);
 		CDSLRuleArray *ordered = snapshot->PdrgpruleCBOCandidates(mp, rules);
 		valid = valid && ordered->Size() == (mode == 2 ? 2 : 3);
 		if (mode == 0)

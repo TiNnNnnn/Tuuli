@@ -163,31 +163,31 @@ EresPreUnnest(BOOL fAll)
 		PexprPreUnnest(mp, fix, fAll, &pexprInnerGet);
 	std::string sourceTemplate;
 	std::string templateError;
-	GPOS_ASSERT(CDSLPlanTemplate::FSlice(mp, pexprSource, "r",
+	GPOS_UNITTEST_ASSERT(CDSLPlanTemplate::FSlice(mp, pexprSource, "r",
 		{"r/0", "r/1"}, &sourceTemplate, &templateError));
-	GPOS_ASSERT(sourceTemplate == (fAll
+	GPOS_UNITTEST_ASSERT(sourceTemplate == (fAll
 		? "All<p0 a0>(Input<t0>,Input<t1>)"
 		: "Any<p0 a0>(Input<t0>,Input<t1>)"));
 	CDSLRule *prule = PruleParse(
 		mp, fAll ? GPOPT_DSL_ALL_DISTINCT_DROP_RULE
 				 : GPOPT_DSL_ANY_DISTINCT_DROP_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 								 pmodel));
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT((fAll ? COperator::EopLogicalLeftAntiSemiApplyNotIn
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT((fAll ? COperator::EopLogicalLeftAntiSemiApplyNotIn
 					   : COperator::EopLogicalLeftSemiApplyIn) ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT((*pexprTarget)[1] == pexprInnerGet);
-	GPOS_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
-	GPOS_ASSERT((fAll ? IMDType::EcmptNEq : IMDType::EcmptEq) ==
+	GPOS_UNITTEST_ASSERT((*pexprTarget)[1] == pexprInnerGet);
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT((fAll ? IMDType::EcmptNEq : IMDType::EcmptEq) ==
 		CScalarCmp::PopConvert((*pexprTarget)[2]->Pop())->ParseCmpType());
 
 	pexprTarget->Release();
@@ -214,7 +214,7 @@ EresSharedComparisonHead()
 			"(c0,v1," + (shared_output ? "a8" : "a9") + ",t2))";
 		CDSLRule *rule = PruleParse(mp, ("Filter<" + predicate + " a0>(Input<t0>)|Filter<Not(Not(" +
 			predicate + ")) a1>(Input<t3>)|t3 := t0;a1 := a0").c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		for (ULONG trial = 0; trial < 6; ++trial)
 		{
 			CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
@@ -241,18 +241,18 @@ EresSharedComparisonHead()
 			CDSLMatcher matcher(mp, rule);
 			CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 			const BOOL matched = matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model);
-			GPOS_ASSERT(matched == (trial == 0 || (trial == 1 && !shared_output) || trial == 5));
+			GPOS_UNITTEST_ASSERT(matched == (trial == 0 || (trial == 1 && !shared_output) || trial == 5));
 			if (matched)
 			{
 				CDSLConstraintChecker checker(mp);
-				GPOS_ASSERT(checker.FCheck(rule, model));
+				GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 				CDSLInstantiator inst(mp);
 				CExpression *target = inst.PexprInstantiate(rule, model);
-				GPOS_ASSERT(nullptr != target);
+				GPOS_UNITTEST_ASSERT(nullptr != target);
 				// Construction reuses c0 captured from the other quantifier, but
 				// must restore each template quantifier and its own complete input.
 				CExpression *conjunction = (*(*(*target)[1])[0])[0];
-				GPOS_ASSERT(CDSLMatchView::FSameCapturedExpression((*source)[1], conjunction));
+				GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression((*source)[1], conjunction));
 				target->Release();
 			}
 			model->Release();
@@ -324,13 +324,13 @@ EresCapturedComparison()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
-	GPOS_ASSERT(nullptr == PruleParse(mp,
+	GPOS_UNITTEST_ASSERT(nullptr == PruleParse(mp,
 		"Filter<Compare(c0,v0) a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|"
 		"t1 := t0;a1 := a0"));
 	CDSLRule *captured = PruleParse(mp,
 		"Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|"
 		"Compare(c0,v0) := p0;t1 := t0;a1 := a0;p1 := Compare(c0,v0)");
-	GPOS_ASSERT(nullptr != captured);
+	GPOS_UNITTEST_ASSERT(nullptr != captured);
 	CColRefArray *compare_cols = nullptr;
 	CExpression *compare_input = fix.PexprLogicalGet("captured_compare", 2, &compare_cols);
 	CExpression *compare_pred = fix.PexprEqPred((*compare_cols)[0], (*compare_cols)[1]);
@@ -338,13 +338,13 @@ EresCapturedComparison()
 		GPOS_NEW(mp) CLogicalSelect(mp), compare_input, compare_pred);
 	CDSLModel *compare_model = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher compare_matcher(mp, captured);
-	GPOS_ASSERT(compare_matcher.FMatch(captured->PfragSrc()->PopRoot(), compare_source, compare_model));
+	GPOS_UNITTEST_ASSERT(compare_matcher.FMatch(captured->PfragSrc()->PopRoot(), compare_source, compare_model));
 	CDSLConstraintChecker compare_checker(mp);
-	GPOS_ASSERT(compare_checker.FCheck(captured, compare_model));
+	GPOS_UNITTEST_ASSERT(compare_checker.FCheck(captured, compare_model));
 	CDSLInstantiator compare_inst(mp);
 	CExpression *compare_target = compare_inst.PexprInstantiate(captured, compare_model);
-	GPOS_ASSERT(nullptr != compare_target);
-	GPOS_ASSERT(CDSLMatchView::FSameCapturedExpression(
+	GPOS_UNITTEST_ASSERT(nullptr != compare_target);
+	GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression(
 		(*compare_source)[1], (*compare_target)[1]));
 	compare_target->Release();
 	compare_model->Release();
@@ -360,7 +360,7 @@ EresCapturedComparison()
 			"p1 := Compare(c0,v1);v1 := Args(n0,v2);"
 			"v2 := Args(n1,v3);n1 := Column(a1);v3 := Args()";
 		CDSLRule *rule = PruleParse(mp, (source_rule + target_rule).c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
 		CExpression *outer = fix.PexprLogicalGet("compare_outer", 1, &outer_cols);
 		CExpression *inner = fix.PexprLogicalGet("compare_inner", 1, &inner_cols);
@@ -370,27 +370,27 @@ EresCapturedComparison()
 			GPOS_NEW(mp) CLogicalSelect(mp), outer, quantified);
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, rule);
-		GPOS_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(rule, model));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 		CDSLInstantiator inst(mp);
 		CExpression *target = inst.PexprInstantiate(rule, model);
-		GPOS_ASSERT(nullptr != target);
+		GPOS_UNITTEST_ASSERT(nullptr != target);
 		CExpression *comparison = (*target)[2];
-		GPOS_ASSERT(COperator::EopScalarCmp == comparison->Pop()->Eopid());
-		GPOS_ASSERT(CScalarCmp::PopConvert(comparison->Pop())->MdIdOp()->Equals(
+		GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == comparison->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(CScalarCmp::PopConvert(comparison->Pop())->MdIdOp()->Equals(
 			CScalarSubqueryQuantified::PopConvert(quantified->Pop())->MdIdOp()));
-		GPOS_ASSERT(CDSLMatchView::FSameCapturedExpression((*comparison)[0], (*quantified)[1]));
-		GPOS_ASSERT((*comparison)[1]->DeriveUsedColumns()->FMember((*inner_cols)[0]));
+		GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression((*comparison)[0], (*quantified)[1]));
+		GPOS_UNITTEST_ASSERT((*comparison)[1]->DeriveUsedColumns()->FMember((*inner_cols)[0]));
 		target->Release();
 		const std::string too_many = source_rule + target_rule.substr(0,
 			target_rule.find("v3 := Args()")) + "v3 := Args(n1,v4);v4 := Args()";
 		CDSLRule *bad_rule = PruleParse(mp, too_many.c_str());
-		GPOS_ASSERT(nullptr != bad_rule);
+		GPOS_UNITTEST_ASSERT(nullptr != bad_rule);
 		CDSLModel *bad_model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher bad_matcher(mp, bad_rule);
-		GPOS_ASSERT(bad_matcher.FMatch(bad_rule->PfragSrc()->PopRoot(), source, bad_model));
-		GPOS_ASSERT(nullptr == inst.PexprInstantiate(bad_rule, bad_model));
+		GPOS_UNITTEST_ASSERT(bad_matcher.FMatch(bad_rule->PfragSrc()->PopRoot(), source, bad_model));
+		GPOS_UNITTEST_ASSERT(nullptr == inst.PexprInstantiate(bad_rule, bad_model));
 		bad_model->Release();
 		bad_rule->Release();
 		// Quantifier arguments omit the selected RHS column; Compare needs both operands.
@@ -428,7 +428,7 @@ EresQuantifiedInnerFilterRewrite()
 			"<p2 a2>(Input<t2>,Filter<p3 a3>(Input<t3>))|"
 			"t2 := t0;t3 := t1;p2 := p0;a2 := a0;p3 := p1;a3 := a1";
 		CDSLRule *rule = PruleParse(mp, text.c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
 		CExpression *outer = fix.PexprLogicalGet("inner_rewrite_outer", 1, &outer_cols);
 		CExpression *inner = fix.PexprLogicalGet("inner_rewrite_inner", 2, &inner_cols);
@@ -441,18 +441,18 @@ EresQuantifiedInnerFilterRewrite()
 			GPOS_NEW(mp) CLogicalSelect(mp), outer, quantified);
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, rule);
-		GPOS_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(rule, model));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 		CDSLInstantiator inst(mp);
 		CExpression *target = inst.PexprInstantiate(rule, model);
-		GPOS_ASSERT(nullptr != target);
-		GPOS_ASSERT(target->Pop()->Eopid() == (all
+		GPOS_UNITTEST_ASSERT(nullptr != target);
+		GPOS_UNITTEST_ASSERT(target->Pop()->Eopid() == (all
 			? COperator::EopLogicalLeftAntiSemiApplyNotIn
 			: COperator::EopLogicalLeftSemiApplyIn));
-		GPOS_ASSERT((*(*target)[1])[0] == inner);
-		GPOS_ASSERT(CDSLMatchView::FSameCapturedExpression(predicate, (*(*target)[1])[1]));
-		GPOS_ASSERT((*CLogicalApply::PopConvert(target->Pop())->PdrgPcrInner())[0] == (*inner_cols)[0]);
+		GPOS_UNITTEST_ASSERT((*(*target)[1])[0] == inner);
+		GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression(predicate, (*(*target)[1])[1]));
+		GPOS_UNITTEST_ASSERT((*CLogicalApply::PopConvert(target->Pop())->PdrgPcrInner())[0] == (*inner_cols)[0]);
 		target->Release();
 		model->Release();
 		source->Release();
@@ -478,7 +478,7 @@ EresRelationalToScalarQuantifier()
 			"Compare(c0,v0) := p0;Args(n0,v1) := v0;Args(n1,v2) := v1;"
 			"Column(a2) := n1;Args() := v2;t2 := t0;t3 := t1;a1 := a0";
 		CDSLRule *rule = PruleParse(mp, text.c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
 		CExpression *outer = fix.PexprLogicalGet("scalar_outer", 1, &outer_cols);
 		CExpression *inner = fix.PexprLogicalGet("scalar_inner", 2, &inner_cols);
@@ -522,7 +522,7 @@ EresRelationalToScalarQuantifier()
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, rule);
 		const BOOL matched = matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model);
-		GPOS_ASSERT(matched == (invalid == 0));
+		GPOS_UNITTEST_ASSERT(matched == (invalid == 0));
 		if (invalid != 0)
 		{
 			model->Release();
@@ -532,20 +532,20 @@ EresRelationalToScalarQuantifier()
 			continue;
 		}
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(rule, model));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 		CDSLInstantiator inst(mp);
 		CExpression *target = inst.PexprInstantiate(rule, model);
-		GPOS_ASSERT(nullptr != target);
-		GPOS_ASSERT(CDSLMatchView::FSameCapturedExpression(expected, target));
+		GPOS_UNITTEST_ASSERT(nullptr != target);
+		GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression(expected, target));
 		target->Release();
 		std::string bad_text = text;
 		bad_text.replace(bad_text.find("Args() := v2"), 12,
 			"Args(n2,v3) := v2;Args() := v3");
 		CDSLRule *bad_rule = PruleParse(mp, bad_text.c_str());
-		GPOS_ASSERT(nullptr != bad_rule);
+		GPOS_UNITTEST_ASSERT(nullptr != bad_rule);
 		CDSLModel *bad_model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher bad_matcher(mp, bad_rule);
-		GPOS_ASSERT(!bad_matcher.FMatch(bad_rule->PfragSrc()->PopRoot(), source, bad_model));
+		GPOS_UNITTEST_ASSERT(!bad_matcher.FMatch(bad_rule->PfragSrc()->PopRoot(), source, bad_model));
 		bad_model->Release();
 		bad_rule->Release();
 		model->Release();
@@ -573,7 +573,7 @@ EresSharedScalarAndQuantifiedComparison()
 			"Filter<Not(Not(" + predicate + ")) a1>(Input<t2>)|"
 			"Compare(c0,v1) := p0;t2 := t0;a1 := a0";
 		CDSLRule *rule = PruleParse(mp, text.c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
 		CExpression *outer = fix.PexprLogicalGet("shared_scalar_outer", 2, &outer_cols);
 		CExpression *inner = fix.PexprLogicalGet("shared_scalar_inner", 1, &inner_cols);
@@ -593,15 +593,15 @@ EresSharedScalarAndQuantifiedComparison()
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, rule);
 		const BOOL matched = matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model);
-		GPOS_ASSERT(matched == same_head);
+		GPOS_UNITTEST_ASSERT(matched == same_head);
 		if (matched)
 		{
 			CDSLConstraintChecker checker(mp);
-			GPOS_ASSERT(checker.FCheck(rule, model));
+			GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 			CDSLInstantiator inst(mp);
 			CExpression *target = inst.PexprInstantiate(rule, model);
-			GPOS_ASSERT(nullptr != target);
-			GPOS_ASSERT(CDSLMatchView::FSameCapturedExpression((*source)[1], (*(*(*target)[1])[0])[0]));
+			GPOS_UNITTEST_ASSERT(nullptr != target);
+			GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression((*source)[1], (*(*(*target)[1])[0])[0]));
 			target->Release();
 		}
 		model->Release();
@@ -626,7 +626,7 @@ EresQuantifiedInnerBooleanConstruction()
 			"<p3 a3>(Input<t2>,Filter<Not(And(Not(p4),Not(p5))) a6 a5>(Input<t3>))|"
 			"t2 := t0;t3 := t1;p3 := p0;a3 := a0;p4 := p1;p5 := p2;a6 := a1;a5 := a4";
 		CDSLRule *rule = PruleParse(mp, text.c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
 		CExpression *outer = fix.PexprLogicalGet("boolean_outer", 1, &outer_cols);
 		CExpression *inner = fix.PexprLogicalGet("boolean_inner", 2, &inner_cols);
@@ -642,25 +642,25 @@ EresQuantifiedInnerBooleanConstruction()
 			PexprQuantified(mp, fix, all, filtered, (*outer_cols)[0], (*inner_cols)[0]));
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, rule);
-		GPOS_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(rule, model));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 		CDSLInstantiator inst(mp);
 		CExpression *target = inst.PexprInstantiate(rule, model);
-		GPOS_ASSERT(nullptr != target);
+		GPOS_UNITTEST_ASSERT(nullptr != target);
 		CLogicalApply *apply = CLogicalApply::PopConvert(target->Pop());
-		GPOS_ASSERT(apply->FCorrelated() == correlated);
-		GPOS_ASSERT(apply->EopidOriginSubq() == (all
+		GPOS_UNITTEST_ASSERT(apply->FCorrelated() == correlated);
+		GPOS_UNITTEST_ASSERT(apply->EopidOriginSubq() == (all
 			? COperator::EopScalarSubqueryAll : COperator::EopScalarSubqueryAny));
-		GPOS_ASSERT((*apply->PdrgPcrInner())[0] == (*inner_cols)[0]);
-		GPOS_ASSERT((*(*target)[1])[0] == inner);
+		GPOS_UNITTEST_ASSERT((*apply->PdrgPcrInner())[0] == (*inner_cols)[0]);
+		GPOS_UNITTEST_ASSERT((*(*target)[1])[0] == inner);
 		left->AddRef();
 		right->AddRef();
 		CExpression *expected = CUtils::PexprNegate(mp, GPOS_NEW(mp) CExpression(mp,
 			GPOS_NEW(mp) CScalarBoolOp(mp, CScalarBoolOp::EboolopAnd),
 			CUtils::PexprNegate(mp, left), CUtils::PexprNegate(mp, right)));
-		GPOS_ASSERT(CDSLMatchView::FSameCapturedExpression(expected, (*(*target)[1])[1]));
-		GPOS_ASSERT((*target)[1]->HasOuterRefs() == correlated);
+		GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression(expected, (*(*target)[1])[1]));
+		GPOS_UNITTEST_ASSERT((*target)[1]->HasOuterRefs() == correlated);
 		expected->Release();
 		target->Release();
 		model->Release();
@@ -669,11 +669,11 @@ EresQuantifiedInnerBooleanConstruction()
 		std::string bad_text = text;
 		bad_text.replace(bad_text.find("a5 := a4"), 8, "a5 := a1");
 		CDSLRule *bad_rule = PruleParse(mp, bad_text.c_str());
-		GPOS_ASSERT(nullptr != bad_rule);
+		GPOS_UNITTEST_ASSERT(nullptr != bad_rule);
 		CDSLModel *bad_model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher bad_matcher(mp, bad_rule);
-		GPOS_ASSERT(bad_matcher.FMatch(bad_rule->PfragSrc()->PopRoot(), source, bad_model));
-		GPOS_ASSERT(nullptr == inst.PexprInstantiate(bad_rule, bad_model));
+		GPOS_UNITTEST_ASSERT(bad_matcher.FMatch(bad_rule->PfragSrc()->PopRoot(), source, bad_model));
+		GPOS_UNITTEST_ASSERT(nullptr == inst.PexprInstantiate(bad_rule, bad_model));
 		bad_model->Release();
 		bad_rule->Release();
 		source->Release();
@@ -698,7 +698,7 @@ EresConstructedQuantifiedPredicate()
 			"n1 := Column(a2);v3 := Args();v2 := Args(n1,v3);"
 			"v1 := Args(n0,v2);p1 := Compare(c0,v1)";
 		CDSLRule *rule = PruleParse(mp, rule_text.c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
 		CExpression *outer = fix.PexprLogicalGet("built_quant_outer", 1, &outer_cols);
 		CExpression *inner = fix.PexprLogicalGet("built_quant_inner", 1, &inner_cols);
@@ -708,26 +708,26 @@ EresConstructedQuantifiedPredicate()
 			GPOS_NEW(mp) CLogicalSelect(mp), outer, quantified);
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, rule);
-		GPOS_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(rule, model));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 		CDSLInstantiator inst(mp);
 		CExpression *target = inst.PexprInstantiate(rule, model);
-		GPOS_ASSERT(nullptr != target);
-		GPOS_ASSERT(target->Pop()->Eopid() == (all
+		GPOS_UNITTEST_ASSERT(nullptr != target);
+		GPOS_UNITTEST_ASSERT(target->Pop()->Eopid() == (all
 			? COperator::EopLogicalLeftAntiSemiApplyNotIn
 			: COperator::EopLogicalLeftSemiApplyIn));
 		target->Release();
 		std::string invalid = rule_text;
 		invalid.replace(invalid.find("a3 := a1"), 8, "a3 := a2");
 		CDSLRule *bad_rule = PruleParse(mp, invalid.c_str());
-		GPOS_ASSERT(nullptr != bad_rule);
+		GPOS_UNITTEST_ASSERT(nullptr != bad_rule);
 		CDSLModel *bad_model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher bad_matcher(mp, bad_rule);
-		GPOS_ASSERT(bad_matcher.FMatch(bad_rule->PfragSrc()->PopRoot(), source, bad_model));
-		GPOS_ASSERT(checker.FCheck(bad_rule, bad_model));
+		GPOS_UNITTEST_ASSERT(bad_matcher.FMatch(bad_rule->PfragSrc()->PopRoot(), source, bad_model));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(bad_rule, bad_model));
 		CDSLInstantiator bad_inst(mp);
-		GPOS_ASSERT(nullptr == bad_inst.PexprInstantiate(bad_rule, bad_model));
+		GPOS_UNITTEST_ASSERT(nullptr == bad_inst.PexprInstantiate(bad_rule, bad_model));
 		bad_model->Release();
 		bad_rule->Release();
 		model->Release();
@@ -1745,7 +1745,7 @@ CDSLQuantifiedTest::EresUnittest_TypedQuantifiedBindings()
 		const std::string target_pattern = "Filter<" + quant +
 			"(c1,Args(n0,Args()),a8,t3) a1>(Input<t2>)|t2 := t0;t3 := t1;a1 := a0;c1 := c0";
 		CDSLRule *rule = PruleParse(mp, (source_pattern + target_pattern).c_str());
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		for (ULONG trial = 0; trial < 5; ++trial)
 		{
 			CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
@@ -1774,23 +1774,23 @@ CDSLQuantifiedTest::EresUnittest_TypedQuantifiedBindings()
 			CDSLMatcher matcher(mp, rule);
 			CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 			const BOOL matched = matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model);
-			GPOS_ASSERT(matched == (trial != 3));
+			GPOS_UNITTEST_ASSERT(matched == (trial != 3));
 			if (matched)
 			{
 				CDSLConstraintChecker checker(mp);
-				GPOS_ASSERT(checker.FCheck(rule, model));
+				GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 				CDSLInstantiator inst(mp);
 				CExpression *target = inst.PexprInstantiate(rule, model);
-				GPOS_ASSERT(nullptr != target &&
+				GPOS_UNITTEST_ASSERT(nullptr != target &&
 					CDSLMatchView::FSameCapturedExpression((*target)[1], quantified));
-				GPOS_ASSERT((*(*target)[1])[0] == query && (*(*target)[1])[1] == (*quantified)[1]);
+				GPOS_UNITTEST_ASSERT((*(*target)[1])[0] == query && (*(*target)[1])[1] == (*quantified)[1]);
 				// The target may retain extra columns, but may not lose Pcr().
 				CExpressionArray *arguments = GPOS_NEW(mp) CExpressionArray(mp);
 				(*quantified)[1]->AddRef();
 				arguments->Append((*quantified)[1]);
 				CExpression *head = CDSLMatchView::PexprQuantifiedComparison(mp, quantified);
-				GPOS_ASSERT(!CDSLMatchView::FQuantifiedInputs(quantified, outer, arguments, CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr()));
-				GPOS_ASSERT(!CDSLMatchView::FQuantifiedInputs(head, outer, arguments, CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr()));
+				GPOS_UNITTEST_ASSERT(!CDSLMatchView::FQuantifiedInputs(quantified, outer, arguments, CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr()));
+				GPOS_UNITTEST_ASSERT(!CDSLMatchView::FQuantifiedInputs(head, outer, arguments, CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr()));
 				// Even an available output cannot be substituted at another type
 				// or typmod into the source-resolved comparison signature.
 				for (ULONG different = 0; different < 2; ++different)
@@ -1802,16 +1802,16 @@ CDSLQuantifiedTest::EresUnittest_TypedQuantifiedBindings()
 					CExpression *value = different == 0 ? CUtils::PexprScalarConstBool(mp, true)
 						: CUtils::PexprScalarIdent(mp, (*inner_cols)[0]);
 					CExpression *project = PexprProjectScalar(mp, query, output, value);
-					GPOS_ASSERT(!CDSLMatchView::FQuantifiedInputs(quantified, project, arguments, output));
-					GPOS_ASSERT(!CDSLMatchView::FQuantifiedInputs(head, project, arguments, output));
+					GPOS_UNITTEST_ASSERT(!CDSLMatchView::FQuantifiedInputs(quantified, project, arguments, output));
+					GPOS_UNITTEST_ASSERT(!CDSLMatchView::FQuantifiedInputs(head, project, arguments, output));
 					project->Release();
 				}
 				arguments->Release();
 				head->Release();
-				GPOS_ASSERT(source->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()));
+				GPOS_UNITTEST_ASSERT(source->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()));
 				std::string text, error;
-				GPOS_ASSERT(CDSLPlanTemplate::FSlice(mp, source, "r", {"r/0"}, &text, &error));
-				GPOS_ASSERT(trial == 4 || text.find(quant + "(c0,Args(Column(a2),Args()),a3,t1)") != std::string::npos);
+				GPOS_UNITTEST_ASSERT(CDSLPlanTemplate::FSlice(mp, source, "r", {"r/0"}, &text, &error));
+				GPOS_UNITTEST_ASSERT(trial == 4 || text.find(quant + "(c0,Args(Column(a2),Args()),a3,t1)") != std::string::npos);
 				if (trial == 4)
 				{
 					// Capture/rebuilding a safe nested operand is valid, but an
@@ -1849,7 +1849,7 @@ CDSLQuantifiedTest::EresUnittest_TypedScalarSubqueryBindings()
 		"Compute<Item(BoolValue(ValueBool(Subquery(a0,t1))),a1,e0) a2 s0>(Input<t0>)|"
 		"Compute<Item(BoolValue(Not(Not(ValueBool(Subquery(a3,t3))))),a1,e0) a4 s1>(Input<t2>)|"
 		"t2 := t0;t3 := t1;a3 := a0;a4 := a2;s1 := s0");
-	GPOS_ASSERT(nullptr != rule);
+	GPOS_UNITTEST_ASSERT(nullptr != rule);
 	CDSLRule *call_rule = PruleParse(mp,
 		"Compute<Item(Call(h0,Args(Subquery(a0,t1),Args(Case(p0,n0,n1),Args()))),a1,e0) a2 s0>(Input<t0>)|"
 		"Compute<Item(Call(h0,Args(Subquery(a3,t3),Args(Case(Not(Not(p0)),n0,n1),Args()))),a1,e0) a4 s1>(Input<t2>)|"
@@ -1857,7 +1857,7 @@ CDSLQuantifiedTest::EresUnittest_TypedScalarSubqueryBindings()
 	CDSLRule *opaque_rule = PruleParse(mp,
 		"Compute<Item(Call(h0,v0),a1,e0) a2 s0>(Input<t0>)|"
 		"Compute<Item(Call(h0,v0),a1,e0) a4 s1>(Input<t2>)|t2 := t0;a4 := a2;s1 := s0");
-	GPOS_ASSERT(nullptr != call_rule && nullptr != opaque_rule);
+	GPOS_UNITTEST_ASSERT(nullptr != call_rule && nullptr != opaque_rule);
 	const auto *bool_type = COptCtxt::PoctxtFromTLS()->Pmda()->PtMDType<IMDTypeBool>();
 	for (ULONG trial = 0; trial < 12; ++trial)
 	{
@@ -1887,7 +1887,7 @@ CDSLQuantifiedTest::EresUnittest_TypedScalarSubqueryBindings()
 		// Capture is structural, not a safety certificate. The complete query
 		// below remains the very same object after the scalar rewrite.
 		if (trial == 2 || (trial >= 7 && trial <= 10))
-			GPOS_ASSERT(!dslproperties::FQueryDemandInsensitive(query));
+			GPOS_UNITTEST_ASSERT(!dslproperties::FQueryDemandInsensitive(query));
 		CExpression *subquery = GPOS_NEW(mp) CExpression(mp,
 			GPOS_NEW(mp) CScalarSubquery(mp, selected, trial == 3, trial == 4), query);
 		CColRef *output = COptCtxt::PoctxtFromTLS()->Pcf()->PcrCreate(bool_type, default_type_modifier);
@@ -1906,23 +1906,23 @@ CDSLQuantifiedTest::EresUnittest_TypedScalarSubqueryBindings()
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, active_rule);
 		const BOOL matched = matcher.FMatch(active_rule->PfragSrc()->PopRoot(), source, model);
-		GPOS_ASSERT(matched == (trial != 3 && trial != 4 && trial != 11));
+		GPOS_UNITTEST_ASSERT(matched == (trial != 3 && trial != 4 && trial != 11));
 		if (matched)
 		{
 			CDSLConstraintChecker checker(mp);
-			GPOS_ASSERT(checker.FCheck(active_rule, model));
+			GPOS_UNITTEST_ASSERT(checker.FCheck(active_rule, model));
 			CDSLInstantiator inst(mp);
 			CExpression *target = inst.PexprInstantiate(active_rule, model);
-			GPOS_ASSERT(nullptr != target);
+			GPOS_UNITTEST_ASSERT(nullptr != target);
 			CExpression *value = (*(*(*target)[1])[0])[0];
 			CExpression *rebuilt = call ? (*value)[0] : (*(*value)[0])[0];
-			GPOS_ASSERT(rebuilt->Pop()->Matches(subquery->Pop()) && (*rebuilt)[0] == query);
+			GPOS_UNITTEST_ASSERT(rebuilt->Pop()->Matches(subquery->Pop()) && (*rebuilt)[0] == query);
 			if (trial == 6)
-				GPOS_ASSERT(value->Matches(scalar));
-			GPOS_ASSERT(source->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()));
+				GPOS_UNITTEST_ASSERT(value->Matches(scalar));
+			GPOS_UNITTEST_ASSERT(source->DeriveOutputColumns()->Equals(target->DeriveOutputColumns()));
 			std::string text, error;
-			GPOS_ASSERT(CDSLPlanTemplate::FSlice(mp, source, "r", {"r/0"}, &text, &error));
-			GPOS_ASSERT(text.find("Subquery(") != std::string::npos);
+			GPOS_UNITTEST_ASSERT(CDSLPlanTemplate::FSlice(mp, source, "r", {"r/0"}, &text, &error));
+			GPOS_UNITTEST_ASSERT(text.find("Subquery(") != std::string::npos);
 			target->Release();
 		}
 		model->Release();
@@ -1974,27 +1974,27 @@ CDSLQuantifiedTest::EresUnittest_PostUnnestAllRestoresPredicate()
 			COperator::EopScalarSubqueryAll, pexprViolation);
 	CDSLRule *prule =
 		PruleParse(mp, GPOPT_DSL_ALL_DISTINCT_DROP_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 								 pmodel));
 	CExpression *pexprBound = pmodel->PexprPred(
 		(*prule->PfragSrc()->PopRoot()->Pdrgpsym())[0]);
-	GPOS_ASSERT(nullptr != pexprBound);
-	GPOS_ASSERT(IMDType::EcmptEq ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprBound);
+	GPOS_UNITTEST_ASSERT(IMDType::EcmptEq ==
 		CScalarCmp::PopConvert(pexprBound->Pop())->ParseCmpType());
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftAntiSemiApplyNotIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftAntiSemiApplyNotIn ==
 				pexprTarget->Pop()->Eopid());
-	GPOS_ASSERT(IMDType::EcmptNEq ==
+	GPOS_UNITTEST_ASSERT(IMDType::EcmptNEq ==
 		CScalarCmp::PopConvert((*pexprTarget)[2]->Pop())->ParseCmpType());
-	GPOS_ASSERT((*pexprTarget)[1] == pexprInnerGet);
+	GPOS_UNITTEST_ASSERT((*pexprTarget)[1] == pexprInnerGet);
 
 	pexprTarget->Release();
 	pmodel->Release();
@@ -2041,22 +2041,22 @@ CDSLQuantifiedTest::EresUnittest_PostUnnestCorrelatedPreservesCarrier()
 		CDSLRule *prule = PruleParse(
 			mp, fAll ? GPOPT_DSL_ALL_DISTINCT_DROP_RULE
 					 : GPOPT_DSL_ANY_DISTINCT_DROP_RULE);
-		GPOS_ASSERT(nullptr != prule);
+		GPOS_UNITTEST_ASSERT(nullptr != prule);
 		CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, prule);
-		GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 									 pmodel));
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(prule, pmodel));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 		CDSLInstantiator instantiator(mp);
 		CExpression *pexprTarget =
 			instantiator.PexprInstantiate(prule, pmodel);
-		GPOS_ASSERT(nullptr != pexprTarget);
-		GPOS_ASSERT((fAll
+		GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+		GPOS_UNITTEST_ASSERT((fAll
 					 ? COperator::EopLogicalLeftAntiSemiCorrelatedApplyNotIn
 					 : COperator::EopLogicalLeftSemiCorrelatedApplyIn) ==
 					pexprTarget->Pop()->Eopid());
-		GPOS_ASSERT((*pexprTarget)[1] == pexprInnerGet);
+		GPOS_UNITTEST_ASSERT((*pexprTarget)[1] == pexprInnerGet);
 
 		pexprTarget->Release();
 		pmodel->Release();
@@ -2078,10 +2078,10 @@ CDSLQuantifiedTest::EresUnittest_PolarityIsolation()
 		PexprPreUnnest(mp, fix, false, &pexprInnerGet);
 	CDSLRule *pruleAll =
 		PruleParse(mp, GPOPT_DSL_ALL_DISTINCT_DROP_RULE);
-	GPOS_ASSERT(nullptr != pruleAll);
+	GPOS_UNITTEST_ASSERT(nullptr != pruleAll);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, pruleAll);
-	GPOS_ASSERT(!matcher.FMatch(pruleAll->PfragSrc()->PopRoot(), pexprAny,
+	GPOS_UNITTEST_ASSERT(!matcher.FMatch(pruleAll->PfragSrc()->PopRoot(), pexprAny,
 								  pmodel));
 	pmodel->Release();
 	pruleAll->Release();
@@ -2127,21 +2127,21 @@ CDSLQuantifiedTest::EresUnittest_ConstantOuterDependencies()
 		mp, GPOS_NEW(mp) CLogicalSelect(mp), pexprOuter, pexprAny);
 	CDSLRule *prule =
 		PruleParse(mp, GPOPT_DSL_ANY_DISTINCT_DROP_RULE);
-	GPOS_ASSERT(nullptr != prule);
+	GPOS_UNITTEST_ASSERT(nullptr != prule);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 								 pmodel));
 	CColRefArray *pdrgpcrBound = pmodel->PdrgpcrAttrs(
 		(*prule->PfragSrc()->PopRoot()->Pdrgpsym())[1]);
-	GPOS_ASSERT(nullptr != pdrgpcrBound && 0 == pdrgpcrBound->Size());
+	GPOS_UNITTEST_ASSERT(nullptr != pdrgpcrBound && 0 == pdrgpcrBound->Size());
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
-	GPOS_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
 				pexprTarget->Pop()->Eopid());
 
 	pexprTarget->Release();
@@ -2274,17 +2274,17 @@ CDSLQuantifiedTest::EresUnittest_PredicateRemapPreservesInput()
 			"AttrsEq(a1,a2);AttrsSub(a0,t0);AttrsSub(a1,t1);"
 			"AttrsSub(a2,t1);AttrsSub(a5,t0);TableEq(t2,t0);TableEq(t3,t1);"
 			"AttrsEq(a3,a0);AttrsEq(a4,a1);AttrsEq(a5,a0);PredicateEq(p1,p0)");
-		GPOS_ASSERT(nullptr != rule);
+		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, rule);
-		GPOS_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(rule->PfragSrc()->PopRoot(), source, model));
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(rule, model));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(rule, model));
 		CDSLInstantiator instantiator(mp);
 		CExpression *target = instantiator.PexprInstantiate(rule, model);
-		GPOS_ASSERT(nullptr != target);
-		GPOS_ASSERT((*(*target)[1])[0] == inner);
-		GPOS_ASSERT((*(*target)[1])[1]->Matches((*eq)[0]));
+		GPOS_UNITTEST_ASSERT(nullptr != target);
+		GPOS_UNITTEST_ASSERT((*(*target)[1])[0] == inner);
+		GPOS_UNITTEST_ASSERT((*(*target)[1])[1]->Matches((*eq)[0]));
 		target->Release();
 		model->Release();
 		rule->Release();
@@ -2329,27 +2329,27 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedProjectQuantified()
 		CDSLRule *prule = PruleParse(mp,
 			fAll ? GPOPT_DSL_EXPRESSION_DEFINED_PROJECT_ALL_RULE
 				 : GPOPT_DSL_EXPRESSION_DEFINED_PROJECT_ANY_RULE);
-		GPOS_ASSERT(nullptr != prule);
+		GPOS_UNITTEST_ASSERT(nullptr != prule);
 		CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, prule);
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(matcher.FMatch(
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(
 			prule->PfragSrc()->PopRoot(), pexprSource, pmodel));
-		GPOS_ASSERT(checker.FCheck(prule, pmodel));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 		CDSLInstantiator instantiator(mp);
 		CExpression *pexprTarget =
 			instantiator.PexprInstantiate(prule, pmodel);
-		GPOS_ASSERT(nullptr != pexprTarget);
+		GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
 		CExpression *pexprApply = (*pexprTarget)[0];
-		GPOS_ASSERT(COperator::EopLogicalProject ==
+		GPOS_UNITTEST_ASSERT(COperator::EopLogicalProject ==
 					pexprTarget->Pop()->Eopid());
-		GPOS_ASSERT(COperator::EopLogicalLeftOuterCorrelatedApply ==
+		GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftOuterCorrelatedApply ==
 					pexprApply->Pop()->Eopid());
-		GPOS_ASSERT((fAll ? COperator::EopScalarSubqueryAll
+		GPOS_UNITTEST_ASSERT((fAll ? COperator::EopScalarSubqueryAll
 						   : COperator::EopScalarSubqueryAny) ==
 			CLogicalApply::PopConvert(pexprApply->Pop())->EopidOriginSubq());
-		GPOS_ASSERT(COperator::EopScalarCmp == (*pexprApply)[2]->Pop()->Eopid());
-		GPOS_ASSERT(!(*pexprTarget)[1]->DeriveHasSubquery());
+		GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == (*pexprApply)[2]->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(!(*pexprTarget)[1]->DeriveHasSubquery());
 		GPOS_UNITTEST_ASSERT(pexprTarget->DeriveOuterReferences()->Equals(
 			pexprSource->DeriveOuterReferences()));
 		GPOS_UNITTEST_ASSERT(pmodel->PcrsSourceOuter()->Size() == (enclosing ? 1 : 0));
@@ -2379,7 +2379,7 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedProjectQuantified()
 			"LeftJoin<p1 a3 a4>(Input<t2>,Input<t3>)|"
 			"TableEq(t2,t0);TableEq(t3,t1);PredicateEq(p1,p0);"
 			"AttrsEq(a3,a0);AttrsEq(a4,a1);AttrsEmpty(a2)");
-		GPOS_ASSERT(nullptr != pruleRowApply);
+		GPOS_UNITTEST_ASSERT(nullptr != pruleRowApply);
 		CDSLModel *pmodelRowApply = GPOS_NEW(mp) CDSLModel(mp);
 		GPOS_UNITTEST_ASSERT(!CDSLMatcher(mp, pruleRowApply).FMatch(
 			pruleRowApply->PfragSrc()->PopRoot(), pexprApply, pmodelRowApply));
@@ -2434,17 +2434,17 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedProjectQuantified()
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
 	CDSLConstraintChecker checker(mp);
-	GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+	GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 								 pmodel));
-	GPOS_ASSERT(checker.FCheck(prule, pmodel));
+	GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 	CDSLInstantiator instantiator(mp);
 	CExpression *pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-	GPOS_ASSERT(nullptr != pexprTarget);
+	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
 	CExpression *pexprApply = (*pexprTarget)[0];
-	GPOS_ASSERT(COperator::EopScalarSubqueryAll ==
+	GPOS_UNITTEST_ASSERT(COperator::EopScalarSubqueryAll ==
 		CLogicalApply::PopConvert(pexprApply->Pop())->EopidOriginSubq());
-	GPOS_ASSERT(!(*pexprApply)[2]->DeriveHasSubquery());
-	GPOS_ASSERT((*pexprTarget)[1]->DeriveHasSubquery());
+	GPOS_UNITTEST_ASSERT(!(*pexprApply)[2]->DeriveHasSubquery());
+	GPOS_UNITTEST_ASSERT((*pexprTarget)[1]->DeriveHasSubquery());
 
 	pexprTarget->Release();
 	pmodel->Release();
@@ -2502,13 +2502,13 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedScalarSubquery()
 			mp, GPOS_NEW(mp) CLogicalSelect(mp), pexprOuter, pexprPredicate);
 		CDSLRule *prule =
 			PruleParse(mp, GPOPT_DSL_EXPRESSION_DEFINED_SCALAR_RULE);
-		GPOS_ASSERT(nullptr != prule);
+		GPOS_UNITTEST_ASSERT(nullptr != prule);
 		CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, prule);
-		GPOS_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource,
 									 pmodel));
 		CDSLConstraintChecker checker(mp);
-		GPOS_ASSERT(checker.FCheck(prule, pmodel));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(prule, pmodel));
 		CDSLInstantiator instantiator(mp);
 		CExpression *pexprTarget =
 			instantiator.PexprInstantiate(prule, pmodel);
@@ -2519,16 +2519,16 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedScalarSubquery()
 			pmodel->Release(); prule->Release(); pexprSource->Release();
 			continue;
 		}
-		GPOS_ASSERT(nullptr != pexprTarget);
-		GPOS_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
+		GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == pexprTarget->Pop()->Eopid());
 		CExpression *apply = (*pexprTarget)[0];
-		GPOS_ASSERT((shape == 1 ? COperator::EopLogicalLeftOuterApply :
+		GPOS_UNITTEST_ASSERT((shape == 1 ? COperator::EopLogicalLeftOuterApply :
 			COperator::EopLogicalLeftOuterCorrelatedApply) == apply->Pop()->Eopid());
-		GPOS_ASSERT(COperator::EopScalarSubquery ==
+		GPOS_UNITTEST_ASSERT(COperator::EopScalarSubquery ==
 			CLogicalApply::PopConvert(apply->Pop())->EopidOriginSubq());
-		GPOS_ASSERT(pexprInner == (*apply)[1]);
-		GPOS_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[1]->Pop()->Eopid());
-		GPOS_ASSERT(!(*pexprTarget)[1]->DeriveHasSubquery());
+		GPOS_UNITTEST_ASSERT(pexprInner == (*apply)[1]);
+		GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[1]->Pop()->Eopid());
+		GPOS_UNITTEST_ASSERT(!(*pexprTarget)[1]->DeriveHasSubquery());
 
 		// A binding must retain the selected query column and query value kind.
 		for (BOOL wrong_column : {false, true})
@@ -2538,18 +2538,18 @@ CDSLQuantifiedTest::EresUnittest_ExpressionDefinedScalarSubquery()
 			text.replace(text.find(before), before.size(),
 				wrong_column ? "a3 := a0" : "n2 := Column(a2)");
 			CDSLRule *invalid = PruleParse(mp, text.c_str());
-			GPOS_ASSERT(nullptr != invalid);
+			GPOS_UNITTEST_ASSERT(nullptr != invalid);
 			CDSLMatcher invalid_matcher(mp, invalid);
 			CDSLModel *invalid_model = GPOS_NEW(mp) CDSLModel(mp);
-			GPOS_ASSERT(invalid_matcher.FMatch(invalid->PfragSrc()->PopRoot(),
+			GPOS_UNITTEST_ASSERT(invalid_matcher.FMatch(invalid->PfragSrc()->PopRoot(),
 				pexprSource, invalid_model));
-			GPOS_ASSERT(checker.FCheck(invalid, invalid_model));
+			GPOS_UNITTEST_ASSERT(checker.FCheck(invalid, invalid_model));
 			CDSLInstantiator invalid_instantiator(mp);
-			GPOS_ASSERT(nullptr == invalid_instantiator.PexprInstantiate(invalid, invalid_model));
+			GPOS_UNITTEST_ASSERT(nullptr == invalid_instantiator.PexprInstantiate(invalid, invalid_model));
 			invalid_model->Release();
 			invalid->Release();
 		}
-		GPOS_ASSERT(nullptr == PruleParse(mp,
+		GPOS_UNITTEST_ASSERT(nullptr == PruleParse(mp,
 			"Bind<n0 a0>(Input<t0>)|Input<t1>|t1 := t0"));
 		pexprTarget->Release();
 		pmodel->Release();

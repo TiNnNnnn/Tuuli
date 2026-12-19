@@ -71,16 +71,16 @@ CDSLMatchViewTest::EresUnittest_CorrelatedInnerJoinFilterView()
 
 	CExpression *pexprView =
 		CDSLMatchView::PexprCorrelatedInnerJoinFilter(mp, pexprJoin);
-	GPOS_ASSERT(nullptr != pexprView);
-	GPOS_ASSERT(COperator::EopLogicalSelect == pexprView->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(nullptr != pexprView);
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect == pexprView->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				(*pexprView)[0]->Pop()->Eopid());
-	GPOS_ASSERT(CUtils::FScalarConstTrue((*(*pexprView)[0])[2]));
-	GPOS_ASSERT((*pexprView)[1]->Matches((*pexprJoin)[2]));
+	GPOS_UNITTEST_ASSERT(CUtils::FScalarConstTrue((*(*pexprView)[0])[2]));
+	GPOS_UNITTEST_ASSERT((*pexprView)[1]->Matches((*pexprJoin)[2]));
 
 	pexprView->Release();
 	pexprView = CDSLMatchView::PexprCorrelatedInnerJoinFilter(mp, pexprJoin, true);
-	GPOS_ASSERT(nullptr != pexprView && (*pexprView)[1] == (*pexprJoin)[2]);
+	GPOS_UNITTEST_ASSERT(nullptr != pexprView && (*pexprView)[1] == (*pexprJoin)[2]);
 	pexprView->Release();
 
 	for (BOOL unsafe : {false, true})
@@ -97,17 +97,17 @@ CDSLMatchViewTest::EresUnittest_CorrelatedInnerJoinFilterView()
 			(*pexprJoin)[0], (*pexprJoin)[1], predicate);
 		predicate->Release();
 		CExpression *view = CDSLMatchView::PexprCorrelatedInnerJoinFilter(mp, join, true);
-		GPOS_ASSERT((nullptr == view) == unsafe);
+		GPOS_UNITTEST_ASSERT((nullptr == view) == unsafe);
 		if (nullptr != view)
 		{
-			GPOS_ASSERT((*view)[1] == (*join)[2]);
-			GPOS_ASSERT((*(*view)[0])[0] == (*join)[0]);
-			GPOS_ASSERT((*(*view)[0])[1] == (*join)[1]);
-			GPOS_ASSERT(CUtils::FScalarConstTrue((*(*view)[0])[2]));
+			GPOS_UNITTEST_ASSERT((*view)[1] == (*join)[2]);
+			GPOS_UNITTEST_ASSERT((*(*view)[0])[0] == (*join)[0]);
+			GPOS_UNITTEST_ASSERT((*(*view)[0])[1] == (*join)[1]);
+			GPOS_UNITTEST_ASSERT(CUtils::FScalarConstTrue((*(*view)[0])[2]));
 			view->Release();
 			// Legacy extraction retains the local comparison inside the Join.
 			view = CDSLMatchView::PexprCorrelatedInnerJoinFilter(mp, join);
-			GPOS_ASSERT(nullptr != view && (*view)[1] == (*(*join)[2])[1]);
+			GPOS_UNITTEST_ASSERT(nullptr != view && (*view)[1] == (*(*join)[2])[1]);
 			view->Release();
 		}
 		join->Release();
@@ -139,20 +139,20 @@ CDSLMatchViewTest::EresUnittest_AggregateAndOrderViews()
 	pexprHaving->Release();
 
 	CDSLMatchView::SAggregate aggView;
-	GPOS_ASSERT(CDSLMatchView::FAggregate(pexprSelect, true, &aggView));
-	GPOS_ASSERT(aggView.m_pexprAgg == pexprAgg);
-	GPOS_ASSERT(nullptr != aggView.m_pexprHaving);
-	GPOS_ASSERT(!CDSLMatchView::FAggregate(pexprSelect, false, &aggView));
+	GPOS_UNITTEST_ASSERT(CDSLMatchView::FAggregate(pexprSelect, true, &aggView));
+	GPOS_UNITTEST_ASSERT(aggView.m_pexprAgg == pexprAgg);
+	GPOS_UNITTEST_ASSERT(nullptr != aggView.m_pexprHaving);
+	GPOS_UNITTEST_ASSERT(!CDSLMatchView::FAggregate(pexprSelect, false, &aggView));
 	CExpression *pexprTrue = CUtils::PexprScalarConstBool(mp, true);
 	CExpression *pexprIdentity =
 		fix.PexprLogicalSelect(pexprAgg, pexprTrue);
 	pexprTrue->Release();
 	CExpression *pexprDedup = nullptr;
 	CColRefArray *pdrgpcrIdentity = nullptr;
-	GPOS_ASSERT(CDSLMatchView::FDedupIdentity(
+	GPOS_UNITTEST_ASSERT(CDSLMatchView::FDedupIdentity(
 		pexprIdentity, &pexprDedup, &pdrgpcrIdentity));
-	GPOS_ASSERT(pexprDedup == pexprAgg);
-	GPOS_ASSERT(1 == pdrgpcrIdentity->Size());
+	GPOS_UNITTEST_ASSERT(pexprDedup == pexprAgg);
+	GPOS_UNITTEST_ASSERT(1 == pdrgpcrIdentity->Size());
 
 	COrderSpec *pos = GPOS_NEW(mp) COrderSpec(mp);
 	pexprGet->AddRef();
@@ -163,14 +163,14 @@ CDSLMatchViewTest::EresUnittest_AggregateAndOrderViews()
 		pexprGet, CUtils::PexprScalarConstInt8(mp, 0),
 		CUtils::PexprScalarConstInt8(mp, 5));
 	CDSLMatchView::SOrderLimit limitView;
-	GPOS_ASSERT(CDSLMatchView::FOrderLimit(pexprLimit, &limitView));
-	GPOS_ASSERT(limitView.m_pexprChild == pexprGet);
-	GPOS_ASSERT(limitView.m_fHasLimit);
+	GPOS_UNITTEST_ASSERT(CDSLMatchView::FOrderLimit(pexprLimit, &limitView));
+	GPOS_UNITTEST_ASSERT(limitView.m_pexprChild == pexprGet);
+	GPOS_UNITTEST_ASSERT(limitView.m_fHasLimit);
 
 	CExpression *pexprFirstShell = nullptr;
-	GPOS_ASSERT(pexprGet == CDSLMatchView::PexprPeelOrderLimit(
+	GPOS_UNITTEST_ASSERT(pexprGet == CDSLMatchView::PexprPeelOrderLimit(
 		pexprLimit, &pexprFirstShell));
-	GPOS_ASSERT(pexprFirstShell == pexprLimit);
+	GPOS_UNITTEST_ASSERT(pexprFirstShell == pexprLimit);
 
 	pexprLimit->Release();
 	pexprIdentity->Release();
@@ -211,19 +211,19 @@ CDSLMatchViewTest::EresUnittest_JoinSpineAndCarrierViews()
 	CDSLMatchView::SJoinSpineRouteArray *pdrgproute =
 		CDSLMatchView::PdrgprouteJoinSpine(
 			mp, pexprJoin, COperator::EopLogicalSelect);
-	GPOS_ASSERT(1 == pdrgproute->Size());
+	GPOS_UNITTEST_ASSERT(1 == pdrgproute->Size());
 	CDSLMatchView::SJoinSpineRoute *proute = (*pdrgproute)[0];
-	GPOS_ASSERT(COperator::EopLogicalInnerJoin ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalInnerJoin ==
 				proute->m_pexprRel->Pop()->Eopid());
-	GPOS_ASSERT(COperator::EopLogicalSelect ==
+	GPOS_UNITTEST_ASSERT(COperator::EopLogicalSelect ==
 				proute->m_pexprCarrier->Pop()->Eopid());
 
 	CExpression *pexprRebased = CDSLMatchView::PexprRebaseInSubCarrier(
 		mp, proute->m_pexprCarrier, proute->m_pexprRel);
-	GPOS_ASSERT(nullptr != pexprRebased);
-	GPOS_ASSERT((*pexprRebased)[0] == proute->m_pexprRel);
-	GPOS_ASSERT(CDSLMatchView::FDirectExists(nullptr) == false);
-	GPOS_ASSERT(CDSLMatchView::FPlainEqAny((*pexprRebased)[1]) == false);
+	GPOS_UNITTEST_ASSERT(nullptr != pexprRebased);
+	GPOS_UNITTEST_ASSERT((*pexprRebased)[0] == proute->m_pexprRel);
+	GPOS_UNITTEST_ASSERT(CDSLMatchView::FDirectExists(nullptr) == false);
+	GPOS_UNITTEST_ASSERT(CDSLMatchView::FPlainEqAny((*pexprRebased)[1]) == false);
 
 	pexprRebased->Release();
 	pdrgproute->Release();

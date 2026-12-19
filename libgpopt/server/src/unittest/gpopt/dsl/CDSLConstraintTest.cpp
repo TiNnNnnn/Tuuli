@@ -1247,15 +1247,15 @@ CDSLConstraintTest::EresUnittest_DeterministicSubqueryBoundary()
 		}
 		// Function metadata alone also admits the unordered scalar subquery;
 		// the observation-aware guard must still reject its row-valued demand.
-		if (7 != kind) GPOS_ASSERT(!pexprPredicate->DeriveHasNonScalarFunction());
+		if (7 != kind) GPOS_UNITTEST_ASSERT(!pexprPredicate->DeriveHasNonScalarFunction());
 		if (5 != kind && 7 != kind)
-			GPOS_ASSERT(IMDFunction::EfsImmutable ==
+			GPOS_UNITTEST_ASSERT(IMDFunction::EfsImmutable ==
 				pexprPredicate->DeriveScalarFunctionProperties()->Efs());
 		for (const CHAR *rule : rules)
 		{
 			const BOOL needsRepeatable = std::string(rule).find("Deterministic(") != std::string::npos;
 			CDSLRule *prule = PdslruleParseLocal(mp, rule);
-			GPOS_ASSERT(nullptr != prule);
+			GPOS_UNITTEST_ASSERT(nullptr != prule);
 			for (ULONG bound = 0; bound < 2; ++bound)
 			{
 				CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
