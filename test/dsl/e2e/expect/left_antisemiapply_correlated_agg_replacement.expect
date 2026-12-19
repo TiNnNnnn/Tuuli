@@ -16,7 +16,7 @@
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
         "\"status\":\"applied\",\"rule_hash\":\"abcd4af97695ed2f\""
       ]
     },
@@ -42,7 +42,7 @@
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
         "\"status\":\"applied\",\"rule_hash\":\"abcd4af97695ed2f\""
       ]
     }

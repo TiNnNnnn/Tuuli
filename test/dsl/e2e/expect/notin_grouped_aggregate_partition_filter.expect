@@ -12,7 +12,7 @@
       "stats_experiment": "qualified_notin_group_group.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
         "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
       ],
       "not_contains": [
@@ -20,7 +20,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0573ade528949f8d",
+          "rule_hash": "157ec43b6ea48c28",
           "route_sequence": 4,
           "operators": [
             "CLogicalGbAgg",
@@ -47,7 +47,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
         "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
       ],
       "not_contains": [
@@ -55,7 +55,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "0573ade528949f8d",
+          "src_rule": "157ec43b6ea48c28",
           "dst_rule": "100d5a4bfb44d544",
           "dst_binding_path": "r/1",
           "candidate_status": "ready_cbo",

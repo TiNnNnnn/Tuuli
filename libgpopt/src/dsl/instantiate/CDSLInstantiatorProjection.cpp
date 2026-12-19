@@ -1231,6 +1231,26 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	CExpression *pexprAggList = GPOS_NEW(m_mp) CExpression(
 		m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), pdrgpexprPrEl);
 
+	// Moving a predicate can enlarge a group. Recheck the output guard on
+	// the constructed input, including any remapped aggregate arguments.
+	if (symbols.outputs && m_prule->FUsesTypedBindings())
+	{
+		const auto *outputs = PsymResolve(symbols.outputs);
+		for (ULONG i = 0; i < m_prule->Pdrgpcon()->Size(); ++i)
+		{
+			const auto *guard = (*m_prule->Pdrgpcon())[i];
+			if (EdslconErrorFree != guard->Edslcon() ||
+				PsymResolve((*guard->Pdrgpsym())[0]) != outputs) continue;
+			if (!dslproperties::FAggregateTreeProvablyErrorFree(pexprAggList, pexprChild))
+			{
+				pexprAggList->Release();
+				pexprChild->Release();
+				return nullptr;
+			}
+			break;
+		}
+	}
+
 	// Rebuild from the semantic (full) grouping set. Preserve minimal-grouping
 	// metadata only when the target keeps both that set and the relational child;
 	// otherwise it was derived for an old child and may no longer be valid.

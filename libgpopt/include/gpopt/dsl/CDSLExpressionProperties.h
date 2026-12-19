@@ -29,6 +29,7 @@ BOOL FGroupingKeysSafeForRewrite(gpos::CMemoryPool *mp, CExpression *group);
 // aggregateInput must belong to the aggregate's actual relational input.
 BOOL FScalarTreeProvablyErrorFree(CExpression *pexpr,
 	const CMaxCard &aggregateInput = CMaxCard());
+BOOL FAggregateTreeProvablyErrorFree(CExpression *pexpr, CExpression *inputBound);
 BOOL FScalarTreeProvablyDeterministic(CExpression *pexpr);
 BOOL FRelationalTreeProvablyErrorFree(CExpression *pexpr,
 	BOOL deterministic = false);

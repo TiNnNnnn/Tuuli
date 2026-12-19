@@ -16,6 +16,7 @@
 #include <unordered_set>
 
 #include "gpopt/dsl/CDSLInstantiator.h"
+#include "../ir/CDSLAggSymbols.h"
 #include "../scalar/CDSLBoolean.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
@@ -1504,6 +1505,18 @@ CDSLConstraintChecker::FCheckScalarProperty(const CDSLRule *prule,
 	switch (psymBound->Esymkind())
 	{
 		case EdslsymAttrs:
+			// ErrorFree on named aggregate outputs checks their actual producer.
+			// A function-symbol guard below remains independent of input size.
+			if (!deterministic && prule->FUsesTypedBindings() &&
+				dslir::FAnyOp(prule->PfragSrc()->PopRoot(), [&](const CDSLOp &node) {
+					dslir::SAggSymbols agg;
+					if (!dslir::SAggSymbols::FRead(&node, &agg) || agg.outputs != psymBound)
+						return false;
+					CExpression *group = pmodel->PexprAggBinding(agg.schema);
+					return !group || !dslproperties::FAggregateTreeProvablyErrorFree(
+						(*group)[1], (*group)[0]);
+				}))
+				return false;
 			pexpr = PexprProjectListForAttrs(
 				prule->PfragSrc()->PopRoot(), psymBound, pmodel);
 			// Ordinary columns are values; deferred SubPlan outputs still evaluate.

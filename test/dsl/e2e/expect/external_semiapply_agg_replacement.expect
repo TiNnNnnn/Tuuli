@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "c1ea878ea6fae653",
-      "0573ade528949f8d"
+      "157ec43b6ea48c28"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "policy": "isolate_external_semiapply_agg_chain.policy",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\""
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\""
       ],
       "alternative": [
         "CXformLeftSemiApplyWithExternalCorrs2InnerJoin",
@@ -58,11 +58,11 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\""
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\""
       ],
       "rule_edges": [
         {
-          "src_rule": "0573ade528949f8d",
+          "src_rule": "157ec43b6ea48c28",
           "dst_rule": "c1ea878ea6fae653",
           "target_path": "r",
           "dst_binding_path": "r/1",
@@ -118,11 +118,11 @@
       "stats_experiment": "external_semiapply_agg_filter_source_route.yaml",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\""
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0573ade528949f8d",
+          "rule_hash": "157ec43b6ea48c28",
           "route_sequence": 6,
           "operators": [
             "CLogicalGbAgg",

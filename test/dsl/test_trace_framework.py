@@ -884,6 +884,18 @@ class TraceFrameworkTest(unittest.TestCase):
                 self.assertEqual(deferred.call_args.args[:2],
                                  (occurrence["snapshot"], occurrence["target_snapshot"]))
                 self.assertEqual(checker.call_count, calls)
+            group = MagicMock()
+            with patch.dict(sys.modules, {
+                    "native_group_observation": SimpleNamespace(check_group_observation=group),
+                    "native_values": SimpleNamespace(snapshot_node=lambda _: {"column_facts": {"outer": [1]}})}):
+                grouped = {**expected, "native_equivalence_mode": "BAG_OUTCOME_EQ"}
+                with self.assertRaisesRegex(ValueError, "outer frame"):
+                    check_native_routes({**grouped, "native_observation": "closed_group_bag_outcomes"},
+                                        output, Path(directory))
+                group.assert_not_called()
+                self.assertEqual(check_native_routes(
+                    {**grouped, "native_observation": "correlated_group_bag_outcomes"}, output, Path(directory)), 1)
+                self.assertEqual(group.call_args.args[:2], (occurrence["snapshot"], occurrence["target_snapshot"]))
             owned = MagicMock()
             with patch.dict(sys.modules, {"native_function_instance": SimpleNamespace(
                     check_function_instance=owned)}):

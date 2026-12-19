@@ -7,7 +7,7 @@
     "scope": "AntiApply correlation on an existing grouping key with safe integer MIN",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "0573ade528949f8d",
+      "157ec43b6ea48c28",
       "30467bddf13c87b6"
     ],
     "excluded_native_domains": [
@@ -51,7 +51,7 @@
       "stats_experiment": "group_antifilter_source_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
         "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
       ],
       "not_contains": [
@@ -60,7 +60,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0573ade528949f8d",
+          "rule_hash": "157ec43b6ea48c28",
           "route_sequence": 3,
           "operators": [
             "CLogicalGbAgg",
@@ -95,7 +95,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
         "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
       ],
       "not_contains": [
@@ -104,7 +104,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "0573ade528949f8d",
+          "src_rule": "157ec43b6ea48c28",
           "dst_rule": "30467bddf13c87b6",
           "target_path": "r",
           "dst_binding_path": "r/1",
@@ -218,7 +218,7 @@
   },
   "rule_subset_check": {
     "candidates": [
-      "0573ade528949f8d",
+      "157ec43b6ea48c28",
       "30467bddf13c87b6",
       "abcd4af97695ed2f",
       "f37f3cbe4c7c9b10"
@@ -229,11 +229,11 @@
           "abcd4af97695ed2f"
         ],
         [
-          "0573ade528949f8d",
+          "157ec43b6ea48c28",
           "30467bddf13c87b6"
         ],
         [
-          "0573ade528949f8d",
+          "157ec43b6ea48c28",
           "f37f3cbe4c7c9b10"
         ]
       ]

@@ -339,6 +339,16 @@ EresAggregateTotalityScope()
 					bounded, function, matched, accepted);
 			model->Release(); rule->Release();
 		}
+		// Output safety belongs to the actual group, even through a target alias.
+		CDSLRule *output = PdslruleParseLocal(mp,
+			"Agg<a0 a1 a2 f0 s0 p0>(Input<t0>)|Agg<a3 a4 a5 f1 s1 p1>(Input<t1>)|"
+			"t1 := t0;a3 := a0;a4 := a1;a5 := a2;f1 := f0;s1 := s0;p1 := p0;ErrorFree(a5)");
+		CDSLModel *boundModel = GPOS_NEW(mp) CDSLModel(mp);
+		GPOS_UNITTEST_ASSERT(output && CDSLMatcher(mp, output).FMatch(
+			output->PfragSrc()->PopRoot(), aggregate, boundModel));
+		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(output, boundModel) == bounded);
+		boundModel->Release();
+		output->Release();
 		for (const CHAR *reference : {"t0", "t1", "t2"})
 		{
 			const std::string text = std::string(
@@ -354,6 +364,26 @@ EresAggregateTotalityScope()
 			model->Release(); rule->Release();
 		}
 		aggregate->Release();
+	}
+	// A bound above the scan cannot travel to a target that drops the LIMIT.
+	for (BOOL keep : {false, true})
+	{
+		CExpression *source = CUtils::PexprCountStar(mp,
+			CUtils::PexprLimit(mp, fix.PexprLogicalGet("count_input", 1), 0, 1));
+		const std::string text = std::string(
+			"Agg<a0 a1 a2 f0 s0 p0>(Limit<n0 n1>(Input<t0>))|Agg<a3 a4 a5 f1 s1 p1>(") +
+			(keep ? "Limit<n2 n3>(Input<t1>)" : "Input<t1>") +
+			")|t1 := t0;a3 := a0;a4 := a1;a5 := a2;f1 := f0;s1 := s0;p1 := p0;ErrorFree(a2)" +
+			(keep ? ";n2 := n0;n3 := n1" : "");
+		CDSLRule *rule = PdslruleParseLocal(mp, text.c_str());
+		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
+		GPOS_UNITTEST_ASSERT(rule && CDSLMatcher(mp, rule).FMatch(
+			rule->PfragSrc()->PopRoot(), source, model));
+		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model));
+		CExpression *target = CDSLInstantiator(mp).PexprInstantiate(rule, model);
+		GPOS_UNITTEST_ASSERT((nullptr != target) == keep);
+		CRefCount::SafeRelease(target);
+		model->Release(); rule->Release(); source->Release();
 	}
 	for (BOOL bounded : {false, true})
 	for (BOOL validComparison : {false, true})

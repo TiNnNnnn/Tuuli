@@ -791,6 +791,13 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput)
 }
 
 BOOL
+FAggregateTreeProvablyErrorFree(CExpression *pexpr, CExpression *inputBound)
+{
+	return FScalarErrorFree(pexpr, inputBound->DeriveMaxCard(), inputBound) &&
+		FDeferredColumnsProvablySafe(inputBound, pexpr->DeriveUsedColumns(), false);
+}
+
+BOOL
 FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 {
 	if (nullptr == pexpr) return false;
@@ -821,7 +828,7 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 					FRelationalTreeProvablyErrorFree(
 						CDSLMatchView::PexprDedupInput(pexpr), deterministic);
 			return FRelationalTreeProvablyErrorFree((*pexpr)[0], deterministic) &&
-				FScalarErrorFree((*pexpr)[1], (*pexpr)[0]->DeriveMaxCard(), (*pexpr)[0]) &&
+				FAggregateTreeProvablyErrorFree((*pexpr)[1], (*pexpr)[0]) &&
 				(!deterministic || FScalarTreeProvablyDeterministic((*pexpr)[1]));
 		}
 		case COperator::EopLogicalLeftOuterApply:
