@@ -932,9 +932,23 @@ CDSLEngineTest::EresUnittest_ReachableTransientEmptyGroup()
 GPOS_RESULT
 CDSLEngineTest::EresUnittest_CapabilityMetadata()
 {
+	if (CDSLOpKindTable::FMatcherSupported(EdslopSentinel) ||
+		CDSLOpKindTable::FInstantiatorSupported(EdslopSentinel) ||
+		COperator::EopSentinel != CDSLOpKindTable::Eopid(EdslopSentinel, true))
+	{
+		return GPOS_FAILED;
+	}
+
 	for (ULONG ul = 0; ul < EdslopSentinel; ul++)
 	{
 		const EDslOpKind edslop = static_cast<EDslOpKind>(ul);
+		const BOOL hasDistinctRoot = EdslopProj == edslop || EdslopUnion == edslop ||
+			EdslopIntersect == edslop || EdslopExcept == edslop;
+		if (hasDistinctRoot != (CDSLOpKindTable::Eopid(edslop, false) !=
+								CDSLOpKindTable::Eopid(edslop, true)))
+		{
+			return GPOS_FAILED;
+		}
 		const BOOL fMatcherExpected = EdslopAssertMaxOneRow != edslop &&
 			EdslopBind != edslop;
 		const BOOL fInstantiatorExpected = EdslopMaxOneRow != edslop &&

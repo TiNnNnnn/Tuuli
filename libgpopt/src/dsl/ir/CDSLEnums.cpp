@@ -44,112 +44,122 @@ CDSLConstraintKindTable::FColumnDerivation(EDslConstraintKind kind)
 
 namespace
 {
-// Per-operator descriptor. Order MUST match EDslOpKind.
+enum class Side { Both, Source, Target };
+
+// Keep the spelling, signature, use in a rule and ORCA dispatch together.
+// Input and Bind have no direct ORCA root. Proj* groups on the projected
+// columns. A star on a set operation selects its DISTINCT operator.
 struct SDslOpDesc
 {
 	EDslOpKind edslop;
-	const CHAR *sz_name;   // canonical printed name
-	ULONG ul_children;	   // WeTune OpKind.numPredecessors
-	ULONG ul_syms;		   // count of positional <...> symbols
-	EDslSymbolKind rgesymk[GPOPT_DSL_MAX_OP_SYMS];	// positional symbol kinds
+	const CHAR *sz_name;
+	ULONG ul_children;
+	ULONG ul_syms;
+	Side side;
+	COperator::EOperatorId op;
+	EDslSymbolKind rgesymk[GPOPT_DSL_MAX_OP_SYMS];
+	COperator::EOperatorId distinct_op = op;
 };
 
-// The authoritative operator table. Sources:
-//   - name + child arity  : OpKind.java  (numPredecessors, text)
-//   - positional symbols   : SymbolsImpl.bindSymbol() + FragmentUtils.bindNames()
-// WeTune positional order (INSIDE <...>), verified against fewshot rules:
-//   Input      <t>                        Filter<p0 a1> => [pred, attrs]
-//   InnerJoin  <[a a] [a s] p a a> (optional keys/output, predicate and its
-//                                     per-child dependencies)
-//   LeftJoin   <[a a] [a s] p a a>
-//   Filter     <p a>   (predicate, attrs)      <-- pred FIRST
-//   InSubFilter<a [a p a a]> (outer key, optional inner key, residual predicate
-//                              and its per-child dependencies)
-//   Exists     <[p a a]> (optional predicate and per-child dependencies)
-//   NotExists  <>      (no symbols)
-//   Any        <p a>   (comparison predicate, outer dependencies)
-//   All        <p a>   (comparison predicate, outer dependencies)
-//   Proj       <a s>   (attrs, schema)
-//   Agg        <a a a f s p> (groupBy, aggAttrs, aggOutAttrs, func, schema, havingPred)
-//   Sort       <a>     (attrs)
-//   Limit      <n n>   (limit, offset)
-//   Union      <a s>   (optional ordered full-row output attrs/schema)
-//   Compute    <e a s> (exact expression list, dependencies, defined columns)
-//   SemiJoin   <p a a> (complete predicate, left/right dependencies)
-const SDslOpDesc rg_op_desc[] = {
-	{EdslopInput, "Input", 0, 1, {EdslsymTable}},
-	{EdslopInnerJoin, "InnerJoin", 2, 7,
+constexpr SDslOpDesc rg_op_desc[] = {
+	{EdslopInput, "Input", 0, 1, Side::Both, COperator::EopSentinel,
+	 {EdslsymTable}},
+	{EdslopInnerJoin, "InnerJoin", 2, 7, Side::Both, COperator::EopLogicalInnerJoin,
 	 {EdslsymAttrs, EdslsymAttrs, EdslsymAttrs, EdslsymSchema,
 	  EdslsymPred, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopLeftJoin, "LeftJoin", 2, 7,
+	{EdslopLeftJoin, "LeftJoin", 2, 7, Side::Both, COperator::EopLogicalLeftOuterJoin,
 	 {EdslsymAttrs, EdslsymAttrs, EdslsymAttrs, EdslsymSchema,
 	  EdslsymPred, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopFilter, "Filter", 1, 3,
+	{EdslopFilter, "Filter", 1, 3, Side::Both, COperator::EopLogicalSelect,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopInSubFilter, "InSubFilter", 2, 5,
+	{EdslopInSubFilter, "InSubFilter", 2, 5, Side::Both, COperator::EopLogicalLeftSemiApplyIn,
 	 {EdslsymAttrs, EdslsymAttrs, EdslsymPred, EdslsymAttrs,
 	  EdslsymAttrs}},
-	{EdslopExists, "Exists", 2, 0, {}},
-	{EdslopNotExists, "NotExists", 2, 0, {}},
-	{EdslopProj, "Proj", 1, 2, {EdslsymAttrs, EdslsymSchema}},
-	{EdslopAgg, "Agg", 1, 6,
+	{EdslopExists, "Exists", 2, 0, Side::Both, COperator::EopLogicalLeftSemiApply,
+	 {}},
+	{EdslopNotExists, "NotExists", 2, 0, Side::Both, COperator::EopLogicalLeftAntiSemiApply,
+	 {}},
+	{EdslopProj, "Proj", 1, 2, Side::Both, COperator::EopLogicalProject,
+	 {EdslsymAttrs, EdslsymSchema}, COperator::EopLogicalGbAgg},
+	{EdslopAgg, "Agg", 1, 6, Side::Both, COperator::EopLogicalGbAgg,
 	 {EdslsymAttrs, EdslsymAttrs, EdslsymAttrs, EdslsymFunc, EdslsymSchema,
 	  EdslsymPred}},
-	{EdslopSort, "Sort", 1, 1, {EdslsymAttrs}},
-	{EdslopLimit, "Limit", 1, 2, {EdslsymScalar, EdslsymScalar}},
-	{EdslopUnion, "Union", 2, 4,
-	 {EdslsymAttrs, EdslsymSchema, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopCompute, "Compute", 1, 3,
+	// ORCA fuses Limit(Sort(child)) into a single CLogicalLimit.
+	{EdslopSort, "Sort", 1, 1, Side::Both, COperator::EopLogicalLimit,
+	 {EdslsymAttrs}},
+	{EdslopLimit, "Limit", 1, 2, Side::Both, COperator::EopLogicalLimit,
+	 {EdslsymScalar, EdslsymScalar}},
+	{EdslopUnion, "Union", 2, 4, Side::Both, COperator::EopLogicalUnionAll,
+	 {EdslsymAttrs, EdslsymSchema, EdslsymAttrs, EdslsymAttrs}, COperator::EopLogicalUnion},
+	{EdslopCompute, "Compute", 1, 3, Side::Both, COperator::EopLogicalProject,
 	 {EdslsymExpr, EdslsymAttrs, EdslsymSchema}},
-	{EdslopAny, "Any", 2, 2, {EdslsymPred, EdslsymAttrs}},
-	{EdslopAll, "All", 2, 2, {EdslsymPred, EdslsymAttrs}},
-	{EdslopEmpty, "Empty", 0, 1, {EdslsymTable}},
-	{EdslopSemiJoin, "SemiJoin", 2, 3,
+	{EdslopAny, "Any", 2, 2, Side::Both, COperator::EopLogicalLeftSemiApplyIn,
+	 {EdslsymPred, EdslsymAttrs}},
+	{EdslopAll, "All", 2, 2, Side::Both, COperator::EopLogicalLeftAntiSemiApplyNotIn,
+	 {EdslsymPred, EdslsymAttrs}},
+	{EdslopEmpty, "Empty", 0, 1, Side::Both, COperator::EopLogicalConstTableGet,
+	 {EdslsymTable}},
+	{EdslopSemiJoin, "SemiJoin", 2, 3, Side::Both, COperator::EopLogicalLeftSemiJoin,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopSemiApply, "SemiApply", 2, 4,
+	{EdslopSemiApply, "SemiApply", 2, 4, Side::Both, COperator::EopLogicalLeftSemiApply,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopAntiJoin, "AntiJoin", 2, 3,
+	{EdslopAntiJoin, "AntiJoin", 2, 3, Side::Both, COperator::EopLogicalLeftAntiSemiJoin,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopAntiApply, "AntiApply", 2, 4,
+	{EdslopAntiApply, "AntiApply", 2, 4, Side::Both, COperator::EopLogicalLeftAntiSemiApply,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopInnerApply, "InnerApply", 2, 4,
+	{EdslopInnerApply, "InnerApply", 2, 4, Side::Both, COperator::EopLogicalInnerApply,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopLeftOuterApply, "LeftApply", 2, 4,
+	{EdslopLeftOuterApply, "LeftApply", 2, 4, Side::Both, COperator::EopLogicalLeftOuterApply,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopAntiJoinNotIn, "AntiJoinNotIn", 2, 6,
+	{EdslopAntiJoinNotIn, "AntiJoinNotIn", 2, 6, Side::Both, COperator::EopLogicalLeftAntiSemiJoinNotIn,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs, EdslsymPred,
 	  EdslsymAttrs, EdslsymAttrs}},
-	{EdslopAntiApplyNotIn, "AntiApplyNotIn", 2, 4,
+	{EdslopAntiApplyNotIn, "AntiApplyNotIn", 2, 4, Side::Both, COperator::EopLogicalLeftAntiSemiApplyNotIn,
 	 {EdslsymPred, EdslsymAttrs, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopWindowRows, "WindowRows", 1, 3,
+	{EdslopWindowRows, "WindowRows", 1, 3, Side::Both, COperator::EopLogicalSequenceProject,
 	 {EdslsymAttrs, EdslsymOrder, EdslsymWindow}},
-	{EdslopWindowFrame, "Window", 1, 4,
+	{EdslopWindowFrame, "Window", 1, 4, Side::Both, COperator::EopLogicalSequenceProject,
 	 {EdslsymAttrs, EdslsymOrder, EdslsymFrame, EdslsymWindow}},
-	{EdslopMaxOneRow, "MaxOneRow", 1, 0, {}},
-	{EdslopAssertMaxOneRow, "AssertMaxOneRow", 1, 0, {}},
-	{EdslopIntersect, "Intersect", 2, 4,
-	 {EdslsymAttrs, EdslsymSchema, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopExcept, "Except", 2, 4,
-	 {EdslsymAttrs, EdslsymSchema, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopRowNumber, "RowNumber", 1, 3,
+	{EdslopMaxOneRow, "MaxOneRow", 1, 0, Side::Source, COperator::EopLogicalMaxOneRow,
+	 {}},
+	// The target builds SequenceProject followed by Assert.
+	{EdslopAssertMaxOneRow, "AssertMaxOneRow", 1, 0, Side::Target, COperator::EopLogicalAssert,
+	 {}},
+	{EdslopIntersect, "Intersect", 2, 4, Side::Both, COperator::EopLogicalIntersectAll,
+	 {EdslsymAttrs, EdslsymSchema, EdslsymAttrs, EdslsymAttrs},
+	 COperator::EopLogicalIntersect},
+	{EdslopExcept, "Except", 2, 4, Side::Both, COperator::EopLogicalDifferenceAll,
+	 {EdslsymAttrs, EdslsymSchema, EdslsymAttrs, EdslsymAttrs},
+	 COperator::EopLogicalDifference},
+	{EdslopRowNumber, "RowNumber", 1, 3, Side::Both, COperator::EopLogicalSequenceProject,
 	 {EdslsymAttrs, EdslsymOrder, EdslsymRank}},
-	{EdslopFullJoin, "FullJoin", 2, 7,
+	{EdslopFullJoin, "FullJoin", 2, 7, Side::Both, COperator::EopLogicalFullOuterJoin,
 	 {EdslsymAttrs, EdslsymAttrs, EdslsymAttrs, EdslsymSchema,
 	  EdslsymPred, EdslsymAttrs, EdslsymAttrs}},
-	{EdslopCTEConsumer, "CTEConsumer", 0, 1, {EdslsymTable}},
-	{EdslopCTEAnchor, "CTEAnchor", 1, 0, {}},
-	{EdslopBind, "Bind", 1, 2, {EdslsymScalar, EdslsymAttrs}},
-	{EdslopProjectSet, "ProjectSet", 1, 3, {EdslsymExpr, EdslsymAttrs, EdslsymSchema}},
+	{EdslopCTEConsumer, "CTEConsumer", 0, 1, Side::Source, COperator::EopLogicalCTEConsumer,
+	 {EdslsymTable}},
+	{EdslopCTEAnchor, "CTEAnchor", 1, 0, Side::Source, COperator::EopLogicalCTEAnchor,
+	 {}},
+	{EdslopBind, "Bind", 1, 2, Side::Target, COperator::EopSentinel,
+	 {EdslsymScalar, EdslsymAttrs}},
+	{EdslopProjectSet, "ProjectSet", 1, 3, Side::Both, COperator::EopLogicalProject,
+	 {EdslsymExpr, EdslsymAttrs, EdslsymSchema}},
 };
 
-const ULONG ul_num_ops = GPOS_ARRAY_SIZE(rg_op_desc);
+constexpr ULONG ul_num_ops = GPOS_ARRAY_SIZE(rg_op_desc);
+static_assert(ul_num_ops == EdslopSentinel);
+static_assert([] {
+	for (ULONG i = 0; i < ul_num_ops; ++i)
+	{
+		if (rg_op_desc[i].edslop != i) return false;
+	}
+	return true;
+}(), "DSL operator table must follow EDslOpKind");
 
 const SDslOpDesc *
 PdescOp(EDslOpKind edslop)
 {
-	GPOS_ASSERT(EdslopSentinel != edslop);
-	GPOS_ASSERT(rg_op_desc[edslop].edslop == edslop &&
-				"EDslOpKind order out of sync with rg_op_desc");
+	GPOS_ASSERT(static_cast<ULONG>(edslop) < ul_num_ops);
 	return &rg_op_desc[edslop];
 }
 
@@ -256,90 +266,12 @@ CDSLOpKindTable::EsymkindAt(EDslOpKind edslop, ULONG ul)
 COperator::EOperatorId
 CDSLOpKindTable::Eopid(EDslOpKind edslop, BOOL fDistinct)
 {
-	switch (edslop)
+	if (static_cast<ULONG>(edslop) >= ul_num_ops)
 	{
-		case EdslopFilter:
-			return COperator::EopLogicalSelect;
-		case EdslopProj:
-			// Proj* (dedup projection) => ORCA SELECT DISTINCT => CLogicalGbAgg
-			// (grouping = projected cols, empty agg list); plain Proj => Project.
-			return fDistinct ? COperator::EopLogicalGbAgg
-							 : COperator::EopLogicalProject;
-		case EdslopProjectSet:
-		case EdslopCompute:
-			return COperator::EopLogicalProject;
-		case EdslopInnerJoin:
-			return COperator::EopLogicalInnerJoin;
-		case EdslopLeftJoin:
-			return COperator::EopLogicalLeftOuterJoin;
-		case EdslopFullJoin:
-			return COperator::EopLogicalFullOuterJoin;
-		case EdslopSemiJoin:
-			return COperator::EopLogicalLeftSemiJoin;
-		case EdslopSemiApply:
-			return COperator::EopLogicalLeftSemiApply;
-		case EdslopAntiJoin:
-			return COperator::EopLogicalLeftAntiSemiJoin;
-		case EdslopAntiApply:
-			return COperator::EopLogicalLeftAntiSemiApply;
-		case EdslopAntiJoinNotIn:
-			return COperator::EopLogicalLeftAntiSemiJoinNotIn;
-		case EdslopAntiApplyNotIn:
-			return COperator::EopLogicalLeftAntiSemiApplyNotIn;
-		case EdslopInnerApply:
-			return COperator::EopLogicalInnerApply;
-		case EdslopLeftOuterApply:
-			return COperator::EopLogicalLeftOuterApply;
-		case EdslopAgg:
-			return COperator::EopLogicalGbAgg;
-		case EdslopExists:
-			return COperator::EopLogicalLeftSemiApply;
-		case EdslopNotExists:
-			return COperator::EopLogicalLeftAntiSemiApply;
-		case EdslopInSubFilter:
-			return COperator::EopLogicalLeftSemiApplyIn;
-		case EdslopAny:
-			return COperator::EopLogicalLeftSemiApplyIn;
-		case EdslopAll:
-			return COperator::EopLogicalLeftAntiSemiApplyNotIn;
-		case EdslopUnion:
-			// Union* (dedup) => UNION => set semantics; Union => UNION ALL.
-			return fDistinct ? COperator::EopLogicalUnion
-							 : COperator::EopLogicalUnionAll;
-		case EdslopIntersect:
-			return fDistinct ? COperator::EopLogicalIntersect
-							 : COperator::EopLogicalIntersectAll;
-		case EdslopExcept:
-			return fDistinct ? COperator::EopLogicalDifference
-							 : COperator::EopLogicalDifferenceAll;
-		case EdslopSort:
-		case EdslopLimit:
-			// ORCA fuses ORDER BY and LIMIT/OFFSET in CLogicalLimit. The DSL
-			// matcher exposes the fused node as the virtual shape
-			// Limit(Sort(child)); both DSL roots therefore share one shell.
-			return COperator::EopLogicalLimit;
-		case EdslopWindowRows:
-		case EdslopWindowFrame:
-		case EdslopRowNumber:
-			return COperator::EopLogicalSequenceProject;
-		case EdslopMaxOneRow:
-			return COperator::EopLogicalMaxOneRow;
-		case EdslopAssertMaxOneRow:
-			// This is a semantic DSL operator whose target builder expands ORCA's
-			// canonical SequenceProject + Assert implementation.
-			return COperator::EopLogicalAssert;
-		case EdslopEmpty:
-			return COperator::EopLogicalConstTableGet;
-		case EdslopCTEConsumer:
-			return COperator::EopLogicalCTEConsumer;
-		case EdslopCTEAnchor:
-			return COperator::EopLogicalCTEAnchor;
-		case EdslopInput:
-			// base-relation placeholder; no logical op — matched as a subtree.
-			return COperator::EopSentinel;
-		default:
-			return COperator::EopSentinel;
+		return COperator::EopSentinel;
 	}
+	const auto *desc = PdescOp(edslop);
+	return fDistinct ? desc->distinct_op : desc->op;
 }
 
 BOOL
@@ -353,97 +285,15 @@ CDSLOpKindTable::FHasPreUnnestRepresentation(EDslOpKind edslop)
 BOOL
 CDSLOpKindTable::FMatcherSupported(EDslOpKind edslop)
 {
-	switch (edslop)
-	{
-		case EdslopInput:
-		case EdslopInnerJoin:
-		case EdslopLeftJoin:
-		case EdslopFullJoin:
-		case EdslopFilter:
-		case EdslopInSubFilter:
-		case EdslopExists:
-		case EdslopNotExists:
-		case EdslopAny:
-		case EdslopAll:
-		case EdslopProj:
-		case EdslopAgg:
-		case EdslopUnion:
-		case EdslopIntersect:
-		case EdslopExcept:
-		case EdslopSort:
-		case EdslopLimit:
-		case EdslopProjectSet:
-		case EdslopCompute:
-		case EdslopEmpty:
-		case EdslopSemiJoin:
-		case EdslopSemiApply:
-		case EdslopAntiJoin:
-		case EdslopAntiApply:
-		case EdslopAntiJoinNotIn:
-		case EdslopAntiApplyNotIn:
-		case EdslopInnerApply:
-		case EdslopLeftOuterApply:
-		case EdslopWindowRows:
-		case EdslopWindowFrame:
-		case EdslopRowNumber:
-		case EdslopMaxOneRow:
-		case EdslopCTEConsumer:
-		case EdslopCTEAnchor:
-			return true;
-		case EdslopAssertMaxOneRow:
-		case EdslopSentinel:
-		case EdslopBind:
-			return false;
-	}
-	return false;
+	return static_cast<ULONG>(edslop) < ul_num_ops &&
+		   Side::Target != PdescOp(edslop)->side;
 }
 
 BOOL
 CDSLOpKindTable::FInstantiatorSupported(EDslOpKind edslop)
 {
-	switch (edslop)
-	{
-		case EdslopInput:
-		case EdslopInnerJoin:
-		case EdslopLeftJoin:
-		case EdslopFullJoin:
-		case EdslopFilter:
-		case EdslopInSubFilter:
-		case EdslopExists:
-		case EdslopNotExists:
-		case EdslopAny:
-		case EdslopAll:
-		case EdslopProj:
-		case EdslopAgg:
-		case EdslopUnion:
-		case EdslopIntersect:
-		case EdslopExcept:
-		case EdslopSort:
-		case EdslopLimit:
-		case EdslopProjectSet:
-		case EdslopCompute:
-		case EdslopEmpty:
-		case EdslopSemiJoin:
-		case EdslopSemiApply:
-		case EdslopAntiJoin:
-		case EdslopAntiApply:
-		case EdslopAntiJoinNotIn:
-		case EdslopAntiApplyNotIn:
-		case EdslopInnerApply:
-		case EdslopLeftOuterApply:
-		case EdslopWindowRows:
-		case EdslopWindowFrame:
-		case EdslopRowNumber:
-		case EdslopAssertMaxOneRow:
-		case EdslopBind:
-			return true;
-		case EdslopMaxOneRow:
-		case EdslopCTEConsumer:
-		case EdslopCTEAnchor:
-		case EdslopSentinel:
-			return false;
-	}
-	return false;
+	return static_cast<ULONG>(edslop) < ul_num_ops &&
+		   Side::Source != PdescOp(edslop)->side;
 }
 
 BOOL
