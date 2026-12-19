@@ -114,7 +114,7 @@ private:
 	// The operator owns the ordered output-column array and one ordered input
 	// array per branch; keeping the complete expression lets instantiation
 	// preserve those mappings even when target constraints reorder branches.
-	mutable CExpressionArray *m_pdrgpexprUnionBindings;
+	CExpressionArray *m_pdrgpexprUnionBindings;
 	// UnionAll tails created only by the n-ary-to-binary associative match view.
 	// Marking them prevents target construction from flattening a genuine
 	// nested UnionAll that happened to be bound to an ordinary Input symbol.
@@ -355,14 +355,10 @@ public:
 	void AddNaryUnionTail(CExpression *tail, CExpression *source);
 	CExpression *PexprNaryUnionSource(CExpression *tail) const;
 
-	// Matched Union expressions; does not transfer ownership.
+	// Borrowed SetOp matches, or nullptr if the pattern had none.
 	CExpressionArray *
 	PdrgpexprUnionBindings() const
 	{
-		if (nullptr == m_pdrgpexprUnionBindings)
-		{
-			m_pdrgpexprUnionBindings = GPOS_NEW(m_mp) CExpressionArray(m_mp);
-		}
 		return m_pdrgpexprUnionBindings;
 	}
 

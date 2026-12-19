@@ -13,21 +13,6 @@ using namespace gpopt::dslinstantiator;
 
 namespace
 {
-// A source column must denote one target throughout the scalar program.
-BOOL
-FMapInputs(CMemoryPool *mp, const CColRefArray *source, const CColRefArray *target,
-           UlongToColRefMap *mapping)
-{
-	if (!source || !target || source->Size() != target->Size()) return false;
-	for (ULONG i = 0; i < source->Size(); ++i)
-	{
-		CColRef *from = (*source)[i];
-		CColRef *to = (*target)[i];
-		if (!FSameColumnType(from, to) || !FMapColumn(mp, mapping, from, to)) return false;
-	}
-	return true;
-}
-
 // Remap only inputs. Project elements are the stable interface to the parent.
 CExpression *
 PexprRemapProjectListInputs(CMemoryPool *mp, CExpression *list, UlongToColRefMap *mapping)
@@ -127,7 +112,7 @@ gpopt::dslinstantiator::PexprRebindProject(CMemoryPool *mp, CExpression *child,
 	else
 	{
 		CAutoRef<UlongToColRefMap> mapping(GPOS_NEW(mp) UlongToColRefMap(mp));
-		if (!FMapInputs(mp, source, target, mapping.Value())) return nullptr;
+		if (!FMapInputs(mp, mapping.Value(), {{source, target}})) return nullptr;
 		list = PexprRemapProjectListInputs(mp, list, mapping.Value());
 	}
 	if (!list || !child->DeriveOutputColumns()->ContainsAll(list->DeriveUsedColumns()))
@@ -143,7 +128,7 @@ gpopt::dslinstantiator::PexprRestoreProject(CMemoryPool *mp, CExpression *shell,
 	CExpression *child, const CColRefArray *source, const CColRefArray *target)
 {
 	CAutoRef<UlongToColRefMap> mapping(GPOS_NEW(mp) UlongToColRefMap(mp));
-	if (!FMapInputs(mp, source, target, mapping.Value()) ||
+	if (!FMapInputs(mp, mapping.Value(), {{source, target}}) ||
 		!FColSetContainsArray(child->DeriveOutputColumns(), target))
 		return nullptr;
 	return PexprRestoreProjectAggShell(mp, shell, child, mapping.Value());

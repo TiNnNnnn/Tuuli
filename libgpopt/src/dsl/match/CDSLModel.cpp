@@ -134,9 +134,10 @@ CDSLModel::AddUnionBinding(CExpression *pexprUnion)
 				COperator::EopLogicalIntersectAll == eopid ||
 				COperator::EopLogicalDifference == eopid ||
 				COperator::EopLogicalDifferenceAll == eopid);
-	CExpressionArray *bindings = PdrgpexprUnionBindings();
+	if (!m_pdrgpexprUnionBindings)
+		m_pdrgpexprUnionBindings = GPOS_NEW(m_mp) CExpressionArray(m_mp);
 	pexprUnion->AddRef();
-	bindings->Append(pexprUnion);
+	m_pdrgpexprUnionBindings->Append(pexprUnion);
 }
 
 void

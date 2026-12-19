@@ -1661,7 +1661,9 @@ CDSLUnionTest::EresUnittest_MatchAndDistinctGate()
 	GPOS_RESULT eres =
 		(nullptr != pruleAll && nullptr != pruleDistinct &&
 		 matcher.FMatch(pruleAll->PfragSrc()->PopRoot(), pexprAll, pmodelAll) &&
+		 pmodelAll->PdrgpexprUnionBindings() &&
 		 1 == pmodelAll->PdrgpexprUnionBindings()->Size() &&
+		 !pmodelWrong->PdrgpexprUnionBindings() &&
 		 !matcher.FMatch(pruleDistinct->PfragSrc()->PopRoot(), pexprAll,
 						 pmodelWrong))
 		? GPOS_OK

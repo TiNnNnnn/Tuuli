@@ -1284,27 +1284,36 @@ EresPredicateInputMapping()
 	const auto *secondFilter = (*source)[0];
 	const auto *table = (*(*secondFilter)[0]->Pdrgpsym())[0];
 	CColRefArray *cols = nullptr;
-	CAutoRef<CExpression> input(fix.PexprLogicalGet("remap", 2, &cols));
-	CAutoRef<CExpression> predicate(fix.PexprPredAtom((*cols)[0]));
-	CAutoRef<CColRefArray> from(GPOS_NEW(mp) CColRefArray(mp));
-	from->Append((*cols)[0]);
-	from->Append((*cols)[0]);
-	for (ULONG first = 0; first < 2; ++first)
-		for (ULONG second = 0; second < 2; ++second)
-		{
-			CAutoRef<CColRefArray> to(GPOS_NEW(mp) CColRefArray(mp));
-			to->Append((*cols)[first]);
-			to->Append((*cols)[second]);
-			CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
-			GPOS_UNITTEST_ASSERT(model->FBind((*source->Pdrgpsym())[0], predicate.Value()) &&
-				model->FBind((*source->Pdrgpsym())[1], from.Value()) &&
-				model->FBind((*secondFilter->Pdrgpsym())[1], to.Value()) &&
-				model->FBind(table, input.Value()));
-			CAutoRef<CExpression> result(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
-			GPOS_UNITTEST_ASSERT((first == second) == (nullptr != result.Value()));
-			if (result.Value())
-				GPOS_UNITTEST_ASSERT((*result)[1]->DeriveUsedColumns()->FMember((*cols)[first]));
-		}
+	CAutoRef<CExpression> input(fix.PexprLogicalGet("remap", 3, &cols));
+	// Source [a, a] requires agreement. For [a, b] either input can change.
+	struct Mapping { ULONG second, newFirst, newSecond; };
+	for (const auto &mapping : {Mapping{0, 0, 0}, {0, 0, 1}, {0, 1, 0}, {0, 1, 1},
+								{1, 0, 2}, {1, 2, 1}, {1, 1, 2}})
+	{
+		CColRef *reads[] = {(*cols)[0], (*cols)[mapping.second]};
+		CAutoRef<CExpression> predicate(fix.PexprConjunctionOfAtoms(reads, mapping.second ? 2 : 1));
+		CAutoRef<CColRefArray> from(GPOS_NEW(mp) CColRefArray(mp));
+		CAutoRef<CColRefArray> to(GPOS_NEW(mp) CColRefArray(mp));
+		from->Append(reads[0]);
+		from->Append(reads[1]);
+		to->Append((*cols)[mapping.newFirst]);
+		to->Append((*cols)[mapping.newSecond]);
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		GPOS_UNITTEST_ASSERT(model->FBind((*source->Pdrgpsym())[0], predicate.Value()) &&
+			model->FBind((*source->Pdrgpsym())[1], from.Value()) &&
+			model->FBind((*secondFilter->Pdrgpsym())[1], to.Value()) &&
+			model->FBind(table, input.Value()));
+		CAutoRef<CExpression> result(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+		const BOOL conflict = reads[0] == reads[1] && (*to)[0] != (*to)[1];
+		GPOS_UNITTEST_ASSERT(conflict == (nullptr == result.Value()));
+		if (conflict) continue;
+		auto *mapped = (*result)[1];
+		GPOS_UNITTEST_ASSERT(mapped->DeriveUsedColumns()->FMember((*to)[0]));
+		GPOS_UNITTEST_ASSERT(mapped->DeriveUsedColumns()->FMember((*to)[1]));
+		if (mapping.second)
+			for (ULONG i = 0; i < 2; ++i)
+				GPOS_UNITTEST_ASSERT(((*from)[i] == (*to)[i]) == ((*predicate)[i] == (*mapped)[i]));
+	}
 	return GPOS_OK;
 }
 

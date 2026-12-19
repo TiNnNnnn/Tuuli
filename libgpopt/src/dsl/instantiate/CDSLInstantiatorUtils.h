@@ -43,15 +43,16 @@ CExpression *
 PexprProjectWithoutSelfAliases(CMemoryPool *mp, CExpression *child,
 	CExpression *list);
 
-// A column may occur in several input ports, but it must have a single target.
-BOOL
-FMapColumn(CMemoryPool *mp, UlongToColRefMap *mapping, CColRef *from, CColRef *to);
-
 struct SInputColumns
 {
 	const CColRefArray *source;
 	const CColRefArray *target;
 };
+
+// Require identical types unless the caller will rebuild comparisons.
+BOOL
+FMapInputs(CMemoryPool *mp, UlongToColRefMap *mapping, std::initializer_list<SInputColumns> inputs,
+		   BOOL *rebuildComparisons = nullptr);
 
 CExpression *
 PexprRemapPredicateInputs(CMemoryPool *mp, CExpression *predicate,
@@ -60,9 +61,6 @@ PexprRemapPredicateInputs(CMemoryPool *mp, CExpression *predicate,
 CExpression *
 PexprRemapPredicate(CMemoryPool *mp, CExpression *pexpr,
 				   UlongToColRefMap *mapping);
-
-CExpression *
-PexprRebuildComparisons(CMemoryPool *mp, CExpression *pexpr);
 
 const CDSLOp *
 PopOnlyBoundInSub(const CDSLOp *root, const CDSLModel *model);

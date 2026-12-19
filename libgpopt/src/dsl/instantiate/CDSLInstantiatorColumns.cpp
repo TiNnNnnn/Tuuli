@@ -5,6 +5,8 @@
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
 
+#include <algorithm>
+
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRef.h"
 #include "gpopt/base/CColRefSet.h"
@@ -52,131 +54,139 @@ FColSetContainsArray(const CColRefSet *pcrs,
 }
 
 BOOL
-FMapColumn(CMemoryPool *mp, UlongToColRefMap *mapping, CColRef *from, CColRef *to)
+FMapInputs(CMemoryPool *mp, UlongToColRefMap *mapping, std::initializer_list<SInputColumns> inputs,
+		   BOOL *rebuildComparisons)
 {
-	const ULONG id = from->Id();
-	if (auto *previous = mapping->Find(&id)) return previous == to;
-	mapping->InsertUnique(GPOS_NEW(mp) ULONG(id), to);
+	if (rebuildComparisons) *rebuildComparisons = false;
+	for (const auto &[source, target] : inputs)
+	{
+		if (!source || !target || source->Size() != target->Size()) return false;
+		for (ULONG i = 0; i < source->Size(); ++i)
+		{
+			auto *from = (*source)[i];
+			auto *to = (*target)[i];
+			if (from == to) continue;
+			if (!rebuildComparisons && !FSameColumnType(from, to)) return false;
+			if (rebuildComparisons && !from->RetrieveType()->MDId()->Equals(to->RetrieveType()->MDId()))
+				*rebuildComparisons = true;
+			const ULONG id = from->Id();
+			if (auto *previous = mapping->Find(&id))
+			{
+				if (previous != to) return false;
+			}
+			else
+				mapping->InsertUnique(GPOS_NEW(mp) ULONG(id), to);
+		}
+	}
+
+	// PcrRemap expects identities to be absent. A preserved column still
+	// forbids a conflicting rename anywhere in the same predicate.
+	for (const auto &[source, target] : inputs)
+		for (ULONG i = 0; i < source->Size(); ++i)
+			if ((*source)[i] == (*target)[i])
+			{
+				const ULONG id = (*source)[i]->Id();
+				if (mapping->Find(&id)) return false;
+			}
 	return true;
+}
+
+// Rebuild only changed paths. Keeping an unchanged subquery's Memo identity
+// prevents native splitting from adding another Local stage to Global(Local).
+template <class RewriteChild, class RewriteOp>
+static CExpression *
+PexprRewriteNode(CMemoryPool *mp, CExpression *source, const RewriteChild &rewriteChild,
+				 const RewriteOp &rewriteOp)
+{
+	CAutoRef<CExpressionArray> children;
+	for (ULONG i = 0; i < source->Arity(); ++i)
+	{
+		CAutoRef<CExpression> child(rewriteChild((*source)[i]));
+		if (!child.Value()) return nullptr;
+		if (!children.Value())
+		{
+			if (child.Value() == (*source)[i]) continue;
+			children = GPOS_NEW(mp) CExpressionArray(mp, source->Arity());
+			for (ULONG j = 0; j < i; ++j)
+			{
+				(*source)[j]->AddRef();
+				children->Append((*source)[j]);
+			}
+		}
+		children->Append(child.Reset());
+	}
+
+	CAutoRef<COperator> op(rewriteOp(source->Pop()));
+	if (children.Value()) return GPOS_NEW(mp) CExpression(mp, op.Reset(), children.Reset());
+	if (op.Value() == source->Pop() || op->Matches(source->Pop()))
+	{
+		source->AddRef();
+		return source;
+	}
+	if (!source->Arity()) return GPOS_NEW(mp) CExpression(mp, op.Reset());
+	source->PdrgPexpr()->AddRef();
+	return GPOS_NEW(mp) CExpression(mp, op.Reset(), source->PdrgPexpr());
+}
+
+CExpression *
+PexprRemapPredicate(CMemoryPool *mp, CExpression *expr, UlongToColRefMap *mapping)
+{
+	GPOS_CHECK_STACK_SIZE;
+	if (!mapping->Size())
+	{
+		expr->AddRef();
+		return expr;
+	}
+	return PexprRewriteNode(mp, expr,
+		[&](CExpression *child) { return PexprRemapPredicate(mp, child, mapping); },
+		[&](COperator *op) { return op->PopCopyWithRemappedColumns(mp, mapping, false); });
+}
+
+// Remapping identifiers preserves comparison metadata. Re-resolve it after
+// type changes, except for subtrees already retained from the source Memo.
+static CExpression *
+PexprRebuildComparisons(CMemoryPool *mp, CExpression *expr)
+{
+	GPOS_CHECK_STACK_SIZE;
+	if (expr->Pgexpr())
+	{
+		expr->AddRef();
+		return expr;
+	}
+	if (COperator::EopScalarCmp == expr->Pop()->Eopid())
+	{
+		if (2 != expr->Arity()) return nullptr;
+		const auto kind = CScalarCmp::PopConvert(expr->Pop())->ParseCmpType();
+		if (IMDType::EcmptOther <= kind) return nullptr;
+		CAutoRef<CExpression> lhs(PexprRebuildComparisons(mp, (*expr)[0]));
+		if (!lhs.Value()) return nullptr;
+		CAutoRef<CExpression> rhs(PexprRebuildComparisons(mp, (*expr)[1]));
+		if (!rhs.Value()) return nullptr;
+		return CUtils::PexprScalarCmp(mp, lhs.Reset(), rhs.Reset(), kind);
+	}
+	return PexprRewriteNode(mp, expr,
+		[&](CExpression *child) { return PexprRebuildComparisons(mp, child); },
+		[](COperator *op) { op->AddRef(); return op; });
 }
 
 CExpression *
 PexprRemapPredicateInputs(CMemoryPool *mp, CExpression *predicate,
 						  std::initializer_list<SInputColumns> inputs)
 {
-	BOOL unchanged = true;
-	for (const auto &[source, target] : inputs)
-	{
-		if (!source || !target || source->Size() != target->Size()) return nullptr;
-		unchanged = unchanged && (source == target || source->Equals(target));
-	}
-	if (unchanged)
+	if (std::all_of(inputs.begin(), inputs.end(), [](const SInputColumns &port) {
+			return port.source && port.target &&
+				(port.source == port.target || port.source->Equals(port.target));
+		}))
 	{
 		predicate->AddRef();
 		return predicate;
 	}
 
-	// Include identities too. A second port cannot override a preserved input.
+	BOOL rebuild;
 	CAutoRef<UlongToColRefMap> mapping(GPOS_NEW(mp) UlongToColRefMap(mp));
-	BOOL typeChange = false;
-	for (const auto &[source, target] : inputs)
-	{
-		for (ULONG i = 0; i < source->Size(); ++i)
-		{
-			auto *from = (*source)[i];
-			auto *to = (*target)[i];
-			if (!FMapColumn(mp, mapping.Value(), from, to)) return nullptr;
-			typeChange = typeChange || !from->RetrieveType()->MDId()->Equals(to->RetrieveType()->MDId());
-		}
-	}
+	if (!FMapInputs(mp, mapping.Value(), inputs, &rebuild)) return nullptr;
 	CAutoRef<CExpression> result(PexprRemapPredicate(mp, predicate, mapping.Value()));
-	return typeChange ? PexprRebuildComparisons(mp, result.Value()) : result.Reset();
-}
-
-// Remap predicate dependencies without detaching unchanged subquery inputs
-// from Memo. Deep-copying a Global(Local(...)) input loses its xform history
-// and lets native splitting add another Local stage on every DSL rewrite.
-CExpression *
-PexprRemapPredicate(CMemoryPool *mp, CExpression *pexpr,
-				   UlongToColRefMap *mapping)
-{
-	GPOS_CHECK_STACK_SIZE;
-	CExpressionArray *children = GPOS_NEW(mp) CExpressionArray(mp);
-	BOOL unchanged = true;
-	for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
-	{
-		CExpression *child = PexprRemapPredicate(mp, (*pexpr)[ul], mapping);
-		unchanged = unchanged && child == (*pexpr)[ul];
-		children->Append(child);
-	}
-	COperator *pop = pexpr->Pop()->PopCopyWithRemappedColumns(
-		mp, mapping, false /*must_exist*/);
-	if (unchanged && pop->Matches(pexpr->Pop()))
-	{
-		pop->Release();
-		children->Release();
-		pexpr->AddRef();
-		return pexpr;
-	}
-	return GPOS_NEW(mp) CExpression(mp, pop, children);
-}
-
-// Re-resolve comparison operators after a column remap changes operand types.
-// PexprCopyWithRemappedColumns replaces CScalarIdent nodes but intentionally
-// preserves the original CScalarCmp operator mdid, which is invalid for (for
-// example) an int4 join key remapped to an int8 key. CUtils selects the target
-// comparison operator and inserts casts using the active metadata accessor.
-CExpression *
-PexprRebuildComparisons(CMemoryPool *mp, CExpression *pexpr)
-{
-	// An unchanged relational input retained by PexprRemapPredicate already
-	// has valid operators. Keep its Memo identity during type repair as well.
-	if (nullptr != pexpr->Pgexpr())
-	{
-		pexpr->AddRef();
-		return pexpr;
-	}
-	if (COperator::EopScalarCmp == pexpr->Pop()->Eopid())
-	{
-		if (2 != pexpr->Arity())
-		{
-			return nullptr;
-		}
-		const IMDType::ECmpType ecmpt =
-			CScalarCmp::PopConvert(pexpr->Pop())->ParseCmpType();
-		if (IMDType::EcmptOther <= ecmpt)
-		{
-			return nullptr;
-		}
-		CExpression *pexprLeft = PexprRebuildComparisons(mp, (*pexpr)[0]);
-		if (nullptr == pexprLeft)
-		{
-			return nullptr;
-		}
-		CExpression *pexprRight = PexprRebuildComparisons(mp, (*pexpr)[1]);
-		if (nullptr == pexprRight)
-		{
-			pexprLeft->Release();
-			return nullptr;
-		}
-		return CUtils::PexprScalarCmp(mp, pexprLeft, pexprRight, ecmpt);
-	}
-
-	CExpressionArray *pdrgpexprChildren =
-		GPOS_NEW(mp) CExpressionArray(mp);
-	for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
-	{
-		CExpression *pexprChild =
-			PexprRebuildComparisons(mp, (*pexpr)[ul]);
-		if (nullptr == pexprChild)
-		{
-			pdrgpexprChildren->Release();
-			return nullptr;
-		}
-		pdrgpexprChildren->Append(pexprChild);
-	}
-	pexpr->Pop()->AddRef();
-	return GPOS_NEW(mp) CExpression(mp, pexpr->Pop(), pdrgpexprChildren);
+	return rebuild ? PexprRebuildComparisons(mp, result.Value()) : result.Reset();
 }
 }  // namespace dslinstantiator
 }  // namespace gpopt
@@ -195,40 +205,23 @@ CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 
 	if (EdslopInput == popTarget->Edslop())
 	{
-		auto input_map = m_input_col_maps.find(popTarget);
-		if (input_map != m_input_col_maps.end())
+		auto input = m_input_col_maps.find(popTarget);
+		if (input != m_input_col_maps.end())
 		{
-			ULONG ulSourceId = pcrSource->Id();
-			CColRef *pcrMapped = input_map->second->Find(&ulSourceId);
-			if (nullptr != pcrMapped)
-			{
-				return pcrMapped;
-			}
+			const ULONG id = pcrSource->Id();
+			if (auto *column = input->second->Find(&id)) return column;
 		}
-		const CDSLSymbol *psymTable =
-			PsymResolve((*popTarget->Pdrgpsym())[0]);
-		CExpression *pexprSource = pmodel->PexprTable(psymTable);
-		CColRefArray *pdrgpcrSource =
-			pexprSource->DeriveOutputColumns()->Pdrgpcr(m_mp);
-		CColRefArray *pdrgpcrTarget =
-			pexprTarget->DeriveOutputColumns()->Pdrgpcr(m_mp);
-		CColRef *pcrMapped = nullptr;
-		if (pdrgpcrSource->Size() == pdrgpcrTarget->Size())
+
+		// Pdrgpcr enumerates each set in this same order.
+		const auto *table = PsymResolve((*popTarget->Pdrgpsym())[0]);
+		auto *bound = pmodel->PexprTable(table);
+		if (!bound) return nullptr;
+		const auto *source = bound->DeriveOutputColumns();
+		if (source->Size() == output->Size() && source->FMember(pcrSource))
 		{
-			for (ULONG ul = 0; ul < pdrgpcrSource->Size(); ul++)
-			{
-				if ((*pdrgpcrSource)[ul] == pcrSource)
-				{
-					pcrMapped = (*pdrgpcrTarget)[ul];
-					break;
-				}
-			}
-		}
-		pdrgpcrTarget->Release();
-		pdrgpcrSource->Release();
-		if (nullptr != pcrMapped)
-		{
-			return pcrMapped;
+			CColRefSetIter from(*source), to(*output);
+			while (from.Advance() && to.Advance())
+				if (from.Pcr() == pcrSource) return to.Pcr();
 		}
 	}
 
@@ -246,48 +239,21 @@ CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 		}
 	}
 
-	// A source SetOp output column denotes the column at the same position in
-	// every input. Follow that positional edge and ask which candidate is
-	// produced by this target subtree. Skip identity edges (the first input is
-	// commonly also the output identity) to avoid a trivial recursion cycle.
-	CExpressionArray *pdrgpexprBindings = pmodel->PdrgpexprUnionBindings();
-	for (ULONG ulBinding = 0;
-		 nullptr != pdrgpexprBindings &&
-		 ulBinding < pdrgpexprBindings->Size();
-		 ulBinding++)
+	// Follow matching SetOp outputs by position. The first arm often uses
+	// the output identity itself, which must not recurse.
+	const auto *bindings = pmodel->PdrgpexprUnionBindings();
+	for (ULONG i = 0; bindings && i < bindings->Size(); ++i)
 	{
-		CLogicalSetOp *popSet = CLogicalSetOp::PopConvert(
-			(*pdrgpexprBindings)[ulBinding]->Pop());
-		CColRefArray *pdrgpcrOutput = popSet->PdrgpcrOutput();
-		ULONG ulPos = pdrgpcrOutput->Size();
-		for (ULONG ul = 0; ul < pdrgpcrOutput->Size(); ul++)
+		auto *set = CLogicalSetOp::PopConvert((*bindings)[i]->Pop());
+		const ULONG pos = set->PdrgpcrOutput()->IndexOf(pcrSource);
+		if (gpos::ulong_max == pos) continue;
+		const auto *inputs = set->PdrgpdrgpcrInput();
+		for (ULONG arm = 0; arm < inputs->Size(); ++arm)
 		{
-			if ((*pdrgpcrOutput)[ul] == pcrSource)
-			{
-				ulPos = ul;
-				break;
-			}
-		}
-		if (ulPos == pdrgpcrOutput->Size())
-		{
-			continue;
-		}
-		CColRef2dArray *pdrgpdrgpcrInput = popSet->PdrgpdrgpcrInput();
-		for (ULONG ulInput = 0; ulInput < pdrgpdrgpcrInput->Size();
-			 ulInput++)
-		{
-			CColRefArray *pdrgpcrInput = (*pdrgpdrgpcrInput)[ulInput];
-			if (ulPos >= pdrgpcrInput->Size() ||
-				(*pdrgpcrInput)[ulPos] == pcrSource)
-			{
-				continue;
-			}
-			CColRef *pcrMapped = PcrMapToTarget(
-				popTarget, pexprTarget, (*pdrgpcrInput)[ulPos], pmodel);
-			if (nullptr != pcrMapped)
-			{
-				return pcrMapped;
-			}
+			const auto *columns = (*inputs)[arm];
+			if (pos >= columns->Size() || (*columns)[pos] == pcrSource) continue;
+			if (auto *mapped = PcrMapToTarget(popTarget, pexprTarget, (*columns)[pos], pmodel))
+				return mapped;
 		}
 	}
 	return nullptr;
@@ -299,22 +265,17 @@ CDSLInstantiator::PdrgpcrMapToTarget(
 	const CColRefArray *pdrgpcrSource, const CDSLModel *pmodel,
 	const CColRefSet *parameters) const
 {
-	CColRefArray *pdrgpcrMapped = GPOS_NEW(m_mp) CColRefArray(m_mp);
-	for (ULONG ul = 0; ul < pdrgpcrSource->Size(); ul++)
+	CAutoRef<CColRefArray> mapped(GPOS_NEW(m_mp) CColRefArray(m_mp, pdrgpcrSource->Size()));
+	for (ULONG i = 0; i < pdrgpcrSource->Size(); ++i)
 	{
-		CColRef *pcrMapped = nullptr != parameters &&
-			parameters->FMember((*pdrgpcrSource)[ul]) ? (*pdrgpcrSource)[ul] :
-			PcrMapToTarget(popTarget, pexprTarget, (*pdrgpcrSource)[ul], pmodel);
-		if (nullptr == pcrMapped ||
-			!(*pdrgpcrSource)[ul]->RetrieveType()->MDId()->Equals(
-				pcrMapped->RetrieveType()->MDId()))
-		{
-			pdrgpcrMapped->Release();
+		auto *source = (*pdrgpcrSource)[i];
+		auto *column = parameters && parameters->FMember(source)
+			? source : PcrMapToTarget(popTarget, pexprTarget, source, pmodel);
+		if (!column || !source->RetrieveType()->MDId()->Equals(column->RetrieveType()->MDId()))
 			return nullptr;
-		}
-		pdrgpcrMapped->Append(pcrMapped);
+		mapped->Append(column);
 	}
-	return pdrgpcrMapped;
+	return mapped.Reset();
 }
 
 CExpression *
