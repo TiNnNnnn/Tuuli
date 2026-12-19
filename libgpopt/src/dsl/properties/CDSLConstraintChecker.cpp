@@ -63,6 +63,32 @@ using namespace gpnaucrates;
 
 namespace
 {
+// Check the declared kind as well as the runtime binding before deferring a target.
+BOOL
+FColumnDomain(EDslSymbolKind kind, CRefCount *binding)
+{
+	if (EdslsymTable == kind)
+	{
+		auto *relation = dynamic_cast<CExpression *>(binding);
+		return relation && relation->Pop()->FLogical();
+	}
+	return (EdslsymAttrs == kind || EdslsymSchema == kind) &&
+		dynamic_cast<CColRefArray *>(binding);
+}
+
+// A derived vector must reuse the actual input columns, including their order.
+template <class Visit>
+BOOL
+FSameColumnVector(CRefCount *binding, const Visit &visit)
+{
+	const auto *actual = dynamic_cast<CColRefArray *>(binding);
+	ULONG pos = 0;
+	auto match = [&](CColRef *column) {
+		return pos < actual->Size() && (*actual)[pos++] == column;
+	};
+	return actual && visit(match) && pos == actual->Size();
+}
+
 BOOL
 FTargetContainsSymbol(const CDSLOp *op,
 					  const CDSLExpressionDefinitions *definitions,
@@ -217,28 +243,6 @@ PexprProjectListForAttrs(const CDSLOp *pop, const CDSLSymbol *psymAttrs,
 
 //---------------------------------------------------------------------------
 //	@function:
-//		CDSLConstraintChecker::PcrsFromAttrsSym
-//
-//	@doc:
-//		Materialize the columns bound to an attrs symbol as a CColRefSet. NULL if
-//		the symbol is unbound (a constraint over an unbound symbol cannot hold).
-//---------------------------------------------------------------------------
-CColRefSet *
-CDSLConstraintChecker::PcrsFromAttrsSym(const CDSLSymbol *psymAttrs,
-										const CDSLModel *pmodel) const
-{
-	CColRefArray *pdrgpcr = pmodel->PdrgpcrAttrs(psymAttrs);
-	if (nullptr == pdrgpcr)
-	{
-		return nullptr;
-	}
-	CColRefSet *pcrs = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	pcrs->Include(pdrgpcr);
-	return pcrs;
-}
-
-//---------------------------------------------------------------------------
-//	@function:
 //		CDSLConstraintChecker::FCheckAttrsSub
 //
 //	@doc:
@@ -264,56 +268,21 @@ CDSLConstraintChecker::FCheckAttrsSub(const CDSLConstraint *pcon,
 		return false;
 	}
 
-	// Matching binds only source-fragment symbols. An AttrsSub that describes a
-	// target operator's attrs is a construction-time well-formedness condition,
-	// not a source applicability premise. Defer it just as WeTune's Model does;
-	// operator builders subsequently require the instantiated predicate/attrs to
-	// be produced by the rebuilt child. Missing source symbols remain a hard
-	// matcher error.
-	if (nullptr == pmodel->PvalLookup(psymAttrs))
-	{
-		return EdslsideTarget == psymAttrs->Eside();
-	}
-	if (nullptr == pmodel->PvalLookup(psymSource))
-	{
-		return EdslsideTarget == psymSource->Eside();
-	}
+	// The builder checks target-side inputs when it materializes them.
+	auto *binding = pmodel->PvalLookup(psymAttrs);
+	if (!binding) return EdslsideTarget == psymAttrs->Eside();
+	auto *attrs = dynamic_cast<CColRefArray *>(binding);
+	if (!attrs) return false;
+	auto *source = pmodel->PvalLookup(psymSource);
+	if (!source) return EdslsideTarget == psymSource->Eside();
+	if (!FColumnDomain(psymSource->Esymkind(), source)) return false;
 
-	CColRefSet *pcrsAttrs = PcrsFromAttrsSym(psymAttrs, pmodel);
-	if (nullptr == pcrsAttrs)
+	CAutoRef<CColRefSet> domain(CDSLColumnDomain::PcrsBinding(m_mp, source));
+	for (ULONG i = 0; i < attrs->Size(); ++i)
 	{
-		return false;
+		if (!domain->FMember((*attrs)[i])) return false;
 	}
-
-	BOOL fHolds = false;
-	if (EdslsymAttrs == psymSource->Esymkind())
-	{
-		CColRefSet *pcrsSource = PcrsFromAttrsSym(psymSource, pmodel);
-		if (nullptr != pcrsSource)
-		{
-			fHolds = pcrsSource->ContainsAll(pcrsAttrs);
-			pcrsSource->Release();
-		}
-	}
-	else if (EdslsymTable == psymSource->Esymkind())
-	{
-		CExpression *pexprTable = pmodel->PexprTable(psymSource);
-		fHolds = nullptr != pexprTable &&
-				 pexprTable->DeriveOutputColumns()->ContainsAll(pcrsAttrs);
-	}
-	else
-	{
-		CColRefArray *pdrgpcrSchema = pmodel->PdrgpcrSchema(psymSource);
-		if (nullptr != pdrgpcrSchema)
-		{
-			CColRefSet *pcrsSchema = GPOS_NEW(m_mp) CColRefSet(m_mp);
-			pcrsSchema->Include(pdrgpcrSchema);
-			fHolds = pcrsSchema->ContainsAll(pcrsAttrs);
-			pcrsSchema->Release();
-		}
-	}
-	pcrsAttrs->Release();
-	return fHolds;
+	return true;
 }
 
 BOOL
@@ -655,140 +624,41 @@ CDSLConstraintChecker::FCheckAttrsIntersect(const CDSLConstraint *pcon,
 		return false;
 	}
 
-	CExpression *relation = EdslsymTable == psymInput->Esymkind()
-		? pmodel->PexprTable(psymInput) : nullptr;
-	CAutoRef<CColRefArray> relationColumns(nullptr == relation
-		? nullptr : relation->DeriveOutputColumns()->Pdrgpcr(m_mp));
-	CColRefArray *pdrgpcrInput = nullptr == relation
-		? dynamic_cast<CColRefArray *>(pmodel->PvalLookup(psymInput))
-		: relationColumns.Value();
-	if (nullptr == pdrgpcrInput)
-	{
+	auto *source = pmodel->PvalLookup(psymInput);
+	auto *binding = pmodel->PvalLookup(psymDomain);
+	if (!FColumnDomain(psymInput->Esymkind(), source) ||
+		!FColumnDomain(psymDomain->Esymkind(), binding))
 		return false;
-	}
 
-	CColRefSet *pcrsDomain = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	if (EdslsymTable == psymDomain->Esymkind())
-	{
-		CExpression *pexprDomain = pmodel->PexprTable(psymDomain);
-		if (nullptr == pexprDomain)
-		{
-			pcrsDomain->Release();
-			return false;
-		}
-		pcrsDomain->Include(pexprDomain->DeriveOutputColumns());
-	}
-	else if (EdslsymAttrs == psymDomain->Esymkind() ||
-			 EdslsymSchema == psymDomain->Esymkind())
-	{
-		CColRefArray *pdrgpcrDomain =
-			dynamic_cast<CColRefArray *>(pmodel->PvalLookup(psymDomain));
-		if (nullptr == pdrgpcrDomain)
-		{
-			pcrsDomain->Release();
-			return false;
-		}
-		pcrsDomain->Include(pdrgpcrDomain);
-	}
-	else
-	{
-		pcrsDomain->Release();
-		return false;
-	}
+	auto *output = pmodel->PvalLookup(psymOut);
+	if (!output) return EdslsideTarget == psymOut->Eside();
 
-	CRefCount *pvalOut = pmodel->PvalLookup(psymOut);
-	if (nullptr == pvalOut)
-	{
-		pcrsDomain->Release();
-		return EdslsideTarget == psymOut->Eside();
-	}
-	CColRefArray *pdrgpcrOut = dynamic_cast<CColRefArray *>(pvalOut);
-	ULONG ulExpected = 0;
-	BOOL fEqual = nullptr != pdrgpcrOut;
-	for (ULONG ul = 0; fEqual && ul < pdrgpcrInput->Size(); ul++)
-	{
-		CColRef *pcr = (*pdrgpcrInput)[ul];
-		if (!pcrsDomain->FMember(pcr))
-		{
-			continue;
-		}
-		fEqual = ulExpected < pdrgpcrOut->Size() &&
-			(*pdrgpcrOut)[ulExpected] == pcr;
-		++ulExpected;
-	}
-	fEqual = fEqual && ulExpected == pdrgpcrOut->Size();
-	pcrsDomain->Release();
-	return fEqual;
+	auto *relation = dynamic_cast<CExpression *>(source);
+	CAutoRef<CColRefArray> columns(relation ? relation->DeriveOutputColumns()->Pdrgpcr(m_mp) : nullptr);
+	auto *input = relation ? columns.Value() : static_cast<CColRefArray *>(source);
+	CAutoRef<CColRefSet> domain(CDSLColumnDomain::PcrsBinding(m_mp, binding));
+	return FSameColumnVector(output, [&](const auto &match) {
+		return CDSLColumnDomain::FVisitIntersect(input, domain.Value(), match);
+	});
 }
 
 BOOL
 CDSLConstraintChecker::FCheckAttrsUnion(const CDSLConstraint *pcon,
 									 const CDSLModel *pmodel) const
 {
-	CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
-	if (3 != pdrgpsym->Size())
-	{
+	const auto *symbols = pcon->Pdrgpsym();
+	if (3 != symbols->Size() || !CDSLConstraintKindTable::FUnionSignature(pcon->Edslcon(),
+			(*symbols)[0]->Esymkind(), (*symbols)[1]->Esymkind(), (*symbols)[2]->Esymkind()))
 		return false;
-	}
-	const BOOL fAttrsUnion = EdslconAttrsUnion == pcon->Edslcon();
-	if (!fAttrsUnion && EdslconSchemaUnion != pcon->Edslcon())
-	{
-		return false;
-	}
-	if ((fAttrsUnion &&
-		 (EdslsymAttrs != (*pdrgpsym)[0]->Esymkind() ||
-		  EdslsymAttrs != (*pdrgpsym)[1]->Esymkind() ||
-		  EdslsymAttrs != (*pdrgpsym)[2]->Esymkind())) ||
-		(!fAttrsUnion &&
-		 (EdslsymSchema != (*pdrgpsym)[0]->Esymkind() ||
-		  EdslsymSchema != (*pdrgpsym)[1]->Esymkind() ||
-		  (EdslsymAttrs != (*pdrgpsym)[2]->Esymkind() &&
-		   EdslsymSchema != (*pdrgpsym)[2]->Esymkind()))))
-	{
-		return false;
-	}
+	auto *left = dynamic_cast<CColRefArray *>(pmodel->PvalLookup((*symbols)[1]));
+	auto *right = dynamic_cast<CColRefArray *>(pmodel->PvalLookup((*symbols)[2]));
+	if (!left || !right) return false;
 
-	CColRefArray *pdrgpcrLeft =
-		dynamic_cast<CColRefArray *>(pmodel->PvalLookup((*pdrgpsym)[1]));
-	CColRefArray *pdrgpcrRight =
-		dynamic_cast<CColRefArray *>(pmodel->PvalLookup((*pdrgpsym)[2]));
-	if (nullptr == pdrgpcrLeft || nullptr == pdrgpcrRight)
-	{
-		return false;
-	}
-	CRefCount *pvalOut = pmodel->PvalLookup((*pdrgpsym)[0]);
-	if (nullptr == pvalOut)
-	{
-		return EdslsideTarget == (*pdrgpsym)[0]->Eside();
-	}
-	CColRefArray *pdrgpcrOut = dynamic_cast<CColRefArray *>(pvalOut);
-	if (nullptr == pdrgpcrOut)
-	{
-		return false;
-	}
-
-	CColRefSet *pcrsSeen = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	ULONG ulExpected = 0;
-	BOOL fEqual = true;
-	CColRefArray *rgpdrgpcr[] = {pdrgpcrLeft, pdrgpcrRight};
-	for (ULONG ulInput = 0; fEqual && ulInput < 2; ulInput++)
-	{
-		for (ULONG ul = 0; fEqual && ul < rgpdrgpcr[ulInput]->Size(); ul++)
-		{
-			CColRef *pcr = (*rgpdrgpcr[ulInput])[ul];
-			if (pcrsSeen->FMember(pcr))
-			{
-				continue;
-			}
-			pcrsSeen->Include(pcr);
-			fEqual = ulExpected < pdrgpcrOut->Size() &&
-				(*pdrgpcrOut)[ulExpected] == pcr;
-			++ulExpected;
-		}
-	}
-	fEqual = fEqual && ulExpected == pdrgpcrOut->Size();
-	pcrsSeen->Release();
-	return fEqual;
+	auto *output = pmodel->PvalLookup((*symbols)[0]);
+	if (!output) return EdslsideTarget == (*symbols)[0]->Eside();
+	return FSameColumnVector(output, [&](const auto &match) {
+		return CDSLColumnDomain::FVisitUnion(m_mp, left, right, match);
+	});
 }
 
 BOOL

@@ -228,108 +228,45 @@ CDSLInstantiator::PdrgpcrFromColumnConstraint(const CDSLConstraint *pconDef,
 		pcrsAttrs->Release();
 		return PdrgpcrCacheColumns(psym, pdrgpcrAttrs);
 	}
-	if (EdslconAttrsUnion == pconDef->Edslcon() ||
-		EdslconSchemaUnion == pconDef->Edslcon())
-	{
-		const CDSLSymbol *psymLeft =
-			PsymResolve((*pconDef->Pdrgpsym())[1]);
-		const CDSLSymbol *psymRight =
-			PsymResolve((*pconDef->Pdrgpsym())[2]);
-		const BOOL fAttrsUnion = EdslconAttrsUnion == pconDef->Edslcon();
-		if ((fAttrsUnion &&
-			 (EdslsymAttrs != psym->Esymkind() ||
-			  EdslsymAttrs != psymLeft->Esymkind() ||
-			  EdslsymAttrs != psymRight->Esymkind())) ||
-			(!fAttrsUnion &&
-			 (EdslsymSchema != psym->Esymkind() ||
-			  EdslsymSchema != psymLeft->Esymkind() ||
-			  (EdslsymAttrs != psymRight->Esymkind() &&
-			   EdslsymSchema != psymRight->Esymkind()))))
-		{
-			return nullptr;
-		}
-		CColRefArray *pdrgpcrLeft =
-			PdrgpcrResolveCols(psymLeft, pmodel, ulDepth + 1);
-		CColRefArray *pdrgpcrRight =
-			PdrgpcrResolveCols(psymRight, pmodel, ulDepth + 1);
-		if (nullptr == pdrgpcrLeft || nullptr == pdrgpcrRight)
-		{
-			return nullptr;
-		}
-
-		CColRefArray *pdrgpcrResult = GPOS_NEW(m_mp) CColRefArray(m_mp);
-		CColRefSet *pcrsSeen = GPOS_NEW(m_mp) CColRefSet(m_mp);
-		CColRefArray *rgpdrgpcr[] = {pdrgpcrLeft, pdrgpcrRight};
-		for (ULONG ulInput = 0; ulInput < 2; ulInput++)
-		{
-			for (ULONG ul = 0; ul < rgpdrgpcr[ulInput]->Size(); ul++)
-			{
-				CColRef *pcr = (*rgpdrgpcr[ulInput])[ul];
-				if (!pcrsSeen->FMember(pcr))
-				{
-					pcrsSeen->Include(pcr);
-					pdrgpcrResult->Append(pcr);
-				}
-			}
-		}
-		pcrsSeen->Release();
-		return PdrgpcrCacheColumns(psym, pdrgpcrResult);
-	}
-
-	if (EdslconAttrsIntersect != pconDef->Edslcon()) return nullptr;
-	const CDSLSymbol *psymInput = (*pconDef->Pdrgpsym())[1];
-	const CDSLSymbol *psymDomain =
-		PsymResolve((*pconDef->Pdrgpsym())[2]);
-	if (psymInput->Esymkind() != psym->Esymkind() &&
-		EdslsymTable != psymInput->Esymkind())
-	{
+	const auto kind = pconDef->Edslcon();
+	if (EdslconAttrsUnion != kind && EdslconSchemaUnion != kind && EdslconAttrsIntersect != kind)
 		return nullptr;
-	}
-	CColRefArray *pdrgpcrInput =
-		PdrgpcrResolveCols(psymInput, pmodel, ulDepth + 1);
-	if (nullptr == pdrgpcrInput)
-	{
-		return nullptr;
-	}
 
-	CColRefSet *pcrsDomain = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	if (EdslsymTable == psymDomain->Esymkind())
+	const auto *symbols = pconDef->Pdrgpsym();
+	const auto *left = (*symbols)[1];
+	const auto *right = PsymResolve((*symbols)[2]);
+	CAutoRef<CColRefArray> result;
+	auto append = [&](CColRef *column) {
+		result->Append(column);
+		return true;
+	};
+	if (EdslconAttrsIntersect == kind)
 	{
-		CExpression *pexprDomain = pmodel->PexprTable(psymDomain);
-		if (nullptr == pexprDomain)
-		{
-			pcrsDomain->Release();
+		if (left->Esymkind() != psym->Esymkind() && EdslsymTable != left->Esymkind())
 			return nullptr;
-		}
-		pcrsDomain->Include(pexprDomain->DeriveOutputColumns());
-	}
-	else if (EdslsymAttrs == psymDomain->Esymkind() ||
-			 EdslsymSchema == psymDomain->Esymkind())
-	{
-		CColRefArray *pdrgpcrDomain =
-			PdrgpcrResolveCols(psymDomain, pmodel, ulDepth + 1);
-		if (nullptr == pdrgpcrDomain)
-		{
-			pcrsDomain->Release();
-			return nullptr;
-		}
-		pcrsDomain->Include(pdrgpcrDomain);
+		auto *input = PdrgpcrResolveCols(left, pmodel, ulDepth + 1);
+		if (!input) return nullptr;
+		CRefCount *binding = nullptr;
+		if (EdslsymTable == right->Esymkind())
+			binding = pmodel->PexprTable(right);
+		else if (EdslsymAttrs == right->Esymkind() || EdslsymSchema == right->Esymkind())
+			binding = PdrgpcrResolveCols(right, pmodel, ulDepth + 1);
+		CAutoRef<CColRefSet> domain(CDSLColumnDomain::PcrsBinding(m_mp, binding));
+		if (!domain.Value()) return nullptr;
+		result = GPOS_NEW(m_mp) CColRefArray(m_mp);
+		CDSLColumnDomain::FVisitIntersect(input, domain.Value(), append);
 	}
 	else
 	{
-		pcrsDomain->Release();
-		return nullptr;
+		left = PsymResolve(left);
+		if (!CDSLConstraintKindTable::FUnionSignature(kind, psym->Esymkind(),
+				left->Esymkind(), right->Esymkind()))
+			return nullptr;
+		auto *first = PdrgpcrResolveCols(left, pmodel, ulDepth + 1);
+		auto *second = PdrgpcrResolveCols(right, pmodel, ulDepth + 1);
+		if (!first || !second) return nullptr;
+		result = GPOS_NEW(m_mp) CColRefArray(m_mp);
+		CDSLColumnDomain::FVisitUnion(m_mp, first, second, append);
 	}
-
-	CColRefArray *pdrgpcrResult = GPOS_NEW(m_mp) CColRefArray(m_mp);
-	for (ULONG ul = 0; ul < pdrgpcrInput->Size(); ul++)
-	{
-		CColRef *pcr = (*pdrgpcrInput)[ul];
-		if (pcrsDomain->FMember(pcr))
-		{
-			pdrgpcrResult->Append(pcr);
-		}
-	}
-	pcrsDomain->Release();
-	return PdrgpcrCacheColumns(psym, pdrgpcrResult);
+	return PdrgpcrCacheColumns(psym, result.Reset());
 }

@@ -197,11 +197,6 @@ private:
 	BOOL FCheckExprSplit(const CDSLConstraint *pcon,
 						 const CDSLModel *pmodel) const;
 
-	// build a CColRefSet from the CColRefArray bound to an attrs symbol; NULL if
-	// the symbol is unbound. Caller owns the set (Release).
-	CColRefSet *PcrsFromAttrsSym(const CDSLSymbol *psymAttrs,
-								 const CDSLModel *pmodel) const;
-
 public:
 	CDSLConstraintChecker(const CDSLConstraintChecker &) = delete;
 	// SequenceProject represents no ordering by one empty order specification.

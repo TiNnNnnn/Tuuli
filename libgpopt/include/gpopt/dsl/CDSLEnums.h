@@ -356,6 +356,8 @@ public:
 	static BOOL FCheckerSupported(EDslConstraintKind edslcon);
 
 	// Pure column metadata supported alongside oriented expression bindings.
+	static BOOL FUnionSignature(EDslConstraintKind kind, EDslSymbolKind result,
+								EDslSymbolKind left, EDslSymbolKind right);
 	static BOOL FColumnDerivation(EDslConstraintKind edslcon);
 	static BOOL FScalarLiteral(EDslConstraintKind edslcon);
 	static BOOL FBindingMetadata(EDslConstraintKind edslcon);

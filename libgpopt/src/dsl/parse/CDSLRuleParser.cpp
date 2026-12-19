@@ -486,26 +486,12 @@ PdrgpconBuild(SBuildCtx &bctx,
 			pdrgpcon->Release();
 			return nullptr;
 		}
-		if (EdslconAttrsUnion == edslcon)
+		if ((EdslconAttrsUnion == edslcon || EdslconSchemaUnion == edslcon) &&
+			!CDSLConstraintKindTable::FUnionSignature(edslcon, (*pdrgpsym)[0]->Esymkind(),
+				(*pdrgpsym)[1]->Esymkind(), (*pdrgpsym)[2]->Esymkind()))
 		{
-			for (ULONG ul = 0; ul < pdrgpsym->Size(); ul++)
-			{
-				if (EdslsymAttrs != (*pdrgpsym)[ul]->Esymkind())
-				{
-					bctx.Fail("AttrsUnion expects attrs symbols");
-					pdrgpsym->Release();
-					pdrgpcon->Release();
-					return nullptr;
-				}
-			}
-		}
-		if (EdslconSchemaUnion == edslcon &&
-			(EdslsymSchema != (*pdrgpsym)[0]->Esymkind() ||
-			 EdslsymSchema != (*pdrgpsym)[1]->Esymkind() ||
-			 (EdslsymAttrs != (*pdrgpsym)[2]->Esymkind() &&
-			  EdslsymSchema != (*pdrgpsym)[2]->Esymkind())))
-		{
-			bctx.Fail("SchemaUnion expects output schema, input schema, and attrs or schema symbols");
+			bctx.Fail(EdslconAttrsUnion == edslcon ? "AttrsUnion expects attrs symbols" :
+				"SchemaUnion expects output schema, input schema, and attrs or schema symbols");
 			pdrgpsym->Release();
 			pdrgpcon->Release();
 			return nullptr;

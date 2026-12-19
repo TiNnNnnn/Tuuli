@@ -34,6 +34,17 @@ CDSLConstraintKindTable::FScalarLiteral(EDslConstraintKind kind)
 }
 
 BOOL
+CDSLConstraintKindTable::FUnionSignature(EDslConstraintKind kind, EDslSymbolKind result,
+										EDslSymbolKind left, EDslSymbolKind right)
+{
+	if (result != left) return false;
+	if (EdslconAttrsUnion == kind)
+		return EdslsymAttrs == result && EdslsymAttrs == right;
+	return EdslconSchemaUnion == kind && EdslsymSchema == result &&
+		(EdslsymAttrs == right || EdslsymSchema == right);
+}
+
+BOOL
 CDSLConstraintKindTable::FColumnDerivation(EDslConstraintKind kind)
 {
 	return EdslconAttrsEmpty == kind || EdslconAttrsUnion == kind ||
