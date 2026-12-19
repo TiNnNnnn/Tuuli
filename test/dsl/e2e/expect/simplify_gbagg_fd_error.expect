@@ -7,7 +7,7 @@
     "scope": "Global aggregation grouped by a primary key and a functionally dependent column",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "fae3e1c26267ae26"
+      "74a6331bd6c07a9e"
     ],
     "excluded_native_domains": [
       "Other grouping keys, correlated aggregate arguments and pure deduplication"
@@ -27,7 +27,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"fae3e1c26267ae26\""
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
@@ -54,7 +54,7 @@
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"fae3e1c26267ae26\"",
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\"",
         "Grp Cols: [\"empno\" (0), \"deptno\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]",
         "CScalarAggFunc (max ,"
       ],
@@ -63,7 +63,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "fae3e1c26267ae26",
+          "rule_hash": "74a6331bd6c07a9e",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalGet"

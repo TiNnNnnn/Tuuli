@@ -1,0 +1,124 @@
+{
+  "description": "A parameter used inside MAX changes for each outer row. Hash aggregation must recompute its transition state when the parameter changes.",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "FD-backed global aggregate with a correlated argument on its original input",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "74a6331bd6c07a9e"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformSimplifyGbAgg",
+        "[Global], Minimal Grp Cols: [\"empno\" (8)]",
+        "HashAggregate"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "[Global], Minimal Grp Cols: [\"empno\" (8)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_correlated_argument.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\"",
+        "[Global], Minimal Grp Cols: [\"empno\" (8)]",
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "74a6331bd6c07a9e",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,20",
+      "2,30",
+      "3,40"
+    ],
+    "postgres_output": [
+      "1,20",
+      "2,30",
+      "3,40"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,20",
+        "2,30",
+        "3,40"
+      ],
+      "negative": [
+        "1,20",
+        "2,30",
+        "3,40"
+      ],
+      "replacement": [
+        "1,20",
+        "2,30",
+        "3,40"
+      ],
+      "shadow": [
+        "1,20",
+        "2,30",
+        "3,40"
+      ]
+    }
+  }
+}

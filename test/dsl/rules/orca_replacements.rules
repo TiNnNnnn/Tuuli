@@ -607,7 +607,7 @@ Proj*<a0 s0>(Union*<a1 s1 a10 a11>(Input<t0>,Input<t1>))|Union*<a2 s2 a12 a13>(P
 # deriving the smaller child-dependent grouping used by later xforms.
 # FormalSQL/Rocq BAG_OUTCOME_EQ. The target preserves the complete aggregate call,
 # including its arguments and output column, when adding the FD-backed minimal key.
-Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a5 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a1,t0);t1 := t0;a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;MinimalGrouping(a0,s0);ErrorFree(a0);ErrorFree(a1);ErrorFree(p0);a5 := a4
+Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a5 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);t1 := t0;a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;MinimalGrouping(a0,s0);ErrorFree(a0);ErrorFree(a1);ErrorFree(p0);a5 := a4
 
 # DIRECT(metadata-property): pure grouping retains both its keys and its input.
 # A proven FD supplies the smaller physical grouping key on a non-unique input.

@@ -1,0 +1,158 @@
+{
+  "description": "COUNT(*) keeps both stored time and UUID outputs when the primary key determines the group.",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "An integer primary key determines nullable time(3) and UUID columns on a duplicate-producing join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "74a6331bd6c07a9e"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"clock_key\" (1), \"uuid_key\" (2)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"empno\" (0), \"clock_key\" (1), \"uuid_key\" (2)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_join_count.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "sql_value_outputs",
+        "target_group_partition_theorem": "actual_target_group_partition"
+      },
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\"",
+        "Grp Cols: [\"empno\" (0), \"clock_key\" (1), \"uuid_key\" (2)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "74a6331bd6c07a9e",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "root_column_changes": [
+            {
+              "field": "minimal_grouping_columns",
+              "source": null,
+              "target": [
+                {
+                  "id": 0,
+                  "type": "0.23.1.0",
+                  "typmod": -1
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,00:00:00,00000000-0000-0000-0000-000000000000,2",
+      "2,12:34:56.124,80000000-0000-0000-0000-000000000001,3",
+      "3,,,4",
+      "4,24:00:00,ffffffff-ffff-ffff-ffff-ffffffffffff,4",
+      "5,00:00:00,00000000-0000-0000-0000-000000000000,4"
+    ],
+    "postgres_output": [
+      "1,00:00:00,00000000-0000-0000-0000-000000000000,2",
+      "2,12:34:56.124,80000000-0000-0000-0000-000000000001,3",
+      "3,,,4",
+      "4,24:00:00,ffffffff-ffff-ffff-ffff-ffffffffffff,4",
+      "5,00:00:00,00000000-0000-0000-0000-000000000000,4"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,00:00:00,00000000-0000-0000-0000-000000000000,2",
+        "2,12:34:56.124,80000000-0000-0000-0000-000000000001,3",
+        "3,,,4",
+        "4,24:00:00,ffffffff-ffff-ffff-ffff-ffffffffffff,4",
+        "5,00:00:00,00000000-0000-0000-0000-000000000000,4"
+      ],
+      "shadow": [
+        "1,00:00:00,00000000-0000-0000-0000-000000000000,2",
+        "2,12:34:56.124,80000000-0000-0000-0000-000000000001,3",
+        "3,,,4",
+        "4,24:00:00,ffffffff-ffff-ffff-ffff-ffffffffffff,4",
+        "5,00:00:00,00000000-0000-0000-0000-000000000000,4"
+      ],
+      "negative": [
+        "1,00:00:00,00000000-0000-0000-0000-000000000000,2",
+        "2,12:34:56.124,80000000-0000-0000-0000-000000000001,3",
+        "3,,,4",
+        "4,24:00:00,ffffffff-ffff-ffff-ffff-ffffffffffff,4",
+        "5,00:00:00,00000000-0000-0000-0000-000000000000,4"
+      ],
+      "replacement": [
+        "1,00:00:00,00000000-0000-0000-0000-000000000000,2",
+        "2,12:34:56.124,80000000-0000-0000-0000-000000000001,3",
+        "3,,,4",
+        "4,24:00:00,ffffffff-ffff-ffff-ffff-ffffffffffff,4",
+        "5,00:00:00,00000000-0000-0000-0000-000000000000,4"
+      ]
+    }
+  }
+}

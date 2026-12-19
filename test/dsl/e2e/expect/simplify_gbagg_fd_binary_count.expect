@@ -1,0 +1,158 @@
+{
+  "description": "Binary grouping retains empty values, bit lengths, common prefixes and non-UTF8 octets.",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "A varbit(12) primary key determines nullable bytea and bit(9) columns on a duplicate-producing join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "74a6331bd6c07a9e"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"coded\" (0), \"payload\" (1), \"fixed_key\" (2)][Global], Minimal Grp Cols: [\"coded\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"coded\" (0), \"payload\" (1), \"fixed_key\" (2)][Global], Minimal Grp Cols: [\"coded\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_join_count.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "sql_value_outputs",
+        "target_group_partition_theorem": "actual_target_group_partition"
+      },
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\"",
+        "Grp Cols: [\"coded\" (0), \"payload\" (1), \"fixed_key\" (2)][Global], Minimal Grp Cols: [\"coded\" (0)]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "74a6331bd6c07a9e",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "root_column_changes": [
+            {
+              "field": "minimal_grouping_columns",
+              "source": null,
+              "target": [
+                {
+                  "id": 0,
+                  "type": "0.1562.1.0",
+                  "typmod": 12
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "\"\",\\x,,2",
+      "0,\\x00,000000000,3",
+      "00,\\x0080ff,000000001,4",
+      "000000000,\\x0080ff00,100000000,4",
+      "1,,111111111,4"
+    ],
+    "postgres_output": [
+      "\"\",\\x,,2",
+      "0,\\x00,000000000,3",
+      "00,\\x0080ff,000000001,4",
+      "000000000,\\x0080ff00,100000000,4",
+      "1,,111111111,4"
+    ],
+    "plan_outputs": {
+      "native": [
+        "\"\",\\x,,2",
+        "0,\\x00,000000000,3",
+        "00,\\x0080ff,000000001,4",
+        "000000000,\\x0080ff00,100000000,4",
+        "1,,111111111,4"
+      ],
+      "shadow": [
+        "\"\",\\x,,2",
+        "0,\\x00,000000000,3",
+        "00,\\x0080ff,000000001,4",
+        "000000000,\\x0080ff00,100000000,4",
+        "1,,111111111,4"
+      ],
+      "negative": [
+        "\"\",\\x,,2",
+        "0,\\x00,000000000,3",
+        "00,\\x0080ff,000000001,4",
+        "000000000,\\x0080ff00,100000000,4",
+        "1,,111111111,4"
+      ],
+      "replacement": [
+        "\"\",\\x,,2",
+        "0,\\x00,000000000,3",
+        "00,\\x0080ff,000000001,4",
+        "000000000,\\x0080ff00,100000000,4",
+        "1,,111111111,4"
+      ]
+    }
+  }
+}

@@ -1162,7 +1162,19 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	CAutoRef<CColRefArray> liveGroup;
 	CAutoRef<CExpressionArray> liveFunctions;
 	CAutoRef<UlongToColRefMap> groupMap;
+	CExpression *pexprSourceAgg = pmodel->PexprAggBinding(psymSchema);
 	BOOL fColumnsValid = pcrsChild->ContainsAll(pcrsGroup) && pcrsChild->ContainsAll(pcrsFuncInputs);
+	if (!fColumnsValid && pop == m_prule->PfragTgt()->PopRoot() &&
+		nullptr != pexprSourceAgg && (*pexprSourceAgg)[0] == pexprChild &&
+		pcrsChild->ContainsAll(pcrsGroup))
+	{
+		// At the matched scope, the original input and its ambient parameters
+		// keep their identities. A missing local column cannot become a parameter.
+		pcrsFuncInputs->Exclude(pcrsChild);
+		const auto *outer = pmodel->PcrsSourceOuter();
+		fColumnsValid = nullptr != outer && outer->ContainsAll(pcrsFuncInputs) &&
+			(*pexprSourceAgg)[1]->DeriveUsedColumns()->ContainsAll(pcrsFuncInputs);
+	}
 	if (!fColumnsValid && fInputsValid && fSchemaValid && copy != m_input_col_maps.end())
 	{
 		liveGroup = CUtils::PdrgpcrRemap(m_mp, pdrgpcrGroup, copy->second, false);
@@ -1223,7 +1235,6 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	// metadata only when the target keeps both that set and the relational child;
 	// otherwise it was derived for an old child and may no longer be valid.
 	CColRefArray *pdrgpcrMinimal = nullptr;
-	CExpression *pexprSourceAgg = pmodel->PexprAggBinding(psymSchema);
 	if (nullptr != pexprSourceAgg &&
 		COperator::EopLogicalGbAgg == pexprSourceAgg->Pop()->Eopid())
 	{

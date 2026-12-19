@@ -1,0 +1,170 @@
+{
+  "description": "Grouping preserves array dimensions and lower bounds, canonical range bounds and stored name bytes.",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "An int4[] primary key determines an int4range and a C-collated name on a duplicate-producing join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "74a6331bd6c07a9e"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"items\" (0), \"span\" (1), \"label\" (2)][Global], Minimal Grp Cols: [\"items\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"items\" (0), \"span\" (1), \"label\" (2)][Global], Minimal Grp Cols: [\"items\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_join_count.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "sql_value_outputs",
+        "target_group_partition_theorem": "actual_target_group_partition"
+      },
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\"",
+        "Grp Cols: [\"items\" (0), \"span\" (1), \"label\" (2)][Global], Minimal Grp Cols: [\"items\" (0)]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "74a6331bd6c07a9e",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "root_column_changes": [
+            {
+              "field": "minimal_grouping_columns",
+              "source": null,
+              "target": [
+                {
+                  "id": 0,
+                  "type": "0.1007.1.0",
+                  "typmod": -1
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "{},empty,\"\",2",
+      "{-2147483648},\"[-2147483648,-2147483647)\",aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,4",
+      "\"[0:1]={1,2}\",\"(,4)\",z,4",
+      "\"{1,2}\",\"[1,4)\",Z,3",
+      "\"{{1,2}}\",\"[1,)\",a ,4",
+      "\"{1,NULL}\",\"(,)\",,4",
+      "{2147483647},\"[2147483647,)\",ä,4"
+    ],
+    "postgres_output": [
+      "{},empty,\"\",2",
+      "{-2147483648},\"[-2147483648,-2147483647)\",aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,4",
+      "\"[0:1]={1,2}\",\"(,4)\",z,4",
+      "\"{1,2}\",\"[1,4)\",Z,3",
+      "\"{{1,2}}\",\"[1,)\",a ,4",
+      "\"{1,NULL}\",\"(,)\",,4",
+      "{2147483647},\"[2147483647,)\",ä,4"
+    ],
+    "plan_outputs": {
+      "native": [
+        "{},empty,\"\",2",
+        "{-2147483648},\"[-2147483648,-2147483647)\",aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,4",
+        "\"[0:1]={1,2}\",\"(,4)\",z,4",
+        "\"{1,2}\",\"[1,4)\",Z,3",
+        "\"{{1,2}}\",\"[1,)\",a ,4",
+        "\"{1,NULL}\",\"(,)\",,4",
+        "{2147483647},\"[2147483647,)\",ä,4"
+      ],
+      "shadow": [
+        "{},empty,\"\",2",
+        "{-2147483648},\"[-2147483648,-2147483647)\",aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,4",
+        "\"[0:1]={1,2}\",\"(,4)\",z,4",
+        "\"{1,2}\",\"[1,4)\",Z,3",
+        "\"{{1,2}}\",\"[1,)\",a ,4",
+        "\"{1,NULL}\",\"(,)\",,4",
+        "{2147483647},\"[2147483647,)\",ä,4"
+      ],
+      "negative": [
+        "{},empty,\"\",2",
+        "{-2147483648},\"[-2147483648,-2147483647)\",aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,4",
+        "\"[0:1]={1,2}\",\"(,4)\",z,4",
+        "\"{1,2}\",\"[1,4)\",Z,3",
+        "\"{{1,2}}\",\"[1,)\",a ,4",
+        "\"{1,NULL}\",\"(,)\",,4",
+        "{2147483647},\"[2147483647,)\",ä,4"
+      ],
+      "replacement": [
+        "{},empty,\"\",2",
+        "{-2147483648},\"[-2147483648,-2147483647)\",aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa,4",
+        "\"[0:1]={1,2}\",\"(,4)\",z,4",
+        "\"{1,2}\",\"[1,4)\",Z,3",
+        "\"{{1,2}}\",\"[1,)\",a ,4",
+        "\"{1,NULL}\",\"(,)\",,4",
+        "{2147483647},\"[2147483647,)\",ä,4"
+      ]
+    }
+  }
+}

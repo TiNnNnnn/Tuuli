@@ -676,6 +676,49 @@ CTranslatorDXLToPlStmt::SetParamIds(Plan *plan)
 	plan->allParam = bitmapset;
 }
 
+static Bitmapset *
+ExternalSubPlanParams(SubPlan *subplan, List *bodies)
+{
+	Plan *body = (Plan *) gpdb::ListNth(bodies, subplan->plan_id - 1);
+	Bitmapset *external = bms_copy(body->extParam);
+	ListCell *param;
+	foreach (param, subplan->parParam)
+		external = bms_del_member(external, lfirst_int(param));
+	return external;
+}
+
+struct SAggregateParams
+{
+	List *bodies;
+	Bitmapset *ids;
+};
+
+static bool
+CollectAggregateInputParams(Node *node, SAggregateParams *params)
+{
+	if (node == nullptr)
+		return false;
+	if (IsA(node, Param))
+	{
+		Param *param = (Param *) node;
+		if (param->paramkind == PARAM_EXEC)
+			params->ids = bms_add_member(params->ids, param->paramid);
+		return false;
+	}
+	if (IsA(node, SubPlan))
+	{
+		SubPlan *subplan = (SubPlan *) node;
+		CollectAggregateInputParams(subplan->testexpr, params);
+		ListCell *param;
+		foreach (param, subplan->paramIds)
+			params->ids = bms_del_member(params->ids, lfirst_int(param));
+		CollectAggregateInputParams((Node *) subplan->args, params);
+		params->ids = bms_join(params->ids, ExternalSubPlanParams(subplan, params->bodies));
+		return false;
+	}
+	return expression_tree_walker(node, CollectAggregateInputParams, params);
+}
+
 //---------------------------------------------------------------------------
 //	@function:
 //		CTranslatorDXLToPlStmt::FinalizeParamIds
@@ -774,6 +817,25 @@ CTranslatorDXLToPlStmt::FinalizeParamIds(Plan *plan)
 	 * follows lefttree/righttree and all plan-node-specific Plan children. */
 	SetParamIds(plan);
 
+	List *bodies = m_dxl_to_plstmt_context->GetSubplanEntriesList();
+	if (IsA(plan, Agg) && ((Agg *) plan)->aggstrategy == AGG_HASHED)
+	{
+		// ExecReScanAgg reuses transition states unless a transition input changed.
+		SAggregateParams params{bodies, nullptr};
+		for (List *exprs : {plan->targetlist, plan->qual})
+		{
+			List *calls = gpdb::ExtractNodesExpression((Node *) exprs, T_Aggref, false);
+			foreach (lc, calls)
+			{
+				Aggref *aggref = (Aggref *) lfirst(lc);
+				CollectAggregateInputParams((Node *) aggref->args, &params);
+				CollectAggregateInputParams((Node *) aggref->aggfilter, &params);
+			}
+			list_free(calls);
+		}
+		((Agg *) plan)->aggParams = params.ids;
+	}
+
 	// The expression walker stops at SubPlan boundaries. Include indirect
 	// body dependencies so rescans invalidate nested InitPlan caches, while
 	// direct arguments and locally produced parameters stay local.
@@ -782,12 +844,8 @@ CTranslatorDXLToPlStmt::FinalizeParamIds(Plan *plan)
 	foreach (lc, subplans)
 	{
 		SubPlan *subplan = (SubPlan *) lfirst(lc);
-		Plan *body = (Plan *) gpdb::ListNth(
-			m_dxl_to_plstmt_context->GetSubplanEntriesList(), subplan->plan_id - 1);
-		Bitmapset *external = bms_copy(body->extParam);
+		Bitmapset *external = ExternalSubPlanParams(subplan, bodies);
 		ListCell *param;
-		foreach (param, subplan->parParam)
-			external = bms_del_member(external, lfirst_int(param));
 		plan->allParam = bms_add_members(plan->allParam, external);
 		bms_free(external);
 		foreach (param, subplan->setParam)
