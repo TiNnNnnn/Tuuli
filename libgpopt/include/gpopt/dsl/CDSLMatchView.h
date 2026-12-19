@@ -110,15 +110,16 @@ public:
 	// lossless DSL view.
 	static EDslSortDir EdslsortDefault(const COrderSpec *pos);
 
-	// Split a join/semi-join predicate into ordered cross-child equality keys
-	// and the exact remaining conjuncts. Optionally retain the original equality
-	// expressions as well as their column keys. The caller owns appended refs.
-	static BOOL FSplitJoinPredicate(CMemoryPool *mp, CExpression *pexprPred,
-								 CExpression *pexprLeftRel,
-								 CColRefArray *pdrgpcrLeft,
-								 CColRefArray *pdrgpcrRight,
-								 CExpressionArray *pdrgpexprResidual,
-								 CExpressionArray *equalities = nullptr);
+	// Filter routing accepts only uncast column pairs and ignores residuals.
+	static void ExtractPlainJoinKeys(CExpression *join, CColRefArray *lhs,
+		CColRefArray *rhs);
+	// Keyed joins allow binary coercions. Retain exact comparison objects if
+	// requested. A null residual sink rejects any non-key conjunct. Discard
+	// partial output on failure. Appended expressions carry owned references.
+	static BOOL FSplitJoinPredicate(CExpression *predicate, CExpression *left,
+		CColRefArray *lhs, CColRefArray *rhs, CExpressionArray *residual,
+		CExpressionArray *equalities = nullptr);
+	static BOOL FLocalJoinPredicate(CExpression *join);
 
 	// Decode exactly the column-vector NullSafeEq constructor, including its
 	// default comparison metadata. No flattening, deduplication or reordering.

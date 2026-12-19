@@ -201,7 +201,7 @@ CDSLLegacyFilterMatcher::FBaseAssignmentCompatible(
 
 	CColRefArray *pdrgpcrLeft = GPOS_NEW(m_mp) CColRefArray(m_mp);
 	CColRefArray *pdrgpcrRight = GPOS_NEW(m_mp) CColRefArray(m_mp);
-	ExtractJoinKeys(m_mp, pexprBase, pdrgpcrLeft, pdrgpcrRight);
+	CDSLMatchView::ExtractPlainJoinKeys(pexprBase, pdrgpcrLeft, pdrgpcrRight);
 	BOOL fLinked = false;
 	BOOL fCompatible = false;
 	CDSLSymbolArray *pdrgpsymFilter = popFilter->Pdrgpsym();

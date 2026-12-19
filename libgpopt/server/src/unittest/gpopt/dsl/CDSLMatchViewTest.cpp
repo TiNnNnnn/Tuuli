@@ -250,6 +250,24 @@ CDSLMatchViewTest::EresUnittest_JoinSpineAndCarrierViews()
 		visits(both.Value(), pexprSelect, nullptr, 1) &&
 		visits(outer.Value(), pexprSelect, nullptr, 0) &&
 		visits(nested.Value(), nested.Value(), pexprSelect, 2);
+
+	// Orient the key vectors without rewriting the comparison or dropping same-side equalities.
+	CAutoRef<CExpression> reversed(fix.PexprEqPred((*pdrgpcrRight)[0], (*pdrgpcrLeft)[0]));
+	CAutoRef<CExpression> mixed(
+		CPredicateUtils::PexprConjunction(mp, reversed.Value(), (*pexprSelect)[1]));
+	CAutoRef<CColRefArray> lhs(GPOS_NEW(mp) CColRefArray(mp)), rhs(GPOS_NEW(mp) CColRefArray(mp));
+	CAutoRef<CExpressionArray> keys(GPOS_NEW(mp) CExpressionArray(mp));
+	CAutoRef<CExpressionArray> rest(GPOS_NEW(mp) CExpressionArray(mp));
+	valid = valid && CDSLMatchView::FSplitJoinPredicate(mixed.Value(), pexprSelect,
+		lhs.Value(), rhs.Value(), rest.Value(), keys.Value()) &&
+		1 == lhs->Size() && (*lhs)[0] == (*pdrgpcrLeft)[0] &&
+		1 == rhs->Size() && (*rhs)[0] == (*pdrgpcrRight)[0] &&
+		1 == keys->Size() && (*keys)[0] == reversed.Value() &&
+		1 == rest->Size() && (*rest)[0] == (*pexprSelect)[1];
+	lhs->Clear();
+	rhs->Clear();
+	valid = valid && !CDSLMatchView::FSplitJoinPredicate(mixed.Value(), pexprSelect,
+		lhs.Value(), rhs.Value(), nullptr);
 	pexprSelect->Release();
 	pexprRight->Release();
 	pexprJoinPred->Release();

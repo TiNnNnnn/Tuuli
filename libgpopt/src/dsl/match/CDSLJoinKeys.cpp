@@ -5,9 +5,8 @@
 #include <vector>
 
 #include "gpos/common/CAutoRef.h"
-#include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CPropConstraint.h"
-#include "gpopt/dsl/CDSLColumnDomain.h"
+#include "CDSLJoinPredicate.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -271,24 +270,17 @@ CDSLJoinMatcher::FMatchKeys(const CDSLOp *pattern, CExpression *join, CDSLModel 
 	const BOOL withResidual = 5 == count || 7 == count;
 	const BOOL withOutput = 4 == count || 7 == count;
 	CExpression *left = (*join)[0], *right = (*join)[1], *predicate = (*join)[2];
-	if (m_prule && m_prule->FUsesTypedBindings())
-	{
-		const auto *lhs = left->DeriveOutputColumns();
-		const auto *rhs = right->DeriveOutputColumns();
-		CColRefSetIter used(*predicate->DeriveUsedColumns());
-		while (used.Advance())
-			if (!lhs->FMember(used.Pcr()) && !rhs->FMember(used.Pcr())) return false;
-	}
+	if (m_prule && m_prule->FUsesTypedBindings() &&
+		!CDSLMatchView::FLocalJoinPredicate(join))
+		return false;
 
 	CAutoRef<CColRefArray> lhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
 	CAutoRef<CColRefArray> rhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
-	CAutoRef<CExpressionArray> residual(GPOS_NEW(m_mp) CExpressionArray(m_mp));
+	CAutoRef<CExpressionArray> residual(withResidual ? GPOS_NEW(m_mp) CExpressionArray(m_mp) : nullptr);
 	CAutoRef<CExpressionArray> equalities(GPOS_NEW(m_mp) CExpressionArray(m_mp));
 	auto split = [&]() {
-		// An equality-only rule must never silently discard an extra filter.
-		return CDSLMatchView::FSplitJoinPredicate(m_mp, predicate, left, lhs.Value(),
-					rhs.Value(), residual.Value(), equalities.Value()) &&
-			   (withResidual || 0 == residual->Size());
+		return CDSLMatchView::FSplitJoinPredicate(predicate, left, lhs.Value(),
+			rhs.Value(), residual.Value(), equalities.Value());
 	};
 	if (!split()) return false;
 
@@ -308,7 +300,7 @@ CDSLJoinMatcher::FMatchKeys(const CDSLOp *pattern, CExpression *join, CDSLModel 
 			std::swap(left, right);
 			lhs->Clear();
 			rhs->Clear();
-			residual->Clear();
+			if (withResidual) residual->Clear();
 			equalities->Clear();
 			if (!split() ||
 				!FAlignJoinKeys(expectedLeft, expectedRight, lhs.Value(), rhs.Value(), true))
@@ -322,7 +314,7 @@ CDSLJoinMatcher::FMatchKeys(const CDSLOp *pattern, CExpression *join, CDSLModel 
 
 	// Equivalence classes depend on the child bindings. A residual makes
 	// narrowing unsafe, even if it leaves the same number of key columns.
-	if (0 == residual->Size())
+	if (!withResidual || 0 == residual->Size())
 		NarrowEquivalentJoinKeysByConstraints(m_mp, m_prule, symbols[0], symbols[1],
 											  left, right, model, lhs.Value(), rhs.Value());
 	if (!model->FBind(symbols[0], lhs.Value()) || !model->FBind(symbols[1], rhs.Value()))
@@ -340,11 +332,8 @@ CDSLJoinMatcher::FMatchKeys(const CDSLOp *pattern, CExpression *join, CDSLModel 
 		const ULONG offset = withOutput ? 4 : 2;
 		// Legacy keyed joins capture just the two intersections. Typed joins
 		// have already checked the full predicate's scope above.
-		CColRefArray *l, *r;
-		(void) CDSLColumnDomain::FJoinDependencies(m_mp, rest.Value(), left, right, &l, &r);
-		CAutoRef<CColRefArray> leftDeps(l), rightDeps(r);
-		if (!m_pmatcher->FMatchPredicate(symbols[offset], rest.Value(), model) ||
-			!model->FBind(symbols[offset + 1], l) || !model->FBind(symbols[offset + 2], r))
+		dslmatch::SJoinPredicate on(m_mp, left, right, rest.Value());
+		if (!on.FBind(m_pmatcher, model, symbols, offset))
 			return false;
 	}
 

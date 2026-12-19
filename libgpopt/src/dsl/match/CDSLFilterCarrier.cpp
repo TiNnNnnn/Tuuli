@@ -8,8 +8,6 @@
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CLogicalSelect.h"
-#include "gpopt/operators/CPredicateUtils.h"
-#include "gpopt/operators/CScalarIdent.h"
 
 using namespace gpopt;
 using namespace gpopt::dslfilter;
@@ -72,42 +70,6 @@ dslfilter::FDirectEquality(const CDSLRule *prule, EDslConstraintKind edslcon,
 	return false;
 }
 
-void
-dslfilter::ExtractJoinKeys(CMemoryPool *mp, CExpression *pexprJoin,
-				CColRefArray *pdrgpcrLeft, CColRefArray *pdrgpcrRight)
-{
-	CColRefSet *pcrsLeft = (*pexprJoin)[0]->DeriveOutputColumns();
-	CExpressionArray *pdrgpexprConj =
-		CPredicateUtils::PdrgpexprConjuncts(mp, (*pexprJoin)[2]);
-	for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)
-	{
-		CExpression *pexprConj = (*pdrgpexprConj)[ul];
-		if (2 != pexprConj->Arity() ||
-			!CPredicateUtils::FPlainEquality(pexprConj))
-		{
-			continue;
-		}
-
-		CColRef *pcrFirst = const_cast<CColRef *>(
-			CScalarIdent::PopConvert((*pexprConj)[0]->Pop())->Pcr());
-		CColRef *pcrSecond = const_cast<CColRef *>(
-			CScalarIdent::PopConvert((*pexprConj)[1]->Pop())->Pcr());
-		BOOL fFirstLeft = pcrsLeft->FMember(pcrFirst);
-		BOOL fSecondLeft = pcrsLeft->FMember(pcrSecond);
-		if (fFirstLeft && !fSecondLeft)
-		{
-			pdrgpcrLeft->Append(pcrFirst);
-			pdrgpcrRight->Append(pcrSecond);
-		}
-		else if (fSecondLeft && !fFirstLeft)
-		{
-			pdrgpcrLeft->Append(pcrSecond);
-			pdrgpcrRight->Append(pcrFirst);
-		}
-	}
-	pdrgpexprConj->Release();
-}
-
 BOOL
 CDSLFilterCarrier::FMatchPushedDownInnerJoin(
 	const CDSLOp *popFilterRoot, CExpression *pexprJoin,
@@ -148,7 +110,7 @@ CDSLFilterCarrier::FMatchPushedDownInnerJoin(
 		return false;
 	CAutoRef<CColRefArray> lhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
 	CAutoRef<CColRefArray> rhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
-	ExtractJoinKeys(m_mp, pexprJoin, lhs.Value(), rhs.Value());
+	CDSLMatchView::ExtractPlainJoinKeys(pexprJoin, lhs.Value(), rhs.Value());
 	if (0 == lhs->Size())
 		return false;
 	CAutoRef<CColRefSet> left_keys(

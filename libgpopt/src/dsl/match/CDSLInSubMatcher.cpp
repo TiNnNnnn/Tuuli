@@ -6,6 +6,7 @@
 //--------------------------------------------------------------------------
 #include "CDSLInSubMatcher.h"
 #include "CDSLConjuncts.h"
+#include "CDSLJoinPredicate.h"
 #include "gpos/common/CAutoRef.h"
 
 #include "gpopt/base/CColRefSet.h"
@@ -33,6 +34,16 @@ using namespace gpopt;
 
 namespace
 {
+BOOL
+FStoreMembership(CDSLModel *model, const CDSLSymbol *attrs, CExpression *carrier)
+{
+	(*carrier)[2]->AddRef();
+	if (!model->FSetInSubPred(attrs, (*carrier)[2]))
+		return false;
+	carrier->AddRef();
+	return model->FSetInSubCarrier(attrs, carrier);
+}
+
 BOOL
 FPredicateRejectsNull(CMemoryPool *mp, CExpressionArray *pdrgpexpr,
 					  CColRef *pcr)
@@ -298,113 +309,53 @@ CDSLInSubMatcher::FMatchSemiJoin(const CDSLOp *pop, CExpression *pexpr,
 		return false;
 	}
 
-	CColRefArray *pdrgpcrOuter = GPOS_NEW(m_mp) CColRefArray(m_mp);
-	CColRefArray *pdrgpcrInner = GPOS_NEW(m_mp) CColRefArray(m_mp);
-	CExpressionArray *pdrgpexprResidual =
-		GPOS_NEW(m_mp) CExpressionArray(m_mp);
-	CAutoRef<CExpressionArray> equalities(GPOS_NEW(m_mp) CExpressionArray(m_mp));
-	if (!CDSLMatchView::FSplitJoinPredicate(
-			m_mp, (*pexpr)[2], (*pexpr)[0], pdrgpcrOuter, pdrgpcrInner,
-			pdrgpexprResidual, equalities.Value()) ||
-		0 == pdrgpcrOuter->Size())
-	{
-		pdrgpcrOuter->Release();
-		pdrgpcrInner->Release();
-		pdrgpexprResidual->Release();
+	const auto &symbols = *pdrgpsym;
+	const BOOL extended = 5 == ulSymbols;
+	const BOOL typed = m_pmatcher->Prule() && m_pmatcher->Prule()->FUsesTypedBindings();
+	CExpression *left = (*pexpr)[0], *right = (*pexpr)[1];
+	CAutoRef<CColRefArray> outer(GPOS_NEW(m_mp) CColRefArray(m_mp));
+	CAutoRef<CColRefArray> inner(GPOS_NEW(m_mp) CColRefArray(m_mp));
+	CAutoRef<CExpressionArray> rest(extended ? GPOS_NEW(m_mp) CExpressionArray(m_mp) : nullptr);
+	CAutoRef<CExpressionArray> keys(
+		extended || typed ? GPOS_NEW(m_mp) CExpressionArray(m_mp) : nullptr);
+	if (!CDSLMatchView::FSplitJoinPredicate((*pexpr)[2], left, outer.Value(),
+			inner.Value(), rest.Value(), keys.Value()) ||
+		!outer->Size() || (extended && !rest->Size()))
 		return false;
-	}
 
-	// The legacy shape is equality-only and obtains the RHS key through the
-	// transparent subquery projection. The extended shape binds both key vectors
-	// and the exact non-equality remainder, matching Join's predicate contract.
-	const BOOL fExtended = 5 == ulSymbols;
-	if (!fExtended && nullptr != m_pmatcher->Prule() &&
-		m_pmatcher->Prule()->FUsesTypedBindings())
+	// A typed membership key must be the value itself, not the input to a cast.
+	if (!extended && typed)
 	{
-		// A membership key is a value, not the dependency of a cast/expression.
-		// Keep such predicates on the explicit keyed-join contract instead.
-		for (ULONG i = 0; i < equalities.Value()->Size(); ++i)
+		for (ULONG i = 0; i < keys->Size(); ++i)
 		{
-			CExpression *cmp = (*equalities.Value())[i];
+			CExpression *cmp = (*keys)[i];
 			if (COperator::EopScalarCmp != cmp->Pop()->Eopid() ||
 				COperator::EopScalarIdent != (*cmp)[0]->Pop()->Eopid() ||
 				COperator::EopScalarIdent != (*cmp)[1]->Pop()->Eopid() ||
 				!CPredicateUtils::FBuiltInComparisonIsVeryStrict(
 					CScalarCmp::PopConvert(cmp->Pop())->MdIdOp()))
-			{
-				pdrgpcrOuter->Release();
-				pdrgpcrInner->Release();
-				pdrgpexprResidual->Release();
 				return false;
-			}
 		}
 	}
-	if ((!fExtended && 0 != pdrgpexprResidual->Size()) ||
-		(fExtended && 0 == pdrgpexprResidual->Size()))
-	{
-		pdrgpcrOuter->Release();
-		pdrgpcrInner->Release();
-		pdrgpexprResidual->Release();
+	if (!m_pmatcher->FMatch((*pop)[0], left, pmodel) ||
+		!(extended ? m_pmatcher->FMatch((*pop)[1], right, pmodel)
+				   : CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(
+						 pop, right, inner.Value(), pmodel)) ||
+		!pmodel->FBind(symbols[0], outer.Value()))
 		return false;
-	}
 
-	BOOL fMatched = m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
-		(fExtended
-			 ? m_pmatcher->FMatch((*pop)[1], (*pexpr)[1], pmodel)
-			 : CDSLProjMatcher(m_mp, m_pmatcher).FMatchMembershipInput(
-				pop, (*pexpr)[1], pdrgpcrInner, pmodel)) &&
-		pmodel->FBind((*pdrgpsym)[0], pdrgpcrOuter);
-	if (fMatched && fExtended)
+	if (extended)
 	{
-		CExpression *pexprResidual =
-			CPredicateUtils::PexprConjunction(m_mp, pdrgpexprResidual);
-		CColRefSet *pcrsOuterDeps = GPOS_NEW(m_mp) CColRefSet(
-			m_mp, *pexprResidual->DeriveUsedColumns());
-		pcrsOuterDeps->Intersection((*pexpr)[0]->DeriveOutputColumns());
-		CColRefSet *pcrsInnerDeps = GPOS_NEW(m_mp) CColRefSet(
-			m_mp, *pexprResidual->DeriveUsedColumns());
-		pcrsInnerDeps->Intersection((*pexpr)[1]->DeriveOutputColumns());
-		CColRefArray *pdrgpcrOuterDeps = pcrsOuterDeps->Pdrgpcr(m_mp);
-		CColRefArray *pdrgpcrInnerDeps = pcrsInnerDeps->Pdrgpcr(m_mp);
-		pcrsOuterDeps->Release();
-		pcrsInnerDeps->Release();
-
-		fMatched = pmodel->FBind((*pdrgpsym)[1], pdrgpcrInner) &&
-			m_pmatcher->FMatchPredicate((*pdrgpsym)[2], pexprResidual, pmodel) &&
-			pmodel->FBind((*pdrgpsym)[3], pdrgpcrOuterDeps) &&
-			pmodel->FBind((*pdrgpsym)[4], pdrgpcrInnerDeps);
-		pexprResidual->Release();
-		pdrgpcrOuterDeps->Release();
-		pdrgpcrInnerDeps->Release();
+		CAutoRef<CExpression> residual(CPredicateUtils::PexprConjunction(m_mp, rest.Reset()));
+		dslmatch::SJoinPredicate on(m_mp, left, right, residual.Value());
+		if (!pmodel->FBind(symbols[1], inner.Value()) ||
+			!on.FBind(m_pmatcher, pmodel, symbols, 2))
+			return false;
+		CAutoRef<CExpression> equality(CPredicateUtils::PexprConjunction(m_mp, keys.Reset()));
+		if (!pmodel->FSetJoinPred(symbols[0], symbols[1], equality.Value(), true))
+			return false;
 	}
-	else
-	{
-		pdrgpexprResidual->Release();
-	}
-	pdrgpcrOuter->Release();
-	pdrgpcrInner->Release();
-	if (!fMatched)
-	{
-		return false;
-	}
-
-	const CDSLSymbol *psymAttrs = (*pdrgpsym)[0];
-	if (fExtended)
-	{
-		equalities.Value()->AddRef();
-		CExpression *keys = CPredicateUtils::PexprConjunction(m_mp, equalities.Value());
-		const BOOL stored = pmodel->FSetJoinPred(psymAttrs, (*pdrgpsym)[1], keys, true);
-		keys->Release();
-		if (!stored) return false;
-	}
-	(*pexpr)[2]->AddRef();
-	BOOL fStored = pmodel->FSetInSubPred(psymAttrs, (*pexpr)[2]);
-	if (fStored)
-	{
-		pexpr->AddRef();
-		fStored = pmodel->FSetInSubCarrier(psymAttrs, pexpr);
-	}
-	return fStored;
+	return FStoreMembership(pmodel, symbols[0], pexpr);
 }
 
 BOOL
@@ -721,15 +672,7 @@ CDSLInSubMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		{
 			return false;
 		}
-		const CDSLSymbol *psymAttrs = (*pop->Pdrgpsym())[0];
-		(*pexpr)[2]->AddRef();
-		BOOL fStored = pmodel->FSetInSubPred(psymAttrs, (*pexpr)[2]);
-		if (fStored)
-		{
-			pexpr->AddRef();
-			fStored = pmodel->FSetInSubCarrier(psymAttrs, pexpr);
-		}
-		return fStored;
+		return FStoreMembership(pmodel, (*pop->Pdrgpsym())[0], pexpr);
 	}
 
 	return false;

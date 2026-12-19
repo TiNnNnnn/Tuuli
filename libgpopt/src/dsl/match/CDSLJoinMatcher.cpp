@@ -1,6 +1,7 @@
 // Complete ON predicates, bare Applies and qualified NOT IN. Key vectors
 // and orientation are handled separately in CDSLJoinKeys.cpp.
 #include "CDSLJoinMatcher.h"
+#include "CDSLJoinPredicate.h"
 
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRefSetIter.h"
@@ -94,33 +95,6 @@ FBareApply(CMemoryPool *mp, const CDSLOp *pattern, CExpression *join)
 	columns->Include(inner);
 	return columns->Size() == inner->Size() && columns->Equals((*join)[1]->DeriveOutputColumns());
 }
-
-// Keep the exact dependency vectors alive until both children have matched.
-struct SJoinPredicate
-{
-	CExpression *predicate;
-	CColRefArray *left, *right;
-	BOOL exact;
-
-	SJoinPredicate(CMemoryPool *mp, CExpression *join, CExpression *pred)
-		: predicate(pred), exact(CDSLColumnDomain::FJoinDependencies(
-			  mp, pred, (*join)[0], (*join)[1], &left, &right))
-	{
-	}
-	SJoinPredicate(const SJoinPredicate &) = delete;
-	~SJoinPredicate()
-	{
-		left->Release();
-		right->Release();
-	}
-
-	BOOL FBind(const CDSLMatcher *matcher, CDSLModel *model,
-			   const CDSLSymbolArray &symbols, ULONG offset) const
-	{
-		return matcher->FMatchPredicate(symbols[offset], predicate, model) &&
-			model->FBind(symbols[offset + 1], left) && model->FBind(symbols[offset + 2], right);
-	}
-};
 }  // namespace
 
 BOOL
@@ -226,7 +200,7 @@ CDSLJoinMatcher::FMatchOn(const CDSLOp *pattern, CExpression *join, CDSLModel *m
 		if (!predicate) return false;
 	}
 
-	SJoinPredicate on(m_mp, join, predicate);
+	dslmatch::SJoinPredicate on(m_mp, (*join)[0], (*join)[1], predicate);
 	if (!on.exact || !m_pmatcher->FMatch((*pattern)[0], (*join)[0], model) ||
 		!m_pmatcher->FMatch((*pattern)[1], (*join)[1], model) ||
 		!on.FBind(m_pmatcher, model, symbols, 0))
@@ -284,7 +258,8 @@ CDSLJoinMatcher::FMatchQualifiedNotIn(const CDSLOp *pattern, CExpression *join,
 	else if (!CUtils::FScalarConstTrue(qualifier))
 		return false;
 
-	SJoinPredicate test(m_mp, join, comparison.Value()), filter(m_mp, join, qualifier);
+	dslmatch::SJoinPredicate test(m_mp, (*join)[0], (*join)[1], comparison.Value());
+	dslmatch::SJoinPredicate filter(m_mp, (*join)[0], (*join)[1], qualifier);
 	return test.exact && filter.exact &&
 		m_pmatcher->FMatch((*pattern)[0], (*join)[0], model) &&
 		m_pmatcher->FMatch((*pattern)[1], (*join)[1], model) &&

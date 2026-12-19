@@ -12,6 +12,7 @@
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiApply.h"
@@ -307,10 +308,9 @@ CDSLInstantiator::PexprBuildInSub(const CDSLOp *pop,
 			// the rebuilt children rather than guessing their first column.
 			CColRefArray *left = GPOS_NEW(m_mp) CColRefArray(m_mp);
 			CColRefArray *right = GPOS_NEW(m_mp) CColRefArray(m_mp);
-			CExpressionArray *residual = GPOS_NEW(m_mp) CExpressionArray(m_mp);
 			const BOOL valid = 3 == any->Arity() &&
-				CDSLMatchView::FSplitJoinPredicate(m_mp, (*any)[2], (*any)[0], left, right, residual) &&
-				0 < right->Size() && 0 == residual->Size() &&
+				CDSLMatchView::FSplitJoinPredicate((*any)[2], (*any)[0], left, right, nullptr) &&
+				0 < right->Size() &&
 				FColSetContainsArray(pexprOuter->DeriveOutputColumns(), left) &&
 				FColSetContainsArray(pexprInner->DeriveOutputColumns(), right) &&
 				(projected ? nullptr != schema && CColRef::Equals(schema, right)
@@ -321,7 +321,6 @@ CDSLInstantiator::PexprBuildInSub(const CDSLOp *pop,
 				dslproperties::FQueryDemandInsensitive(pexprInner);
 			left->Release();
 			right->Release();
-			residual->Release();
 			if (!valid)
 			{
 				pexprOuter->Release();
@@ -441,7 +440,7 @@ CDSLInstantiator::PexprBuildInSub(const CDSLOp *pop,
 			nullptr != pdrgpcrOuterDepsTarget &&
 			nullptr != pdrgpcrInnerDepsTarget &&
 			CDSLMatchView::FSplitJoinPredicate(
-				m_mp, pexprTargetPred, pexprOuter, pdrgpcrActualOuter,
+				pexprTargetPred, pexprOuter, pdrgpcrActualOuter,
 				pdrgpcrActualInner, pdrgpexprActualResidual) &&
 			0 < pdrgpcrActualOuter->Size() &&
 			0 < pdrgpexprActualResidual->Size();
@@ -452,16 +451,8 @@ CDSLInstantiator::PexprBuildInSub(const CDSLOp *pop,
 		{
 			pexprActualResidual = CPredicateUtils::PexprConjunction(
 				m_mp, pdrgpexprActualResidual);
-			CColRefSet *pcrsOuterDeps = GPOS_NEW(m_mp) CColRefSet(
-				m_mp, *pexprActualResidual->DeriveUsedColumns());
-			pcrsOuterDeps->Intersection(pexprOuter->DeriveOutputColumns());
-			CColRefSet *pcrsInnerDeps = GPOS_NEW(m_mp) CColRefSet(
-				m_mp, *pexprActualResidual->DeriveUsedColumns());
-			pcrsInnerDeps->Intersection(pexprInner->DeriveOutputColumns());
-			pdrgpcrActualOuterDeps = pcrsOuterDeps->Pdrgpcr(m_mp);
-			pdrgpcrActualInnerDeps = pcrsInnerDeps->Pdrgpcr(m_mp);
-			pcrsOuterDeps->Release();
-			pcrsInnerDeps->Release();
+			(void) CDSLColumnDomain::FJoinDependencies(m_mp, pexprActualResidual,
+				pexprOuter, pexprInner, &pdrgpcrActualOuterDeps, &pdrgpcrActualInnerDeps);
 			fValid = CColRef::Equals(pdrgpcrOuterTarget,
 								   pdrgpcrActualOuter) &&
 				CColRef::Equals(pdrgpcrInnerTarget,

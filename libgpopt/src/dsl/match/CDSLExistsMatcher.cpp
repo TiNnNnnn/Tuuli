@@ -5,6 +5,7 @@
 //		CDSLExistsMatcher.cpp
 //---------------------------------------------------------------------------
 #include "CDSLExistsMatcher.h"
+#include "CDSLJoinPredicate.h"
 
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLEnums.h"
@@ -129,52 +130,18 @@ CDSLExistsMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 			return false;
 		}
 
-		CColRefArray *pdrgpcrLeftKeys = GPOS_NEW(m_mp) CColRefArray(m_mp);
-		CColRefArray *pdrgpcrRightKeys = GPOS_NEW(m_mp) CColRefArray(m_mp);
-		CExpressionArray *pdrgpexprPred =
-			GPOS_NEW(m_mp) CExpressionArray(m_mp);
-		CDSLMatchView::FSplitJoinPredicate(
-			m_mp, (*pexpr)[2], (*pexpr)[0], pdrgpcrLeftKeys,
-			pdrgpcrRightKeys, pdrgpexprPred);
-		const BOOL fPredicateOnly = 0 == pdrgpcrLeftKeys->Size() &&
-			0 == pdrgpcrRightKeys->Size() && 0 < pdrgpexprPred->Size();
-		pdrgpcrLeftKeys->Release();
-		pdrgpcrRightKeys->Release();
-		if (!fPredicateOnly)
-		{
-			pdrgpexprPred->Release();
+		CAutoRef<CColRefArray> lhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
+		CAutoRef<CColRefArray> rhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
+		CAutoRef<CExpressionArray> rest(GPOS_NEW(m_mp) CExpressionArray(m_mp));
+		if (!CDSLMatchView::FSplitJoinPredicate((*pexpr)[2], (*pexpr)[0],
+				lhs.Value(), rhs.Value(), rest.Value()) || lhs->Size() || !rest->Size())
 			return false;
-		}
 
-		CExpression *pexprPred =
-			CPredicateUtils::PexprConjunction(m_mp, pdrgpexprPred);
-		CColRefSet *pcrsUsed = pexprPred->DeriveUsedColumns();
-		CColRefSet *pcrsLeftDeps =
-			GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsUsed);
-		pcrsLeftDeps->Intersection((*pexpr)[0]->DeriveOutputColumns());
-		CColRefSet *pcrsRightDeps =
-			GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsUsed);
-		pcrsRightDeps->Intersection((*pexpr)[1]->DeriveOutputColumns());
-		CColRefSet *pcrsDeclared =
-			GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsLeftDeps);
-		pcrsDeclared->Union(pcrsRightDeps);
-		const BOOL fDependenciesExact = pcrsDeclared->Equals(pcrsUsed);
-		CColRefArray *pdrgpcrLeftDeps = pcrsLeftDeps->Pdrgpcr(m_mp);
-		CColRefArray *pdrgpcrRightDeps = pcrsRightDeps->Pdrgpcr(m_mp);
-		pcrsDeclared->Release();
-		pcrsLeftDeps->Release();
-		pcrsRightDeps->Release();
-
-		BOOL fMatched = fDependenciesExact &&
-			m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
+		CAutoRef<CExpression> pred(CPredicateUtils::PexprConjunction(m_mp, rest.Reset()));
+		dslmatch::SJoinPredicate on(m_mp, (*pexpr)[0], (*pexpr)[1], pred.Value());
+		return on.exact && m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
 			m_pmatcher->FMatch((*pop)[1], (*pexpr)[1], pmodel) &&
-			m_pmatcher->FMatchPredicate((*pdrgpsym)[0], pexprPred, pmodel) &&
-			pmodel->FBind((*pdrgpsym)[1], pdrgpcrLeftDeps) &&
-			pmodel->FBind((*pdrgpsym)[2], pdrgpcrRightDeps);
-		pexprPred->Release();
-		pdrgpcrLeftDeps->Release();
-		pdrgpcrRightDeps->Release();
-		return fMatched;
+			on.FBind(m_pmatcher, pmodel, *pdrgpsym, 0);
 	}
 
 	// Before native subquery unnesting, EXISTS is represented as

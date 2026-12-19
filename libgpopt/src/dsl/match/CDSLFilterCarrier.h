@@ -9,7 +9,6 @@ namespace gpopt::dslfilter
 constexpr ULONG MaxFilterChain = 16;
 const CDSLOp *PopCollectChain(const CDSLOp *root, const CDSLOp **filters, ULONG capacity, ULONG *count);
 BOOL FDirectEquality(const CDSLRule *rule, EDslConstraintKind kind, const CDSLSymbol *first, const CDSLSymbol *second);
-void ExtractJoinKeys(CMemoryPool *mp, CExpression *join, CColRefArray *left, CColRefArray *right);
 
 class CDSLFilterCarrier
 {

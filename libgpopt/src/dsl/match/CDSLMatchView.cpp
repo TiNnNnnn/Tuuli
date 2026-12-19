@@ -5,24 +5,19 @@
 //		CDSLMatchView.cpp
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLMatchView.h"
-#include "../CDSLExpressionTree.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 
 #include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/CColRefSetIter.h"
-#include "gpopt/base/CCastUtils.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/COrderSpec.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/mdcache/CMDAccessorUtils.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalFullOuterJoin.h"
-#include "gpopt/operators/CLogicalInnerJoin.h"
 #include "gpopt/operators/CLogicalLeftOuterJoin.h"
-#include "gpopt/operators/CLogicalLeftSemiApplyIn.h"
 #include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalProject.h"
-#include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CLogicalUnion.h"
 #include "gpopt/operators/CLogicalUnionAll.h"
@@ -36,7 +31,6 @@
 #include "gpopt/operators/CScalarProjectList.h"
 #include "gpopt/operators/CScalarSubqueryAny.h"
 #include "gpopt/xforms/CSubqueryHandler.h"
-#include "gpopt/xforms/CXformUtils.h"
 #include "naucrates/md/IMDScalarOp.h"
 #include "naucrates/md/IMDType.h"
 
@@ -94,22 +88,6 @@ CDSLMatchView::FQuantifiedInputs(const CExpression *source, CExpression *query,
 
 namespace
 {
-CColRef *
-PcrJoinKeyOperand(CExpression *pexpr)
-{
-	if (COperator::EopScalarIdent == pexpr->Pop()->Eopid())
-	{
-		return const_cast<CColRef *>(
-			CScalarIdent::PopConvert(pexpr->Pop())->Pcr());
-	}
-	if (CCastUtils::FBinaryCoercibleCastedScId(pexpr))
-	{
-		return const_cast<CColRef *>(
-			CScalarIdent::PopConvert((*pexpr)[0]->Pop())->Pcr());
-	}
-	return nullptr;
-}
-
 void
 CountSubqueryKinds(CExpression *pexpr, ULONG *pulScalar,
 				   ULONG *pulOtherSubquery)
@@ -293,64 +271,6 @@ CDSLMatchView::PexprLowerSubqueries(CMemoryPool *mp,
 		CNormalizer::PexprPullUpProjections(mp, pexprNormalized);
 	pexprNormalized->Release();
 	return pexprCanonical;
-}
-
-BOOL
-CDSLMatchView::FSplitJoinPredicate(
-	CMemoryPool *mp, CExpression *pexprPred, CExpression *pexprLeftRel,
-	CColRefArray *pdrgpcrLeft, CColRefArray *pdrgpcrRight,
-	CExpressionArray *pdrgpexprResidual, CExpressionArray *equalities)
-{
-	CColRefSet *pcrsLeft = pexprLeftRel->DeriveOutputColumns();
-	CExpressionArray *pdrgpexprConj =
-		CPredicateUtils::PdrgpexprConjuncts(mp, pexprPred);
-	for (ULONG ul = 0; ul < pdrgpexprConj->Size(); ul++)
-	{
-		CExpression *pexprConj = (*pdrgpexprConj)[ul];
-		if (2 != pexprConj->Arity() ||
-			!CPredicateUtils::IsEqualityOp(pexprConj))
-		{
-			pexprConj->AddRef();
-			pdrgpexprResidual->Append(pexprConj);
-			continue;
-		}
-
-		CColRef *pcr0 = PcrJoinKeyOperand((*pexprConj)[0]);
-		CColRef *pcr1 = PcrJoinKeyOperand((*pexprConj)[1]);
-		if (nullptr == pcr0 || nullptr == pcr1)
-		{
-			pexprConj->AddRef();
-			pdrgpexprResidual->Append(pexprConj);
-			continue;
-		}
-		const BOOL f0Left = pcrsLeft->FMember(pcr0);
-		const BOOL f1Left = pcrsLeft->FMember(pcr1);
-		if (f0Left && !f1Left)
-		{
-			pdrgpcrLeft->Append(pcr0);
-			pdrgpcrRight->Append(pcr1);
-		}
-		else if (f1Left && !f0Left)
-		{
-			pdrgpcrLeft->Append(pcr1);
-			pdrgpcrRight->Append(pcr0);
-		}
-		else
-		{
-			pexprConj->AddRef();
-			pdrgpexprResidual->Append(pexprConj);
-			continue;
-		}
-		// Keep the actual comparison (casts, collation and operator metadata),
-		// not a newly synthesized equality over the extracted column names.
-		if (nullptr != equalities)
-		{
-			pexprConj->AddRef();
-			equalities->Append(pexprConj);
-		}
-	}
-	pdrgpexprConj->Release();
-	return true;
 }
 
 CExpression *
@@ -867,179 +787,6 @@ CDSLMatchView::PexprColumnProject(CMemoryPool *mp,
 		GPOS_NEW(mp) CScalarProjectList(mp), elements);
 	expression->AddRef();
 	return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalProject(mp), expression, list);
-}
-
-CExpression *
-CDSLMatchView::PexprRebaseInSubCarrier(CMemoryPool *mp,
-									   CExpression *pexprCarrier,
-									   CExpression *pexprRel)
-{
-	GPOS_ASSERT(nullptr != mp);
-	GPOS_ASSERT(nullptr != pexprCarrier);
-	GPOS_ASSERT(nullptr != pexprRel);
-
-	const auto id = pexprCarrier->Pop()->Eopid();
-	if (!((COperator::EopLogicalSelect == id && 2 == pexprCarrier->Arity()) ||
-		  ((COperator::EopLogicalLeftSemiApplyIn == id ||
-			COperator::EopLogicalLeftSemiJoin == id) && 3 == pexprCarrier->Arity())))
-		return nullptr;
-
-	pexprRel->AddRef();
-	return dsltree::PexprWithChild(mp, pexprCarrier, 0, pexprRel);
-}
-
-CExpression *
-CDSLMatchView::PexprApplyInPredicate(CMemoryPool *mp,
-									CExpression *pexprApply)
-{
-	if (COperator::EopLogicalLeftSemiApplyIn !=
-			pexprApply->Pop()->Eopid() ||
-		3 != pexprApply->Arity() ||
-		!CUtils::FScalarConstTrue((*pexprApply)[2]))
-	{
-		return nullptr;
-	}
-
-	CExpression *pexprSelect = (*pexprApply)[1];
-	if (COperator::EopLogicalSelect != pexprSelect->Pop()->Eopid() ||
-		2 != pexprSelect->Arity())
-	{
-		return nullptr;
-	}
-
-	CColRefArray *pdrgpcrInner =
-		CLogicalLeftSemiApplyIn::PopConvert(pexprApply->Pop())->PdrgPcrInner();
-	if (nullptr == pdrgpcrInner || 1 != pdrgpcrInner->Size())
-	{
-		return nullptr;
-	}
-
-	CExpressionArray *pdrgpexprConjuncts =
-		CPredicateUtils::PdrgpexprConjuncts(mp, (*pexprSelect)[1]);
-	CExpression *pexprComparison = nullptr;
-	ULONG ulComparison = 0;
-	for (ULONG ul = 0; ul < pdrgpexprConjuncts->Size(); ul++)
-	{
-		CExpression *pexprConjunct = (*pdrgpexprConjuncts)[ul];
-		CColRefSet *pcrsUsed = pexprConjunct->DeriveUsedColumns();
-		if (COperator::EopScalarCmp == pexprConjunct->Pop()->Eopid() &&
-			pcrsUsed->FMember((*pdrgpcrInner)[0]) &&
-			!pcrsUsed->IsDisjoint(
-				(*pexprApply)[0]->DeriveOutputColumns()))
-		{
-			if (nullptr != pexprComparison &&
-				!CUtils::Equals(pexprComparison, pexprConjunct))
-			{
-				pdrgpexprConjuncts->Release();
-				return nullptr;
-			}
-			pexprComparison = pexprConjunct;
-			ulComparison = ul;
-		}
-	}
-	if (nullptr == pexprComparison)
-	{
-		pdrgpexprConjuncts->Release();
-		return nullptr;
-	}
-
-	CExpressionArray *pdrgpexprResidual =
-		GPOS_NEW(mp) CExpressionArray(mp);
-	for (ULONG ul = 0; ul < pdrgpexprConjuncts->Size(); ul++)
-	{
-		if (ul != ulComparison)
-		{
-			(*pdrgpexprConjuncts)[ul]->AddRef();
-			pdrgpexprResidual->Append((*pdrgpexprConjuncts)[ul]);
-		}
-	}
-
-	CExpression *pexprInner = nullptr;
-	if (0 == pdrgpexprResidual->Size())
-	{
-		pdrgpexprResidual->Release();
-		pexprInner = (*pexprSelect)[0];
-		pexprInner->AddRef();
-	}
-	else
-	{
-		(*pexprSelect)[0]->AddRef();
-		pexprInner = GPOS_NEW(mp) CExpression(
-			mp, GPOS_NEW(mp) CLogicalSelect(mp), (*pexprSelect)[0],
-			CPredicateUtils::PexprConjunction(mp, pdrgpexprResidual));
-	}
-
-	pexprApply->Pop()->AddRef();
-	(*pexprApply)[0]->AddRef();
-	pexprComparison->AddRef();
-	CExpression *pexprResult = GPOS_NEW(mp) CExpression(
-		mp, pexprApply->Pop(), (*pexprApply)[0], pexprInner,
-		pexprComparison);
-	pdrgpexprConjuncts->Release();
-	return pexprResult;
-}
-
-CExpression *
-CDSLMatchView::PexprCorrelatedInnerJoinFilter(CMemoryPool *mp,
-										  CExpression *pexprJoin,
-										  BOOL fCompletePredicate)
-{
-	GPOS_ASSERT(nullptr != mp);
-	GPOS_ASSERT(nullptr != pexprJoin);
-
-	if (COperator::EopLogicalInnerJoin != pexprJoin->Pop()->Eopid() ||
-		3 != pexprJoin->Arity())
-	{
-		return nullptr;
-	}
-	const BOOL fSubquery = (*pexprJoin)[2]->DeriveHasSubquery();
-	if (fSubquery && !fCompletePredicate)
-	{
-		return CXformUtils::PexprSeparateSubqueryPreds(mp, pexprJoin);
-	}
-	// Typed patterns must retain the entire ON tree, including operand order.
-	// Moving it to WHERE changes its evaluation site; require the shared
-	// total/repeatable contract rather than silently using legacy splitting.
-	if (fCompletePredicate &&
-		!dslproperties::FQueryDemandInsensitive(pexprJoin))
-	{
-		return nullptr;
-	}
-
-	CColRefSet *pcrsInputs = GPOS_NEW(mp) CColRefSet(
-		mp, *(*pexprJoin)[0]->DeriveOutputColumns());
-	pcrsInputs->Union((*pexprJoin)[1]->DeriveOutputColumns());
-	CColRefSet *pcrsOuter = GPOS_NEW(mp) CColRefSet(
-		mp, *(*pexprJoin)[2]->DeriveUsedColumns());
-	pcrsOuter->Exclude(pcrsInputs);
-	const BOOL fCorrelated = 0 < pcrsOuter->Size();
-	pcrsOuter->Release();
-	pcrsInputs->Release();
-	if (!fCorrelated && !fSubquery)
-	{
-		return nullptr;
-	}
-
-	(*pexprJoin)[0]->AddRef();
-	(*pexprJoin)[1]->AddRef();
-	(*pexprJoin)[2]->AddRef();
-	CExpression *pexprLocalJoin = GPOS_NEW(mp) CExpression(
-		mp, GPOS_NEW(mp) CLogicalInnerJoin(mp), (*pexprJoin)[0],
-		(*pexprJoin)[1], CUtils::PexprScalarConstBool(mp, true));
-	return GPOS_NEW(mp) CExpression(
-		mp, GPOS_NEW(mp) CLogicalSelect(mp), pexprLocalJoin,
-		(*pexprJoin)[2]);
-}
-
-CExpression *
-CDSLMatchView::PexprLiftedInput(CMemoryPool *mp, CExpression *carrier,
-	const SJoinStep *path)
-{
-	CExpression *input = (*carrier)[0];
-	input->AddRef();
-	for (; path; path = path->outer)
-		input = dsltree::PexprWithChild(mp, path->parent, path->side, input);
-	return input;
 }
 
 // EOF
