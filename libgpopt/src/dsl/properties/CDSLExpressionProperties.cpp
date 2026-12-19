@@ -18,6 +18,7 @@
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/operators/CScalarAggFunc.h"
 #include "gpopt/operators/CLogicalGet.h"
+#include "gpos/common/CBitSetIter.h"
 #include "gpopt/operators/CScalarArray.h"
 #include "gpopt/operators/CScalarArrayCmp.h"
 #include "gpopt/operators/CScalarCast.h"
@@ -522,9 +523,36 @@ FCatalogKeyEquality(CExpression *expr, IMDId *op)
 		0 != GroupingComparisonDomain(left);
 }
 
-BOOL
-FScalarTreeProvablyErrorFree(CExpression *pexpr,
-							   const CMaxCard &aggregateInput)
+// Filters and scalar projections preserve a scan's row bound even when they drop its key.
+static BOOL
+FInt4KeyBoundsRows(CExpression *input)
+{
+	while (input && (input->Pop()->Eopid() == COperator::EopLogicalSelect ||
+					 input->Pop()->Eopid() == COperator::EopLogicalProject))
+	{
+		if (input->Arity() != 2 || (*input)[1]->DeriveHasNonScalarFunction()) return false;
+		input = (*input)[0];
+	}
+	if (!input || input->Pop()->Eopid() != COperator::EopLogicalGet) return false;
+	const auto *table = CLogicalGet::PopConvert(input->Pop())->Ptabdesc();
+	if (table->IsPartitioned() || table->GetRelDistribution() != IMDRelation::EreldistrMasterOnly ||
+		table->RetrieveRelStorageType() != IMDRelation::ErelstorageHeap) return false;
+	const auto *keys = table->PdrgpbsKeys();
+	for (ULONG i = 0; i < keys->Size(); ++i)
+	{
+		const auto *key = (*keys)[i];
+		if (key->Size() != 1) continue;
+		CBitSetIter pos(*key);
+		if (!pos.Advance()) continue;
+		const auto *column = table->Pcoldesc(pos.Bit());
+		if (!column->IsNullable() && column->RetrieveType()->MDId()->Equals(&CMDIdGPDB::m_mdid_int4))
+			return true;
+	}
+	return false;
+}
+
+static BOOL
+FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput, CExpression *groupInput)
 {
 	// An opaque memo leaf may hide operands that throw or have side effects.
 	if (pexpr->Pgexpr() && pexpr->Arity() != pexpr->Pgexpr()->Arity()) return false;
@@ -609,9 +637,10 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 			// This bound belongs to this aggregate's actual relational input,
 			// never to an arbitrary invocation of a captured function symbol.
 			// For ordinary COUNT, every transition state is in [0, input rows].
-			const BOOL boundedCount = (popAgg->FCountStar() || popAgg->FCountAny()) &&
+			const BOOL boundedCount = ((popAgg->FCountStar() || popAgg->FCountAny()) &&
 				aggregateInput.Ull() != GPOPT_MAX_CARD &&
-				aggregateInput.Ull() <= static_cast<ULLONG>(gpos::lint_max);
+				aggregateInput.Ull() <= static_cast<ULLONG>(gpos::lint_max)) ||
+				(popAgg->FCountStar() && FInt4KeyBoundsRows(groupInput));
 			const BOOL selectingInteger = FAggFuncProvablyErrorFree(popAgg);
 			const BOOL distinctCount = popAgg->FCountAny() && popAgg->IsDistinct();
 			if (!popAgg->FGlobal() || popAgg->FSplit() ||
@@ -687,8 +716,7 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 					return false;
 				}
 			}
-			return FScalarTreeProvablyErrorFree((*pexpr)[EaggfuncIndexArgs],
-											   aggregateInput);
+			return FScalarErrorFree((*pexpr)[EaggfuncIndexArgs], aggregateInput, groupInput);
 		}
 		case COperator::EopScalarWindowFunc:
 			if (!FWindowFuncProvablyErrorFree(
@@ -717,12 +745,18 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 	}
 	for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
 	{
-		if (!FScalarTreeProvablyErrorFree((*pexpr)[ul], aggregateInput))
+		if (!FScalarErrorFree((*pexpr)[ul], aggregateInput, groupInput))
 		{
 			return false;
 		}
 	}
 	return true;
+}
+
+BOOL
+FScalarTreeProvablyErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput)
+{
+	return FScalarErrorFree(pexpr, aggregateInput, nullptr);
 }
 
 BOOL
@@ -756,7 +790,7 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 					FRelationalTreeProvablyErrorFree(
 						CDSLMatchView::PexprDedupInput(pexpr), deterministic);
 			return FRelationalTreeProvablyErrorFree((*pexpr)[0], deterministic) &&
-				FScalarTreeProvablyErrorFree((*pexpr)[1], (*pexpr)[0]->DeriveMaxCard()) &&
+				FScalarErrorFree((*pexpr)[1], (*pexpr)[0]->DeriveMaxCard(), (*pexpr)[0]) &&
 				(!deterministic || FScalarTreeProvablyDeterministic((*pexpr)[1]));
 		}
 		case COperator::EopLogicalLimit:

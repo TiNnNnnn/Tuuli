@@ -826,6 +826,7 @@ CanonicalKind(const CExpression *expr, BOOL *distinct)
 				? EdslopProjectSet : EdslopSentinel;
 		case COperator::EopLogicalGbAgg:
 			if (2 == expr->Arity() && 0 == (*expr)[1]->Arity() &&
+				0 != CLogicalGbAgg::PopConvert(expr->Pop())->Pdrgpcr()->Size() &&
 				COperator::EgbaggtypeGlobal ==
 					CLogicalGbAgg::PopConvert(expr->Pop())->Egbaggtype())
 			{
