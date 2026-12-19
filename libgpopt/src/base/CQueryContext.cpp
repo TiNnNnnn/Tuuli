@@ -12,6 +12,7 @@
 #include "gpopt/base/CQueryContext.h"
 
 #include "gpos/base.h"
+#include "gpos/common/CAutoRef.h"
 #include "gpos/error/CAutoTrace.h"
 
 #include "gpopt/base/CColRefSetIter.h"
@@ -224,7 +225,8 @@ CQueryContext::PqcGenerate(CMemoryPool *mp, CExpression *pexpr,
 		colref_array->Append(colref);
 	}
 
-	CExpression *pexprResult = pexpr;
+	// The constructor borrows its input. Only the optional DSL wrapper is ours.
+	CAutoRef<CExpression> projection;
 	COperator *popOriginalTop = PopTop(pexpr);
 	BOOL fDML = CUtils::FLogicalDML(pexpr->Pop());
 	CDSLRuleEngine *pengine = CDSLRuleEngine::Instance();
@@ -265,7 +267,7 @@ CQueryContext::PqcGenerate(CMemoryPool *mp, CExpression *pexpr,
 		CExpression *pexprProjList = GPOS_NEW(mp) CExpression(
 			mp, GPOS_NEW(mp) CScalarProjectList(mp), pdrgpexprElems);
 		pexpr->AddRef();
-		pexprResult = GPOS_NEW(mp) CExpression(
+		projection = GPOS_NEW(mp) CExpression(
 			mp, GPOS_NEW(mp) CLogicalProject(mp), pexpr, pexprProjList);
 
 		colref_array->Release();
@@ -338,8 +340,9 @@ CQueryContext::PqcGenerate(CMemoryPool *mp, CExpression *pexpr,
 
 	// Finally, create the CQueryContext
 	pdrgpmdname->AddRef();
-	return GPOS_NEW(mp) CQueryContext(mp, pexprResult, prpp, colref_array,
-									  pdrgpmdname, fDeriveStats);
+	return GPOS_NEW(mp) CQueryContext(
+		mp, projection.Value() ? projection.Value() : pexpr, prpp, colref_array,
+		pdrgpmdname, fDeriveStats);
 }
 
 #ifdef GPOS_DEBUG
