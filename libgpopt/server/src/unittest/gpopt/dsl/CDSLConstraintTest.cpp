@@ -1127,7 +1127,9 @@ CDSLConstraintTest::EresUnittest_SliceCompose()
 			model->FBind((*syms)[kind - 1], wrong);
 			wrong->Release();
 		}
-		if (checker.FCheck(rule, model)) status = GPOS_FAILED;
+		if (checker.FCheck(rule, model) ||
+			(kind == 5 && model->PexprScalar((*syms)[5])) ||
+			(kind == 6 && model->PexprScalar((*syms)[4]))) status = GPOS_FAILED;
 		model->Release();
 	}
 	const LINT boundaries[][6] = {

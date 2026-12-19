@@ -100,6 +100,11 @@ private:
 							 std::string *path) const;
 	void CollectTargetInputOrigins(const CExpression *root);
 
+	enum class EPorts { Guard, Columns, Partition, Outputs };
+	BOOL FBindPorts(const CDSLConstraint *constraint, CDSLModel *model, EPorts ports);
+	BOOL FBindSlice(const CDSLSymbolArray *ports, CDSLModel *model);
+	BOOL FBindRank(const CDSLSymbolArray *ports, CDSLModel *model);
+
 	BOOL FPrepareSharedInputs(const CDSLRule *prule,
 						  const CDSLModel *pmodel);
 	CExpression *PexprFinalizeSharedInputs(CExpression *pexpr) const;
@@ -330,11 +335,10 @@ public:
 										 const CDSLSymbol *psym,
 										 const CDSLModel *pmodel);
 
-	// Resolve column inputs, captured aliases and subset/null-rejection operands before
-	// checking, fresh outputs afterwards. Both phases use the restricted LET resolver.
-	BOOL FMaterializeConstraintBindings(const CDSLRule *prule,
-									 const CDSLConstraint *pcon,
-									 CDSLModel *pmodel, BOOL before_check);
+	// Resolve observations first. The checker publishes outputs after its guard.
+	BOOL FResolveConstraintInputs(const CDSLRule *rule, const CDSLConstraint *constraint,
+								  CDSLModel *model);
+	BOOL FPublishConstraintOutputs(const CDSLConstraint *constraint, CDSLModel *model);
 
 	// build the rule's target expression; NULL if instantiation is not possible
 	// (missing binding, unsupported operator). Caller owns the returned ref.

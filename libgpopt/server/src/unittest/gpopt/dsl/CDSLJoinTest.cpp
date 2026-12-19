@@ -712,6 +712,22 @@ EresTestPredicateAndBuildsSemiJoinCondition(const CHAR *rule, ULONG scope = 0,
 	CDSLConstraintChecker checker(mp);
 	CExpression *pexprTarget = nullptr;
 	GPOS_RESULT eres = GPOS_OK;
+	// A captured result cannot be replaced by the connective being checked.
+	if (!scope && !true_predicate)
+	{
+		for (ULONG i = 0; i < prule->Pdrgpcon()->Size(); ++i)
+		{
+			const auto *guard = (*prule->Pdrgpcon())[i];
+			if (guard->Edslcon() != EdslconPredicateAnd) continue;
+			auto *out = (*guard->Pdrgpsym())[0];
+			CAutoRef<CDSLModel> conflict(GPOS_NEW(mp) CDSLModel(mp));
+			const CDSLConstraint *failed = nullptr;
+			if (!CDSLMatcher(mp, prule).FMatch(prule->PfragSrc()->PopRoot(), pexprApply, conflict.Value()) ||
+				!conflict->FBind(out, pexprFilterPred) || checker.FCheck(prule, conflict.Value(), &failed) ||
+				failed != guard || conflict->PexprPred(out) != pexprFilterPred)
+				eres = GPOS_FAILED;
+		}
+	}
 	if (!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprApply, pmodel) ||
 		!checker.FCheck(prule, pmodel))
 	{

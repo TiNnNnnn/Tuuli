@@ -171,11 +171,12 @@ CDSLConstraintChecker::FCheckCapturedScalarProperties(const CDSLRule *rule,
 			EdslconDepsDisjoint == constraint->Edslcon() ||
 			EdslconAttrsNonEmpty == constraint->Edslcon())
 		{
+			if (!rule->FUsesTypedBindings()) continue;
 			// Derived operands may depend on a sibling not matched yet. Check only
 			// ready guards, without keeping speculative materialization bindings.
 			CDSLModel *ready = GPOS_NEW(m_mp) CDSLModel(m_mp);
 			const BOOL available = model->FCopyExpressionBindingsTo(ready) &&
-				materializer.FMaterializeConstraintBindings(rule, constraint, ready, true);
+				materializer.FResolveConstraintInputs(rule, constraint, ready);
 			const BOOL valid = !available ||
 				(EdslconCorrelationEquality == constraint->Edslcon()
 					? FCheckCorrelationEquality(constraint, ready)

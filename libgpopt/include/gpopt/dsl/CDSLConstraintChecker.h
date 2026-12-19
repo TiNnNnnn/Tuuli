@@ -135,11 +135,9 @@ private:
 	BOOL FCheckPredicateFalse(const CDSLConstraint *pcon,
 							  const CDSLModel *pmodel) const;
 
-	// PredicateAnd(out,left,right): validate a bound output reachable from the
-	// target tree after checking both operands are available.
-	BOOL FCheckPredicateAnd(const CDSLRule *prule,
-							const CDSLConstraint *pcon,
-							const CDSLModel *pmodel) const;
+	// Legacy PredicateAnd publishes its result only after validating both captures.
+	BOOL FBindPredicateAnd(const CDSLRule *rule, const CDSLConstraint *constraint,
+						   CDSLModel *model, CDSLInstantiator &materializer) const;
 	BOOL FCheckPredicateNegation(const CDSLConstraint *pcon,
 								const CDSLModel *pmodel) const;
 	BOOL FCheckPredicateNullRejecting(const CDSLConstraint *pcon,

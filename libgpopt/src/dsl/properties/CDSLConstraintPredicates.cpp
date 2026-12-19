@@ -7,6 +7,7 @@
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
+#include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CPredicateUtils.h"
 #include "../scalar/CDSLBoolean.h"
@@ -133,49 +134,41 @@ CDSLConstraintChecker::FCheckPredicateFalse(
 }
 
 BOOL
-CDSLConstraintChecker::FCheckPredicateAnd(
-	const CDSLRule *prule, const CDSLConstraint *pcon,
-	const CDSLModel *pmodel) const
+CDSLConstraintChecker::FBindPredicateAnd(const CDSLRule *rule, const CDSLConstraint *constraint,
+										CDSLModel *model, CDSLInstantiator &materializer) const
 {
-	CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
-	if (nullptr == pdrgpsym || 3 != pdrgpsym->Size())
-	{
+	const auto *ports = constraint->Pdrgpsym();
+	if (!ports || 3 != ports->Size()) return false;
+	for (ULONG i = 0; i < ports->Size(); ++i)
+		if (EdslsymPred != (*ports)[i]->Esymkind()) return false;
+
+	const auto *output = (*ports)[0];
+	if (EdslsideTarget != output->Eside() ||
+		!FTargetContainsSymbol(rule->PfragTgt()->PopRoot(), rule->Pexprdefs(), output))
 		return false;
-	}
-	for (ULONG ul = 0; ul < 3; ul++)
+	auto *lhs = model->PexprPred((*ports)[1]);
+	auto *rhs = model->PexprPred((*ports)[2]);
+	if (!lhs || !rhs) return false;
+
+	CAutoRef<CExpression> left(materializer.PexprInstantiateBinding(rule, (*ports)[1], model));
+	CAutoRef<CExpression> right(materializer.PexprInstantiateBinding(rule, (*ports)[2], model));
+	if (!left.Value() || !right.Value()) return false;
+	const BOOL aliased = left.Value() != lhs || right.Value() != rhs;
+	CAutoRef<CExpression> result(dslscalar::PexprBooleanConnective(
+		m_mp, left.Reset(), right.Reset(), true));
+
+	auto *existing = model->PexprPred(output);
+	if (existing && !CDSLMatchView::FSameCapturedExpression(existing, result.Value())) return false;
+	// An alias may have a separate capture. Both views must agree on the conjunction.
+	if (aliased)
 	{
-		if (EdslsymPred != (*pdrgpsym)[ul]->Esymkind())
-		{
+		lhs->AddRef();
+		rhs->AddRef();
+		CAutoRef<CExpression> expected(dslscalar::PexprBooleanConnective(m_mp, lhs, rhs, true));
+		if (!CDSLMatchView::FSameCapturedExpression(existing ? existing : result.Value(), expected.Value()))
 			return false;
-		}
 	}
-	const CDSLSymbol *output = (*pdrgpsym)[0];
-	const BOOL fTargetReachable = FTargetContainsSymbol(
-		prule->PfragTgt()->PopRoot(), prule->Pexprdefs(), output);
-	if (!fTargetReachable)
-	{
-		return false;
-	}
-
-	CExpression *pexprLeft = pmodel->PexprPred((*pdrgpsym)[1]);
-	CExpression *pexprRight = pmodel->PexprPred((*pdrgpsym)[2]);
-	if (nullptr == pexprLeft || nullptr == pexprRight)
-	{
-		return false;
-	}
-
-	CExpression *pexprResult = pmodel->PexprPred((*pdrgpsym)[0]);
-	if (nullptr == pexprResult)
-	{
-		return EdslsideTarget == (*pdrgpsym)[0]->Eside();
-	}
-	pexprLeft->AddRef();
-	pexprRight->AddRef();
-	CExpression *pexprExpected =
-		dslscalar::PexprBooleanConnective(m_mp, pexprLeft, pexprRight, true);
-	const BOOL fMatches = CDSLMatchView::FSameCapturedExpression(pexprResult, pexprExpected);
-	pexprExpected->Release();
-	return fMatches;
+	return existing || model->FBindDerived(output, result.Value());
 }
 
 BOOL

@@ -450,12 +450,13 @@ CDSLConstraintChecker::FCorrelationEqualityConjunct(const CDSLRule *rule,
 	const CDSLConstraint *constraint, const CDSLSymbol *symbol,
 	CExpression *expression, const CDSLModel *model) const
 {
+	if (!rule->FUsesTypedBindings()) return false;
 	CDSLModel *trial = GPOS_NEW(m_mp) CDSLModel(m_mp);
 	CDSLInstantiator materializer(m_mp);
 	const auto *symbols = constraint->Pdrgpsym();
 	const BOOL matches = model->FCopyExpressionBindingsTo(trial) &&
 		trial->FBind(symbol, expression) &&
-		materializer.FMaterializeConstraintBindings(rule, constraint, trial, true) &&
+		materializer.FResolveConstraintInputs(rule, constraint, trial) &&
 		FCorrelationEqualityHolds(m_mp, expression,
 			trial->PdrgpcrAttrs((*symbols)[1]), trial->PdrgpcrAttrs((*symbols)[2]), false);
 	trial->Release();

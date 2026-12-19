@@ -16,15 +16,10 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 	switch (pcon->Edslcon())
 	{
 		case EdslconAttrsSub:
-			return (!prule->FUsesTypedBindings() ||
-				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
-				FCheckAttrsSub(pcon, pmodel);
+			return FCheckAttrsSub(pcon, pmodel);
 		case EdslconAttrsEmpty:
-			return FCheckAttrsSize(pcon, pmodel);
 		case EdslconAttrsNonEmpty:
-			return (!prule->FUsesTypedBindings() ||
-				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
-				FCheckAttrsSize(pcon, pmodel);
+			return FCheckAttrsSize(pcon, pmodel);
 		case EdslconOrderEmpty:
 			return FCheckOrderEmpty(pcon, pmodel);
 		case EdslconSliceCompose:
@@ -56,29 +51,22 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 		case EdslconSchemaUnion:
 			return FCheckAttrsUnion(pcon, pmodel);
 		case EdslconCorrelationEquality:
-			return (!prule->FUsesTypedBindings() ||
-				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
-				FCheckCorrelationEquality(pcon, pmodel);
+			return FCheckCorrelationEquality(pcon, pmodel);
 		case EdslconMinimalGrouping:
 			return FCheckMinimalGrouping(pcon, pmodel);
 		case EdslconUnique:
-			return (!prule->FUsesTypedBindings() ||
-				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
-				FCheckUnique(pcon, pmodel);
+			return FCheckUnique(pcon, pmodel);
 		case EdslconNotNull:
 			return FCheckNotNull(pcon, pmodel);
 		case EdslconPredicateFalse:
 			return FCheckPredicateFalse(pcon, pmodel);
 		case EdslconPredicateAnd:
-			return FCheckPredicateAnd(prule, pcon, pmodel);
+			return FBindPredicateAnd(prule, pcon, pmodel, materializer);
 		case EdslconPredicateNotTrue:
 		case EdslconPredicateNot:
 			return FCheckPredicateNegation(pcon, pmodel);
 		case EdslconPredicateNullRejecting:
-			// Both operands are observations, never constructive outputs. Resolve
-			// typed aliases and metadata before checking, independent of clause order.
-			return materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true) &&
-				FCheckPredicateNullRejecting(pcon, pmodel);
+			return FCheckPredicateNullRejecting(pcon, pmodel);
 		case EdslconPredicateNullSafeEq:
 			return FCheckPredicateNullSafeEq(pcon, pmodel);
 		case EdslconCumulativeFrame:
@@ -106,9 +94,7 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 		case EdslconTableShared:
 			return FCheckTableShared(prule, pcon);
 		case EdslconDepsDisjoint:
-			return (!prule->FUsesTypedBindings() ||
-				materializer.FMaterializeConstraintBindings(prule, pcon, pmodel, true)) &&
-				FCheckDepsDisjoint(pcon, pmodel);
+			return FCheckDepsDisjoint(pcon, pmodel);
 		case EdslconExprSplit:
 			return FCheckExprSplit(pcon, pmodel);
 
@@ -154,18 +140,11 @@ CDSLConstraintChecker::FCheck(const CDSLRule *prule,
 	for (ULONG ul = 0; ul < ulCon; ul++)
 	{
 		const CDSLConstraint *constraint = (*pdrgpcon)[ul];
-		// Resolve metadata inputs and captured aliases before checking;
-		// construct fresh outputs afterwards.
-		// In particular, OutputAttrs checks the logical source schema before
-		// construction narrows an unbound target to ORCA's live columns.
-		const BOOL columns =
-			CDSLConstraintKindTable::FColumnDerivation(constraint->Edslcon()) ||
-			EdslconPredicateAnd == constraint->Edslcon() ||
-			(prule->FUsesTypedBindings() &&
-			 EdslconPredicateDomainSplit == constraint->Edslcon());
-		if ((columns && !materializer.FMaterializeConstraintBindings(prule, constraint, pmodel, true)) ||
+		// OutputAttrs must check the full logical schema before publication
+		// narrows a fresh target to the live columns.
+		if (!materializer.FResolveConstraintInputs(prule, constraint, pmodel) ||
 			!FCheckOne(prule, constraint, pmodel, materializer) ||
-			!materializer.FMaterializeConstraintBindings(prule, constraint, pmodel, false) ||
+			!materializer.FPublishConstraintOutputs(constraint, pmodel) ||
 			// An unbound target alias may resolve to a non-literal source value.
 			// Check its materialized value, not just its permission to be constructed.
 			(CDSLConstraintKindTable::FScalarLiteral(constraint->Edslcon()) &&
