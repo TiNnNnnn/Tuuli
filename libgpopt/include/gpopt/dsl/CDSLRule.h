@@ -25,6 +25,8 @@
 #ifndef GPOPT_CDSLRule_H
 #define GPOPT_CDSLRule_H
 
+#include <vector>
+
 #include "gpos/base.h"
 #include "gpos/common/CDynamicPtrArray.h"
 #include "gpos/common/CRefCount.h"
@@ -209,6 +211,11 @@ private:
 	CWStringConst *m_pstr_verdict;		 // owned; may be NULL (e.g. "EQ")
 	ULONG m_ul_source_line;				 // physical one-based line in source file
 	CHAR m_sz_identity[17];				 // 64-bit FNV-1a of canonical rule text
+	// Dense per-rule symbol IDs. Origins borrow immutable symbols from the rule.
+	std::vector<const CDSLSymbol *> m_binding_origins;
+
+	BOOL FRecordOrigin(const CDSLSymbol *target, const CDSLSymbol *origin);
+	void IndexLegacyOrigins();
 
 public:
 	CDSLRule(const CDSLRule &) = delete;
@@ -224,6 +231,12 @@ public:
 	CDSLFragment *PfragSrc() const { return m_pfrag_src; }
 	CDSLFragment *PfragTgt() const { return m_pfrag_tgt; }
 	CDSLConstraintArray *Pdrgpcon() const { return m_pdrgpcon; }
+	const CDSLSymbol *PsymBindingOrigin(const CDSLSymbol *symbol) const
+	{
+		if (!symbol || symbol->Id() >= m_binding_origins.size()) return symbol;
+		const auto *origin = m_binding_origins[symbol->Id()];
+		return origin ? origin : symbol;
+	}
 	const CDSLExpressionDefinitions *Pexprdefs() const { return m_pexprdefs; }
 	const CWStringConst *PstrVerdict() const { return m_pstr_verdict; }
 	ULONG UlSourceLine() const { return m_ul_source_line; }

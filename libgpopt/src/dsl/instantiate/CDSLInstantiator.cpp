@@ -135,18 +135,14 @@ PexprWithoutDistinctAgg(CMemoryPool *mp, CExpression *pexprAgg)
 CDSLInstantiator::CDSLInstantiator(CMemoryPool *mp, const CGroupExpression *origin)
 	: m_mp(mp),
 	  m_origin(origin),
-	  m_phmAlias(nullptr),
 	  m_phmDerivedCols(nullptr),
 	  m_phmDerivedPreds(nullptr),
 	  m_prule(nullptr),
-	  m_pdrgpsymBuiltInputs(nullptr),
 	  m_pinput_origins(nullptr)
 {
 	GPOS_ASSERT(nullptr != mp);
-	m_phmAlias = GPOS_NEW(mp) CDSLSymbolAliasMap(mp);
 	m_phmDerivedCols = GPOS_NEW(mp) CDSLSymbolToRefMap(mp);
 	m_phmDerivedPreds = GPOS_NEW(mp) CDSLSymbolToExpressionMap(mp);
-	m_pdrgpsymBuiltInputs = GPOS_NEW(mp) CDSLSymbolArray(mp);
 }
 
 void
@@ -240,10 +236,8 @@ CDSLInstantiator::~CDSLInstantiator()
 	{
 		entry.second->Release();
 	}
-	m_pdrgpsymBuiltInputs->Release();
 	m_phmDerivedPreds->Release();
 	m_phmDerivedCols->Release();
-	m_phmAlias->Release();
 }
 
 BOOL
@@ -354,21 +348,7 @@ CDSLInstantiator::PexprBuildInput(const CDSLOp *pop,
 	{
 		return nullptr;
 	}
-	BOOL fAlreadyBuilt = false;
-	for (ULONG ul = 0; ul < m_pdrgpsymBuiltInputs->Size(); ul++)
-	{
-		if ((*m_pdrgpsymBuiltInputs)[ul] == psymTable)
-		{
-			fAlreadyBuilt = true;
-			break;
-		}
-	}
-	if (!fAlreadyBuilt)
-	{
-		const_cast<CDSLSymbol *>(psymTable)->AddRef();
-		m_pdrgpsymBuiltInputs->Append(
-			const_cast<CDSLSymbol *>(psymTable));
-	}
+	const BOOL fAlreadyBuilt = !m_built_inputs.insert(psymTable).second;
 	auto shared = m_shared_index_by_target.find(psymTarget);
 	if (shared != m_shared_index_by_target.end())
 	{
@@ -591,7 +571,6 @@ CDSLInstantiator::PexprInstantiate(const CDSLRule *prule,
 		m_pinput_origins->clear();
 		IndexTargetInputs(prule->PfragTgt()->PopRoot(), "r");
 	}
-	BuildAliasMap(prule);
 	if (!FPrepareSharedInputs(prule, pmodel))
 	{
 		return nullptr;

@@ -685,22 +685,29 @@ EresMetadataAliasPremises()
 	CColRefArray *columns = nullptr;
 	CExpression *input = fix.PexprLogicalGet("metadata_alias", 1, &columns);
 	BOOL ok = true;
-	for (BOOL typed : {false, true})
+	const struct
+	{
+		std::string aliases;
+		std::string guard;
+	} cases[] = {
+		{"TableEq(t1,t0);PredicateEq(p1,p0);AttrsEq(a1,a0)", "AttrsEmpty(a1)"},
+		{"t1 := t0;p1 := p0;AttrsEq(a1,a0)", "AttrsEmpty(a1)"},
+		{"t1 := t2;t2 := t0;p1 := p0;a1 := a2;a2 := a0", "AttrsEmpty(a0)"}};
+	for (const auto &c : cases)
 	for (BOOL empty : {false, true})
 	for (BOOL first : {false, true})
 	{
-		const std::string aliases = typed
-			? "t1 := t0;p1 := p0;AttrsEq(a1,a0)"
-			: "TableEq(t1,t0);PredicateEq(p1,p0);AttrsEq(a1,a0)";
 		const std::string text = "Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|" +
-			(first ? "AttrsEmpty(a1);" + aliases : aliases + ";AttrsEmpty(a1)");
+			(first ? c.guard + ";" + c.aliases : c.aliases + ";" + c.guard);
 		CDSLRule *rule = PdslruleParseLocal(mp, text.c_str());
+		GPOS_UNITTEST_ASSERT(rule != nullptr);
+		const auto *attrs = (*rule->PfragTgt()->PopRoot()->Pdrgpsym())[1];
+		ok &= rule->PsymBindingOrigin(attrs) == PsymByName(rule, "a0");
 		CExpression *predicate = empty ? CUtils::PexprScalarConstBool(mp, true)
 			: fix.PexprEqConst((*columns)[0], 1);
 		CExpression *source = fix.PexprLogicalSelect(input, predicate);
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
-		const BOOL matched = nullptr != rule &&
-			CDSLMatcher(mp, rule).FMatch(rule->PfragSrc()->PopRoot(), source, model);
+		const BOOL matched = CDSLMatcher(mp, rule).FMatch(rule->PfragSrc()->PopRoot(), source, model);
 		const BOOL accepted = matched && CDSLConstraintChecker(mp).FCheck(rule, model);
 		ok &= matched && accepted == empty;
 		model->Release(); source->Release(); predicate->Release();

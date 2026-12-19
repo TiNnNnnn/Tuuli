@@ -243,6 +243,16 @@ CDSLFragment::~CDSLFragment()
 // ---------------------------------------------------------------------------
 // CDSLRule
 // ---------------------------------------------------------------------------
+BOOL
+CDSLRule::FRecordOrigin(const CDSLSymbol *target, const CDSLSymbol *origin)
+{
+	if (target == origin || PsymBindingOrigin(target) != target) return false;
+	if (target->Id() >= m_binding_origins.size())
+		m_binding_origins.resize(target->Id() + 1);
+	m_binding_origins[target->Id()] = origin;
+	return true;
+}
+
 CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 				   CDSLFragment *pfrag_tgt, CDSLConstraintArray *pdrgpcon,
 				   const CHAR *sz_verdict,
@@ -264,6 +274,19 @@ CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 					  : GPOS_NEW(mp) CDSLExpressionDefinitions(mp, EDslSyntax::V2 == syntax ? nullptr : pdrgpcon);
 	if (EDslSyntax::Compat == syntax)
 		m_syntax = m_pexprdefs->FHasBindings() ? EDslSyntax::V2 : EDslSyntax::V1;
+	// Mixed rules keep the source chosen by legacy equality resolution.
+	// Typed references can also end at freshly constructed target metadata.
+	if (m_pexprdefs->FHasLegacyEqualities()) IndexLegacyOrigins();
+	for (ULONG i = 0; i < m_pexprdefs->UlDefinitions(); ++i)
+	{
+		const auto *def = m_pexprdefs->PdefAt(i);
+		if (def->Binding() == CDSLExpressionDefinitions::EBuild && def->Edslexpr() == EdslexprRef)
+		{
+			const auto *root = m_pexprdefs->PsymRefRoot(def->PsymOutput());
+			FRecordOrigin(def->PsymOutput(), PsymBindingOrigin(root));
+		}
+	}
+
 	if (nullptr != sz_verdict)
 	{
 		m_pstr_verdict = GPOS_NEW(mp) CWStringConst(mp, sz_verdict);

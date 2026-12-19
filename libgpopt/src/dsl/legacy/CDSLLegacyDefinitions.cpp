@@ -141,3 +141,37 @@ CDSLExpressionDefinitions::FValidLegacyDefinitions(const CDSLConstraintArray *pd
 	}
 	return true;
 }
+
+// Preserve the historical first source in constraint order. Mixed rules may
+// reach that source through either an equality or a typed metadata reference.
+void
+CDSLRule::IndexLegacyOrigins()
+{
+	auto bind = [&](const CDSLSymbol *target, const CDSLSymbol *peer) {
+		const auto *source = PsymBindingOrigin(peer);
+		return target->Eside() == EdslsideTarget && source->Eside() == EdslsideSource &&
+			FRecordOrigin(target, source);
+	};
+	BOOL changed;
+	do
+	{
+		changed = false;
+		for (ULONG i = 0; i < m_pdrgpcon->Size(); ++i)
+		{
+			const auto *constraint = (*m_pdrgpcon)[i];
+			const auto *symbols = constraint->Pdrgpsym();
+			if (symbols->Size() != 2 ||
+				CDSLConstraintKindTable::EsymkindEquality(constraint->Edslcon()) == EdslsymSentinel)
+				continue;
+			changed |= bind((*symbols)[0], (*symbols)[1]);
+			changed |= bind((*symbols)[1], (*symbols)[0]);
+		}
+		for (ULONG i = 0; i < m_pexprdefs->UlDefinitions(); ++i)
+		{
+			const auto *def = m_pexprdefs->PdefAt(i);
+			if (def->Binding() == CDSLExpressionDefinitions::EBuild &&
+				def->Edslexpr() == EdslexprRef && def->PsymOutput()->Esymkind() != EdslsymPred)
+				changed |= bind(def->PsymOutput(), def->PsymOperand(0));
+		}
+	} while (changed);
+}

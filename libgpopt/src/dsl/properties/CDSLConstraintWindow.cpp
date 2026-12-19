@@ -2,7 +2,6 @@
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
-#include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/metadata/CTableDescriptor.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
@@ -106,9 +105,7 @@ CDSLConstraintChecker::FRankInputAllowed(const CDSLRule *rule, const CDSLSymbol 
 		if (EdslconErrorFree != guard->Edslcon()) continue;
 		const auto *operand = (*guard->Pdrgpsym())[0];
 		if (EdslsymRank != operand->Esymkind()) continue;
-		if (operand == rank) return FRankPositionsFit(input);
-		CDSLInstantiator aliases(m_mp);
-		if (aliases.PsymBindingOrigin(rule, operand) == aliases.PsymBindingOrigin(rule, rank))
+		if (rule->PsymBindingOrigin(operand) == rule->PsymBindingOrigin(rank))
 			return FRankPositionsFit(input);
 	}
 	return true;

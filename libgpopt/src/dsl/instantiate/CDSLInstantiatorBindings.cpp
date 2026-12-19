@@ -33,20 +33,6 @@ CDSLInstantiator::UlBindingDepthLimit() const
 	return m_prule->Pexprdefs()->UlDefinitions() + m_prule->Pdrgpcon()->Size();
 }
 
-const CDSLSymbol *
-CDSLInstantiator::PsymBindingOrigin(const CDSLRule *prule,
-	const CDSLSymbol *psym)
-{
-	GPOS_ASSERT(nullptr != prule && nullptr != psym);
-	if (nullptr == m_prule)
-	{
-		m_prule = prule;
-		BuildAliasMap(prule);
-	}
-	if (m_prule != prule) return nullptr;
-	return PsymResolve(psym);
-}
-
 BOOL
 CDSLInstantiator::FMaterializeConstraintBindings(
 	const CDSLRule *prule, const CDSLConstraint *pcon, CDSLModel *pmodel,
@@ -70,15 +56,8 @@ CDSLInstantiator::FMaterializeConstraintBindings(
 	{
 		return false;
 	}
-	if (nullptr == m_prule)
-	{
-		m_prule = prule;
-		BuildAliasMap(prule);
-	}
-	else if (m_prule != prule)
-	{
-		return false;
-	}
+	if (m_prule && m_prule != prule) return false;
+	m_prule = prule;
 	CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
 	if (EdslconSliceCompose == pcon->Edslcon())
 	{
@@ -344,68 +323,10 @@ CDSLInstantiator::FMaterializeConstraintBindings(
 	return true;
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLInstantiator::BuildAliasMap
-//
-//	@doc:
-//		From each equality constraint *Eq(x,y), link the target-side symbol to the
-//		source-side symbol whose binding it reuses. Both symbols share a kind
-//		(the DSL guarantees *Eq relates same-kind symbols), so we only need the
-//		side to orient the alias.
-//		Typed metadata references also resolve to their original source capture.
-//---------------------------------------------------------------------------
-void
-CDSLInstantiator::BuildAliasMap(const CDSLRule *prule)
-{
-	BOOL fChanged = true;
-	while (fChanged)
-	{
-		fChanged = prule->Pexprdefs()->FHasLegacyEqualities() && FBindLegacyAliases(prule);
-		// Metadata references select the original capture, including the full
-		// projection artifact keyed by its schema. Resolve chains here so every
-		// consumer sees the same source; do not turn constructed predicates into aliases.
-		const auto *definitions = prule->Pexprdefs();
-		for (ULONG i = 0; i < definitions->UlDefinitions(); ++i)
-		{
-			const auto *def = definitions->PdefAt(i);
-			if (CDSLExpressionDefinitions::EBuild != def->Binding() ||
-				EdslexprRef != def->Edslexpr() ||
-				EdslsymPred == def->PsymOutput()->Esymkind())
-			{
-				continue;
-			}
-			CDSLSymbol *target = const_cast<CDSLSymbol *>(def->PsymOutput());
-			CDSLSymbol *input = const_cast<CDSLSymbol *>(def->PsymOperand(0));
-			if (nullptr != m_phmAlias->Find(target))
-			{
-				continue;
-			}
-			CDSLSymbol *source = EdslsideSource == input->Eside()
-				? input : m_phmAlias->Find(input);
-			if (nullptr != source && EdslsideSource == source->Eside())
-			{
-				BOOL inserted GPOS_ASSERTS_ONLY = m_phmAlias->Insert(target, source);
-				GPOS_ASSERT(inserted);
-				fChanged = true;
-			}
-		}
-	}
-}
-
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLInstantiator::PsymResolve
-//---------------------------------------------------------------------------
 const CDSLSymbol *
 CDSLInstantiator::PsymResolve(const CDSLSymbol *psym) const
 {
-	CDSLSymbol *psymSrc = m_phmAlias->Find(psym);
-	if (nullptr != psymSrc) return psymSrc;
-	// A reference can end at fresh target metadata, not just a source capture.
-	if (nullptr != m_prule) psym = m_prule->Pexprdefs()->PsymRefRoot(psym);
-	psymSrc = m_phmAlias->Find(psym);
-	return nullptr != psymSrc ? psymSrc : psym;
+	return m_prule ? m_prule->PsymBindingOrigin(psym) : psym;
 }
 
 CExpressionArray *
@@ -612,16 +533,8 @@ CDSLInstantiator::PexprInstantiateBinding(const CDSLRule *prule,
 {
 	GPOS_ASSERT(nullptr != prule);
 	GPOS_ASSERT(nullptr != pmodel);
-	if (nullptr == m_prule)
-	{
-		m_prule = prule;
-		BuildAliasMap(prule);
-	}
-	else if (m_prule != prule)
-	{
-		return nullptr;
-	}
-	if (nullptr == psym) return nullptr;
+	if (!psym || (m_prule && m_prule != prule)) return nullptr;
+	m_prule = prule;
 	switch (psym->Esymkind())
 	{
 		case EdslsymPred: return PexprResolvePredicate(psym, pmodel);

@@ -29,6 +29,7 @@
 #include "gpos/common/CHashMap.h"
 
 #include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -43,13 +44,6 @@ namespace gpopt
 using namespace gpos;
 
 class COrderSpec;
-
-// target CDSLSymbol* -> source CDSLSymbol* it aliases (via an *Eq constraint).
-// Keys/values unowned (they belong to the rule IR); pointer identity.
-using CDSLSymbolAliasMap =
-	CHashMap<CDSLSymbol, CDSLSymbol, gpos::HashPtr<CDSLSymbol>,
-			 gpos::EqualPtr<CDSLSymbol>, CleanupNULL<CDSLSymbol>,
-			 CleanupNULL<CDSLSymbol> >;
 
 //---------------------------------------------------------------------------
 //	@class:
@@ -72,10 +66,6 @@ private:
 	CMemoryPool *m_mp;
 	const CGroupExpression *m_origin;
 
-	// target-symbol -> source-symbol alias map, built from the rule's *Eq
-	// constraints (owned; released in dtor).
-	CDSLSymbolAliasMap *m_phmAlias;
-
 	// Target column vectors materialized by AttrsIntersect. Values are ordered
 	// CColRefArray objects owned by this per-instantiation cache.
 	mutable CDSLSymbolToRefMap *m_phmDerivedCols;
@@ -91,7 +81,7 @@ private:
 	// Source Input symbols already materialized while walking the target. A
 	// second target occurrence is a fresh relational occurrence and therefore
 	// needs independent CColRefs, even when TableEq points at the same source.
-	CDSLSymbolArray *m_pdrgpsymBuiltInputs;
+	mutable std::unordered_set<const CDSLSymbol *> m_built_inputs;
 	// Exact old-to-new column maps for repeated target Input nodes (owned).
 	mutable std::unordered_map<const CDSLOp *, UlongToColRefMap *>
 		m_input_col_maps;
@@ -114,10 +104,6 @@ private:
 							 std::string *path) const;
 	void CollectTargetInputOrigins(const CExpression *root);
 
-	// populate m_phmAlias from the rule's equality constraints. An *Eq(x,y) links
-	// x and y; whichever side was declared on the target aliases the other.
-	BOOL FBindLegacyAliases(const CDSLRule *prule);
-	void BuildAliasMap(const CDSLRule *prule);
 	BOOL FPrepareSharedInputs(const CDSLRule *prule,
 						  const CDSLModel *pmodel);
 	CExpression *PexprFinalizeSharedInputs(CExpression *pexpr) const;
@@ -338,11 +324,6 @@ public:
 	explicit CDSLInstantiator(CMemoryPool *mp, const CGroupExpression *origin = nullptr);
 
 	~CDSLInstantiator();
-
-	// Borrow the same binding origin used by target construction. This retains
-	// source artifacts when a metadata alias has already been materialized.
-	const CDSLSymbol *PsymBindingOrigin(const CDSLRule *prule,
-		const CDSLSymbol *psym);
 
 	// Resolve a scalar/list binding for constraint checking using the same aliases and
 	// definitions as target construction. Caller owns the result; no model writes.

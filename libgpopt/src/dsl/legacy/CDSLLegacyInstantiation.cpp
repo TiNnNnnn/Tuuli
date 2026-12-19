@@ -16,7 +16,7 @@ CDSLInstantiator::PdrgpcrFromLegacyEquality(const CDSLSymbol *psym,
 	CDSLConstraintArray *pdrgpcon = m_prule->Pdrgpcon();
 	// An equality may name another target-side value that is itself derived
 	// (for example, a Union input row equal to its derived output row).
-	// Source aliases are handled by BuildAliasMap; follow only the remaining
+	// Source aliases are indexed by the rule; follow only the remaining
 	// target equality here, with the existing depth bound preventing cycles.
 	const EDslConstraintKind edslconEq =
 		EdslsymAttrs == psym->Esymkind() ? EdslconAttrsEq
@@ -135,47 +135,4 @@ CDSLInstantiator::PexprResolveLegacyExpr(const CDSLSymbol *psym, const CDSLModel
 	CRefCount::SafeRelease(pexprLeft);
 	CRefCount::SafeRelease(pexprRight);
 	return pexprResult;
-}
-
-BOOL
-CDSLInstantiator::FBindLegacyAliases(const CDSLRule *prule)
-{
-	CDSLConstraintArray *pdrgpcon = prule->Pdrgpcon();
-	const ULONG ulCon = pdrgpcon->Size();
-	BOOL fChanged = false;
-	for (ULONG ul = 0; ul < ulCon; ul++)
-	{
-		const CDSLConstraint *pcon = (*pdrgpcon)[ul];
-		if (EdslsymSentinel == CDSLConstraintKindTable::EsymkindEquality(pcon->Edslcon()))
-		{
-			continue;
-		}
-
-		CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
-		if (2 != pdrgpsym->Size())
-		{
-			continue;
-		}
-		for (ULONG side = 0; side < 2; side++)
-		{
-			CDSLSymbol *psymTgt = (*pdrgpsym)[side];
-			CDSLSymbol *psymPeer = (*pdrgpsym)[1 - side];
-			if (EdslsideTarget != psymTgt->Eside() ||
-				nullptr != m_phmAlias->Find(psymTgt))
-			{
-				continue;
-			}
-			CDSLSymbol *psymSrc = EdslsideSource == psymPeer->Eside()
-				? psymPeer
-				: m_phmAlias->Find(psymPeer);
-			if (nullptr != psymSrc && EdslsideSource == psymSrc->Eside())
-			{
-				BOOL fOk = m_phmAlias->Insert(psymTgt, psymSrc);
-				GPOS_ASSERT(fOk);
-				(void) fOk;
-				fChanged = true;
-			}
-		}
-	}
-	return fChanged;
 }

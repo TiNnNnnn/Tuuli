@@ -25,12 +25,11 @@ using namespace gpnaucrates;
 namespace
 {
 BOOL
-FUsesRank(const CDSLOp *op, const CDSLRule *rule, const CDSLSymbol *rank,
-		  CDSLInstantiator &aliases)
+FUsesRank(const CDSLOp *op, const CDSLRule *rule, const CDSLSymbol *rank)
 {
 	return dslir::FAnyOp(op, [&](const CDSLOp &node) {
 		return EdslopRowNumber == node.Edslop() &&
-			aliases.PsymBindingOrigin(rule, (*node.Pdrgpsym())[2]) == rank;
+			rule->PsymBindingOrigin((*node.Pdrgpsym())[2]) == rank;
 	});
 }
 
@@ -189,7 +188,7 @@ CDSLConstraintChecker::FCheckCapturedScalarProperties(const CDSLRule *rule,
 		}
 		if (EdslconErrorFree != constraint->Edslcon() &&
 			EdslconDeterministic != constraint->Edslcon()) continue;
-		const auto *symbol = materializer.PsymBindingOrigin(rule, (*constraint->Pdrgpsym())[0]);
+		const auto *symbol = rule->PsymBindingOrigin((*constraint->Pdrgpsym())[0]);
 		// Nested constructors also capture scalar/predicate values; their guards
 		// must participate before committing the Context candidate.
 		if (nullptr != symbol &&
@@ -229,7 +228,7 @@ CDSLConstraintChecker::FCheckScalarProperty(const CDSLRule *prule,
 	const CDSLSymbol *psym = (*pdrgpsym)[0];
 	// Inspect the original artifact, even when a derived alias already has a
 	// value. In particular, Proj attrs also carry a source scalar-list contract.
-	const CDSLSymbol *psymBound = materializer.PsymBindingOrigin(prule, psym);
+	const CDSLSymbol *psymBound = prule->PsymBindingOrigin(psym);
 	if (nullptr == psymBound) return false;
 	const BOOL deterministic = EdslconDeterministic == pcon->Edslcon();
 	const auto columnsSafe = [&](const CColRefSet *used) {
@@ -316,7 +315,7 @@ CDSLConstraintChecker::FCheckScalarProperty(const CDSLRule *prule,
 					const auto *guard = (*prule->Pdrgpcon())[i];
 					if ((EdslconKeyAttrs == guard->Edslcon() ||
 						 EdslconAttrsIntersect == guard->Edslcon()) &&
-						materializer.PsymBindingOrigin(prule, (*guard->Pdrgpsym())[1]) == psymBound)
+						prule->PsymBindingOrigin((*guard->Pdrgpsym())[1]) == psymBound)
 						return dslproperties::FRelationalTreeProvablyErrorFree(table, true);
 				}
 				return dslproperties::FQueryDemandInsensitive(table);
@@ -334,8 +333,8 @@ CDSLConstraintChecker::FCheckScalarProperty(const CDSLRule *prule,
 			CColRefArray *pdrgpcr = pmodel->PdrgpcrRank(psymBound);
 			if (nullptr == pdrgpcr || 1 != pdrgpcr->Size()) return false;
 			// Every use of this rank checks its own child during match or construction.
-			return FUsesRank(prule->PfragSrc()->PopRoot(), prule, psymBound, materializer) ||
-				FUsesRank(prule->PfragTgt()->PopRoot(), prule, psymBound, materializer);
+			return FUsesRank(prule->PfragSrc()->PopRoot(), prule, psymBound) ||
+				FUsesRank(prule->PfragTgt()->PopRoot(), prule, psymBound);
 		}
 		default:
 			break;
