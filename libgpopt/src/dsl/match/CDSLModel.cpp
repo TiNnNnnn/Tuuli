@@ -35,12 +35,10 @@ CDSLFrameBound::~CDSLFrameBound()
 }
 
 BOOL
-CDSLFrameBound::Matches(const CDSLFrameBound *other) const
+CDSLFrameBound::Matches(CWindowFrame::EFrameBoundary edge, const CExpression *offset) const
 {
-	return nullptr != other && m_efb == other->m_efb &&
-		   (m_pexprOffset == other->m_pexprOffset ||
-			(nullptr != m_pexprOffset && nullptr != other->m_pexprOffset &&
-			 CDSLMatchView::FSameCapturedExpression(m_pexprOffset, other->m_pexprOffset)));
+	return m_efb == edge && (m_pexprOffset == offset ||
+		(m_pexprOffset && offset && CDSLMatchView::FSameCapturedExpression(m_pexprOffset, offset)));
 }
 
 //---------------------------------------------------------------------------

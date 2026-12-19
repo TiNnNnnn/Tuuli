@@ -51,7 +51,11 @@ private:
 public:
 	CDSLFrameBound(CWindowFrame::EFrameBoundary efb, CExpression *pexprOffset);
 	~CDSLFrameBound() override;
-	BOOL Matches(const CDSLFrameBound *other) const;
+	BOOL Matches(CWindowFrame::EFrameBoundary edge, const CExpression *offset) const;
+	BOOL Matches(const CDSLFrameBound *other) const
+	{
+		return other && Matches(other->m_efb, other->m_pexprOffset);
+	}
 };
 
 // symbol identity -> bound artifact. Key hashed/compared by POINTER identity

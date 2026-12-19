@@ -76,13 +76,7 @@ private:
 	BOOL FCheckAttrsSub(const CDSLConstraint *pcon,
 						const CDSLModel *pmodel) const;
 
-	// AttrsEmpty(a): the bound vector is empty; target-only vectors are deferred
-	// to construction, where the instantiator materializes the empty vector.
-	BOOL FCheckAttrsEmpty(const CDSLConstraint *pcon,
-						  const CDSLModel *pmodel) const;
-	// AttrsNonEmpty(a): the bound vector contains at least one column.
-	BOOL FCheckAttrsNonEmpty(const CDSLConstraint *pcon,
-							 const CDSLModel *pmodel) const;
+	BOOL FCheckAttrsSize(const CDSLConstraint *constraint, const CDSLModel *model) const;
 	BOOL FCheckOrderEmpty(const CDSLConstraint *pcon,
 					  const CDSLModel *pmodel) const;
 	BOOL FCheckRankAttrs(const CDSLConstraint *pcon,
@@ -153,12 +147,7 @@ private:
 	BOOL FCheckPredicateNullSafeEq(const CDSLConstraint *pcon,
 								 const CDSLModel *pmodel) const;
 
-	BOOL FCheckWindowFrame(const CDSLConstraint *pcon,
-						   const CDSLModel *pmodel,
-						   BOOL fFullPartition) const;
-	BOOL FCheckBoundedRowsFrame(const CDSLConstraint *pcon,
-							 CDSLModel *pmodel) const;
-	BOOL FCheckRowsFrame(const CDSLConstraint *pcon, CDSLModel *pmodel) const;
+	BOOL FCheckWindowFrame(const CDSLConstraint *constraint, CDSLModel *model) const;
 
 	// ScalarOne/ScalarZero: validate an already-bound scalar constant. A target
 	// symbol is intentionally unbound here and is materialized by instantiation.

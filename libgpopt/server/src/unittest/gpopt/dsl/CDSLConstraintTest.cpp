@@ -119,6 +119,35 @@ BindTableAndAttr(CDSLModel *pmodel, const CDSLSymbol *psymTable,
 }
 
 static GPOS_RESULT
+EresRepeatedFrameBounds()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	// RowsFrame captures both bounds through the legacy constraint interface.
+	CDSLRule *rule = PdslruleParseLocal(mp,
+		"Window<a0 o0 m0 w0>(Input<t0>)|Input<t1>|TableEq(t1,t0);RowsFrame(m0,b0,b1)");
+	GPOS_UNITTEST_ASSERT(rule);
+	for (INT offset : {1, 2})
+	{
+		auto *model = GPOS_NEW(mp) CDSLModel(mp);
+		auto *frames = GPOS_NEW(mp) CWindowFrameArray(mp);
+		// Distinct expression objects must agree on both edge and offset.
+		for (INT value : {1, offset})
+			frames->Append(GPOS_NEW(mp) CWindowFrame(mp, CWindowFrame::EfsRows,
+				CWindowFrame::EfbBoundedPreceding, CWindowFrame::EfbCurrentRow,
+				CUtils::PexprScalarConstInt8(mp, value), nullptr, CWindowFrame::EfesNone,
+				0, 0, 0, true, false));
+		GPOS_UNITTEST_ASSERT(model->FBind(PsymByName(rule, "m0"), frames));
+		frames->Release();
+		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model) == (offset == 1));
+		model->Release();
+	}
+	rule->Release();
+	return GPOS_OK;
+}
+
+static GPOS_RESULT
 EresScalarSubqueryTotality()
 {
 	CAutoMemoryPool amp;
@@ -885,6 +914,7 @@ CDSLConstraintTest::EresUnittest()
 	CUnittest rgut[] = {
 		GPOS_UNITTEST_FUNC(EresAggregateTotalityScope),
 		GPOS_UNITTEST_FUNC(EresScalarSubqueryTotality),
+		GPOS_UNITTEST_FUNC(EresRepeatedFrameBounds),
 		GPOS_UNITTEST_FUNC(EresDeterministicOperatorHeads),
 		GPOS_UNITTEST_FUNC(EresArrayComparisonTotality),
 		GPOS_UNITTEST_FUNC(EresExistentialProjectionDemand),
