@@ -1,0 +1,52 @@
+{
+  "description": "Removing a unique grouping must preserve errors from its hash operator",
+  "plans": [
+    {
+      "name": "negative",
+      "dsl": false,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "HashAggregate"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "policy": "isolate_unique_dedup.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "HashAggregate"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a77d6b1ba11308d1\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "policy": "isolate_unique_dedup.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "negative": [
+        "SQLSTATE 22012"
+      ],
+      "replacement": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

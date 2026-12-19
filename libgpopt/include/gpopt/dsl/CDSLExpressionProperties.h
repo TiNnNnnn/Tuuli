@@ -9,7 +9,6 @@
 namespace gpopt
 {
 class CExpression;
-class CLogicalGbAgg;
 class CColRefSet;
 
 namespace dslproperties
@@ -20,7 +19,10 @@ CColRefArray *PdrgpcrMinimalGrouping(gpos::CMemoryPool *mp, CExpression *group,
 BOOL FCanDiscardGroupingKeys(gpos::CMemoryPool *mp, CExpression *group,
 	const CColRefArray *retained, CExpression *project = nullptr);
 BOOL FMixedWidthIntegerComparison(gpmd::IMDId *comparison);
-BOOL FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg);
+OID GroupingComparisonDomain(const gpmd::IMDType *type);
+BOOL FBytewiseJsonbGrouping(const gpmd::IMDType *type);
+BOOL FGroupingIdentifiesInputRow(gpos::CMemoryPool *mp, CExpression *input, const CColRefArray *grouping);
+BOOL FGroupingKeysSafeForRewrite(gpos::CMemoryPool *mp, CExpression *group);
 // Inputs are borrowed. Unknown operators are not evidence of error freedom.
 // aggregateInput must belong to the aggregate's actual relational input.
 BOOL FScalarTreeProvablyErrorFree(CExpression *pexpr,
@@ -38,6 +40,8 @@ BOOL FQueryDemandInsensitive(CExpression *pexpr);
 BOOL FExistenceInputProvablySafe(CExpression *expr, BOOL deterministic = false);
 BOOL FProjectSetCollapseSafe(CExpression *upper, CExpression *lower);
 BOOL FSetInputsDemandInsensitive(gpos::CMemoryPool *mp, CExpression *setop);
+BOOL FCanNarrowDistinctUnion(gpos::CMemoryPool *mp, CExpression *setop,
+	const CColRefArray *output);
 // A fixed natural-number slice bound, allowing only audited total casts.
 BOOL FNonnegativeLimitBound(CExpression *expr);
 

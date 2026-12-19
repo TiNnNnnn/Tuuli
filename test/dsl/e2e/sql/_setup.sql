@@ -153,8 +153,8 @@ INSERT INTO dsl_fd_numeric VALUES
 CREATE TABLE dsl_fd_ts(empno int PRIMARY KEY, stamp_key timestamp);
 INSERT INTO dsl_fd_ts SELECT empno, day_key FROM dsl_fd_numeric;
 INSERT INTO dsl_fd_ts VALUES (8,'2000-01-01 00:00:00.123456');
-CREATE TABLE dsl_fd_time(empno int PRIMARY KEY, time_key time);
-INSERT INTO dsl_fd_time VALUES (1,'08:00'),(2,'12:30'),(3,NULL);
+CREATE TABLE dsl_fd_document(empno int PRIMARY KEY, doc_key jsonb);
+INSERT INTO dsl_fd_document VALUES (1,'[8]'),(2,'[12]'),(3,NULL);
 
 CREATE TABLE dsl_fk_parent(id int PRIMARY KEY, payload int NOT NULL);
 CREATE TABLE dsl_notin_tag(id int PRIMARY KEY);
@@ -301,3 +301,77 @@ ANALYZE dsl_srf_bounds;
 
 CREATE TABLE dsl_integer_width(id int PRIMARY KEY, v bigint);
 INSERT INTO dsl_integer_width VALUES (1,-2147483649),(2,2147483648),(3,NULL);
+
+CREATE TABLE dsl_fd_value(empno int PRIMARY KEY, clock_key time(3), uuid_key uuid);
+INSERT INTO dsl_fd_value VALUES
+    (1,'00:00','00000000-0000-0000-0000-000000000000'),
+    (2,'12:34:56.1236','80000000-0000-0000-0000-000000000001'),
+    (3,NULL,NULL),
+    (4,'24:00','ffffffff-ffff-ffff-ffff-ffffffffffff'),
+    (5,'00:00','00000000-0000-0000-0000-000000000000');
+
+CREATE TABLE dsl_fd_zone(zone_key timetz(3) PRIMARY KEY, absolute_key timestamptz(3), id int);
+INSERT INTO dsl_fd_zone VALUES
+    ('10:00:00.1236+02', '2024-03-31 01:59:59.1236+01', 1),
+    ('08:00:00.124+00', '2024-03-31 00:59:59.124+00', 2),
+    ('00:00+01', NULL, 3),
+    ('24:00-01', 'infinity', 4),
+    ('23:00-02', '-infinity', 5);
+
+CREATE TABLE dsl_fd_fixed(narrow real PRIMARY KEY, wide double precision, hw macaddr, amount money, id int);
+INSERT INTO dsl_fd_fixed VALUES
+    ('-Infinity', 'Infinity', '00:00:00:00:00:00', 0, 1),
+    ('-0', '0', '80:00:00:00:00:01', -1.23, 2),
+    ('1e-45', '-0', NULL, NULL, 3),
+    ('Infinity', '5e-324', '01:00:00:00:00:00', 42.75, 4),
+    ('NaN', 'NaN', 'ff:ff:ff:ff:ff:ff', 42.75, 5);
+
+CREATE TABLE dsl_fd_binary(coded varbit(12) PRIMARY KEY, payload bytea, fixed_key bit(9), id int);
+INSERT INTO dsl_fd_binary VALUES
+    (B'', decode('', 'hex'), NULL, 1),
+    (B'0', decode('00', 'hex'), B'000000000', 2),
+    (B'00', decode('0080ff', 'hex'), B'000000001', 3),
+    (B'000000000', decode('0080ff00', 'hex'), B'100000000', 4),
+    (B'1', NULL, B'111111111', 5);
+
+CREATE TABLE dsl_fd_network(addr inet PRIMARY KEY, prefix cidr, id int);
+INSERT INTO dsl_fd_network VALUES
+    ('203.0.113.9/0', '0.0.0.0/0', 1),
+    ('192.0.2.255/24', '192.0.2.0/24', 2),
+    ('192.0.2.1/24', NULL, 3),
+    ('192.0.2.0/25', '192.0.2.0/25', 4),
+    ('::ffff:192.0.2.1/128', '::/0', 5),
+    ('::1/0', '2001:db8::/64', 6);
+
+CREATE TABLE dsl_fd_structured(items int4[] PRIMARY KEY, span int4range, label name, id int);
+INSERT INTO dsl_fd_structured VALUES
+    ('{}', 'empty', '', 1),
+    ('{1,2}', '[1,3]', 'Z', 2),
+    ('[0:1]={1,2}', '(,4)', 'z', 3),
+    ('{{1,2}}', '[1,)', 'a ', 4),
+    ('{1,NULL}', '(,)', NULL, 5),
+    ('{2147483647}', '[2147483647,)', 'ä', 6),
+    ('{-2147483648}', '[-2147483648,-2147483647)', repeat('a', 63), 7);
+
+CREATE TABLE dsl_fd_rep(k int PRIMARY KEY, elapsed interval(3), doc jsonb);
+INSERT INTO dsl_fd_rep VALUES
+    (1, '1 month', '{"v": 1.0}'), (2, '30 days', '{"v": 1.00}'),
+    (3, '720 hours', '{"v": 1}'), (4, '-00:00:00.0014', '["ß", null]'),
+    (5, 'infinity', '[]'), (6, '-infinity', 'null'), (7, NULL, NULL);
+
+CREATE TABLE dsl_fd_containers(k int PRIMARY KEY, a numeric[], r numrange, m int8multirange);
+INSERT INTO dsl_fd_containers VALUES
+    (1, '[0:1]={1.0,NULL}', '[1.0,)', '{[1,3)}'),
+    (2, '[0:1]={1.00,NULL}', '[1.00,)', '{[1,3)}'),
+    (3, '{}', 'empty', '{}'), (4, NULL, NULL, NULL);
+
+CREATE TYPE dsl_fd_label AS ENUM ('first', 'last');
+ALTER TYPE dsl_fd_label ADD VALUE 'middle' BEFORE 'last';
+CREATE TYPE dsl_fd_range AS RANGE (subtype=int4, multirange_type_name=dsl_fd_ranges);
+CREATE TABLE dsl_fd_domain(k int PRIMARY KEY, b "char", addr macaddr8, words text[],
+                           label dsl_fd_label, r dsl_fd_range, m dsl_fd_ranges);
+INSERT INTO dsl_fd_domain VALUES
+    (1, 'A', '00:11:22:33:44:55:66:77', '[0:1]={a,NULL}', 'last', '(,13)', '{(,13)}'),
+    (2, 'a', 'ff:ff:ff:ff:ff:ff:ff:ff', '{A,a}', 'middle', 'empty', '{}'),
+    (3, 'Z', '00:00:00:00:00:00:00:00', '{}', 'first', '[4,6]', '{[4,6]}'),
+    (4, NULL, NULL, NULL, NULL, NULL, NULL);

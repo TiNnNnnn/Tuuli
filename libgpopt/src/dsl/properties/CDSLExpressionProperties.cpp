@@ -10,12 +10,14 @@
 #include "gpopt/base/CUtils.h"
 #include "gpopt/mdcache/CMDAccessor.h"
 #include "gpopt/operators/CExpression.h"
+#include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalSequenceProject.h"
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/operators/CScalarAggFunc.h"
+#include "gpopt/operators/CLogicalGet.h"
 #include "gpopt/operators/CScalarArray.h"
 #include "gpopt/operators/CScalarArrayCmp.h"
 #include "gpopt/operators/CScalarCast.h"
@@ -91,14 +93,51 @@ FKeyComparisonProvablyErrorFree(IMDId *mdid)
 }
 
 constexpr OID numeric_eq_op = 1752;
-constexpr OID date_eq_op = 1093;
-constexpr OID timestamp_eq_op = 2060;
 
 BOOL
 FOperatorOid(IMDId *mdid, OID oid)
 {
 	return IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
 		CMDIdGPDB::CastMdid(mdid)->Oid() == oid;
+}
+
+// Catalog equality for stored grouping keys. Total comparisons and their
+// grouping support functions do not grant a contract to casts or arithmetic.
+BOOL
+FStoredGroupingComparisonProvablyErrorFree(const IMDType *type)
+{
+	IMDId *eq = type->GetMdidForCmpType(IMDType::EcmptEq);
+	if (FKeyComparisonProvablyErrorFree(eq)) return true;
+	if (IMDId::EmdidGeneral != type->MDId()->MdidType()) return false;
+	switch (CMDIdGPDB::CastMdid(type->MDId())->Oid())
+	{
+		case GPDB_NUMERIC: return FOperatorOid(eq, numeric_eq_op);
+		case GPDB_DATE: return FOperatorOid(eq, 1093);
+		case GPDB_TIMESTAMP: return FOperatorOid(eq, 2060);
+		case GPDB_TIMESTAMPTZ: return FOperatorOid(eq, 1320);
+		case GPDB_TIME: return FOperatorOid(eq, 1108);
+		case GPDB_TIMETZ: return FOperatorOid(eq, 1550);
+		case GPDB_UUID: return FOperatorOid(eq, 2972);
+		// Query translation admits stored name columns only under C collation.
+		case GPDB_NAME: return FOperatorOid(eq, 93);
+		// Polymorphic equality delegates to the element/subtype support functions.
+		case GPDB_INT4_ARRAY_TYPE: return FOperatorOid(eq, 1070);
+		case GPDB_INT4RANGE: return FOperatorOid(eq, 3882);
+		// PostgreSQL groups all NaNs together, and both signs of zero together.
+		case GPDB_FLOAT4: return FOperatorOid(eq, 620);
+		case GPDB_FLOAT8: return FOperatorOid(eq, 670);
+		case GPDB_CASH: return FOperatorOid(eq, 900);  // signed int64, sort only
+		case GPDB_SINGLE_CHAR: return FOperatorOid(eq, 92);  // one stored octet
+		case GPDB_MACADDR8: return FOperatorOid(eq, 3362);  // eight stored octets
+		case GPDB_MACADDR: return FOperatorOid(eq, 1220);  // six stored octets
+		case GPDB_INET:
+		case GPDB_CIDR: return FOperatorOid(eq, 1201);  // network_eq on both layouts
+		// byteacmp compares stored bytes; bit_cmp also compares the exact bit length.
+		case GPDB_BYTEA: return FOperatorOid(eq, 1955);
+		case GPDB_BIT: return FOperatorOid(eq, 1784);
+		case GPDB_VARBIT: return FOperatorOid(eq, 1804);
+		default: return false;
+	}
 }
 
 BOOL
@@ -297,25 +336,102 @@ FExistenceInputProvablySafe(CExpression *expr, BOOL deterministic)
 }
 
 BOOL
-FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg)
+FBytewiseJsonbGrouping(const IMDType *type)
+{
+	IMDId *id = type->MDId();
+	if (!FOperatorOid(id, 3802) ||
+		!FOperatorOid(type->GetMdidForCmpType(IMDType::EcmptEq), 3240) ||
+		nullptr == ITask::Self()) return false;
+	auto *context = COptCtxt::PoctxtFromTLS();
+	return nullptr != context && context->Pmda()->FDefaultCollationIsBytewise(id->Sysid());
+}
+
+OID
+GroupingComparisonDomain(const IMDType *type)
+{
+	IMDId *id = type->MDId();
+	// These two built-in types already have an unconditional stored-value
+	// contract. Their snapshots do not need a contextual component witness.
+	if (FOperatorOid(id, GPDB_INT4_ARRAY_TYPE) || FOperatorOid(id, GPDB_INT4RANGE))
+		return 0;
+	IMDId *eq = type->GetMdidForCmpType(IMDType::EcmptEq);
+	if (IMDId::EmdidGeneral != id->MdidType() || nullptr == ITask::Self() ||
+		!IMDId::IsValid(eq) || IMDId::EmdidGeneral != eq->MdidType()) return 0;
+	const OID eq_oid = CMDIdGPDB::CastMdid(eq)->Oid();
+	if (eq_oid != 1070 && eq_oid != 3882 && eq_oid != 2860 && eq_oid != 3516 &&
+		(CMDIdGPDB::CastMdid(id)->Oid() < 16384 || eq_oid < 16384)) return 0;
+	auto *ctx = COptCtxt::PoctxtFromTLS();
+	return nullptr == ctx ? 0 : ctx->Pmda()->GroupingComparisonDomain(id->Sysid(),
+		CMDIdGPDB::CastMdid(id)->Oid(), CMDIdGPDB::CastMdid(eq)->Oid());
+}
+
+BOOL
+FGroupingIdentifiesInputRow(CMemoryPool *mp, CExpression *input, const CColRefArray *grouping)
+{
+	if (input->DeriveMaxCard().Ull() <= 1) return true;
+	const CKeyCollection *keys = input->DeriveKeyCollection();
+	if (nullptr == keys) return false;
+	CAutoRef<CColRefSet> nonnull(GPOS_NEW(mp) CColRefSet(mp, grouping));
+	nonnull->Intersection(input->DeriveNotNullColumns());
+	return keys->FKey(nonnull.Value(), false);
+}
+
+// Joins can repeat a stored field. A non-null key from the same scan
+// guarantees every copy in the group has the identical representation.
+static BOOL
+FGroupingIdentifiesStoredRow(CMemoryPool *mp, CExpression *input,
+	const CColRefArray *grouping, const CColRef *column)
+{
+	switch (input->Pop()->Eopid())
+	{
+		case COperator::EopLogicalGet:
+			return input->DeriveOutputColumns()->FMember(column) &&
+				FGroupingIdentifiesInputRow(mp, input, grouping);
+		case COperator::EopLogicalSelect:
+		case COperator::EopLogicalProject:
+			return 2 == input->Arity() &&
+				FGroupingIdentifiesStoredRow(mp, (*input)[0], grouping, column);
+		case COperator::EopLogicalInnerJoin:
+			return 3 == input->Arity() &&
+				(FGroupingIdentifiesStoredRow(mp, (*input)[0], grouping, column) ||
+				 FGroupingIdentifiesStoredRow(mp, (*input)[1], grouping, column));
+		default:
+			return false;
+	}
+}
+
+static BOOL
+FGroupingKeysProvablyErrorFree(const CLogicalGbAgg *agg, CMemoryPool *mp = nullptr,
+	CExpression *input = nullptr)
 {
 	const CColRefArray *keys = agg->Pdrgpcr();
 	if (nullptr == keys) return false;
 	for (ULONG i = 0; i < keys->Size(); ++i)
 	{
-		const IMDType *type = (*keys)[i]->RetrieveType();
-		IMDId *equality = type->GetMdidForCmpType(IMDType::EcmptEq);
-		if (FKeyComparisonProvablyErrorFree(equality)) continue;
-		if (IMDId::EmdidGeneral != type->MDId()->MdidType()) return false;
-		const OID oid = CMDIdGPDB::CastMdid(type->MDId())->Oid();
-		if (oid == GPDB_NUMERIC && FOperatorOid(equality, numeric_eq_op)) continue;
-		// date_ops compares and hashes DateADT as int32, including both infinities.
-		if (oid == GPDB_DATE && FOperatorOid(equality, date_eq_op)) continue;
-		// timestamp_ops compares and hashes stored int64 values without conversion.
-		if (oid == GPDB_TIMESTAMP && FOperatorOid(equality, timestamp_eq_op)) continue;
-		return false;
+		const CColRef *col = (*keys)[i];
+		const IMDType *type = col->RetrieveType();
+		if (FStoredGroupingComparisonProvablyErrorFree(type)) continue;
+		if (nullptr == input || !input->Pop()->FLogical()) return false;
+		// A SQL equality class can contain several observable representations.
+		IMDId *id = type->MDId();
+		IMDId *eq = type->GetMdidForCmpType(IMDType::EcmptEq);
+		const BOOL interval = FOperatorOid(id, GPDB_INTERVAL) && FOperatorOid(eq, 1330);
+		if (!interval && !FBytewiseJsonbGrouping(type) && 0 == GroupingComparisonDomain(type)) return false;
+		if (!FGroupingIdentifiesInputRow(mp, input, keys) &&
+			!FGroupingIdentifiesStoredRow(mp, input, keys, col)) return false;
 	}
 	return true;
+}
+
+BOOL
+FGroupingKeysSafeForRewrite(CMemoryPool *mp, CExpression *group)
+{
+	if (2 != group->Arity()) return false;
+	const auto *agg = CLogicalGbAgg::PopConvert(group->Pop());
+	// Deduplicate and partial stages can use different physical grouping keys.
+	if (COperator::EopLogicalGbAgg != agg->Eopid() || !agg->FGlobal())
+		return FGroupingKeysProvablyErrorFree(agg);
+	return FGroupingKeysProvablyErrorFree(agg, mp, (*group)[0]);
 }
 
 static BOOL
@@ -387,6 +503,21 @@ FIntegerDivisionProvablyErrorFree(CExpression *expr)
 	}
 }
 
+// Polymorphic equality delegates to the concrete type's catalog support functions.
+static BOOL
+FCatalogKeyEquality(CExpression *expr, IMDId *op)
+{
+	if (2 != expr->Arity() ||
+		COperator::EopScalarIdent != (*expr)[0]->Pop()->Eopid() ||
+		COperator::EopScalarIdent != (*expr)[1]->Pop()->Eopid())
+		return false;
+	const IMDType *left = CScalarIdent::PopConvert((*expr)[0]->Pop())->Pcr()->RetrieveType();
+	const IMDType *right = CScalarIdent::PopConvert((*expr)[1]->Pop())->Pcr()->RetrieveType();
+	return left->MDId()->Equals(right->MDId()) &&
+		op->Equals(left->GetMdidForCmpType(IMDType::EcmptEq)) &&
+		0 != GroupingComparisonDomain(left);
+}
+
 BOOL
 FScalarTreeProvablyErrorFree(CExpression *pexpr,
 							   const CMaxCard &aggregateInput)
@@ -426,15 +557,12 @@ FScalarTreeProvablyErrorFree(CExpression *pexpr,
 				FScalarTreeProvablyErrorFree((*pexpr)[1]);
 		case COperator::EopScalarCmp:
 		case COperator::EopScalarIsDistinctFrom:
-			// Admit every comparison in ORCA's explicit built-in strict whitelist.
-			// This includes the <>/< <=/> >= operators used by quantified ALL, while
-			// still rejecting user-defined comparisons whose evaluation may throw.
-			if (!FScalarComparisonProvablyErrorFree(
-					static_cast<CScalarCmp *>(pexpr->Pop())->MdIdOp()))
-			{
+		{
+			IMDId *op = static_cast<CScalarCmp *>(pexpr->Pop())->MdIdOp();
+			if (!FScalarComparisonProvablyErrorFree(op) && !FCatalogKeyEquality(pexpr, op))
 				return false;
-			}
 			break;
+		}
 		case COperator::EopScalarArrayCmp:
 			if (2 != pexpr->Arity() || !FScalarComparisonProvablyErrorFree(
 					CScalarArrayCmp::PopConvert(pexpr->Pop())->MdIdOp()))
@@ -839,7 +967,7 @@ PdrgpcrMinimalGrouping(CMemoryPool *mp, CExpression *group, const CColRefArray *
 		return nullptr;
 	auto *agg = CLogicalGbAgg::PopConvert(group->Pop());
 	if (!agg->FGlobal() || nullptr != agg->PdrgpcrMinimal() ||
-		!CColRef::Equals(agg->Pdrgpcr(), keys) || !FGroupingKeysProvablyErrorFree(agg))
+		!CColRef::Equals(agg->Pdrgpcr(), keys) || !FGroupingKeysSafeForRewrite(mp, group))
 		return nullptr;
 
 	CAutoRef<CColRefSet> grouping(GPOS_NEW(mp) CColRefSet(mp, keys));
@@ -890,6 +1018,27 @@ FSetInputsDemandInsensitive(CMemoryPool *mp, CExpression *setop)
 	for (ULONG i = 0; i < setop->Arity(); ++i)
 		if (!FBoundInputDemandInsensitive(mp, (*setop)[i])) return false;
 	return true;
+}
+
+// Narrowing DISTINCT can remove both a key's comparison and the expression
+// that produced it. The relational proof assumes both evaluations are total.
+BOOL
+FCanNarrowDistinctUnion(CMemoryPool *mp, CExpression *setop, const CColRefArray *output)
+{
+	if (COperator::EopLogicalUnion != setop->Pop()->Eopid()) return true;
+	const auto *keys = CLogicalSetOp::PopConvert(setop->Pop())->PdrgpcrOutput();
+	if (CColRef::Equals(keys, output)) return true;
+	CAutoRef<CColRefSet> source(GPOS_NEW(mp) CColRefSet(mp, keys));
+	CAutoRef<CColRefSet> retained(GPOS_NEW(mp) CColRefSet(mp, output));
+	if (!source->ContainsAll(retained.Value()) || source->Equals(retained.Value())) return true;
+
+	for (ULONG i = 0; i < keys->Size(); ++i)
+	{
+		const IMDType *type = (*keys)[i]->RetrieveType();
+		if (!FStoredGroupingComparisonProvablyErrorFree(type) && !GroupingComparisonDomain(type))
+			return false;
+	}
+	return FSetInputsDemandInsensitive(mp, setop);
 }
 
 BOOL

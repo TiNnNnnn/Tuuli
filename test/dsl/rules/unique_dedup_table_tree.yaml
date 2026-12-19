@@ -1,0 +1,6 @@
+experiment: native-table-keys
+discover: false
+template_source_tree: CLogicalGbAgg/2 CLogicalGet/0 CScalarProjectList/0
+template_root: r
+template_bindings: true
+cardinalities:

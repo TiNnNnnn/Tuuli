@@ -1,0 +1,66 @@
+{
+  "description": "A duplicate-producing join over a computed group lacks a stored row witness for its interval representative",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Grp Cols: [\"k\" (9), \"elapsed\" (1)][Global], Minimal Grp Cols: [\"elapsed\" (1)]"
+      ],
+      "alternative": [
+        "CXformSimplifyGbAgg"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"75abedfda5e62a1d\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",
+        "Grp Cols: [\"k\" (9), \"elapsed\" (1)][Global], Minimal Grp Cols: [\"elapsed\" (1)]"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "t,1",
+      "f,4",
+      "f,5",
+      "f,6",
+      ",7"
+    ],
+    "postgres_output": [
+      "t,1",
+      "f,4",
+      "f,5",
+      "f,6",
+      ",7"
+    ],
+    "plan_outputs": {
+      "native": [
+        "t,1",
+        "f,4",
+        "f,5",
+        "f,6",
+        ",7"
+      ],
+      "replacement": [
+        "t,1",
+        "f,4",
+        "f,5",
+        "f,6",
+        ",7"
+      ]
+    }
+  }
+}

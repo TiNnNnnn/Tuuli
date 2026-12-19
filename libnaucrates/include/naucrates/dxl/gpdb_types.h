@@ -21,6 +21,9 @@ using OID = ULONG;
 #define GPDB_INT4 OID(23)
 #define GPDB_INT8 OID(20)
 #define GPDB_BOOL OID(16)
+#define GPDB_BYTEA OID(17)
+#define GPDB_BIT OID(1560)
+#define GPDB_VARBIT OID(1562)
 #define GPDB_TID OID(27)
 #define GPDB_OID OID(26)
 #define GPDB_XID OID(28)
@@ -53,6 +56,7 @@ using OID = ULONG;
 #define GPDB_INET OID(869)
 #define GPDB_CIDR OID(650)
 #define GPDB_MACADDR OID(829)
+#define GPDB_MACADDR8 OID(774)
 
 #define GPDB_UNKNOWN OID(705)
 
@@ -63,6 +67,7 @@ using OID = ULONG;
 
 #define GPDB_COUNT_STAR OID(2803)  // count(*)
 #define GPDB_COUNT_ANY OID(2147)   // count(Any)
+#define GPDB_INT4RANGE OID(3904)
 #define GPDB_UUID OID(2950)
 #define GPDB_ANY OID(2283)
 #define GPDB_INT8_CAST OID(1779)  // int8(numeric)

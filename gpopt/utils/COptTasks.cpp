@@ -627,7 +627,7 @@ COptTasks::OptimizeTask(void *ptr)
 
 		// set up relcache MD provider
 		CMDProviderRelcache *relcache_provider =
-			GPOS_NEW(mp) CMDProviderRelcache();
+			GPOS_NEW(mp) CMDProviderRelcache(mp);
 
 		{
 			// scope for MD accessor
@@ -702,6 +702,7 @@ COptTasks::OptimizeTask(void *ptr)
 						query_to_dxl_translator->GetDistributionHashOpsKind(),
 						query_to_dxl_translator->GetSecurityQuals(),
 						query_to_dxl_translator->GetSecurityQualsRelids()));
+				relcache_provider->AddPlanDependencies(opt_ctxt->m_plan_stmt);
 			}
 
 			CStatisticsConfig *stats_conf = optimizer_config->GetStatsConf();

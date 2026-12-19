@@ -1,0 +1,158 @@
+{
+  "description": "A float4 determinant preserves grouping and stored float8, macaddr and money columns.",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "A float4 primary key determines the other fixed-width grouping columns on a duplicate-producing join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "75abedfda5e62a1d"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"narrow\" (0), \"wide\" (1), \"hw\" (2), \"amount\" (3)][Global], Minimal Grp Cols: [\"narrow\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"narrow\" (0), \"wide\" (1), \"hw\" (2), \"amount\" (3)][Global], Minimal Grp Cols: [\"narrow\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_join.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "sql_value_outputs",
+        "target_group_partition_theorem": "actual_target_group_partition"
+      },
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",
+        "Grp Cols: [\"narrow\" (0), \"wide\" (1), \"hw\" (2), \"amount\" (3)][Global], Minimal Grp Cols: [\"narrow\" (0)]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "75abedfda5e62a1d",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "root_column_changes": [
+            {
+              "field": "minimal_grouping_columns",
+              "source": null,
+              "target": [
+                {
+                  "id": 0,
+                  "type": "0.700.1.0",
+                  "typmod": -1
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "-Infinity,Infinity,00:00:00:00:00:00",
+      "-0,0,80:00:00:00:00:01",
+      "1e-45,-0,",
+      "Infinity,5e-324,01:00:00:00:00:00",
+      "NaN,NaN,ff:ff:ff:ff:ff:ff"
+    ],
+    "postgres_output": [
+      "-Infinity,Infinity,00:00:00:00:00:00",
+      "-0,0,80:00:00:00:00:01",
+      "1e-45,-0,",
+      "Infinity,5e-324,01:00:00:00:00:00",
+      "NaN,NaN,ff:ff:ff:ff:ff:ff"
+    ],
+    "plan_outputs": {
+      "native": [
+        "-Infinity,Infinity,00:00:00:00:00:00",
+        "-0,0,80:00:00:00:00:01",
+        "1e-45,-0,",
+        "Infinity,5e-324,01:00:00:00:00:00",
+        "NaN,NaN,ff:ff:ff:ff:ff:ff"
+      ],
+      "shadow": [
+        "-Infinity,Infinity,00:00:00:00:00:00",
+        "-0,0,80:00:00:00:00:01",
+        "1e-45,-0,",
+        "Infinity,5e-324,01:00:00:00:00:00",
+        "NaN,NaN,ff:ff:ff:ff:ff:ff"
+      ],
+      "negative": [
+        "-Infinity,Infinity,00:00:00:00:00:00",
+        "-0,0,80:00:00:00:00:01",
+        "1e-45,-0,",
+        "Infinity,5e-324,01:00:00:00:00:00",
+        "NaN,NaN,ff:ff:ff:ff:ff:ff"
+      ],
+      "replacement": [
+        "-Infinity,Infinity,00:00:00:00:00:00",
+        "-0,0,80:00:00:00:00:01",
+        "1e-45,-0,",
+        "Infinity,5e-324,01:00:00:00:00:00",
+        "NaN,NaN,ff:ff:ff:ff:ff:ff"
+      ]
+    }
+  }
+}

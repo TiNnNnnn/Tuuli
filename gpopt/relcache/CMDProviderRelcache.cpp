@@ -18,6 +18,7 @@ extern "C" {
 #include "postgres.h"
 }
 #include "gpopt/mdcache/CMDAccessor.h"
+#include "gpopt/gpdbwrappers.h"
 #include "gpopt/relcache/CMDProviderRelcache.h"
 #include "gpopt/translate/CTranslatorRelcacheToDXL.h"
 #include "naucrates/dxl/CDXLUtils.h"
@@ -26,6 +27,30 @@ extern "C" {
 using namespace gpos;
 using namespace gpdxl;
 using namespace gpmd;
+
+BOOL
+CMDProviderRelcache::FDefaultCollationIsBytewise() const
+{
+	return gpdb::DefaultCollationIsBytewise();
+}
+
+OID
+CMDProviderRelcache::GroupingComparisonDomain(OID type, OID equality) const
+{
+	OID equal_func = InvalidOid, hash_func = InvalidOid;
+	OID domain = gpdb::GroupingComparisonDomain(type, equality, equal_func, hash_func);
+	if (OidIsValid(equal_func)) m_function_dependencies.insert(equal_func);
+	if (OidIsValid(hash_func)) m_function_dependencies.insert(hash_func);
+	return domain;
+}
+
+// These support functions can change without appearing in the parsed SQL.
+void
+CMDProviderRelcache::AddPlanDependencies(PlannedStmt *stmt) const
+{
+	for (OID function : m_function_dependencies)
+		gpdb::AddPlanFunctionDependency(stmt, function);
+}
 
 CWStringBase *
 CMDProviderRelcache::GetMDObjDXLStr(CMemoryPool *mp, CMDAccessor *md_accessor,

@@ -1,0 +1,158 @@
+{
+  "description": "Grouping by stored zoned values preserves the offset tie-breaker and day boundaries.",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "A timetz(3) primary key determines a nullable timestamptz(3) on a duplicate-producing join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "75abedfda5e62a1d"
+    ],
+    "excluded_native_domains": [
+      "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"zone_key\" (0), \"absolute_key\" (1)][Global], Minimal Grp Cols: [\"zone_key\" (0)]"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg",
+        "Grp Cols: [\"zone_key\" (0), \"absolute_key\" (1)][Global], Minimal Grp Cols: [\"zone_key\" (0)]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "stats_experiment": "simplify_gbagg_fd_join.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "sql_value_outputs",
+        "target_group_partition_theorem": "actual_target_group_partition"
+      },
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",
+        "Grp Cols: [\"zone_key\" (0), \"absolute_key\" (1)][Global], Minimal Grp Cols: [\"zone_key\" (0)]"
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "75abedfda5e62a1d",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "root_column_changes": [
+            {
+              "field": "minimal_grouping_columns",
+              "source": null,
+              "target": [
+                {
+                  "id": 0,
+                  "type": "0.1266.1.0",
+                  "typmod": 3
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "00:00:00+01",
+      "10:00:00.124+02",
+      "08:00:00.124+00",
+      "24:00:00-01",
+      "23:00:00-02"
+    ],
+    "postgres_output": [
+      "00:00:00+01",
+      "10:00:00.124+02",
+      "08:00:00.124+00",
+      "24:00:00-01",
+      "23:00:00-02"
+    ],
+    "plan_outputs": {
+      "native": [
+        "00:00:00+01",
+        "10:00:00.124+02",
+        "08:00:00.124+00",
+        "24:00:00-01",
+        "23:00:00-02"
+      ],
+      "shadow": [
+        "00:00:00+01",
+        "10:00:00.124+02",
+        "08:00:00.124+00",
+        "24:00:00-01",
+        "23:00:00-02"
+      ],
+      "negative": [
+        "00:00:00+01",
+        "10:00:00.124+02",
+        "08:00:00.124+00",
+        "24:00:00-01",
+        "23:00:00-02"
+      ],
+      "replacement": [
+        "00:00:00+01",
+        "10:00:00.124+02",
+        "08:00:00.124+00",
+        "24:00:00-01",
+        "23:00:00-02"
+      ]
+    }
+  }
+}

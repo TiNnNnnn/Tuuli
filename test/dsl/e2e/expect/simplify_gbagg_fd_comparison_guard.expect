@@ -1,5 +1,5 @@
 {
-  "description": "Minimal grouping requires a known-safe grouping comparison on every key",
+  "description": "A stored JSONB field is stable when its base primary key identifies the row in each joined group",
   "plans": [
     {
       "name": "native",
@@ -8,7 +8,7 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "Grp Cols: [\"empno\" (0), \"time_key\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
+        "Grp Cols: [\"empno\" (0), \"doc_key\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
       ]
     },
     {
@@ -20,11 +20,11 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"75abedfda5e62a1d\""
+        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\"",
+        "Grp Cols: [\"empno\" (0), \"doc_key\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]"
       ],
-      "not_contains": [
-        "Grp Cols: [\"empno\" (0), \"time_key\" (1)][Global], Minimal Grp Cols: [\"empno\" (0)]",
-        "\"status\":\"applied\",\"rule_hash\":\"75abedfda5e62a1d\""
+      "alternative": [
+        "CXformDSLRule_Agg"
       ]
     }
   ],
@@ -33,24 +33,24 @@
       "CXformSimplifyGbAgg"
     ],
     "output": [
-      "1,08:00:00",
-      "2,12:30:00",
+      "1,[8]",
+      "2,[12]",
       "3,"
     ],
     "postgres_output": [
-      "1,08:00:00",
-      "2,12:30:00",
+      "1,[8]",
+      "2,[12]",
       "3,"
     ],
     "plan_outputs": {
       "native": [
-        "1,08:00:00",
-        "2,12:30:00",
+        "1,[8]",
+        "2,[12]",
         "3,"
       ],
       "replacement": [
-        "1,08:00:00",
-        "2,12:30:00",
+        "1,[8]",
+        "2,[12]",
         "3,"
       ]
     }

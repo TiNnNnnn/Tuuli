@@ -1,0 +1,60 @@
+{
+  "description": "Narrowing UNION DISTINCT must preserve evaluation of the discarded key and its comparisons.",
+  "plans": [
+    {
+      "name": "negative",
+      "dsl": false,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformPushGbBelowUnionAll",
+        "CXformUnion2UnionAll",
+        "CXformSimplifyGbAgg"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbBelowUnion",
+        "CXformPushGbBelowUnionAll",
+        "CXformUnion2UnionAll",
+        "CXformSimplifyGbAgg"
+      ],
+      "policy": "isolate_distinct_union_group.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"bf7357563a7b7249\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"bf7357563a7b7249\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbBelowUnion",
+      "CXformPushGbBelowUnionAll",
+      "CXformUnion2UnionAll",
+      "CXformSimplifyGbAgg"
+    ],
+    "policy": "isolate_distinct_union_group.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "negative": [
+        "SQLSTATE 22012"
+      ],
+      "replacement": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

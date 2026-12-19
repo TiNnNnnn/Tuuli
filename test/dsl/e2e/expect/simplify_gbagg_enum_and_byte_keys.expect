@@ -1,0 +1,127 @@
+{
+  "description": "Unique grouping preserves byte keys, text arrays, enum label order and custom ranges with standard bound comparison",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "Each group identifies one stored row by its non-null primary key",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "a77d6b1ba11308d1"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformSimplifyGbAgg"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a77d6b1ba11308d1\""
+      ],
+      "alternative": [
+        "CXformSimplifyGbAgg",
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "policy": "isolate_unique_dedup.policy",
+      "stats_experiment": "unique_dedup_table_tree.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a77d6b1ba11308d1\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a77d6b1ba11308d1",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "3,Z,00:00:00:00:00:00:00:00,{},first,\"[4,6]\",\"{[4,6]}\"",
+      "2,a,ff:ff:ff:ff:ff:ff:ff:ff,\"{A,a}\",middle,empty,{}",
+      "1,A,00:11:22:33:44:55:66:77,\"[0:1]={a,NULL}\",last,\"(,13)\",\"{(,13)}\"",
+      "4,,,,,,"
+    ],
+    "postgres_output": [
+      "3,Z,00:00:00:00:00:00:00:00,{},first,\"[4,6]\",\"{[4,6]}\"",
+      "2,a,ff:ff:ff:ff:ff:ff:ff:ff,\"{A,a}\",middle,empty,{}",
+      "1,A,00:11:22:33:44:55:66:77,\"[0:1]={a,NULL}\",last,\"(,13)\",\"{(,13)}\"",
+      "4,,,,,,"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3,Z,00:00:00:00:00:00:00:00,{},first,\"[4,6]\",\"{[4,6]}\"",
+        "2,a,ff:ff:ff:ff:ff:ff:ff:ff,\"{A,a}\",middle,empty,{}",
+        "1,A,00:11:22:33:44:55:66:77,\"[0:1]={a,NULL}\",last,\"(,13)\",\"{(,13)}\"",
+        "4,,,,,,"
+      ],
+      "shadow": [
+        "3,Z,00:00:00:00:00:00:00:00,{},first,\"[4,6]\",\"{[4,6]}\"",
+        "2,a,ff:ff:ff:ff:ff:ff:ff:ff,\"{A,a}\",middle,empty,{}",
+        "1,A,00:11:22:33:44:55:66:77,\"[0:1]={a,NULL}\",last,\"(,13)\",\"{(,13)}\"",
+        "4,,,,,,"
+      ],
+      "negative": [
+        "3,Z,00:00:00:00:00:00:00:00,{},first,\"[4,6]\",\"{[4,6]}\"",
+        "2,a,ff:ff:ff:ff:ff:ff:ff:ff,\"{A,a}\",middle,empty,{}",
+        "1,A,00:11:22:33:44:55:66:77,\"[0:1]={a,NULL}\",last,\"(,13)\",\"{(,13)}\"",
+        "4,,,,,,"
+      ],
+      "replacement": [
+        "3,Z,00:00:00:00:00:00:00:00,{},first,\"[4,6]\",\"{[4,6]}\"",
+        "2,a,ff:ff:ff:ff:ff:ff:ff:ff,\"{A,a}\",middle,empty,{}",
+        "1,A,00:11:22:33:44:55:66:77,\"[0:1]={a,NULL}\",last,\"(,13)\",\"{(,13)}\"",
+        "4,,,,,,"
+      ]
+    }
+  }
+}

@@ -639,7 +639,16 @@ BOOL
 CDSLProjMatcher::FMatchDistinct(const CDSLOp *pop, CExpression *group,
 								CDSLModel *model) const
 {
-	const BOOL typed = nullptr != m_pmatcher->Prule() && m_pmatcher->Prule()->FUsesTypedBindings();
+	const CDSLRule *rule = m_pmatcher->Prule();
+	// Removing DISTINCT also removes evaluation of the grouping operators.
+	if (rule && pop == rule->PfragSrc()->PopRoot() &&
+		!rule->PfragTgt()->PopRoot()->FDistinct() &&
+		(COperator::EopLogicalGbAgg == group->Pop()->Eopid() ||
+		 COperator::EopLogicalGbAggDeduplicate == group->Pop()->Eopid()) &&
+		2 == group->Arity() && 0 == (*group)[1]->Arity() &&
+		!dslproperties::FGroupingKeysSafeForRewrite(m_mp, group))
+		return false;
+	const BOOL typed = nullptr != rule && rule->FUsesTypedBindings();
 	const BOOL matched = typed ? FMatchDistinctProgram(pop, group, model)
 		: CDSLAggMatcher(m_mp, m_pmatcher).FMatch(pop, group, model);
 	if (!matched || 1 != pop->UlChildren() || EdslopProj != (*pop)[0]->Edslop() ||
@@ -690,6 +699,18 @@ CDSLProjMatcher::FMatchDistinctProgram(const CDSLOp *popProj, CExpression *pexpr
 		return false;
 	CAutoRef<CColRefArray> columns(CDSLColumnDomain::PdrgpcrGroupingColumns(m_mp, agg->Pdrgpcr()));
 	CColRefArray *keys = columns.Value();
+	const auto *target = rule->PfragTgt()->PopRoot();
+	const BOOL keepsDistinctRoot = popProj == rule->PfragSrc()->PopRoot() &&
+		EdslopProj == target->Edslop() && target->FDistinct();
+	if (nullptr != pexprAgg->Pgexpr() && !keepsDistinctRoot)
+	{
+		// Hidden grouping keys can stay inside a root DISTINCT. Exposing them
+		// as projection results requires them to exist in the Memo row.
+		const CColRefSet *outputs = pexprAgg->DeriveOutputColumns();
+		for (ULONG i = 0; i < keys->Size(); ++i)
+			if (!outputs->FMember((*keys)[i]))
+				return false;
+	}
 	// A complete DISTINCT sees the same input before or after native partial
 	// deduplication. Use the shared view so typed and legacy rules do not
 	// reconstruct different Global(Local(...)) chains for the same source.

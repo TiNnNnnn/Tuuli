@@ -916,7 +916,11 @@ EresMemoSourceOutputContract()
 					alternative->PdrgPexpr(), nullptr, nullptr);
 				ok &= 1 == extracted->DeriveOutputColumns()->Size() &&
 					2 == alternative->DeriveOutputColumns()->Size();
-				CExpression *result = CDSLRuleEngine::Instance()->PexprApply(mp, lossy, extracted);
+				// Copying both DISTINCT keys would expose the private column.
+				CExpression *result = CDSLRuleEngine::Instance()->PexprApply(mp, rule, extracted);
+				ok &= nullptr == result;
+				CRefCount::SafeRelease(result);
+				result = CDSLRuleEngine::Instance()->PexprApply(mp, lossy, extracted);
 				ok &= (nullptr != result) == (0 == required);
 				CRefCount::SafeRelease(result);
 				// Select shares its child's output set; checking the Memo interface

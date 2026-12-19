@@ -598,6 +598,11 @@ CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
 		CColRefSet *outputs = CLogical::PopConvert(pexpr->Pop())->DeriveOutputColumns(mp, handle);
 		const CColRefSet *memoOutputs = nullptr == pexpr->Pgexpr()
 			? nullptr : pexpr->DeriveOutputColumns();
+		const auto *source = prule->PfragSrc()->PopRoot();
+		const auto *target = prule->PfragTgt()->PopRoot();
+		const BOOL distinctRows = nullptr != memoOutputs &&
+			EdslopProj == source->Edslop() && source->FDistinct() &&
+			EdslopProj == target->Edslop() && target->FDistinct();
 		CColRefSetIter iter(*outputs);
 		while (iter.Advance())
 		{
@@ -607,9 +612,12 @@ CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
 			// treats system columns as used). They are not DSL row attributes.
 			// Explicit system-column references and every ordinary column,
 			// including unused Project outputs, still require preservation.
+			const BOOL visible = nullptr == memoOutputs || memoOutputs->FMember(col);
+			const BOOL emitted = pexprTgt->DeriveOutputColumns()->FMember(col);
+			// A root DISTINCT may consume private grouping keys, but its SELECT
+			// list can expose only the group's visible source columns.
 			if (CDSLColumnDomain::FObservable(col) &&
-				(nullptr == memoOutputs || memoOutputs->FMember(col)) &&
-				!pexprTgt->DeriveOutputColumns()->FMember(col))
+				((visible && !emitted) || (distinctRows && !visible && emitted)))
 			{
 				missingOutputs = true;
 				break;

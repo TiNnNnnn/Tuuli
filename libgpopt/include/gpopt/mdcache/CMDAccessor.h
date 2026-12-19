@@ -291,6 +291,16 @@ public:
 	// register a new MD provider
 	void RegisterProvider(CSystemId sysid, IMDProvider *pmdp);
 
+	BOOL FDefaultCollationIsBytewise(CSystemId sysid)
+	{
+		return Pmdp(sysid)->FDefaultCollationIsBytewise();
+	}
+
+	OID GroupingComparisonDomain(CSystemId sysid, OID type, OID equality)
+	{
+		return Pmdp(sysid)->GroupingComparisonDomain(type, equality);
+	}
+
 	// register given MD providers
 	void RegisterProviders(const CSystemIdArray *pdrgpsysid,
 						   const CMDProviderArray *pdrgpmdp);

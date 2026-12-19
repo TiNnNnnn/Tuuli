@@ -1,0 +1,127 @@
+{
+  "description": "Group removal preserves array bounds, numeric scale, empty containers and SQL NULL",
+  "replacement": {
+    "xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "scope": "Each group identifies one stored row by its non-null primary key",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "a77d6b1ba11308d1"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformSimplifyGbAgg"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a77d6b1ba11308d1\""
+      ],
+      "alternative": [
+        "CXformSimplifyGbAgg",
+        "CXformDSLRule_Agg"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformSimplifyGbAgg"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "policy": "isolate_unique_dedup.policy",
+      "stats_experiment": "unique_dedup_table_tree.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a77d6b1ba11308d1\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a77d6b1ba11308d1",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "output": [
+      "1,\"[0:1]={1.0,NULL}\",\"[1.0,)\",\"{[1,3)}\"",
+      "2,\"[0:1]={1.00,NULL}\",\"[1.00,)\",\"{[1,3)}\"",
+      "3,{},empty,{}",
+      "4,,,"
+    ],
+    "postgres_output": [
+      "1,\"[0:1]={1.0,NULL}\",\"[1.0,)\",\"{[1,3)}\"",
+      "2,\"[0:1]={1.00,NULL}\",\"[1.00,)\",\"{[1,3)}\"",
+      "3,{},empty,{}",
+      "4,,,"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,\"[0:1]={1.0,NULL}\",\"[1.0,)\",\"{[1,3)}\"",
+        "2,\"[0:1]={1.00,NULL}\",\"[1.00,)\",\"{[1,3)}\"",
+        "3,{},empty,{}",
+        "4,,,"
+      ],
+      "shadow": [
+        "1,\"[0:1]={1.0,NULL}\",\"[1.0,)\",\"{[1,3)}\"",
+        "2,\"[0:1]={1.00,NULL}\",\"[1.00,)\",\"{[1,3)}\"",
+        "3,{},empty,{}",
+        "4,,,"
+      ],
+      "negative": [
+        "1,\"[0:1]={1.0,NULL}\",\"[1.0,)\",\"{[1,3)}\"",
+        "2,\"[0:1]={1.00,NULL}\",\"[1.00,)\",\"{[1,3)}\"",
+        "3,{},empty,{}",
+        "4,,,"
+      ],
+      "replacement": [
+        "1,\"[0:1]={1.0,NULL}\",\"[1.0,)\",\"{[1,3)}\"",
+        "2,\"[0:1]={1.00,NULL}\",\"[1.00,)\",\"{[1,3)}\"",
+        "3,{},empty,{}",
+        "4,,,"
+      ]
+    }
+  }
+}

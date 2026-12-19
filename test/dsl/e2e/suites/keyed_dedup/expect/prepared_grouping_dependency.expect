@@ -1,0 +1,29 @@
+{
+  "description": "A generic DISTINCT plan observes the replaced hash support function.",
+  "plans": [
+    {
+      "name": "replacement",
+      "disable_xforms": [
+        "CXformSimplifyGbAgg"
+      ],
+      "policy": "isolate_unique_dedup.policy"
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyGbAgg"
+    ],
+    "policy": "isolate_unique_dedup.policy",
+    "output": [
+      "22012"
+    ],
+    "postgres_output": [
+      "22012"
+    ],
+    "plan_outputs": {
+      "replacement": [
+        "22012"
+      ]
+    }
+  }
+}

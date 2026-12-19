@@ -37,9 +37,12 @@ extern "C" {
 #include "catalog/pg_collation.h"
 #include "catalog/pg_constraint.h"
 #include "catalog/pg_operator.h"
+#include "catalog/pg_language_d.h"
+#include "catalog/pg_proc.h"
 #include "catalog/pg_type.h"
 #include "catalog/pg_am.h"
 #include "parser/parse_func.h"
+#include "utils/pg_locale.h"
 #include "utils/catcache.h"
 #include "utils/syscache.h"
 #include "access/amapi.h"
@@ -504,6 +507,178 @@ gpdb::ExprCollation(Node *expr)
 	}
 	GP_WRAP_END;
 	return 0;
+}
+
+bool
+gpdb::DefaultCollationIsBytewise()
+{
+	GP_WRAP_START;
+	{
+		return pg_newlocale_from_collation(DEFAULT_COLLATION_OID)->collate_is_c;
+	}
+	GP_WRAP_END;
+	return false;
+}
+
+// A user function OID can name a direct alias of an internal function.
+static bool
+IsStoredIntegerSupport(Oid function, Oid builtin, Oid type, int nargs, Oid result)
+{
+	HeapTuple tuple = SearchSysCache1(PROCOID, ObjectIdGetDatum(function));
+	if (!HeapTupleIsValid(tuple)) return false;
+	const auto *proc = (Form_pg_proc) GETSTRUCT(tuple);
+	bool matches = proc->prolang == INTERNALlanguageId && proc->prokind == PROKIND_FUNCTION &&
+		proc->provolatile == PROVOLATILE_IMMUTABLE && proc->proisstrict && !proc->proretset &&
+		!proc->prosecdef && proc->pronargs == nargs && proc->prorettype == result &&
+		!OidIsValid(proc->provariadic) && heap_attisnull(tuple, Anum_pg_proc_proconfig, nullptr) &&
+		heap_attisnull(tuple, Anum_pg_proc_proacl, nullptr) && !FmgrHookIsNeeded(function);
+	for (int i = 0; matches && i < nargs; ++i)
+		matches = proc->proargtypes.values[i] == type;
+	if (matches)
+	{
+		char *symbol = TextDatumGetCString(SysCacheGetAttrNotNull(PROCOID, tuple, Anum_pg_proc_prosrc));
+		matches = fmgr_internal_function(symbol) == builtin;
+		pfree(symbol);
+	}
+	ReleaseSysCache(tuple);
+	return matches;
+}
+
+static Oid
+StoredIntegerHashDomain(const TypeCacheEntry *entry, Oid &equal_func, Oid &hash_func)
+{
+	const Oid type = entry->type_id;
+	if (entry->typtype != TYPTYPE_BASE || !entry->typbyval || OidIsValid(entry->typcollation) ||
+		entry->hash_opintype != type || OidIsValid(entry->btree_opf) ||
+		OidIsValid(get_ordering_op_for_equality_op(entry->eq_opr, true))) return InvalidOid;
+	// Hash aggregation asks for the function attached to the equality operator.
+	Oid left_hash, right_hash;
+	if (!get_op_hash_functions(entry->eq_opr, &left_hash, &right_hash) ||
+		left_hash != entry->hash_proc || right_hash != left_hash) return InvalidOid;
+	equal_func = get_opcode(entry->eq_opr);
+	hash_func = left_hash;
+	struct IntegerHash { Oid type, equality, hash; };
+	const IntegerHash integers[] = {{INT2OID, F_INT2EQ, F_HASHINT2},
+		{INT4OID, F_INT4EQ, F_HASHINT4}, {INT8OID, F_INT8EQ, F_HASHINT8}};
+	for (const auto &integer : integers)
+	{
+		const auto *repr = lookup_type_cache(integer.type, 0);
+		if (entry->typlen == repr->typlen && entry->typbyval == repr->typbyval &&
+			entry->typalign == repr->typalign &&
+			IsStoredIntegerSupport(equal_func, integer.equality, type, 2, BOOLOID) &&
+			IsStoredIntegerSupport(hash_func, integer.hash, type, 1, INT4OID)) return integer.type;
+	}
+	return InvalidOid;
+}
+
+// Array and range equality dispatch through the actual component's support
+// functions. A range may select a different btree opclass for its bounds.
+static Oid
+GroupingComparisonDomainFromCache(Oid type, Oid equality, Oid &equal_func, Oid &hash_func)
+{
+	const int flags = TYPECACHE_EQ_OPR_FINFO | TYPECACHE_CMP_PROC | TYPECACHE_HASH_PROC;
+	if (type >= FirstNormalObjectId && equality >= FirstNormalObjectId)
+	{
+		const auto *entry = lookup_type_cache(type, TYPECACHE_EQ_OPR | TYPECACHE_HASH_PROC |
+			TYPECACHE_BTREE_OPFAMILY);
+		return entry->eq_opr == equality ? StoredIntegerHashDomain(entry, equal_func, hash_func) : InvalidOid;
+	}
+	const auto *outer = lookup_type_cache(type, flags);
+	if (outer->eq_opr != equality)
+		return InvalidOid;
+	// The query translator admits default-collation text Vars. Only a bytewise
+	// database locale supplies a collation-independent rank for text arrays.
+	if (OidIsValid(outer->typcollation) &&
+		(type != TEXTARRAYOID || outer->typcollation != DEFAULT_COLLATION_OID ||
+		 !pg_newlocale_from_collation(DEFAULT_COLLATION_OID)->collate_is_c))
+		return InvalidOid;
+
+	Oid component = InvalidOid;
+	Oid bound_cmp = InvalidOid;
+	switch (outer->eq_opr_finfo.fn_oid)
+	{
+		case F_ENUM_EQ:
+			// Enum ordering comes from pg_enum. Its label OIDs need not be in sort order.
+			if (outer->typtype == TYPTYPE_ENUM && outer->btree_opintype == ANYENUMOID &&
+				outer->hash_opintype == ANYENUMOID && outer->cmp_proc == F_ENUM_CMP &&
+				outer->hash_proc == F_HASHENUM)
+				return type;
+			return InvalidOid;
+		case F_ARRAY_EQ:
+			if (outer->cmp_proc != F_BTARRAYCMP || outer->hash_proc != F_HASH_ARRAY ||
+				outer->btree_opintype != ANYARRAYOID || outer->hash_opintype != ANYARRAYOID)
+				return InvalidOid;
+			component = get_element_type(type);
+			break;
+		case F_MULTIRANGE_EQ:
+			if (outer->typtype != TYPTYPE_MULTIRANGE || outer->cmp_proc != F_MULTIRANGE_CMP ||
+				outer->hash_proc != F_HASH_MULTIRANGE || outer->btree_opintype != ANYMULTIRANGEOID ||
+				outer->hash_opintype != ANYMULTIRANGEOID)
+				return InvalidOid;
+			outer = lookup_type_cache(type, TYPECACHE_MULTIRANGE_INFO)->rngtype;
+			[[fallthrough]];
+		case F_RANGE_EQ:
+			if (outer->typtype != TYPTYPE_RANGE) return InvalidOid;
+			outer = lookup_type_cache(outer->type_id, flags | TYPECACHE_RANGE_INFO);
+			if (outer->eq_opr_finfo.fn_oid != F_RANGE_EQ || outer->cmp_proc != F_RANGE_CMP ||
+				outer->hash_proc != F_HASH_RANGE || outer->btree_opintype != ANYRANGEOID ||
+				outer->hash_opintype != ANYRANGEOID || OidIsValid(outer->rng_collation))
+				return InvalidOid;
+			component = outer->rngelemtype->type_id;
+			bound_cmp = outer->rng_cmp_proc_finfo.fn_oid;
+			break;
+		default:
+			return InvalidOid;
+	}
+	if (!OidIsValid(component) || (component == TEXTOID && type != TEXTARRAYOID))
+		return InvalidOid;
+	const auto *leaf = lookup_type_cache(component, flags);
+	if (OidIsValid(bound_cmp) && leaf->cmp_proc != bound_cmp) return InvalidOid;
+	struct Support { Oid type, equal, compare, hash; };
+	static const Support supported[] = {
+		{BOOLOID, F_BOOLEQ, F_BTBOOLCMP, F_HASHBOOL},
+		{INT2OID, F_INT2EQ, F_BTINT2CMP, F_HASHINT2},
+		{INT4OID, F_INT4EQ, F_BTINT4CMP, F_HASHINT4},
+		{INT8OID, F_INT8EQ, F_BTINT8CMP, F_HASHINT8},
+		{OIDOID, F_OIDEQ, F_BTOIDCMP, F_HASHOID},
+		{BYTEAOID, F_BYTEAEQ, F_BYTEACMP, F_HASHBYTEA},
+		{TEXTOID, F_TEXTEQ, F_BTTEXTCMP, F_HASHTEXT},
+		{DATEOID, F_DATE_EQ, F_DATE_CMP, F_HASHDATE},
+		{TIMESTAMPOID, F_TIMESTAMP_EQ, F_TIMESTAMP_CMP, F_TIMESTAMP_HASH},
+		{TIMESTAMPTZOID, F_TIMESTAMPTZ_EQ, F_TIMESTAMPTZ_CMP, F_TIMESTAMPTZ_HASH},
+		{NUMERICOID, F_NUMERIC_EQ, F_NUMERIC_CMP, F_HASH_NUMERIC},
+	};
+	for (const Support &s : supported)
+		if (s.type == component && s.equal == leaf->eq_opr_finfo.fn_oid &&
+			s.compare == leaf->cmp_proc && s.hash == leaf->hash_proc)
+			return component;
+	return InvalidOid;
+}
+
+Oid
+gpdb::GroupingComparisonDomain(Oid type, Oid equality, Oid &equal_func, Oid &hash_func)
+{
+	GP_WRAP_START;
+	{
+		return GroupingComparisonDomainFromCache(type, equality, equal_func, hash_func);
+	}
+	GP_WRAP_END;
+	return InvalidOid;
+}
+
+void
+gpdb::AddPlanFunctionDependency(PlannedStmt *stmt, Oid function)
+{
+	GP_WRAP_START;
+	{
+		PlannerGlobal global{};
+		PlannerInfo root{};
+		root.glob = &global;
+		global.invalItems = stmt->invalItems;
+		record_plan_function_dependency(&root, function);
+		stmt->invalItems = global.invalItems;
+	}
+	GP_WRAP_END;
 }
 
 Oid

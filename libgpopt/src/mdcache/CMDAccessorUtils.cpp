@@ -242,6 +242,14 @@ CMDAccessorUtils::ApplyCastsForScCmp(CMemoryPool *mp, CMDAccessor *md_accessor,
 	IMDId *op_left_mdid = op->GetLeftMdid();
 	IMDId *op_right_mdid = op->GetRightMdid();
 
+	// A catalog comparison on two values of the same type can have polymorphic
+	// formal arguments. PostgreSQL binds them to the operand type without a cast.
+	if (left_mdid->Equals(right_mdid) && !op_left_mdid->Equals(left_mdid) &&
+		op_left_mdid->Equals(op_right_mdid) && op->ParseCmpType() < IMDType::EcmptOther &&
+		op_mdid->Equals(md_accessor->RetrieveType(left_mdid)->GetMdidForCmpType(op->ParseCmpType())) &&
+		md_accessor->RetrieveType(op_left_mdid)->IsAmbiguous())
+		return;
+
 	// Determine if casts need to be added (following is a description of what to
 	// do on the left side, for the right side it's analogous):
 

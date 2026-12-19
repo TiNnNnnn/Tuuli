@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <cstdint>
+#include <cstring>
 #include <map>
 #include <sstream>
 #include <unordered_set>
@@ -115,9 +117,54 @@ const CHAR *ScalarKind(const COperator *op)
 	return nullptr;
 }
 
+// Send the inline PostgreSQL numeric payload as host-independent 16-bit words.
+// A compressed or external varlena cannot be interpreted from this buffer.
+bool
+WriteNumericConstant(std::ostream &out, gpnaucrates::IDatum *datum)
+{
+	if (!datum->MDId()->Equals(&CMDIdGPDB::m_mdid_numeric))
+		return false;
+	if (datum->IsNull())
+	{
+		out << ",\"constant\":{\"kind\":\"pg_numeric_words\",\"is_null\":true,\"value_observed\":true,\"value\":null}";
+		return true;
+	}
+	const auto *bytes = datum->GetByteArrayValue();
+	const auto size = datum->Size();
+	if (bytes == nullptr || size < 3 || size >= (1U << 30))
+		return false;
+	const std::uint16_t one = 1;
+	const bool little = *reinterpret_cast<const unsigned char *>(&one) == 1;
+	unsigned int offset = 1;
+	if (size > 127 || bytes[0] != (little ? (size << 1) + 1 : size + 128))
+	{
+		std::uint32_t header;
+		if (size < sizeof(header))
+			return false;
+		std::memcpy(&header, bytes, sizeof(header));
+		if (header != (little ? size << 2 : size))
+			return false;
+		offset = sizeof(header);
+	}
+	if (size <= offset || (size - offset) % 2 != 0)
+		return false;
+	out << ",\"constant\":{\"kind\":\"pg_numeric_words\",\"is_null\":false,\"value_observed\":true,\"value\":[";
+	for (auto i = offset; i < size; i += 2)
+	{
+		std::uint16_t word;
+		std::memcpy(&word, bytes + i, sizeof(word));
+		if (i != offset) out << ',';
+		out << word;
+	}
+	out << "]}";
+	return true;
+}
+
 void ConstantContext(std::ostream &out, gpnaucrates::IDatum *datum)
 {
 	using namespace gpnaucrates;
+	if (WriteNumericConstant(out, datum))
+		return;
 	const CHAR *kinds[] = {"int2", "int4", "int8", "bool", "oid", "generic"};
 	static_assert(GPOS_ARRAY_SIZE(kinds) == IMDType::EtiGeneric + 1, "datum kinds changed");
 	const auto type = datum->GetDatumType();
@@ -202,7 +249,27 @@ AppendColumn(CMemoryPool *mp, std::ostringstream *out, const CColRef *column)
 {
 	*out << "{\"id\":" << column->Id() << ",\"type\":"
 		<< MetadataId(mp, column->RetrieveType()->MDId())
-		<< ",\"typmod\":" << column->TypeModifier() << '}';
+		<< ",\"typmod\":" << column->TypeModifier();
+	if (const OID domain = dslproperties::GroupingComparisonDomain(column->RetrieveType()))
+	{
+		const IMDType *type = column->RetrieveType();
+		const OID oid = CMDIdGPDB::CastMdid(type->MDId())->Oid();
+		if (oid >= 16384)  // PostgreSQL FirstNormalObjectId
+		{
+			IMDId *eq = type->GetMdidForCmpType(IMDType::EcmptEq);
+			*out << ",\"catalog_grouping\":{\"type\":" << oid
+				 << ",\"equality\":" << CMDIdGPDB::CastMdid(eq)->Oid()
+				 << ",\"domain\":" << domain;
+			if (CMDIdGPDB::CastMdid(eq)->Oid() >= 16384)
+				*out << ",\"access\":\"integer_hash\"";
+			*out << '}';
+		}
+		else
+			*out << ",\"grouping_component\":" << domain;
+	}
+	if (dslproperties::FBytewiseJsonbGrouping(column->RetrieveType()))
+		*out << ",\"bytewise_jsonb_grouping\":true";
+	*out << '}';
 }
 
 void

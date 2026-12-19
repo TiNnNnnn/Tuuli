@@ -48,6 +48,7 @@ struct Query;
 using ScanKey = struct ScanKeyData *;
 struct Bitmapset;
 struct Plan;
+struct PlannedStmt;
 union ListCell;
 struct TargetEntry;
 struct Expr;
@@ -167,6 +168,9 @@ int32 ExprTypeMod(Node *expr);
 Oid ExprCollation(Node *expr);
 
 // expression collation - GPDB_91_MERGE_FIXME
+bool DefaultCollationIsBytewise();
+Oid GroupingComparisonDomain(Oid type, Oid equality, Oid &equal_func, Oid &hash_func);
+void AddPlanFunctionDependency(PlannedStmt *stmt, Oid function);
 Oid TypeCollation(Oid type);
 
 // extract nodes with specific tag from a plan tree

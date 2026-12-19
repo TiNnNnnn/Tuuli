@@ -14,6 +14,7 @@
 #include "gpopt/base/COrderSpec.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalLeftSemiApplyIn.h"
@@ -260,8 +261,21 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 		return nullptr;
 	}
 
-	CExpression *rgpexprTarget[2] = {pexprLeft, pexprRight};
 	CExpressionArray *pdrgpexprBindings = pmodel->PdrgpexprUnionBindings();
+	CExpression *rgpexprTarget[2] = {pexprLeft, pexprRight};
+	CColRefArray *declaredOutput = 2 <= pop->Pdrgpsym()->Size()
+		? PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[0]), pmodel) : nullptr;
+	for (ULONG i = 0; declaredOutput && pdrgpexprBindings && i < pdrgpexprBindings->Size(); ++i)
+	{
+		auto *binding = (*pdrgpexprBindings)[i];
+		if (!dslproperties::FCanNarrowDistinctUnion(m_mp, binding, declaredOutput))
+		{
+			pexprLeft->Release();
+			pexprRight->Release();
+			return nullptr;
+		}
+	}
+
 	CColRefArray *pdrgpcrOutput = nullptr;
 	CColRefArray *rgpdrgpcrInput[2] = {nullptr, nullptr};
 	BOOL swapped = false;
@@ -289,11 +303,7 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 		}
 		if (2 <= pop->Pdrgpsym()->Size())
 		{
-			CColRefArray *pdrgpcrDeclared = PdrgpcrResolveCols(
-				PsymResolve((*pop->Pdrgpsym())[0]), pmodel);
-			if (nullptr == pdrgpcrDeclared ||
-				!CColRef::Equals(pdrgpcrDeclared,
-								 pdrgpcrCandidateOutput))
+			if (nullptr == declaredOutput || !CColRef::Equals(declaredOutput, pdrgpcrCandidateOutput))
 			{
 				continue;
 			}

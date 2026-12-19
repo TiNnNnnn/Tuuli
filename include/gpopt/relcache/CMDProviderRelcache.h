@@ -19,11 +19,14 @@
 #define GPMD_CMDProviderRelcache_H
 
 #include "gpos/base.h"
+#include "gpos/memory/set.h"
 #include "gpos/string/CWStringBase.h"
 
 #include "naucrates/md/CSystemId.h"
 #include "naucrates/md/IMDId.h"
 #include "naucrates/md/IMDProvider.h"
+
+struct PlannedStmt;
 
 // fwd decl
 namespace gpopt
@@ -45,13 +48,19 @@ using namespace gpos;
 //---------------------------------------------------------------------------
 class CMDProviderRelcache : public IMDProvider
 {
+	mutable gpos::set<OID> m_function_dependencies;
+
 public:
 	CMDProviderRelcache(const CMDProviderRelcache &) = delete;
 
 	// ctor/dtor
-	CMDProviderRelcache() = default;
+	explicit CMDProviderRelcache(CMemoryPool *mp) : m_function_dependencies(mp) {}
 
 	~CMDProviderRelcache() override = default;
+
+	void AddPlanDependencies(PlannedStmt *stmt) const;
+	BOOL FDefaultCollationIsBytewise() const override;
+	OID GroupingComparisonDomain(OID type, OID equality) const override;
 
 	// returns the DXL string of the requested metadata object
 	CWStringBase *GetMDObjDXLStr(CMemoryPool *mp, CMDAccessor *md_accessor,

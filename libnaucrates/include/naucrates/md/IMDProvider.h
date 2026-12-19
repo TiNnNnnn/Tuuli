@@ -45,6 +45,11 @@ protected:
 public:
 	~IMDProvider() override = default;
 
+	// A replay provider may not know the database collation.
+	virtual BOOL FDefaultCollationIsBytewise() const { return false; }
+	// Stored comparison domain: the enum type itself, a container component, or zero if unknown.
+	virtual OID GroupingComparisonDomain(OID, OID) const { return 0; }
+
 	// returns the DXL string of the requested metadata object
 	virtual CWStringBase *GetMDObjDXLStr(CMemoryPool *mp,
 										 CMDAccessor *md_accessor,

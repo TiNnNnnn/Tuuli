@@ -6,7 +6,6 @@
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
 
-#include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
@@ -47,14 +46,8 @@ PexprWithoutDistinctAgg(CMemoryPool *mp, CExpression *pexprAgg)
 	// Removing aggregate DISTINCT can change the order of aggregate inputs.
 	// A non-null grouping key makes every group a singleton even when an
 	// argument is computed, or the aggregate is order-sensitive.
-	CExpression *input = (*pexprAgg)[0];
-	CColRefSet *group = GPOS_NEW(mp) CColRefSet(mp);
-	group->Include(popGbAgg->Pdrgpcr());
-	group->Intersection(input->DeriveNotNullColumns());
-	CKeyCollection *keys = input->DeriveKeyCollection();
-	const BOOL singleton = input->DeriveMaxCard().Ull() <= 1 ||
-		(nullptr != keys && keys->FKey(group, false /*fExactMatch*/));
-	group->Release();
+	const BOOL singleton = dslproperties::FGroupingIdentifiesInputRow(
+		mp, (*pexprAgg)[0], popGbAgg->Pdrgpcr());
 	if (!singleton)
 		return nullptr;
 
