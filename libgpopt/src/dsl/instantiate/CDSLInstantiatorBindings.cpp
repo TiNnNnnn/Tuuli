@@ -6,7 +6,6 @@
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
 #include "../scalar/CDSLBoolean.h"
-#include "gpos/common/CHashMapIter.h"
 
 #include "gpopt/base/CColRef.h"
 #include "gpopt/base/CColRefSet.h"
@@ -313,14 +312,9 @@ CDSLInstantiator::FMaterializeConstraintBindings(
 	}
 	// Dependent metadata may have allocated a Bind result indirectly. Preserve
 	// that identity across the separate checker and target instantiator.
-	using Iterator = CHashMapIter<CDSLSymbol, CRefCount, gpos::HashPtr<CDSLSymbol>,
-		gpos::EqualPtr<CDSLSymbol>, CleanupNULL<CDSLSymbol>, CleanupRelease<CRefCount>>;
-	Iterator columns(m_phmDerivedCols);
-	while (columns.Advance())
-		if (EdslsideTarget == columns.Key()->Eside() &&
-			!pmodel->FBindDerived(columns.Key(), const_cast<CRefCount *>(columns.Value())))
-			return false;
-	return true;
+	return m_derived_columns.FAll([pmodel](const CDSLSymbol *key, CColRefArray *columns) {
+		return EdslsideTarget != key->Eside() || pmodel->FBindDerived(key, columns);
+	});
 }
 
 const CDSLSymbol *
@@ -558,13 +552,13 @@ CDSLInstantiator::PexprBuildNulls(const CDSLSymbol *symbol, CColRefArray *column
 {
 	if (nullptr == columns) return nullptr;
 	CExpression *list = CDSLExprListUtils::PexprNulls(m_mp, columns);
-	if ((nullptr != outputAttrs && nullptr == PdrgpcrCacheColumns(
-			outputAttrs, CDSLExprListUtils::PdrgpcrOutput(m_mp, list))) ||
-		!m_phmDerivedPreds->Insert(const_cast<CDSLSymbol *>(symbol), list))
+	if (nullptr != outputAttrs && nullptr == PdrgpcrCacheColumns(
+			outputAttrs, CDSLExprListUtils::PdrgpcrOutput(m_mp, list)))
 	{
 		list->Release();
 		return nullptr;
 	}
+	if (!m_derived_expressions.Insert(m_mp, symbol, list)) return nullptr;
 	list->AddRef();
 	return list;
 }
@@ -582,7 +576,7 @@ CDSLInstantiator::PexprResolveExpr(const CDSLSymbol *psym,
 	psym = PsymResolve(psym);
 	CExpression *pexprBound = pmodel->PexprExpr(psym);
 	if (nullptr == pexprBound)
-		pexprBound = m_phmDerivedPreds->Find(psym);
+		pexprBound = m_derived_expressions.Find(psym);
 	if (nullptr != pexprBound)
 	{
 		pexprBound->AddRef();

@@ -44,30 +44,19 @@ CDSLInstantiator::FMaterializePredicateDomainSplit(
 	const CDSLSymbol *psymResidualInner = PsymResolve((*pdrgpsym)[4]);
 	const CDSLSymbol *psymExternalLocal = PsymResolve((*pdrgpsym)[5]);
 	const CDSLSymbol *psymExternalOuter = PsymResolve((*pdrgpsym)[6]);
-	const BOOL fAllCached =
-		nullptr != m_phmDerivedPreds->Find(psymResidual) &&
-		nullptr != m_phmDerivedPreds->Find(psymExternal) &&
-		nullptr != m_phmDerivedCols->Find(psymResidualOuter) &&
-		nullptr != m_phmDerivedCols->Find(psymResidualInner) &&
-		nullptr != m_phmDerivedCols->Find(psymExternalLocal) &&
-		nullptr != m_phmDerivedCols->Find(psymExternalOuter);
-	if (fAllCached)
-	{
-		return true;
-	}
-	if (nullptr != m_phmDerivedPreds->Find(psymResidual) ||
-		nullptr != m_phmDerivedPreds->Find(psymExternal) ||
-		nullptr != m_phmDerivedCols->Find(psymResidualOuter) ||
-		nullptr != m_phmDerivedCols->Find(psymResidualInner) ||
-		nullptr != m_phmDerivedCols->Find(psymExternalLocal) ||
-		nullptr != m_phmDerivedCols->Find(psymExternalOuter))
+	ULONG cached = 0;
+	for (const auto *key : {psymResidual, psymExternal})
+		if (m_derived_expressions.Find(key)) ++cached;
+	for (const auto *key : {psymResidualOuter, psymResidualInner, psymExternalLocal, psymExternalOuter})
+		if (m_derived_columns.Find(key)) ++cached;
+	if (cached == 6) return true;
+	if (cached != 0)
 	{
 		TracePredicateDomainSplitFailure("partial_cached_outputs");
 		return false;
 	}
 
-	CExpression *pexprSource = PexprResolvePredicate(
-		(*pdrgpsym)[0], pmodel, ulDepth + 1);
+	CAutoRef<CExpression> source(PexprResolvePredicate((*pdrgpsym)[0], pmodel, ulDepth + 1));
 	const auto domain = [&](ULONG slot) {
 		const auto *symbol = PsymResolve((*pdrgpsym)[slot]);
 		CRefCount *binding = pmodel->PvalLookup(symbol);
@@ -76,144 +65,72 @@ CDSLInstantiator::FMaterializePredicateDomainSplit(
 		return CDSLColumnDomain::PcrsBinding(m_mp, binding);
 	};
 	CAutoRef<CColRefSet> outer(domain(7)), inner(domain(8));
-	CColRefSet *pcrsOuter = outer.Value();
-	CColRefSet *pcrsInner = inner.Value();
-	if (nullptr == pexprSource || nullptr == pcrsOuter || nullptr == pcrsInner)
+	if (!source.Value() || !outer.Value() || !inner.Value())
 	{
 		TracePredicateDomainSplitFailure("unbound_input");
-		CRefCount::SafeRelease(pexprSource);
+		return false;
+	}
+	if (!outer->IsDisjoint(inner.Value()))
+	{
+		TracePredicateDomainSplitFailure("overlapping_table_domains");
 		return false;
 	}
 
-	if (!pcrsOuter->IsDisjoint(pcrsInner))
+	CAutoRef<CColRefSet> children(GPOS_NEW(m_mp) CColRefSet(m_mp, *outer));
+	children->Union(inner.Value());
+	CAutoRef<CColRefSet> residualUsed(GPOS_NEW(m_mp) CColRefSet(m_mp));
+	CAutoRef<CColRefSet> externalUsed(GPOS_NEW(m_mp) CColRefSet(m_mp));
+	CAutoRef<CExpressionArray> residual(GPOS_NEW(m_mp) CExpressionArray(m_mp));
+	CAutoRef<CExpressionArray> external(GPOS_NEW(m_mp) CExpressionArray(m_mp));
+	CAutoRef<CExpressionArray> conjuncts(CPredicateUtils::PdrgpexprConjuncts(m_mp, source.Value()));
+	BOOL valid = true;
+	for (ULONG i = 0; i < conjuncts->Size(); ++i)
 	{
-		TracePredicateDomainSplitFailure("overlapping_table_domains");
-		pexprSource->Release();
-		return false;
-	}
-	CColRefSet *pcrsChildren = GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsOuter);
-	pcrsChildren->Union(pcrsInner);
-	CColRefSet *pcrsResidualOuter = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	CColRefSet *pcrsResidualInner = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	CColRefSet *pcrsExternalLocal = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	CColRefSet *pcrsExternalOuter = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	CExpressionArray *pdrgpexprResidual = GPOS_NEW(m_mp) CExpressionArray(m_mp);
-	CExpressionArray *pdrgpexprExternal = GPOS_NEW(m_mp) CExpressionArray(m_mp);
-	CExpressionArray *pdrgpexprConjuncts =
-		CPredicateUtils::PdrgpexprConjuncts(m_mp, pexprSource);
-	const ULONG ulConjuncts = pdrgpexprConjuncts->Size();
-	BOOL fValid = true;
-	for (ULONG ul = 0; fValid && ul < pdrgpexprConjuncts->Size(); ul++)
-	{
-		CExpression *pexprConjunct = (*pdrgpexprConjuncts)[ul];
-		CColRefSet *pcrsUsed = GPOS_NEW(m_mp)
-			CColRefSet(m_mp, *pexprConjunct->DeriveUsedColumns());
-		// Anything wholly owned by the two current inputs remains a residual,
-		// including a predicate local to only one side. Check this before the
-		// external-domain case: a one-sided local predicate is necessarily
-		// disjoint from the other side, but it is not a correlation.
-		if (pcrsChildren->ContainsAll(pcrsUsed))
+		CExpression *atom = (*conjuncts)[i];
+		const CColRefSet *used = atom->DeriveUsedColumns();
+		// A predicate over just one local input is still a residual.
+		if (children->ContainsAll(used))
 		{
-			pexprConjunct->AddRef();
-			pdrgpexprResidual->Append(pexprConjunct);
-			CColRefSet *pcrsCurrent =
-				GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsUsed);
-			pcrsCurrent->Intersection(pcrsOuter);
-			pcrsResidualOuter->Union(pcrsCurrent);
-			pcrsCurrent->Release();
-			pcrsCurrent = GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsUsed);
-			pcrsCurrent->Intersection(pcrsInner);
-			pcrsResidualInner->Union(pcrsCurrent);
-			pcrsCurrent->Release();
+			atom->AddRef();
+			residual->Append(atom);
+			residualUsed->Union(used);
 		}
-		else if (pcrsUsed->IsDisjoint(pcrsOuter) ||
-				 pcrsUsed->IsDisjoint(pcrsInner))
+		else if (used->IsDisjoint(outer.Value()) || used->IsDisjoint(inner.Value()))
 		{
-			pexprConjunct->AddRef();
-			pdrgpexprExternal->Append(pexprConjunct);
-			CColRefSet *pcrsLocal =
-				GPOS_NEW(m_mp) CColRefSet(m_mp, *pcrsUsed);
-			pcrsLocal->Intersection(pcrsChildren);
-			pcrsExternalLocal->Union(pcrsLocal);
-			pcrsLocal->Release();
-			pcrsUsed->Difference(pcrsChildren);
-			pcrsExternalOuter->Union(pcrsUsed);
+			atom->AddRef();
+			external->Append(atom);
+			externalUsed->Union(used);
 		}
 		else
 		{
-			fValid = false;
+			valid = false;
+			break;
 		}
-		pcrsUsed->Release();
 	}
-	pdrgpexprConjuncts->Release();
-	pexprSource->Release();
-	fValid = fValid && 0 < pdrgpexprExternal->Size() &&
-		0 < pcrsExternalOuter->Size();
-	if (!fValid)
+
+	// Intersection and difference distribute over union. Split each accumulated
+	// set once, without mutating the borrowed input domains or per-atom properties.
+	CAutoRef<CColRefSet> externalOuter(GPOS_NEW(m_mp) CColRefSet(m_mp, *externalUsed));
+	externalOuter->Difference(children.Value());
+	if (!valid || !external->Size() || !externalOuter->Size())
 	{
 		TracePredicateDomainSplitFailure(
-			0 == pdrgpexprExternal->Size()
-				? "missing_external_conjunct"
-				: (0 == pcrsExternalOuter->Size()
-					   ? "missing_external_reference"
-					   : "mixed_domain_conjunct"),
-			ulConjuncts, pdrgpexprResidual->Size(),
-			pdrgpexprExternal->Size(), pcrsExternalOuter->Size());
-		pdrgpexprResidual->Release();
-		pdrgpexprExternal->Release();
-		pcrsResidualOuter->Release();
-		pcrsResidualInner->Release();
-		pcrsExternalLocal->Release();
-		pcrsExternalOuter->Release();
-		pcrsChildren->Release();
+			!external->Size() ? "missing_external_conjunct"
+				: (!externalOuter->Size() ? "missing_external_reference" : "mixed_domain_conjunct"),
+			conjuncts->Size(), residual->Size(), external->Size(), externalOuter->Size());
 		return false;
 	}
-	pcrsChildren->Release();
+	CAutoRef<CColRefSet> residualInner(GPOS_NEW(m_mp) CColRefSet(m_mp, *residualUsed));
+	residualUsed->Intersection(outer.Value());
+	residualInner->Intersection(inner.Value());
+	externalUsed->Intersection(children.Value());
 
-	CExpression *pexprResidual =
-		CPredicateUtils::PexprConjunction(m_mp, pdrgpexprResidual);
-	CExpression *pexprExternal =
-		CPredicateUtils::PexprConjunction(m_mp, pdrgpexprExternal);
-	CColRefArray *pdrgpcrResidualOuter = pcrsResidualOuter->Pdrgpcr(m_mp);
-	CColRefArray *pdrgpcrResidualInner = pcrsResidualInner->Pdrgpcr(m_mp);
-	CColRefArray *pdrgpcrExternalLocal = pcrsExternalLocal->Pdrgpcr(m_mp);
-	CColRefArray *pdrgpcrExternalOuter = pcrsExternalOuter->Pdrgpcr(m_mp);
-	pcrsResidualOuter->Release();
-	pcrsResidualInner->Release();
-	pcrsExternalLocal->Release();
-	pcrsExternalOuter->Release();
-
-	{
-		BOOL fInserted GPOS_ASSERTS_ONLY = m_phmDerivedPreds->Insert(
-			const_cast<CDSLSymbol *>(psymResidual), pexprResidual);
-		GPOS_ASSERT(fInserted);
-	}
-	{
-		BOOL fInserted GPOS_ASSERTS_ONLY = m_phmDerivedPreds->Insert(
-			const_cast<CDSLSymbol *>(psymExternal), pexprExternal);
-		GPOS_ASSERT(fInserted);
-	}
-	{
-		BOOL fInserted GPOS_ASSERTS_ONLY = m_phmDerivedCols->Insert(
-			const_cast<CDSLSymbol *>(psymResidualOuter),
-			pdrgpcrResidualOuter);
-		GPOS_ASSERT(fInserted);
-	}
-	{
-		BOOL fInserted GPOS_ASSERTS_ONLY = m_phmDerivedCols->Insert(
-			const_cast<CDSLSymbol *>(psymResidualInner),
-			pdrgpcrResidualInner);
-		GPOS_ASSERT(fInserted);
-	}
-	{
-		BOOL fInserted GPOS_ASSERTS_ONLY = m_phmDerivedCols->Insert(
-			const_cast<CDSLSymbol *>(psymExternalLocal), pdrgpcrExternalLocal);
-		GPOS_ASSERT(fInserted);
-	}
-	{
-		BOOL fInserted GPOS_ASSERTS_ONLY = m_phmDerivedCols->Insert(
-			const_cast<CDSLSymbol *>(psymExternalOuter), pdrgpcrExternalOuter);
-		GPOS_ASSERT(fInserted);
-	}
-	return true;
+	return m_derived_expressions.Insert(m_mp, psymResidual,
+				CPredicateUtils::PexprConjunction(m_mp, residual.Reset())) &&
+		m_derived_expressions.Insert(m_mp, psymExternal,
+				CPredicateUtils::PexprConjunction(m_mp, external.Reset())) &&
+		PdrgpcrCacheColumns(psymResidualOuter, residualUsed->Pdrgpcr(m_mp)) &&
+		PdrgpcrCacheColumns(psymResidualInner, residualInner->Pdrgpcr(m_mp)) &&
+		PdrgpcrCacheColumns(psymExternalLocal, externalUsed->Pdrgpcr(m_mp)) &&
+		PdrgpcrCacheColumns(psymExternalOuter, externalOuter->Pdrgpcr(m_mp));
 }

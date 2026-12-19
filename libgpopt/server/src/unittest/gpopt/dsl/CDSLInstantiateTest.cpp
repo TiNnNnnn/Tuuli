@@ -4398,6 +4398,19 @@ CDSLInstantiateTest::EresUnittest_PredicateDomainSplit()
 	else
 	{
 		pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
+		// The residual reads both inputs. The correlation reads only inner[1]
+		// and the outer reference. Neither may mutate the input schemas.
+		const auto *definition = (*prule->Pdrgpcon())[0];
+		GPOS_UNITTEST_ASSERT(EdslconPredicateDomainSplit == definition->Edslcon());
+		const auto columns = [&](ULONG slot) {
+			return pmodel->PdrgpcrAttrs((*definition->Pdrgpsym())[slot]);
+		};
+		GPOS_UNITTEST_ASSERT(columns(3) && columns(3)->Equals(pdrgpcrOuter));
+		GPOS_UNITTEST_ASSERT(columns(4) && columns(4)->Equals(pdrgpcrInner));
+		GPOS_UNITTEST_ASSERT(columns(5) && columns(5)->Size() == 1 &&
+			(*columns(5))[0] == (*pdrgpcrInner)[1]);
+		GPOS_UNITTEST_ASSERT(columns(6) && columns(6)->Equals(pdrgpcrExternal));
+		GPOS_UNITTEST_ASSERT(pexprInner->DeriveOutputColumns()->Size() == 2);
 		BOOL fInnerOnlyResidual = false;
 		BOOL fInnerOnlyExternal = false;
 		if (nullptr != pexprTarget && 2 == pexprTarget->Arity() &&

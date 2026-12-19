@@ -29,7 +29,7 @@ CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
 	CExpression *pexprBound = pmodel->PexprPred(psym);
 	if (nullptr == pexprBound)
 	{
-		pexprBound = m_phmDerivedPreds->Find(psym);
+		pexprBound = m_derived_expressions.Find(psym);
 		if (nullptr != pexprBound && !CDSLMatchView::FBooleanValue(pexprBound))
 			return nullptr;
 	}
@@ -146,7 +146,7 @@ CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
 		{
 			if (!FMaterializePredicateDomainSplit(split, pmodel, ulDepth))
 				return nullptr;
-			CExpression *value = m_phmDerivedPreds->Find(psym);
+			CExpression *value = m_derived_expressions.Find(psym);
 			if (nullptr != value) value->AddRef();
 			return value;
 		}

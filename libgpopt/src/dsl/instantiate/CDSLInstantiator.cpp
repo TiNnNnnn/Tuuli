@@ -135,14 +135,10 @@ PexprWithoutDistinctAgg(CMemoryPool *mp, CExpression *pexprAgg)
 CDSLInstantiator::CDSLInstantiator(CMemoryPool *mp, const CGroupExpression *origin)
 	: m_mp(mp),
 	  m_origin(origin),
-	  m_phmDerivedCols(nullptr),
-	  m_phmDerivedPreds(nullptr),
 	  m_prule(nullptr),
 	  m_pinput_origins(nullptr)
 {
 	GPOS_ASSERT(nullptr != mp);
-	m_phmDerivedCols = GPOS_NEW(mp) CDSLSymbolToRefMap(mp);
-	m_phmDerivedPreds = GPOS_NEW(mp) CDSLSymbolToExpressionMap(mp);
 }
 
 void
@@ -236,8 +232,6 @@ CDSLInstantiator::~CDSLInstantiator()
 	{
 		entry.second->Release();
 	}
-	m_phmDerivedPreds->Release();
-	m_phmDerivedCols->Release();
 }
 
 BOOL

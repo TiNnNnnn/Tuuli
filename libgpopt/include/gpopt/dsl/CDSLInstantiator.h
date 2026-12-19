@@ -26,7 +26,6 @@
 #define GPOPT_CDSLInstantiator_H
 
 #include "gpos/base.h"
-#include "gpos/common/CHashMap.h"
 
 #include <unordered_map>
 #include <unordered_set>
@@ -37,6 +36,7 @@
 #include "gpopt/dsl/CDSLProvenance.h"
 #include "gpopt/dsl/CDSLPendingCTEs.h"
 #include "gpopt/dsl/CDSLRule.h"
+#include "gpopt/dsl/CDSLSymbolMap.h"
 #include "gpopt/operators/CExpression.h"
 
 namespace gpopt
@@ -66,13 +66,9 @@ private:
 	CMemoryPool *m_mp;
 	const CGroupExpression *m_origin;
 
-	// Target column vectors materialized by AttrsIntersect. Values are ordered
-	// CColRefArray objects owned by this per-instantiation cache.
-	mutable CDSLSymbolToRefMap *m_phmDerivedCols;
-
-	// Constructed predicates and fresh expression lists. Values are owned by
-	// this instantiation; repeated resolutions must preserve fresh column IDs.
-	mutable CDSLSymbolToExpressionMap *m_phmDerivedPreds;
+	// Repeated resolutions must preserve newly allocated column identities.
+	mutable CDSLSymbolMap<CColRefArray> m_derived_columns;
+	mutable CDSLSymbolMap<CExpression> m_derived_expressions;
 
 	// Rule currently being instantiated (not owned). Used to associate a target
 	// Filter's predicate template with the attrs vector of its source Filter.

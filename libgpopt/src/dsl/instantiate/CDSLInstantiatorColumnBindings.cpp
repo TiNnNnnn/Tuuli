@@ -11,12 +11,7 @@ using namespace gpopt;
 CColRefArray *
 CDSLInstantiator::PdrgpcrCacheColumns(const CDSLSymbol *psym, CColRefArray *columns) const
 {
-	if (nullptr != columns && !m_phmDerivedCols->Insert(const_cast<CDSLSymbol *>(psym), columns))
-	{
-		columns->Release();
-		return nullptr;
-	}
-	return columns;
+	return columns && m_derived_columns.Insert(m_mp, psym, columns) ? columns : nullptr;
 }
 
 CColRefArray *
@@ -35,7 +30,7 @@ CDSLInstantiator::PdrgpcrResolveCols(const CDSLSymbol *psym,
 	// separately selects the observable output vector.
 	if (EdslsymTable == psym->Esymkind())
 	{
-		auto *cached = dynamic_cast<CColRefArray *>(m_phmDerivedCols->Find(psym));
+		auto *cached = m_derived_columns.Find(psym);
 		if (nullptr != cached) return cached;
 		CExpression *input = pmodel->PexprTable(psym);
 		if (nullptr == input) return nullptr;
@@ -53,11 +48,7 @@ CDSLInstantiator::PdrgpcrResolveCols(const CDSLSymbol *psym,
 	{
 		return dynamic_cast<CColRefArray *>(pval);
 	}
-	CRefCount *pvalDerived = m_phmDerivedCols->Find(psym);
-	if (nullptr != pvalDerived)
-	{
-		return dynamic_cast<CColRefArray *>(pvalDerived);
-	}
+	if (auto *cached = m_derived_columns.Find(psym)) return cached;
 	const auto *binding = m_prule->Pexprdefs()->Pdef(psym);
 	if (nullptr != binding && CDSLExpressionDefinitions::ELegacy != binding->Binding())
 	{
@@ -156,7 +147,7 @@ CDSLInstantiator::PdrgpcrFromColumnConstraint(const CDSLConstraint *pconDef,
 		CExpression *pexprNulls = PexprResolveExpr(
 			(*pconDef->Pdrgpsym())[0], pmodel, ulDepth + 1);
 		CRefCount::SafeRelease(pexprNulls);
-		return dynamic_cast<CColRefArray *>(m_phmDerivedCols->Find(psym));
+		return m_derived_columns.Find(psym);
 	}
 	if (EdslconPredicateDomainSplit == pconDef->Edslcon())
 	{
@@ -164,7 +155,7 @@ CDSLInstantiator::PdrgpcrFromColumnConstraint(const CDSLConstraint *pconDef,
 		{
 			return nullptr;
 		}
-		return dynamic_cast<CColRefArray *>(m_phmDerivedCols->Find(psym));
+		return m_derived_columns.Find(psym);
 	}
 	if (EdslconKeyAttrs == pconDef->Edslcon())
 	{
