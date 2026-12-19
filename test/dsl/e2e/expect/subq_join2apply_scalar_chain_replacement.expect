@@ -21,7 +21,9 @@
       "contains": [
         "Optimizer: pg_orca"
       ],
-      "alternative": []
+      "alternative": [
+        "CXformSubqJoin2Apply"
+      ]
     },
     {
       "name": "shadow",
@@ -53,6 +55,9 @@
         "\"status\":\"applied\",\"rule_hash\":\"24b3fadb6375b83f\""
       ],
       "alternative": [],
+      "no_alternative": [
+        "CXformSubqJoin2Apply"
+      ],
       "provenance": {
         "required_sources": [
           "dsl"

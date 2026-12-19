@@ -1,0 +1,30 @@
+{
+  "description": "A multi-row subquery must retain its scalar cardinality error",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "policy": "isolate_join_scalar_inputs.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"b61d4ded5d02a056\"",
+        "\"status\":\"applied\",\"rule_hash\":\"552519057104c5d7\""
+      ],
+      "alternative": [
+        "CXformSubqJoin2Apply"
+      ]
+    }
+  ],
+  "rows": {
+    "policy": "isolate_join_scalar_inputs.policy",
+    "error_sqlstate": "21000",
+    "output": [
+      "SQLSTATE 21000"
+    ],
+    "postgres_output": [
+      "SQLSTATE 21000"
+    ]
+  }
+}

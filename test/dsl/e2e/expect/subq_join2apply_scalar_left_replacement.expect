@@ -1,10 +1,10 @@
 {
-  "description": "A scalar subquery owned by the left join input is lowered without native SubqJoin2Apply",
+  "description": "The left-only ON conjunct reaches Select2Apply after predicate pushdown",
   "replacement": {
     "xforms": [
-      "CXformSubqJoin2Apply"
+      "CXformSelect2Apply"
     ],
-    "scope": "One correlated scalar aggregate in an inner-join predicate with references confined to the left input",
+    "scope": "A scalar filter on the left join input after predicate pushdown",
     "status": "verified_partial_replacement",
     "excluded_native_domains": [
       "Whole-rule native observation proof for residual predicate extraction remains pending"
@@ -21,7 +21,12 @@
       "contains": [
         "Optimizer: pg_orca"
       ],
-      "alternative": []
+      "alternative": [
+        "CXformSelect2Apply"
+      ],
+      "no_alternative": [
+        "CXformSubqJoin2Apply"
+      ]
     },
     {
       "name": "shadow",
@@ -40,7 +45,8 @@
       "name": "negative",
       "dsl": false,
       "disable_xforms": [
-        "CXformSubqJoin2Apply"
+        "CXformSubqJoin2Apply",
+        "CXformSelect2Apply"
       ],
       "not_contains": []
     },
@@ -48,7 +54,8 @@
       "name": "replacement",
       "trace": true,
       "disable_xforms": [
-        "CXformSubqJoin2Apply"
+        "CXformSubqJoin2Apply",
+        "CXformSelect2Apply"
       ],
       "policy": "isolate_select2apply_predicate_scalar_direct.policy",
       "stats_experiment": "subq_join2apply_scalar_left.yaml",
@@ -59,6 +66,10 @@
       ],
       "alternative": [
         "CXformDSLRule_Select"
+      ],
+      "no_alternative": [
+        "CXformSubqJoin2Apply",
+        "CXformSelect2Apply"
       ],
       "rule_source_routes": [
         {
@@ -86,15 +97,18 @@
         ],
         "required_origins": [],
         "forbidden_origins": [
-          "CXformSubqJoin2Apply"
+          "CXformSubqJoin2Apply",
+          "CXformSelect2Apply"
         ]
       }
     }
   ],
   "rows": {
     "disable_xforms": [
-      "CXformSubqJoin2Apply"
+      "CXformSubqJoin2Apply",
+      "CXformSelect2Apply"
     ],
+    "policy": "isolate_select2apply_predicate_scalar_direct.policy",
     "output": [],
     "postgres_output": []
   }

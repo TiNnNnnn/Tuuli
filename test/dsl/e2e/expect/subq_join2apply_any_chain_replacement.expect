@@ -19,7 +19,9 @@
       "contains": [
         "Optimizer: pg_orca"
       ],
-      "alternative": []
+      "alternative": [
+        "CXformSubqJoin2Apply"
+      ]
     },
     {
       "name": "shadow",
@@ -86,6 +88,9 @@
         }
       ],
       "alternative": [],
+      "no_alternative": [
+        "CXformSubqJoin2Apply"
+      ],
       "rule_source_routes": [
         {
           "rule_hash": "eb808b80935652d6",

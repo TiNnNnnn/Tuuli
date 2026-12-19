@@ -1,0 +1,172 @@
+{
+  "description": "Bind a scalar ON value on the left input without join commutation",
+  "replacement": {
+    "xforms": [
+      "CXformSubqJoin2Apply"
+    ],
+    "scope": "Single total scalar aggregate in an inner join predicate correlated to the left input",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "b61d4ded5d02a056"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformSubqJoin2Apply"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_join_scalar_inputs.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"b61d4ded5d02a056\""
+      ],
+      "alternative": [
+        "CXformSubqJoin2Apply"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSubqJoin2Apply",
+        "CXformInnerJoinCommutativity",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSelect2Apply",
+        "CXformProject2Apply"
+      ],
+      "not_contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSubqJoin2Apply",
+        "CXformInnerJoinCommutativity",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSelect2Apply",
+        "CXformProject2Apply"
+      ],
+      "policy": "isolate_join_scalar_inputs.policy",
+      "stats_experiment": "join_scalar_input_route.yaml",
+      "native_observation": "deferred_rule",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"b61d4ded5d02a056\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"552519057104c5d7\"",
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_InnerJoin"
+      ],
+      "no_alternative": [
+        "CXformSubqJoin2Apply",
+        "CXformInnerJoinCommutativity",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSelect2Apply",
+        "CXformProject2Apply"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "b61d4ded5d02a056",
+          "operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalInnerJoin",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSubqJoin2Apply"
+        ]
+      }
+    },
+    {
+      "name": "library",
+      "dphyper": true,
+      "disable_xforms": [
+        "CXformSubqJoin2Apply"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSubqJoin2Apply",
+      "CXformInnerJoinCommutativity",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSelect2Apply",
+      "CXformProject2Apply"
+    ],
+    "policy": "isolate_join_scalar_inputs.policy",
+    "output": [
+      "1,1",
+      "1,1",
+      "2,2",
+      "2,2"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1",
+      "2,2",
+      "2,2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1",
+        "1,1",
+        "2,2",
+        "2,2"
+      ],
+      "replacement": [
+        "1,1",
+        "1,1",
+        "2,2",
+        "2,2"
+      ],
+      "library": [
+        "1,1",
+        "1,1",
+        "2,2",
+        "2,2"
+      ]
+    }
+  }
+}

@@ -3452,6 +3452,28 @@ CTranslatorExprToDXL::PdxlnSort(CExpression *pexprSort,
 		CTranslatorExprToDXLUtils::PdxlnProjListFromChildProjList(
 			m_mp, m_pcf, m_phmcrdxln, pdxlnProjListChild);
 
+	// Sort needs actual input slots. Project only deferred keys, leaving
+	// unrelated SubPlans at their original evaluation sites.
+	for (ULONG i = 0; i < popSort->Pos()->UlSortColumns(); ++i)
+	{
+		const CColRef *key = popSort->Pos()->Pcr(i);
+		CDXLNode *value = m_phmcrdxln->Find(key);
+		if (nullptr != value &&
+			EdxlopScalarSubPlan == value->GetOperator()->GetDXLOperator())
+		{
+			proj_list_dxlnode->AddChild(CTranslatorExprToDXLUtils::PdxlnProjElem(
+				m_mp, m_phmcrdxln, key));
+		}
+	}
+	if (proj_list_dxlnode->Arity() > pdxlnProjListChild->Arity())
+	{
+		child_dxlnode = PdxlnResult(GetProperties(pexprChild), proj_list_dxlnode,
+								   child_dxlnode);
+		proj_list_dxlnode =
+			CTranslatorExprToDXLUtils::PdxlnProjListFromChildProjList(
+				m_mp, m_pcf, m_phmcrdxln, (*child_dxlnode)[0]);
+	}
+
 	// create an empty filter
 	CDXLNode *filter_dxlnode = PdxlnFilter(nullptr);
 
