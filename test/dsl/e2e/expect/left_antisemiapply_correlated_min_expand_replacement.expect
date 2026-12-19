@@ -7,7 +7,7 @@
     "scope": "LeftAntiSemiApply whose grouped inner correlation key is not already a grouping key; ordinary integer MIN only; safe repeatable independent RHS with disjoint input outputs",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "abcd4af97695ed2f"
+      "ff6efbdc467373d3"
     ],
     "excluded_native_domains": [
       "Unbounded COUNT and other potentially throwing aggregate functions",
@@ -45,7 +45,7 @@
       ],
       "policy": "isolate_group_expand_apply.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"abcd4af97695ed2f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [

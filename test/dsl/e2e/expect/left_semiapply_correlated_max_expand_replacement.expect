@@ -11,7 +11,7 @@
       "trace": true,
       "policy": "isolate_group_semiapply_expand.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
       ]
     },
     {
@@ -34,11 +34,11 @@
       "policy": "isolate_group_semiapply_expand.policy",
       "stats_experiment": "group_semiapply_expand_source_route.yaml",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
-      "native_environment_domain": "TYPED_GROUPING_BASIS_V1",
+      "native_environment_domain": "TYPED_GROUP_OWNERS_V1",
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -46,7 +46,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "4fcc49fec25dcb37",
+          "rule_hash": "3cd6f7d81019ac9b",
           "route_sequence": 6,
           "operators": [
             "CLogicalLeftSemiCorrelatedApply",

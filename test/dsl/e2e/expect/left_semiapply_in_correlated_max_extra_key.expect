@@ -7,7 +7,7 @@
     "scope": "Positive IN over a nonempty grouping list with a safe MAX and local HAVING, where the right correlation column is absent from the original GROUP BY.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "4fcc49fec25dcb37"
+      "3cd6f7d81019ac9b"
     ]
   },
   "plans": [
@@ -32,7 +32,7 @@
       ],
       "policy": "isolate_group_semiapply_expand.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
       ],
       "alternative": [
         "CXformLeftSemiApplyIn2LeftSemiJoin",
@@ -50,7 +50,7 @@
       ],
       "not_contains": [
         "Xform: CXformLeftSemiApplyIn2LeftSemiJoin\n",
-        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
       ]
     },
     {
@@ -66,14 +66,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
       ],
       "alternative": [
         "CXformDSLRule_InSub"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "4fcc49fec25dcb37",
+          "rule_hash": "3cd6f7d81019ac9b",
           "source_fingerprint": "578351a585592616",
           "operators": [
             "CLogicalLeftSemiCorrelatedApplyIn",

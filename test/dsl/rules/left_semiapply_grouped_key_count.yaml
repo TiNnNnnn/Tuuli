@@ -1,0 +1,6 @@
+experiment: left_semiapply_grouped_key_count
+discover: false
+template_source_tree: CLogicalLeftSemiCorrelatedApply/3 CLogicalGet/0 CLogicalSelect/2 CLogicalGbAgg/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/2 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/1 CScalarIdent/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/1 CScalarIdent/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarCmp/2 CScalarIdent/0 CScalarConst/0 CScalarConst/0
+template_root: r
+template_bindings: true
+cardinalities:

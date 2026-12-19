@@ -157,7 +157,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"abcd4af97695ed2f\""
+        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -165,7 +165,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "abcd4af97695ed2f",
+          "rule_hash": "ff6efbdc467373d3",
           "route_sequence": 5,
           "operators": [
             "CLogicalLeftAntiSemiCorrelatedApply",
@@ -220,13 +220,13 @@
     "candidates": [
       "157ec43b6ea48c28",
       "30467bddf13c87b6",
-      "abcd4af97695ed2f",
+      "ff6efbdc467373d3",
       "f37f3cbe4c7c9b10"
     ],
     "minimal_for_operator": {
       "CLogicalLeftAntiSemiJoin": [
         [
-          "abcd4af97695ed2f"
+          "ff6efbdc467373d3"
         ],
         [
           "157ec43b6ea48c28",

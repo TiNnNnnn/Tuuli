@@ -11,12 +11,12 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"abcd4af97695ed2f\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"ff6efbdc467373d3\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"abcd4af97695ed2f\""
+        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
       ]
     },
     {
@@ -36,12 +36,12 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"abcd4af97695ed2f\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"ff6efbdc467373d3\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"abcd4af97695ed2f\""
+        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
       ]
     }
   ],

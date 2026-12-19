@@ -1,5 +1,5 @@
 {
-  "description": "New-binding migration probe; whole-rule native OUTCOME_EQ proof pending.",
+  "description": "Check grouped correlation bindings and rows under the shared CBO policy. The isolated cases check BAG_OUTCOME_EQ.",
   "plans": [
     {
       "name": "native",
@@ -18,7 +18,7 @@
       "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4fcc49fec25dcb37\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
       ],
       "not_contains": [
         "Falling back to Postgres"
