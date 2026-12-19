@@ -1,0 +1,6 @@
+experiment: join-scalar-pair
+discover: false
+template_source_tree: CLogicalInnerJoin/3 CLogicalGet/0 CLogicalGet/0 CScalarBoolOp/2 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarCmp/2 CScalarSubquery/1 CLogicalGbAgg/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/1 CScalarIdent/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarSubquery/1 CLogicalGbAgg/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/1 CScalarIdent/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0
+template_root: r
+template_bindings: true
+cardinalities:

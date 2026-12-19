@@ -50,6 +50,23 @@ using namespace gpopt;
 
 namespace
 {
+// A deferred ON value is local to the join. The Memo group retains the
+// original outputs, so require the carrier's entire base row to stay visible.
+BOOL
+FLocalJoinValue(CExpression *child, const CColRef *column, CExpression *predicate)
+{
+	if (COperator::EopLogicalLeftOuterCorrelatedApply != child->Pop()->Eopid() ||
+		3 != child->Arity() || !CUtils::FScalarConstTrue((*child)[2]))
+		return false;
+	const auto *apply = CLogicalApply::PopConvert(child->Pop());
+	const auto *inner = apply->PdrgPcrInner();
+	return COperator::EopScalarSubquery == apply->EopidOriginSubq() &&
+		   nullptr != inner && 1 == inner->Size() && (*inner)[0] == column &&
+		   !(*child)[0]->DeriveOutputColumns()->FMember(column) &&
+		   predicate->DeriveUsedColumns()->FMember(column) &&
+		   dslproperties::FDeferredColumnsProvablySafe(child, predicate->DeriveUsedColumns(), true);
+}
+
 // Repeated source symbols constrain the join directly; legacy AttrsEq peers
 // must agree with that binding and with each other.
 const CColRefArray *
@@ -597,6 +614,8 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 		}
 	}
 
+	CDSLSymbolArray *pdrgpsym = popJoin->Pdrgpsym();
+	const ULONG ulSymbols = nullptr == pdrgpsym ? 0 : pdrgpsym->Size();
 	// An inner-join alternative in a semi-join Memo group exposes only its preserved side.
 	// Bind a two-sided DSL relation only when its observable row is available above the join.
 	if (fInner && nullptr != pexprJoin->Pgexpr() && 3 == pexprJoin->Arity())
@@ -606,14 +625,14 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 		{
 			CColRefSetIter cols(*(*pexprJoin)[side]->DeriveOutputColumns());
 			while (cols.Advance())
-				if (CDSLColumnDomain::FObservable(cols.Pcr()) && !outputs->FMember(cols.Pcr()))
+				if (CDSLColumnDomain::FObservable(cols.Pcr()) && !outputs->FMember(cols.Pcr()) &&
+					!(bindings && 3 == ulSymbols &&
+					  FLocalJoinValue((*pexprJoin)[side], cols.Pcr(), (*pexprJoin)[2])))
 					return false;
 		}
 	}
 	// Join symbols are equality keys followed by optional output/schema and/or
 	// residual predicate plus its left/right dependency vectors.
-	CDSLSymbolArray *pdrgpsym = popJoin->Pdrgpsym();
-	const ULONG ulSymbols = nullptr == pdrgpsym ? 0 : pdrgpsym->Size();
 	if (nullptr == pdrgpsym ||
 		(fPredicateJoin ? (3 != ulSymbols &&
 							 !(fAntiJoinNotIn && 6 == ulSymbols))
