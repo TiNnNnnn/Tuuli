@@ -1,0 +1,41 @@
+{
+  "description": "A referenced ctid remains observable through the outer grouping and marker projection.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"fa096b832bc38373\"",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,\"(0,1)\",t",
+      "2,\"(0,2)\",f",
+      "3,\"(0,3)\",f"
+    ],
+    "postgres_output": [
+      "1,\"(0,1)\",t",
+      "2,\"(0,2)\",f",
+      "3,\"(0,3)\",f"
+    ]
+  }
+}

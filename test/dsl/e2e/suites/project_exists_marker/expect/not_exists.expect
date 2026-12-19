@@ -1,0 +1,41 @@
+{
+  "description": "NOT EXISTS reads false for a match and true for a null-padded right side.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"785422d64ca38381\"",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,f",
+      "2,t",
+      "3,t"
+    ],
+    "postgres_output": [
+      "1,f",
+      "2,t",
+      "3,t"
+    ]
+  }
+}

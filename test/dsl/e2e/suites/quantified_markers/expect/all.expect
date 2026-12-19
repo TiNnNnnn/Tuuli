@@ -1,0 +1,55 @@
+{
+  "description": "Projected ALL retains empty, NULL, decisive and duplicate observations across correlated input copies.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"d990e86a9e84c056\"",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,t",
+      "2,t",
+      "3,f",
+      "4,",
+      "5,",
+      "6,f",
+      "7,f",
+      "7,f",
+      "8,",
+      "9,t"
+    ],
+    "postgres_output": [
+      "1,t",
+      "2,t",
+      "3,f",
+      "4,",
+      "5,",
+      "6,f",
+      "7,f",
+      "7,f",
+      "8,",
+      "9,t"
+    ]
+  }
+}

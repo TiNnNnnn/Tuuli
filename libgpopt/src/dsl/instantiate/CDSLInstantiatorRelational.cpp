@@ -10,6 +10,7 @@
 
 #include "gpopt/base/CColRef.h"
 #include "gpopt/base/CColRefSet.h"
+#include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CDistributionSpecHashed.h"
 #include "gpopt/base/COrderSpec.h"
 #include "gpopt/base/CUtils.h"
@@ -259,10 +260,14 @@ CDSLInstantiator::PexprBuildFilter(const CDSLOp *pop,
 	CExpression *child = PexprBuild((*pop)[0], pmodel);
 	CExpression *predicate = PexprBuildFilterPredicate(pop, pmodel);
 	const BOOL correlated = 3 == pop->Pdrgpsym()->Size();
-	if (nullptr == child || nullptr == predicate ||
+	const auto copy = m_input_col_maps.find((*pop)[0]);
+	CExpression *scope = child;
+	if (copy != m_input_col_maps.end())
+		scope = pmodel->PexprTable(PsymResolve((*(*pop)[0]->Pdrgpsym())[0]));
+	if (nullptr == child || nullptr == scope || nullptr == predicate ||
 		!CDSLExprListUtils::FRowScalar(predicate) ||
 		(!correlated &&
-		 !child->DeriveOutputColumns()->ContainsAll(
+		 !scope->DeriveOutputColumns()->ContainsAll(
 			 predicate->DeriveUsedColumns())))
 	{
 		CRefCount::SafeRelease(child);
@@ -278,7 +283,7 @@ CDSLInstantiator::PexprBuildFilter(const CDSLOp *pop,
 			CColRefArray *declared = PdrgpcrResolveCols(
 				PsymResolve((*pop->Pdrgpsym())[i]), pmodel);
 			CColRefArray *actual = CDSLColumnDomain::PdrgpcrFilterDependencies(
-				m_mp, pop, predicate, child, i);
+				m_mp, pop, predicate, scope, i);
 			// Dependency partitions are sets; AttrsUnion preserves construction
 			// order, which need not be the column-id order of DeriveUsedColumns.
 			CColRefSet *declaredSet = GPOS_NEW(m_mp) CColRefSet(m_mp);
@@ -296,6 +301,31 @@ CDSLInstantiator::PexprBuildFilter(const CDSLOp *pop,
 				return nullptr;
 			}
 		}
+	}
+	if (copy != m_input_col_maps.end())
+	{
+		// Only this range's visible columns may be renamed in the enclosing filter.
+		CAutoRef<UlongToColRefMap> ports(GPOS_NEW(m_mp) UlongToColRefMap(m_mp));
+		CColRefSetIter used(*predicate->DeriveUsedColumns());
+		while (used.Advance())
+		{
+			CColRef *col = used.Pcr();
+			if (scope->DeriveOutputColumns()->FMember(col))
+			{
+				const ULONG id = col->Id();
+				CColRef *live = copy->second->Find(&id);
+				if (nullptr == live || !child->DeriveOutputColumns()->FMember(live))
+				{
+					child->Release();
+					predicate->Release();
+					return nullptr;
+				}
+				ports->Insert(GPOS_NEW(m_mp) ULONG(id), live);
+			}
+		}
+		CExpression *mapped = PexprRemapPredicate(m_mp, predicate, ports.Value());
+		predicate->Release();
+		predicate = mapped;
 	}
 	// Preserve the proved target tree, including nested filters and NOTs.
 	return GPOS_NEW(m_mp) CExpression(

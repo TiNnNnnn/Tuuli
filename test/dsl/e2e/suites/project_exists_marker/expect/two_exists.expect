@@ -1,0 +1,48 @@
+{
+  "description": "Two correlated EXISTS in the same projection produce two dependent applications of the marker rule.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"fa096b832bc38373\"",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "fa096b832bc38373",
+          "dst_rule": "fa096b832bc38373",
+          "candidate_status": "ready_cbo"
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,t,t",
+      "2,f,t",
+      "3,f,f"
+    ],
+    "postgres_output": [
+      "1,t,t",
+      "2,f,t",
+      "3,f,f"
+    ]
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "description": "A comparison before EXISTS retains its position when the DSL builds ordinary Apply.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"fa096b832bc38373\"",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,f,t",
+      "2,t,f",
+      "3,f,f"
+    ],
+    "postgres_output": [
+      "1,f,t",
+      "2,t,f",
+      "3,f,f"
+    ]
+  }
+}

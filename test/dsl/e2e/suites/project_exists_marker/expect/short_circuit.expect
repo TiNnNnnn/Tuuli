@@ -1,0 +1,38 @@
+{
+  "description": "EXISTS stops before the later division by zero.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=fa096b832bc38373 status=rejected constraint=ErrorFree"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"fa096b832bc38373\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,t",
+      "2,t",
+      "3,t"
+    ],
+    "postgres_output": [
+      "1,t",
+      "2,t",
+      "3,t"
+    ]
+  }
+}

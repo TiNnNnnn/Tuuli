@@ -1,0 +1,40 @@
+{
+  "description": "Repeated outer keys must retain both rows.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=fa096b832bc38373 status=rejected constraint=Unique"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"fa096b832bc38373\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,t",
+      "1,t",
+      "2,t",
+      "3,f"
+    ],
+    "postgres_output": [
+      "1,t",
+      "1,t",
+      "2,t",
+      "3,f"
+    ]
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "description": "A volatile sibling keeps its evaluation order across outer rows.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"fa096b832bc38373\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"fa096b832bc38373\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,t,f",
+      "2,f,t",
+      "3,f,f"
+    ],
+    "postgres_output": [
+      "1,t,f",
+      "2,f,t",
+      "3,f,f"
+    ]
+  }
+}

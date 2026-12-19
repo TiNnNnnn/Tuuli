@@ -1,0 +1,38 @@
+{
+  "description": "A later division by zero must remain undemanded after a NOT EXISTS witness.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=785422d64ca38381 status=rejected constraint=ErrorFree"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"785422d64ca38381\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,f",
+      "2,f",
+      "3,f"
+    ],
+    "postgres_output": [
+      "1,f",
+      "2,f",
+      "3,f"
+    ]
+  }
+}

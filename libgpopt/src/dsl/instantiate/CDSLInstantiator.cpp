@@ -6,6 +6,7 @@
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "CDSLInstantiatorUtils.h"
 
+#include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
@@ -390,11 +391,20 @@ CDSLInstantiator::PexprBuildInput(const CDSLOp *pop,
 	// same CColRefs would conflate both occurrences and, inside a SetOp, violate
 	// the per-input column identity contract. Copy the complete subtree using a
 	// fresh output-column map, as native ORCA distribution xforms do.
-	CColRefArray *pdrgpcrFrom =
-		pexpr->DeriveOutputColumns()->Pdrgpcr(m_mp);
+	const CColRefSet *outerRefs = pexpr->DeriveOuterReferences();
+	if (!pexpr->DeriveOutputColumns()->IsDisjoint(outerRefs))
+		return nullptr;  // One mapping cannot both rename and preserve the same column.
+	CColRefArray *pdrgpcrFrom = pexpr->DeriveOutputColumns()->Pdrgpcr(m_mp);
 	UlongToColRefMap *phm = GPOS_NEW(m_mp) UlongToColRefMap(m_mp);
 	CColRefArray *pdrgpcrTo =
 		CUtils::PdrgpcrCopy(m_mp, pdrgpcrFrom, false, phm);
+	// Range-local columns are fresh. References to an enclosing query keep its identity.
+	CColRefSetIter outer(*outerRefs);
+	while (outer.Advance())
+	{
+		CColRef *col = outer.Pcr();
+		phm->Insert(GPOS_NEW(m_mp) ULONG(col->Id()), col);
+	}
 	CExpression *pexprCopy = pexpr->PexprCopyWithRemappedColumns(
 		m_mp, phm, true /*must_exist*/);
 	pdrgpcrTo->Release();

@@ -1,0 +1,36 @@
+{
+  "description": "An empty quantified input can skip a division by zero in the comparison.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"33501bae5a215ac9\""
+      ],
+      "no_alternative": [
+        "CXformDSLRule_Project"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "1,f"
+    ],
+    "postgres_output": [
+      "1,f"
+    ]
+  }
+}
