@@ -1554,10 +1554,25 @@ CDSLConstraintChecker::FCheckScalarProperty(const CDSLRule *prule,
 			pexpr = pmodel->PexprScalar(psymBound);
 			break;
 		case EdslsymTable:
-			// Reuse the conservative query domain already audited for quantified
-			// input motion. Deterministic tables must be total and repeatable.
-			return dslproperties::FRelationalTreeProvablyErrorFree(pmodel->PexprTable(psymBound),
-				EdslconDeterministic == pcon->Edslcon());
+		{
+			CExpression *table = pmodel->PexprTable(psymBound);
+			if (deterministic && prule->FUsesTypedBindings() && table &&
+				COperator::EopLogicalLimit == table->Pop()->Eopid())
+			{
+				// KeyAttrs and the input vector of AttrsIntersect can expose a
+				// physical row identity that OutputAttrs deliberately omits.
+				for (ULONG i = 0; i < prule->Pdrgpcon()->Size(); ++i)
+				{
+					const auto *guard = (*prule->Pdrgpcon())[i];
+					if ((EdslconKeyAttrs == guard->Edslcon() ||
+						 EdslconAttrsIntersect == guard->Edslcon()) &&
+						materializer.PsymBindingOrigin(prule, (*guard->Pdrgpsym())[1]) == psymBound)
+						return dslproperties::FRelationalTreeProvablyErrorFree(table, true);
+				}
+				return dslproperties::FQueryDemandInsensitive(table);
+			}
+			return dslproperties::FRelationalTreeProvablyErrorFree(table, deterministic);
+		}
 		case EdslsymExpr:
 			pexpr = pmodel->PexprExpr(psymBound);
 			break;

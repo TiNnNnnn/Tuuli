@@ -28,6 +28,7 @@
 #include "gpopt/metadata/CColumnDescriptor.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
@@ -64,6 +65,7 @@
 #include "gpopt/operators/CScalarFunc.h"
 #include "gpopt/operators/CScalarOp.h"
 #include "gpopt/operators/CScalarCmp.h"
+#include "naucrates/base/IDatumInt4.h"
 #include "naucrates/md/CMDIdGPDB.h"
 #include "naucrates/md/IMDTypeInt4.h"
 #include "naucrates/md/IMDTypeInt8.h"
@@ -758,13 +760,32 @@ EresSystemColumnOutputContract()
 			if (CColRef::EUsed == usage) extra->MarkAsUsed();
 			CColRefArray *cols = GPOS_NEW(mp) CColRefArray(mp);
 			cols->Append(key); cols->Append(extra);
+			auto *rows = GPOS_NEW(mp) IDatum2dArray(mp);
+			const auto *int4 = fix.Pmda()->PtMDType<IMDTypeInt4>();
+			for (INT value : {1, 2})
+			{
+				auto *row = GPOS_NEW(mp) IDatumArray(mp);
+				row->Append(int4->CreateInt4Datum(mp, 1, false));
+				row->Append(int4->CreateInt4Datum(mp, value, false));
+				rows->Append(row);
+			}
 			CExpression *input = GPOS_NEW(mp) CExpression(mp,
-				GPOS_NEW(mp) CLogicalConstTableGet(mp, cols, GPOS_NEW(mp) IDatum2dArray(mp)));
+				GPOS_NEW(mp) CLogicalConstTableGet(mp, cols, rows));
 			CColRefArray *observable = CDSLColumnDomain::PdrgpcrOutput(mp, input->DeriveOutputColumns());
 			const BOOL retain = attno > 0 || CColRef::EUsed == usage;
 			ok &= observable->Size() == (retain ? 2 : 1) &&
 				CDSLColumnDomain::FObservable(extra) == retain;
 			observable->Release();
+			auto *order = GPOS_NEW(mp) COrderSpec(mp);
+			IMDId *less = key->RetrieveType()->GetMdidForCmpType(IMDType::EcmptL);
+			less->AddRef();
+			order->Append(less, key, COrderSpec::EntLast);
+			input->AddRef();
+			CAutoRef<CExpression> slice(GPOS_NEW(mp) CExpression(mp,
+				GPOS_NEW(mp) CLogicalLimit(mp, order, true, true, false), input,
+				CUtils::PexprScalarConstInt8(mp, 0), CUtils::PexprScalarConstInt8(mp, 1)));
+			ok &= !dslproperties::FRelationalTreeProvablyErrorFree(slice.Value(), true) &&
+				dslproperties::FQueryDemandInsensitive(slice.Value()) == !retain;
 			for (BOOL physical : {false, true})
 			{
 				const std::string columns = physical
@@ -779,6 +800,14 @@ EresSystemColumnOutputContract()
 					domain->PexprTarget()->DeriveOutputColumns()->FMember(extra) == (physical || retain);
 				GPOS_DELETE(domain);
 				domainRule->Release();
+				CDSLRule *checked = PdslruleParseLocal(mp,
+					("Input<t0>|Proj*<a0 s0>(Input<t1>)|t1 := t0;" + columns +
+					 ";SchemaFromAttrs(s0,a0);Deterministic(t0)").c_str());
+				GPOS_UNITTEST_ASSERT(nullptr != checked);
+				domain = CDSLRuleEngine::Instance()->PdecisionEvaluate(mp, checked, slice.Value());
+				ok &= (EdsldecisionReady == domain->Status()) == (!physical && !retain);
+				GPOS_DELETE(domain);
+				checked->Release();
 			}
 			const std::string captured = CDSLPlanTemplate::Serialize(mp, input);
 			ok &= (captured.find("\"implicit_system_columns\":[]") != std::string::npos) == retain;

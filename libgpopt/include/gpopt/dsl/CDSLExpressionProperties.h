@@ -31,8 +31,9 @@ BOOL FScalarTreeProvablyErrorFree(CExpression *pexpr,
 	const CMaxCard &aggregateInput = CMaxCard());
 BOOL FAggregateTreeProvablyErrorFree(CExpression *pexpr, CExpression *inputBound);
 BOOL FScalarTreeProvablyDeterministic(CExpression *pexpr);
+// observableOnly applies to this output boundary, never to its inputs.
 BOOL FRelationalTreeProvablyErrorFree(CExpression *pexpr,
-	BOOL deterministic = false);
+	BOOL deterministic = false, BOOL observableOnly = false);
 // A deferred SubPlan output is an evaluation, not an ordinary stored column.
 BOOL FDeferredColumnsProvablySafe(CExpression *source, const CColRefSet *used,
 	BOOL deterministic);

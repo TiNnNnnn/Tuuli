@@ -1,8 +1,10 @@
 // Native expression properties shared by DSL matching, checks and construction.
 #include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/base/CColRefSet.h"
+#include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CColRefTable.h"
 #include "gpopt/base/CFunctionalDependency.h"
 #include "gpopt/base/CKeyCollection.h"
@@ -850,7 +852,7 @@ FAggregateTreeProvablyErrorFree(CExpression *pexpr, CExpression *inputBound)
 }
 
 BOOL
-FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
+FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL observableOnly)
 {
 	if (nullptr == pexpr) return false;
 	if (pexpr->Pop()->FScalar())
@@ -924,11 +926,17 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 				{
 					if (view.m_pos->IsEmpty()) return false;
 					CAutoRef<CColRefSet> ordered(view.m_pos->PcrsUsed(COptCtxt::PoctxtFromTLS()->Pmp()));
-					if (!ordered->ContainsAll(view.m_pexprChild->DeriveOutputColumns()))
+					// Implicit system columns are outside the DSL row. Explicit
+					// reads, including system columns, must still be determined.
+					CColRefSetIter output(*view.m_pexprChild->DeriveOutputColumns());
+					while (output.Advance())
 					{
+						if (ordered->FMember(output.Pcr()) ||
+							(observableOnly && !CDSLColumnDomain::FObservable(output.Pcr()))) continue;
 						const CKeyCollection *keys = view.m_pexprChild->DeriveKeyCollection();
 						if (nullptr == keys || !keys->FKey(ordered.Value(), false /* exact match */))
 							return false;
+						break;
 					}
 				}
 			}
@@ -1075,7 +1083,7 @@ FScalarTreeProvablyDeterministic(CExpression *pexpr)
 BOOL
 FQueryDemandInsensitive(CExpression *pexpr)
 {
-	return FRelationalTreeProvablyErrorFree(pexpr, true);
+	return FRelationalTreeProvablyErrorFree(pexpr, true, true /* observableOnly */);
 }
 
 BOOL
