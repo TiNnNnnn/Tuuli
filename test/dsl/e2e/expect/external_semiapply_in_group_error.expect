@@ -1,0 +1,68 @@
+{
+  "description": "The NULL correlation key excludes the zero divisor before grouping. Pulling the equality above the aggregate would evaluate an unreachable division.",
+  "plans": [
+    {
+      "name": "replacement",
+      "xform_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "policy": "external_semiapply_in_grouped_range.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "DSL_CONSTRAINT_TRACE rule_hash=0573ade528949f8d status=rejected constraint=ErrorFree"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformLeftSemiApply2LeftSemiJoin"
+    ],
+    "policy": "external_semiapply_in_grouped_range.policy",
+    "output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ],
+    "postgres_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ],
+    "off_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ]
+  }
+}

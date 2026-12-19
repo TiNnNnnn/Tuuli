@@ -7,7 +7,7 @@
     "scope": "Two distinct deterministic, error-free correlated EXISTS conjuncts in one Select",
     "status": "verified_full_replacement",
     "dsl_rule_hashes": [
-      "4f3da4063a3836ad",
+      "0441c73731d28e98",
       "f91ba8ce73b0da11",
       "c10790cd2aca029b"
     ]
@@ -28,7 +28,7 @@
       "policy": "isolate_explicit_existential_apply.policy",
       "contains": [
         "CXformDSLRule_Select",
-        "\"rule_hash\":\"4f3da4063a3836ad\""
+        "\"rule_hash\":\"0441c73731d28e98\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -56,14 +56,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "\"status\":\"applied\",\"rule_hash\":\"f91ba8ce73b0da11\"",
         "\"status\":\"applied\",\"rule_hash\":\"c10790cd2aca029b\""
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "4f3da4063a3836ad",
+          "src_rule": "0441c73731d28e98",
           "dst_rule": "f91ba8ce73b0da11",
           "target_path": "r/0",
           "dst_binding_path": "r",

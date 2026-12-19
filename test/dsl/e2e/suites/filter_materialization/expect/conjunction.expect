@@ -43,7 +43,7 @@
           "target_operators": [
             "CLogicalProject",
             "CLogicalSelect",
-            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalLeftOuterApply",
             "CLogicalGet",
             "CLogicalGbAgg",
             "CLogicalSelect",

@@ -20,7 +20,7 @@
       "policy": "isolate_explicit_quantified_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "\"status\":\"applied\",\"rule_hash\":\"2a403f8d75cfe226\""
       ]
     }

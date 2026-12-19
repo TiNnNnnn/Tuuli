@@ -7,7 +7,7 @@
     "scope": "One correlated NOT EXISTS in an inner-join predicate with references to both inputs; deterministic, error-free inputs admitted by the explicit binding adapter",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "4f3da4063a3836ad",
+      "0441c73731d28e98",
       "3ac742c807fd9c27",
       "f37f3cbe4c7c9b10"
     ]
@@ -58,7 +58,7 @@
       "stats_experiment": "subq_join2apply_notexists_both.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "\"status\":\"applied\",\"rule_hash\":\"3ac742c807fd9c27\"",
         "\"status\":\"applied\",\"rule_hash\":\"f37f3cbe4c7c9b10\""
       ],
@@ -68,7 +68,7 @@
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "4f3da4063a3836ad",
+          "src_rule": "0441c73731d28e98",
           "dst_rule": "3ac742c807fd9c27",
           "target_path": "r/0"
         },

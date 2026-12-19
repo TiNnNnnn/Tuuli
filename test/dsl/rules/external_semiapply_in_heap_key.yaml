@@ -1,0 +1,6 @@
+experiment: heap-key
+discover: false
+template_fingerprint: 9770e37f6f94b112
+template_root: r
+template_bindings: true
+cardinalities:

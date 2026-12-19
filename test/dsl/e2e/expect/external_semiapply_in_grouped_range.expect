@@ -1,0 +1,149 @@
+{
+  "description": "Grouped correlated IN retains HAVING min(seq) and the external range. The isolated DSL chain combines filters, moves a grouping-key equality, and builds the final join.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "xform_trace": true,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "xform: CXformLeftSemiApplyInWithExternalCorrs2InnerJoin,",
+        "Grp Cols: [\"id\" (8), \"k\" (9)][Global]"
+      ]
+    },
+    {
+      "name": "replacement",
+      "xform_trace": true,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "policy": "external_semiapply_in_grouped_range.policy",
+      "stats_experiment": "external_semiapply_in_grouped_range.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0573ade528949f8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\"",
+        "Grp Cols: [\"id\" (8), \"k\" (9)][Global]"
+      ],
+      "not_contains": [
+        "xform: CXformLeftSemiApplyInWithExternalCorrs2InnerJoin,"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "91905ebab4da4402",
+          "dst_rule": "f4f88c66b44af0d7",
+          "target_path": "r",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f4f88c66b44af0d7",
+          "source_tree": "CLogicalLeftSemiJoin/3 CLogicalGet/0 CLogicalGbAgg/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/1 CScalarIdent/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarBoolOp/2 CScalarBoolOp/2 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarCmp/2 CScalarIdent/0 CScalarConst/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformLeftSemiApply2LeftSemiJoin"
+    ],
+    "policy": "external_semiapply_in_grouped_range.policy",
+    "output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ],
+    "postgres_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ],
+    "off_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,1",
+      "2,2,1",
+      "2,2,1",
+      "2,,0",
+      ",3,0"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,1",
+        "1,1,1",
+        "1,1,1",
+        "1,2,1",
+        "2,2,1",
+        "2,2,1",
+        "2,,0",
+        ",3,0"
+      ],
+      "replacement": [
+        "1,1,1",
+        "1,1,1",
+        "1,1,1",
+        "1,2,1",
+        "2,2,1",
+        "2,2,1",
+        "2,,0",
+        ",3,0"
+      ]
+    }
+  }
+}

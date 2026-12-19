@@ -7,7 +7,7 @@
     "scope": "Correlated ANY in a three-input inner-join region with safe AND splitting and explicit quantified lowering; downstream decorrelation and keyed IN elimination retain their existing definitions",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "4f3da4063a3836ad",
+      "0441c73731d28e98",
       "eb808b80935652d6"
     ]
   },
@@ -60,7 +60,7 @@
       "stats_experiment": "subq_join2apply_any_chain.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
       ],
       "not_contains": [
@@ -69,13 +69,13 @@
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "4f3da4063a3836ad",
-          "dst_rule": "4f3da4063a3836ad",
+          "src_rule": "0441c73731d28e98",
+          "dst_rule": "0441c73731d28e98",
           "target_path": "r"
         },
         {
           "scheduler": "cbo",
-          "src_rule": "4f3da4063a3836ad",
+          "src_rule": "0441c73731d28e98",
           "dst_rule": "eb808b80935652d6",
           "target_path": "r/0",
           "dst_binding_path": "r",

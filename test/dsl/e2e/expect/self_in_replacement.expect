@@ -7,7 +7,7 @@
     "scope": "Positive single-column IN with an independent filtered RHS and a separate deterministic outer conjunct.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "4f3da4063a3836ad",
+      "0441c73731d28e98",
       "eb808b80935652d6"
     ]
   },
@@ -29,7 +29,7 @@
       "policy": "isolate_subq_join2apply_any_chain.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
       ]
     },
@@ -54,7 +54,7 @@
       "policy": "isolate_subq_join2apply_any_chain.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
       ],
       "provenance": {

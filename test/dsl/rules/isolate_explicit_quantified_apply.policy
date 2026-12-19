@@ -1,7 +1,7 @@
 # Explicit ANY/ALL lowering only: no legacy capture macros or budget limits.
 - rule: '*'
   enabled: false
-- rule: 4f3da4063a3836ad
+- rule: 0441c73731d28e98
   enabled: true
 - rule: eb808b80935652d6
   enabled: true

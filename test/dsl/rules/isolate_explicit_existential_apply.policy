@@ -2,7 +2,7 @@
 # No search budget cap: these rules must work under ordinary CBO exploration.
 - rule: '*'
   enabled: false
-- rule: '4f3da4063a3836ad'
+- rule: '0441c73731d28e98'
   enabled: true
 - rule: 'f91ba8ce73b0da11'
   enabled: true

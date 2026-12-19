@@ -7,10 +7,10 @@
       "policy": "isolate_explicit_existential_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"4f3da4063a3836ad\""
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"0441c73731d28e98\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "Falling back to Postgres"
       ]
     }

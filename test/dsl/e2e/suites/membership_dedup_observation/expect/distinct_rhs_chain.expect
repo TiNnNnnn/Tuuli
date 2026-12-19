@@ -35,7 +35,7 @@
       "rule_source_routes": [
         {
           "rule_hash": "a261a04c12ff6cb5",
-          "route_sequence": 5,
+          "source_tree": "CLogicalLeftSemiJoin/3 CLogicalProject/2 CLogicalInnerJoin/3 CLogicalGet/0 CLogicalGbAgg/2 CLogicalGet/0 CScalarProjectList/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/0 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0",
           "operators": [
             "CLogicalLeftSemiJoin",
             "CLogicalProject",

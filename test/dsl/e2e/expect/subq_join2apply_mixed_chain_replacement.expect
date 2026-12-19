@@ -10,7 +10,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "24b3fadb6375b83f",
-      "4f3da4063a3836ad",
+      "0441c73731d28e98",
       "f91ba8ce73b0da11",
       "c10790cd2aca029b"
     ],
@@ -66,7 +66,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"24b3fadb6375b83f\"",
-        "\"status\":\"applied\",\"rule_hash\":\"4f3da4063a3836ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "\"status\":\"applied\",\"rule_hash\":\"f91ba8ce73b0da11\"",
         "\"status\":\"applied\",\"rule_hash\":\"c10790cd2aca029b\""
       ],
@@ -77,12 +77,12 @@
         {
           "scheduler": "cbo",
           "src_rule": "24b3fadb6375b83f",
-          "dst_rule": "4f3da4063a3836ad",
+          "dst_rule": "0441c73731d28e98",
           "target_path": "r"
         },
         {
           "scheduler": "cbo",
-          "src_rule": "4f3da4063a3836ad",
+          "src_rule": "0441c73731d28e98",
           "dst_rule": "f91ba8ce73b0da11",
           "target_path": "r/0"
         },

@@ -1,0 +1,146 @@
+{
+  "description": "Correlated IN over duplicate heap rows retains ctid through DISTINCT after the inner join.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "xform_trace": true,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "xform: CXformLeftSemiApplyInWithExternalCorrs2InnerJoin,"
+      ]
+    },
+    {
+      "name": "replacement",
+      "xform_trace": true,
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "policy": "correlated_filter_join.policy",
+      "stats_experiment": "external_semiapply_in_heap_key.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\"",
+        "Grp Cols: [\"a\" (8), \"b\" (9), \"ctid\" (10)][Global], Minimal Grp Cols: []"
+      ],
+      "not_contains": [
+        "xform: CXformLeftSemiApplyInWithExternalCorrs2InnerJoin,"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "91905ebab4da4402",
+          "dst_rule": "f4f88c66b44af0d7",
+          "target_path": "r",
+          "dst_binding_path": "r",
+          "relation": "memo_consumes",
+          "producer_outcome": "memo_inserted",
+          "candidate_status": "ready_cbo"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f4f88c66b44af0d7",
+          "source_fingerprint": "9770e37f6f94b112",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformLeftSemiApply2LeftSemiJoin"
+    ],
+    "policy": "correlated_filter_join.policy",
+    "output": [
+      "1,1,5",
+      "1,1,5",
+      "1,1,5",
+      "1,2,3",
+      "2,2,3",
+      "2,2,3",
+      "2,,0",
+      ",3,0"
+    ],
+    "postgres_output": [
+      "1,1,5",
+      "1,1,5",
+      "1,1,5",
+      "1,2,3",
+      "2,2,3",
+      "2,2,3",
+      "2,,0",
+      ",3,0"
+    ],
+    "off_output": [
+      "1,1,5",
+      "1,1,5",
+      "1,1,5",
+      "1,2,3",
+      "2,2,3",
+      "2,2,3",
+      "2,,0",
+      ",3,0"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1,5",
+        "1,1,5",
+        "1,1,5",
+        "1,2,3",
+        "2,2,3",
+        "2,2,3",
+        "2,,0",
+        ",3,0"
+      ],
+      "replacement": [
+        "1,1,5",
+        "1,1,5",
+        "1,1,5",
+        "1,2,3",
+        "2,2,3",
+        "2,2,3",
+        "2,,0",
+        ",3,0"
+      ]
+    }
+  }
+}

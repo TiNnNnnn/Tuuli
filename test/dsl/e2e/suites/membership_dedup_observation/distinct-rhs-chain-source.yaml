@@ -1,7 +1,6 @@
 experiment: membership-distinct-rhs-chain
 discover: false
-template_route: 5
-template_fingerprint: 4f92073ab2c73a70
+template_source_tree: CLogicalLeftSemiJoin/3 CLogicalProject/2 CLogicalInnerJoin/3 CLogicalGet/0 CLogicalGbAgg/2 CLogicalGet/0 CScalarProjectList/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/0 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0
 template_root: r
 template_bindings: true
 cardinalities:

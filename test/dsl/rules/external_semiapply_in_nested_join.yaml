@@ -1,0 +1,6 @@
+experiment: nested-join-key
+discover: false
+template_source_tree: CLogicalLeftSemiJoin/3 CLogicalSelect/2 CLogicalGet/0 CScalarBoolOp/1 CScalarNullTest/1 CScalarIdent/0 CLogicalSelect/2 CLogicalInnerJoin/3 CLogicalGet/0 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarBoolOp/2 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0
+template_root: r
+template_bindings: true
+cardinalities:
