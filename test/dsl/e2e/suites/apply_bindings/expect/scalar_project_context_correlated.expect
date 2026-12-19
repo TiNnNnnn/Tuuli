@@ -14,7 +14,7 @@
       "native_observation": "all_source_outputs",
       "contains": [
         "Optimizer: pg_orca",
-        "CLogicalLeftOuterCorrelatedApply",
+        "CLogicalLeftOuterApply",
         "\"status\":\"applied\",\"rule_hash\":\"899834d77652f23d\""
       ],
       "not_contains": [
@@ -36,7 +36,7 @@
           ],
           "target_operators": [
             "CLogicalProject",
-            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalLeftOuterApply",
             "CLogicalGet",
             "CLogicalGbAgg",
             "CLogicalSelect",

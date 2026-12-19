@@ -1,0 +1,7 @@
+experiment: correlated-scalar-singleton
+discover: false
+template_route: 1
+template_fingerprint: 16567bfcceace41d
+template_root: r
+template_bindings: true
+cardinalities:

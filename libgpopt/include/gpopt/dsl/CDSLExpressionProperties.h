@@ -22,6 +22,8 @@ BOOL FMixedWidthIntegerComparison(gpmd::IMDId *comparison);
 OID GroupingComparisonDomain(const gpmd::IMDType *type);
 BOOL FBytewiseJsonbGrouping(const gpmd::IMDType *type);
 BOOL FGroupingIdentifiesInputRow(gpos::CMemoryPool *mp, CExpression *input, const CColRefArray *grouping);
+BOOL FScalarSubplanMayReturnMany(gpos::CMemoryPool *mp, CExpression *input);
+BOOL FAtMostOneDistinctGroup(gpos::CMemoryPool *mp, CExpression *input);
 BOOL FGroupingKeysSafeForRewrite(gpos::CMemoryPool *mp, CExpression *group);
 // Inputs are borrowed. Unknown operators are not evidence of error freedom.
 // aggregateInput must belong to the aggregate's actual relational input.

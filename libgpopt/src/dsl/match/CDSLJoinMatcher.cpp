@@ -561,13 +561,18 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 	if (fExpectedInnerApply || fExpectedLeftOuterApply)
 	{
 		CLogicalApply *apply = CLogicalApply::PopConvert(pexprJoin->Pop());
-		// A correlated ANY/ALL/EXISTS value carrier folds an inner result set
-		// into a boolean SubPlan value. It is not the row-producing Apply of
-		// the DSL, even when its inner relation has no outer references.
-		if (apply->FCorrelated() &&
-			COperator::EopScalarSubquery != apply->EopidOriginSubq())
-		{
+		if (apply->FCorrelated() && COperator::EopScalarSubquery != apply->EopidOriginSubq())
 			return false;
+		if (apply->FCorrelated() && dslproperties::FScalarSubplanMayReturnMany(m_mp, (*pexprJoin)[1]))
+		{
+			// Only a local rewrite can keep this native cardinality check.
+			// The builder verifies both children, the selected columns and the predicate.
+			const CDSLOp *target = m_prule ? m_prule->PfragTgt()->PopRoot() : nullptr;
+			if (!bindings || popJoin != m_prule->PfragSrc()->PopRoot() ||
+				target->Edslop() != popJoin->Edslop() || !target->Pdrgpsym() ||
+				target->Pdrgpsym()->Size() != 4 ||
+				(*popJoin)[0]->Edslop() != EdslopInput || (*popJoin)[1]->Edslop() != EdslopInput)
+				return false;
 		}
 	}
 	// ALL continues after UNKNOWN; the DSL NULL-aware carrier may stop there.

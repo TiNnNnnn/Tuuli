@@ -32,6 +32,7 @@
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalMaxOneRow.h"
+#include "gpopt/operators/CLogicalLeftOuterApply.h"
 #include "gpopt/operators/CLogicalLeftOuterCorrelatedApply.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CScalarNullTest.h"
@@ -143,6 +144,12 @@ EresScalarSubqueryTotality()
 		}
 		CExpression *query = GPOS_NEW(mp) CExpression(mp,
 			GPOS_NEW(mp) CLogicalConstTableGet(mp, columns, values));
+		if (shape == 0 && rows <= 1)
+		{
+			CExpression *group = fix.PexprLogicalGbAgg(query, columns);
+			GPOS_UNITTEST_ASSERT(dslproperties::FAtMostOneDistinctGroup(mp, group));
+			group->Release();
+		}
 		if (shape == 1)
 			query = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalMaxOneRow(mp), query);
 		if (shape == 2)
@@ -162,6 +169,16 @@ EresScalarSubqueryTotality()
 		const CColRef *selected = shape == 4
 			? COptCtxt::PoctxtFromTLS()->Pcf()->PcrCreate(
 				(*columns)[0]->RetrieveType(), default_type_modifier) : (*columns)[0];
+		if (shape == 0 || shape == 3 || shape == 4)
+		{
+			query->AddRef();
+			CExpression *apply = CUtils::PexprLogicalApply<CLogicalLeftOuterApply>(
+				mp, fix.PexprLogicalGet("ordinary_outer", 1), query, selected,
+				COperator::EopScalarSubquery);
+			GPOS_UNITTEST_ASSERT(dslproperties::FQueryDemandInsensitive(apply) ==
+								 (shape == 0 && rows <= 1));
+			apply->Release();
+		}
 		CExpression *scalar = GPOS_NEW(mp) CExpression(mp,
 			GPOS_NEW(mp) CScalarSubquery(mp, selected, shape == 5, false), query);
 		const BOOL repeatable = rows <= 1 && shape <= 2;

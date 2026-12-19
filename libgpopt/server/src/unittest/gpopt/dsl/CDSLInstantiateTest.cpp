@@ -2992,6 +2992,28 @@ CDSLInstantiateTest::EresUnittest_ApplyExpressionBindings()
 		source->Release(); right->Release(); predNN->Release(); pred->Release();
 		onNN->Release(); on->Release(); l->Release(); r->Release(); rule->Release();
 	}
+	// Two inner rows still belong to one native scalar SubPlan. Changing its
+	// closed condition is safe only when the truth value stays the same.
+	{
+		auto *rows = GPOS_NEW(mp) IDatum2dArray(mp);
+		for (ULONG i = 0; i < 2; ++i) rows->Append(GPOS_NEW(mp) IDatumArray(mp));
+		CExpression *right = CUtils::PexprAddProjection(mp,
+			GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalConstTableGet(
+				mp, GPOS_NEW(mp) CColRefArray(mp), rows)), CUtils::PexprScalarConstInt4(mp, 6));
+		CAutoRef<CExpression> source(CUtils::PexprLogicalApply<CLogicalLeftOuterCorrelatedApply>(
+			mp, input(), right, right->DeriveOutputColumns()->PcrFirst(), COperator::EopScalarSubquery));
+		for (BOOL same : {false, true})
+		{
+			const std::string text = std::string("LeftApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|LeftApply<") +
+				(same ? "Not(Not(p0))" : "Not(p0)") +
+				" a3 a4 a5>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;a3 := a0;a4 := a1;a5 := a2";
+			CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, text.c_str()));
+			GPOS_UNITTEST_ASSERT(rule.Value());
+			auto *decision = CDSLRuleEngine::Instance()->PdecisionEvaluate(mp, rule.Value(), source.Value());
+			ok &= decision->Status() == (same ? EdsldecisionReady : EdsldecisionInstantiateRejected);
+			GPOS_DELETE(decision);
+		}
+	}
 	// Equal source predicates do not imply equal carrier metadata. Both target
 	// predicates can use the same capture, but each must retain its own carrier.
 	for (BOOL wrongCarrier : {false, true})

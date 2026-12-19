@@ -435,6 +435,31 @@ FGroupingKeysSafeForRewrite(CMemoryPool *mp, CExpression *group)
 	return FGroupingKeysProvablyErrorFree(agg, mp, (*group)[0]);
 }
 
+BOOL
+FAtMostOneDistinctGroup(CMemoryPool *mp, CExpression *right)
+{
+	if (COperator::EopLogicalGbAgg != right->Pop()->Eopid() || right->Arity() != 2)
+		return false;
+	const auto *agg = CLogicalGbAgg::PopConvert(right->Pop());
+	if (!agg->FGlobal() || agg->FGeneratesDuplicates() || (*right)[1]->Arity() != 0 ||
+		!FGroupingKeysSafeForRewrite(mp, right))
+		return false;
+	// Grouping cannot split a single input row into multiple groups.
+	if ((*right)[0]->DeriveMaxCard().Ull() <= 1) return true;
+	// DISTINCT has at most one group when every input key is fixed (including NULL).
+	CConstraint *constraint = (*right)[0]->DerivePropertyConstraint()->Pcnstr();
+	if (nullptr == constraint) return false;
+	for (ULONG i = 0; i < agg->Pdrgpcr()->Size(); ++i)
+	{
+		const CColRef *key = (*agg->Pdrgpcr())[i];
+		CConstraint *column = constraint->Pcnstr(mp, key);
+		BOOL fixed = CPredicateUtils::FConstColumn(column, key);
+		CRefCount::SafeRelease(column);
+		if (!fixed) return false;
+	}
+	return true;
+}
+
 static BOOL
 FIntegerConstant(CExpression *expr, LINT *value)
 {
@@ -448,6 +473,12 @@ FIntegerConstant(CExpression *expr, LINT *value)
 		case IMDType::EtiInt8: *value = dynamic_cast<IDatumInt8 *>(datum)->Value(); return true;
 		default: return false;
 	}
+}
+
+BOOL
+FScalarSubplanMayReturnMany(CMemoryPool *mp, CExpression *input)
+{
+	return input->DeriveMaxCard().Ull() > 1 && !FAtMostOneDistinctGroup(mp, input);
 }
 
 static BOOL
@@ -792,6 +823,26 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic)
 			return FRelationalTreeProvablyErrorFree((*pexpr)[0], deterministic) &&
 				FScalarErrorFree((*pexpr)[1], (*pexpr)[0]->DeriveMaxCard(), (*pexpr)[0]) &&
 				(!deterministic || FScalarTreeProvablyDeterministic((*pexpr)[1]));
+		}
+		case COperator::EopLogicalLeftOuterApply:
+		{
+			// The executor may read a scalar SubPlan here. Its single-row bound
+			// and every demanded child must be safe on each outer rebind.
+			const auto *apply = CLogicalApply::PopConvert(pexpr->Pop());
+			if (3 != pexpr->Arity() || COperator::EopScalarSubquery != apply->EopidOriginSubq() ||
+				!CUtils::FScalarConstTrue((*pexpr)[2])) return false;
+			CExpression *left = (*pexpr)[0], *right = (*pexpr)[1];
+			const auto *selected = apply->PdrgPcrInner();
+			if (!left->Pop()->FLogical() || !right->Pop()->FLogical() ||
+				!selected || 1 != selected->Size() || 1 != right->DeriveOutputColumns()->Size() ||
+				!right->DeriveOutputColumns()->FMember((*selected)[0]) ||
+				!left->DeriveOutputColumns()->ContainsAll(right->DeriveOuterReferences())) return false;
+			if (1 < right->DeriveMaxCard().Ull())
+			{
+				auto *ctx = ITask::Self() ? COptCtxt::PoctxtFromTLS() : nullptr;
+				if (!ctx || !FAtMostOneDistinctGroup(ctx->Pmp(), right)) return false;
+			}
+			break;
 		}
 		case COperator::EopLogicalLimit:
 		{

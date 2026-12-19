@@ -14,6 +14,7 @@
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
+#include "gpopt/base/CPropConstraint.h"
 #include "gpopt/operators/CLogicalInnerJoin.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalInnerApply.h"
@@ -44,6 +45,20 @@ using namespace gpopt::dslinstantiator;
 
 namespace
 {
+// The scalar SubPlan may be demanded by its condition. Closed, total Boolean
+// expressions with the same exact truth value cannot change that demand.
+BOOL
+FSameSubplanPredicate(CMemoryPool *mp, CExpression *source, CExpression *target)
+{
+	if (CDSLMatchView::FSameCapturedExpression(source, target)) return true;
+	for (CExpression *expr : {source, target})
+		if (expr->DeriveUsedColumns()->Size() || expr->DeriveHasSubquery() ||
+			!dslproperties::FQueryDemandInsensitive(expr)) return false;
+	const auto value = CScalar::EberEvaluate(mp, source);
+	return (value == CScalar::EberTrue || value == CScalar::EberFalse || value == CScalar::EberNull) &&
+		value == CScalar::EberEvaluate(mp, target);
+}
+
 CExpression *
 PexprBindApply(CMemoryPool *mp, COperator *apply, CExpression *input,
 			   CExpression *query, CExpression *predicate)
@@ -206,21 +221,24 @@ PexprCorrelatedExistence(CMemoryPool *mp, BOOL semi, CExpression *left,
 }
 
 COperator *
-PopFreshRowApply(CMemoryPool *mp, BOOL outer, CExpression *right,
-				 CExpression *predicate)
+PopFreshRowApply(CMemoryPool *mp, BOOL outer, CExpression *left,
+				 CExpression *right, CExpression *predicate)
 {
-	// The native outer Apply requires a scalar RHS max-card contract.
-	if (0 == right->DeriveOutputColumns()->Size() ||
-		(outer && 1 < right->DeriveMaxCard().Ull()))
-		return nullptr;
-	if (0 != right->DeriveOuterReferences()->Size())
+	if (0 == right->DeriveOutputColumns()->Size()) return nullptr;
+	const BOOL needsGroupBound = outer && right->DeriveMaxCard().Ull() > 1;
+	if (needsGroupBound || 0 != right->DeriveOuterReferences()->Size())
 	{
-		// A one-column, at-most-one-row outer Apply ON TRUE has exactly
-		// scalar SubPlan semantics, including NULL on an empty RHS. A wider
-		// row or an inner Apply cannot use that executor representation.
 		if (!outer || 1 != right->DeriveOutputColumns()->Size() ||
-			!CUtils::FScalarConstTrue(predicate))
+			!CUtils::FScalarConstTrue(predicate) ||
+			(needsGroupBound && !dslproperties::FAtMostOneDistinctGroup(mp, right)))
 			return nullptr;
+		// Eagerly exposing a scalar column also reads previously deferred values.
+		if (left->DeriveOutputColumns()->ContainsAll(right->DeriveOuterReferences()) &&
+			dslproperties::FQueryDemandInsensitive(right) &&
+			dslproperties::FDeferredColumnsProvablySafe(left, left->DeriveOutputColumns(), true))
+			return GPOS_NEW(mp) CLogicalLeftOuterApply(
+				mp, right->DeriveOutputColumns()->Pdrgpcr(mp), COperator::EopScalarSubquery);
+		if (needsGroupBound) return nullptr;
 		return GPOS_NEW(mp) CLogicalLeftOuterCorrelatedApply(
 			mp, right->DeriveOutputColumns()->Pdrgpcr(mp),
 			COperator::EopScalarSubquery);
@@ -273,7 +291,7 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 		COperator *apply = nullptr;
 		if (nullptr != left && nullptr != right &&
 			left->DeriveOutputColumns()->IsDisjoint(right->DeriveOutputColumns()))
-			apply = PopFreshRowApply(m_mp, fLeftOuterApply, right, predicate);
+			apply = PopFreshRowApply(m_mp, fLeftOuterApply, left, right, predicate);
 		if (nullptr == apply)
 		{
 			CRefCount::SafeRelease(left);
@@ -703,7 +721,15 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 					? nullptr
 					: PdrgpcrMapToTarget((*pop)[1], pexprRight,
 										 pdrgpcrInner, pmodel);
-			if ((!ordinaryExistential && nullptr == pdrgpcrTargetInner) ||
+			const BOOL preserveSubplan = (fLeftOuterApply || fInnerApply) && popCarrier->FCorrelated() &&
+				dslproperties::FScalarSubplanMayReturnMany(m_mp, (*pexprCarrier)[1]);
+			if ((preserveSubplan &&
+				 (pexprLeft != (*pexprCarrier)[0] || pexprRight != (*pexprCarrier)[1] ||
+				  !pdrgpcrTargetInner || !pdrgpcrTargetInner->Equals(pdrgpcrInner) ||
+				  (fInnerApply && CUtils::FScalarConstTrue((*pexprCarrier)[2]) !=
+					 CUtils::FScalarConstTrue(pexprTargetPred)) ||
+				  !FSameSubplanPredicate(m_mp, (*pexprCarrier)[2], pexprTargetPred))) ||
+				(!ordinaryExistential && nullptr == pdrgpcrTargetInner) ||
 				((fInnerApply || fLeftOuterApply) && 0 == pdrgpcrTargetInner->Size()))
 			{
 				CRefCount::SafeRelease(pdrgpcrTargetInner);
@@ -808,7 +834,7 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop,
 		case EdslopLeftOuterApply:
 			if (nullptr == popJoin)
 			{
-				popJoin = PopFreshRowApply(m_mp, fLeftOuterApply, pexprRight,
+				popJoin = PopFreshRowApply(m_mp, fLeftOuterApply, pexprLeft, pexprRight,
 					pexprTargetPred);
 				if (nullptr == popJoin)
 				{
