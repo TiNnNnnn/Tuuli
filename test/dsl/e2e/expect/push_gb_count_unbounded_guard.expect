@@ -1,0 +1,52 @@
+{
+  "description": "A unique lookup alone gives no finite bound on the number of rows in the other input.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbWithHavingBelowJoin",
+        "CXformPushGbBelowJoin"
+      ],
+      "policy": "isolate_push_gb_residual.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"135177a1ecf4c0c2\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"135177a1ecf4c0c2\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbWithHavingBelowJoin",
+      "CXformPushGbBelowJoin"
+    ],
+    "policy": "isolate_push_gb_residual.policy",
+    "output": [
+      "1,1,3",
+      "1,2,1",
+      "2,2,2"
+    ],
+    "postgres_output": [
+      "1,1,3",
+      "1,2,1",
+      "2,2,2"
+    ],
+    "off_output": [
+      "1,1,3",
+      "1,2,1",
+      "2,2,2"
+    ],
+    "plan_outputs": {
+      "guard": [
+        "1,1,3",
+        "1,2,1",
+        "2,2,2"
+      ]
+    }
+  }
+}

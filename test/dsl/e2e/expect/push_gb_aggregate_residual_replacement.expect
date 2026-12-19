@@ -1,5 +1,18 @@
 {
-  "description": "Safety gap: unbounded COUNT cannot satisfy aggregate ErrorFree; preserve the original query and reject the unsafe rewrite",
+  "description": "COUNT over a unique int4 lookup stays bounded before and after aggregate pushdown.",
+  "replacement": {
+    "xforms": [
+      "CXformPushGbBelowJoin"
+    ],
+    "scope": "COUNT of an outer column over a many-to-one int4 join with a bounded outer scan and a residual predicate.",
+    "status": "verified_partial_replacement",
+    "excluded_native_domains": [
+      "Joins that can multiply rows beyond the checked bound and aggregate arguments that can raise errors"
+    ],
+    "dsl_rule_hashes": [
+      "135177a1ecf4c0c2"
+    ]
+  },
   "plans": [
     {
       "name": "native",
@@ -13,13 +26,11 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"c4d2ca75e10dc4e0\"",
-        "\"failed_constraint\":\"ErrorFree\""
+        "\"status\":\"applied\",\"rule_hash\":\"135177a1ecf4c0c2\""
       ],
-      "not_contains": [
-        "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"c4d2ca75e10dc4e0\""
+      "alternative": [
+        "CXformPushGbBelowJoin",
+        "CXformDSLRule_Agg"
       ]
     },
     {
@@ -34,21 +45,50 @@
       ]
     },
     {
-      "name": "safety-guard",
-      "xform_trace": false,
+      "name": "replacement",
+      "xform_trace": true,
       "trace": true,
       "disable_xforms": [
         "CXformPushGbBelowJoin"
       ],
+      "stats_experiment": "push_gb_count_residual.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"c4d2ca75e10dc4e0\"",
-        "\"failed_constraint\":\"ErrorFree\""
+        "\"status\":\"applied\",\"rule_hash\":\"135177a1ecf4c0c2\"",
+        "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"c4d2ca75e10dc4e0\""
-      ]
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "135177a1ecf4c0c2",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "source_tree": "CLogicalGbAgg/2 CLogicalInnerJoin/3 CLogicalGet/0 CLogicalGet/0 CScalarBoolOp/2 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/1 CScalarIdent/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0"
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformPushGbBelowJoin"
+        ]
+      }
     }
   ],
   "rows": {

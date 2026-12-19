@@ -11,7 +11,7 @@
       "Unbounded COUNT and other potentially throwing aggregate functions"
     ],
     "dsl_rule_hashes": [
-      "c4d2ca75e10dc4e0"
+      "135177a1ecf4c0c2"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c4d2ca75e10dc4e0\""
+        "\"status\":\"applied\",\"rule_hash\":\"135177a1ecf4c0c2\""
       ],
       "alternative": [
         "CXformPushGbWithHavingBelowJoin",
@@ -58,7 +58,7 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c4d2ca75e10dc4e0\"",
+        "\"status\":\"applied\",\"rule_hash\":\"135177a1ecf4c0c2\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
@@ -66,7 +66,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c4d2ca75e10dc4e0",
+          "rule_hash": "135177a1ecf4c0c2",
           "source_fingerprint": "9bc384bc3579813f",
           "operators": [
             "CLogicalGbAgg",

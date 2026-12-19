@@ -1,0 +1,44 @@
+{
+  "description": "The nullable foreign key filters out a zero divisor. A row bound cannot make the COUNT argument safe.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushGbWithHavingBelowJoin",
+        "CXformPushGbBelowJoin"
+      ],
+      "policy": "isolate_push_gb_min_fk.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"9ad6645e4b11c860\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"9ad6645e4b11c860\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushGbWithHavingBelowJoin",
+      "CXformPushGbBelowJoin"
+    ],
+    "policy": "isolate_push_gb_min_fk.policy",
+    "output": [
+      "10,1"
+    ],
+    "postgres_output": [
+      "10,1"
+    ],
+    "off_output": [
+      "10,1"
+    ],
+    "plan_outputs": {
+      "guard": [
+        "10,1"
+      ]
+    }
+  }
+}
