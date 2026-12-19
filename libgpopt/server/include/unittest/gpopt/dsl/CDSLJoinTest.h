@@ -63,7 +63,7 @@ public:
 	static GPOS_RESULT EresUnittest_UncorrelatedInnerApplyBuildsInnerJoin();
 	static GPOS_RESULT
 	EresUnittest_UncorrelatedLeftOuterApplyBuildsLeftJoin();
-	static GPOS_RESULT EresUnittest_SemiJoinBuildsUncorrelatedSemiApply();
+	static GPOS_RESULT EresUnittest_ExistentialApplyCorrelations();
 	static GPOS_RESULT EresUnittest_PredicateAndBuildsSemiJoinCondition();
 	static GPOS_RESULT EresUnittest_PredicateAndBuildsAntiJoinCondition();
 

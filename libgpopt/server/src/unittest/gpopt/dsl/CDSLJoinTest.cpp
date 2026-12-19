@@ -463,7 +463,7 @@ CDSLJoinTest::EresUnittest()
 			CDSLJoinTest::
 				EresUnittest_UncorrelatedLeftOuterApplyBuildsLeftJoin),
 		GPOS_UNITTEST_FUNC(
-			CDSLJoinTest::EresUnittest_SemiJoinBuildsUncorrelatedSemiApply),
+			CDSLJoinTest::EresUnittest_ExistentialApplyCorrelations),
 		GPOS_UNITTEST_FUNC(
 			CDSLJoinTest::EresUnittest_PredicateAndBuildsSemiJoinCondition),
 		GPOS_UNITTEST_FUNC(
@@ -917,61 +917,60 @@ CDSLJoinTest::EresUnittest_PredicateAndBuildsAntiJoinCondition()
 }
 
 GPOS_RESULT
-CDSLJoinTest::EresUnittest_SemiJoinBuildsUncorrelatedSemiApply()
+CDSLJoinTest::EresUnittest_ExistentialApplyCorrelations()
 {
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
-	CDSLRule *prule = PdslruleParseLocal(
-		mp, GPOPT_DSL_BUILD_UNCORRELATED_SEMI_APPLY_RULE);
-	if (nullptr == prule)
-	{
-		return GPOS_FAILED;
-	}
+	// The fourth Apply slot describes the original RHS, before a correlated
+	// existence plan folds ON into a Select with new local references.
+	auto check = [&](const CHAR *text, BOOL semi, BOOL fallible, BOOL mismatch) {
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, text));
+		if (!rule.Value()) return false;
 
-	CExpression *pexprLeft = fix.PexprLogicalGet("apply_target_left", 1);
-	CExpression *pexprRight = fix.PexprLogicalGet("apply_target_right", 1);
-	CExpression *pexprTrue = CUtils::PexprScalarConstBool(mp, true);
-	pexprLeft->AddRef();
-	pexprRight->AddRef();
-	pexprTrue->AddRef();
-	CExpression *pexprSemiJoin = GPOS_NEW(mp) CExpression(
-		mp, GPOS_NEW(mp) CLogicalLeftSemiJoin(mp), pexprLeft, pexprRight,
-		pexprTrue);
-	pexprTrue->Release();
+		CColRefArray *columns = nullptr;
+		auto *left = fix.PexprLogicalGet("outer", 1, &columns);
+		auto *right = fix.PexprLogicalGet("inner", 1);
+		if (fallible)
+			right = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalMaxOneRow(mp), right);
+		COperator *op = nullptr;
+		if (semi) op = GPOS_NEW(mp) CLogicalLeftSemiJoin(mp);
+		else op = GPOS_NEW(mp) CLogicalLeftAntiSemiJoin(mp);
+		auto *on = rule->FUsesTypedBindings() ? fix.PexprEqConst((*columns)[0], 1) :
+			CUtils::PexprScalarConstBool(mp, true);
+		CAutoRef<CExpression> source(GPOS_NEW(mp) CExpression(mp, op, left, right, on));
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		if (!CDSLMatcher(mp, rule.Value()).FMatch(rule->PfragSrc()->PopRoot(),
+				source.Value(), model.Value()) ||
+			!CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()))
+			return false;
 
-	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
-	CDSLMatcher matcher(mp, prule);
-	CDSLConstraintChecker checker(mp);
-	CExpression *pexprTarget = nullptr;
-	GPOS_RESULT eres = GPOS_OK;
-	if (!matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSemiJoin,
-						pmodel) ||
-		!checker.FCheck(prule, pmodel))
+		CAutoRef<CExpression> result(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+		if (mismatch) return !result.Value();
+		if (!result.Value()) return false;
+		const auto id = result->Pop()->Eopid();
+		if (fallible)
+			return id == (semi ? COperator::EopLogicalLeftSemiCorrelatedApply :
+				COperator::EopLogicalLeftAntiSemiCorrelatedApply);
+		return id == (semi ? COperator::EopLogicalLeftSemiApply : COperator::EopLogicalLeftAntiSemiApply) &&
+			0 == (*result)[1]->DeriveOuterReferences()->Size() && (*result)[2]->Matches(on);
+	};
+
+	if (!check(GPOPT_DSL_BUILD_UNCORRELATED_SEMI_APPLY_RULE, true, false, false)) return GPOS_FAILED;
+	for (BOOL semi : {false, true})
 	{
-		eres = GPOS_FAILED;
-	}
-	else
-	{
-		CDSLInstantiator instantiator(mp);
-		pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
-		if (nullptr == pexprTarget ||
-			COperator::EopLogicalLeftSemiApply !=
-				pexprTarget->Pop()->Eopid() ||
-			0 != (*pexprTarget)[1]->DeriveOuterReferences()->Size() ||
-			!(*pexprTarget)[2]->Matches((*pexprSemiJoin)[2]))
+		const std::string kind = semi ? "Semi" : "Anti";
+		const std::string prefix = kind + "Join<p0 a0 a1>(Input<t0>,Input<t1>)|" +
+			kind + "Apply<p1 a2 a3 a4>(Input<t2>,Input<t3>)|"
+			"t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;a4 := ";
+		for (BOOL fallible : {false, true})
 		{
-			eres = GPOS_FAILED;
+			if (!check((prefix + "a1").c_str(), semi, fallible, false) ||
+				!check((prefix + "a0").c_str(), semi, fallible, true))
+				return GPOS_FAILED;
 		}
 	}
-
-	CRefCount::SafeRelease(pexprTarget);
-	pmodel->Release();
-	pexprSemiJoin->Release();
-	pexprLeft->Release();
-	pexprRight->Release();
-	prule->Release();
-	return eres;
+	return GPOS_OK;
 }
 
 GPOS_RESULT

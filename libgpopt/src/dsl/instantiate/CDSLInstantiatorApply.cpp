@@ -349,6 +349,21 @@ CDSLInstantiator::PexprBuildApply(const CDSLOp *pop, const CDSLModel *model,
 					demanded.Reset(), witness, COperator::EopScalarSubqueryNotExists);
 	}
 
+	// Check RHS references before a correlated existence plan folds ON into
+	// the inner Select. That fold introduces additional, local references.
+	if (on)
+	{
+		const auto *expected = PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[3]), model);
+		if (!expected) return nullptr;
+		const auto *outputs = left->DeriveOutputColumns();
+		CColRefSetIter refs(*right->DeriveOuterReferences());
+		ULONG i = 0;
+		while (refs.Advance())
+			if (outputs->FMember(refs.Pcr()) &&
+				(i == expected->Size() || refs.Pcr() != (*expected)[i++])) return nullptr;
+		if (expected->Size() != i) return nullptr;
+	}
+
 	CExpression *carrier = nullptr;
 	if (!on)
 		predicate = CUtils::PexprScalarConstBool(m_mp, true);
@@ -372,19 +387,5 @@ CDSLInstantiator::PexprBuildApply(const CDSLOp *pop, const CDSLModel *model,
 		op = PopFreshRowApply(m_mp, EdslopLeftOuterApply == kind, left, right, predicate.Value());
 	if (!op) return nullptr;
 
-	CAutoRef<CExpression> result(GPOS_NEW(m_mp)
-		CExpression(m_mp, op, lhs.Reset(), rhs.Reset(), predicate.Reset()));
-	if (on)
-	{
-		const auto *expected = PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[3]), model);
-		if (!expected) return nullptr;
-		const auto *outputs = left->DeriveOutputColumns();
-		CColRefSetIter refs(*right->DeriveOuterReferences());
-		ULONG i = 0;
-		while (refs.Advance())
-			if (outputs->FMember(refs.Pcr()) &&
-				(i == expected->Size() || refs.Pcr() != (*expected)[i++])) return nullptr;
-		if (expected->Size() != i) return nullptr;
-	}
-	return result.Reset();
+	return GPOS_NEW(m_mp) CExpression(m_mp, op, lhs.Reset(), rhs.Reset(), predicate.Reset());
 }
