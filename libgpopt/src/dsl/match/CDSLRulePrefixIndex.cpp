@@ -6,6 +6,8 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
 
+#include <algorithm>
+
 #include "CDSLAggMatcher.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
@@ -559,176 +561,133 @@ CDSLRulePrefixIndex::FNodeHasAvailableRule(const SNode *pnode)
 }
 
 void
-CDSLRulePrefixIndex::AppendAvailableEntries(
-	const SNode *pnode,
-	CDynamicPtrArray<const SRuleEntry, CleanupNULL> *pdrgpentry)
+CDSLRulePrefixIndex::AppendAvailableEntries(const SNode *node, MatchedRules &entries)
 {
-	for (ULONG ul = 0; ul < pnode->m_pdrgpentry->Size(); ul++)
+	for (ULONG i = 0; i < node->m_pdrgpentry->Size(); ++i)
 	{
-		const SRuleEntry *pentry = (*pnode->m_pdrgpentry)[ul];
-		if (FRuleAvailable(pentry))
-		{
-			pdrgpentry->Append(pentry);
-		}
+		const auto *entry = (*node->m_pdrgpentry)[i];
+		if (FRuleAvailable(entry))
+			entries.push_back(entry);
 	}
 }
 
 void
-CDSLRulePrefixIndex::MatchOne(
-	CMemoryPool *mp, const SNode *pnode, CExpression *pexpr,
-	CDynamicPtrArray<const SRuleEntry, CleanupNULL> *pdrgpentry,
-	SNodeArray *pdrgpnodeResult) const
+CDSLRulePrefixIndex::MatchFirstChild(CMemoryPool *mp, const SExactEdge *edge,
+									CExpression *child, MatchedRules &entries,
+									NextNodes *next) const
 {
-	GPOS_ASSERT(nullptr != mp);
-	GPOS_ASSERT(nullptr != pnode);
-	GPOS_ASSERT(nullptr != pexpr);
+	const auto *state = edge->m_pnodeChild;
+	MatchOne(mp, state, child, entries, next);
 
-	// Input<t> consumes this complete subtree without looking at its root or
-	// descendants. The next trie state therefore continues with the next sibling
-	// token, not with any live child of this expression.
-	if (nullptr != pnode->m_pnodeInput)
+	// Try each ORDER/LIMIT level under a Project. The full matcher validates
+	// these views and keeps the original wrappers in the binding.
+	const ULONG flags = edge->m_ulAdapterFlags;
+	if (flags & SExactEdge::EafProjectPeelLimit)
 	{
-		if (FNodeHasAvailableRule(pnode->m_pnodeInput))
+		auto *peeled = child;
+		while (COperator::EopLogicalLimit == peeled->Pop()->Eopid() &&
+			   3 == peeled->Arity())
 		{
-			AppendAvailableEntries(pnode->m_pnodeInput, pdrgpentry);
-			pdrgpnodeResult->Append(pnode->m_pnodeInput);
+			peeled = (*peeled)[0];
+			MatchOne(mp, state, peeled, entries, next);
 		}
 	}
 
-	CAutoRef<CExpression> binarySet;
-	for (ULONG ulEdge = 0; ulEdge < pnode->m_pdrgpedgeExact->Size(); ulEdge++)
+	// Project over GbAgg and Proj* over Project expose only the immediate input.
+	if (2 == child->Arity() &&
+		(((flags & SExactEdge::EafProjectPeelAgg) &&
+		  COperator::EopLogicalGbAgg == child->Pop()->Eopid()) ||
+		 ((flags & SExactEdge::EafGbAggPeelProject) &&
+		  COperator::EopLogicalProject == child->Pop()->Eopid())))
+		MatchOne(mp, state, (*child)[0], entries, next);
+}
+
+void
+CDSLRulePrefixIndex::MatchOne(CMemoryPool *mp, const SNode *node,
+							  CExpression *expr, MatchedRules &entries,
+							  NextNodes *next) const
+{
+	GPOS_ASSERT(nullptr != mp && nullptr != node && nullptr != expr);
+
+	// Input consumes the complete subtree and resumes at its next sibling.
+	const auto *input = node->m_pnodeInput;
+	if (input && FNodeHasAvailableRule(input))
 	{
-		const SExactEdge *pedge = (*pnode->m_pdrgpedgeExact)[ulEdge];
-		const BOOL fGbAggHasSubquery =
-			COperator::EopLogicalGbAgg == pexpr->Pop()->Eopid() &&
-			2 == pexpr->Arity() && (*pexpr)[1]->DeriveHasSubquery();
-		if (!FEdgeMatchesOperator(pedge, pexpr->Pop(),
-							  fGbAggHasSubquery) ||
-			pexpr->Arity() < pedge->m_ulChildren ||
-			!FNodeHasAvailableRule(pedge->m_pnodeChild))
+		AppendAvailableEntries(input, entries);
+		if (next) next->push_back(input);
+	}
+	if (0 == node->m_pdrgpedgeExact->Size()) return;
+
+	const BOOL hasSubquery = COperator::EopLogicalGbAgg == expr->Pop()->Eopid() &&
+		2 == expr->Arity() && (*expr)[1]->DeriveHasSubquery();
+	CAutoRef<CExpression> binarySet;
+	for (ULONG i = 0; i < node->m_pdrgpedgeExact->Size(); ++i)
+	{
+		const auto *edge = (*node->m_pdrgpedgeExact)[i];
+		const ULONG count = edge->m_ulChildren;
+		if (!FEdgeMatchesOperator(edge, expr->Pop(), hasSubquery) ||
+			expr->Arity() < count || !FNodeHasAvailableRule(edge->m_pnodeChild))
+			continue;
+
+		AppendAvailableEntries(edge->m_pnodeChild, entries);
+		if (0 == count)
 		{
+			if (next) next->push_back(edge->m_pnodeChild);
 			continue;
 		}
 
-		AppendAvailableEntries(pedge->m_pnodeChild, pdrgpentry);
-		SNodeArray *pdrgpnodeCurrent = GPOS_NEW(mp) SNodeArray(mp);
-		pdrgpnodeCurrent->Append(pedge->m_pnodeChild);
-
-		for (ULONG ulChild = 0;
-			 ulChild < pedge->m_ulChildren && 0 < pdrgpnodeCurrent->Size();
-			 ulChild++)
+		// Pass the caller's destination straight through unary chains and
+		// last children. Intermediate siblings alone need local storage.
+		NextNodes current, pending;
+		MatchFirstChild(mp, edge, (*expr)[0], entries,
+						1 == count ? next : &current);
+		for (ULONG pos = 1; pos < count && !current.empty(); ++pos)
 		{
-			SNodeArray *pdrgpnodeNext = GPOS_NEW(mp) SNodeArray(mp);
-			for (ULONG ulState = 0; ulState < pdrgpnodeCurrent->Size();
-				 ulState++)
+			NextNodes *out = pos + 1 == count ? next : &pending;
+			for (const auto *state : current)
 			{
-				const SNode *pnodeState = (*pdrgpnodeCurrent)[ulState];
-				CExpression *pexprChild = (*pexpr)[ulChild];
-				// A binary UNION template sees all remaining arms as one UNION ALL.
-				if (FInspectUnionTail(pedge->m_eopid, pexpr->Arity(), ulChild, pnodeState))
+				auto *child = (*expr)[pos];
+				// A binary UNION template sees the remaining arms as one UNION ALL.
+				if (FInspectUnionTail(edge->m_eopid, expr->Arity(), pos, state))
 				{
-					if (nullptr == binarySet.Value())
-						binarySet = CDSLMatchView::PexprBinarySetOp(mp, pexpr);
-					if (nullptr != binarySet.Value())
-						pexprChild = (*binarySet.Value())[1];
+					if (!binarySet.Value())
+						binarySet = CDSLMatchView::PexprBinarySetOp(mp, expr);
+					if (binarySet.Value()) child = (*binarySet.Value())[1];
 				}
-				MatchOne(mp, pnodeState, pexprChild, pdrgpentry,
-						 pdrgpnodeNext);
-
-				// PostgreSQL may retain ORDER/LIMIT below a target-list Project,
-				// whereas the DSL matcher exposes the relation below that shell.
-				// Try every peeled level as an additional view; the ordinary matcher
-				// still decides whether one is semantically admissible.
-				if (0 == ulChild &&
-					0 != (pedge->m_ulAdapterFlags &
-						  SExactEdge::EafProjectPeelLimit))
-				{
-					CExpression *pexprPeeled = pexprChild;
-					while (COperator::EopLogicalLimit ==
-							   pexprPeeled->Pop()->Eopid() &&
-						   3 == pexprPeeled->Arity())
-					{
-						pexprPeeled = (*pexprPeeled)[0];
-						MatchOne(mp, pnodeState, pexprPeeled, pdrgpentry,
-								 pdrgpnodeNext);
-					}
-				}
-
-				// A Project directly over one canonical unsplit GbAgg may expose
-				// the aggregate's relational input to a non-Agg DSL child.
-				// Exact Proj* similarly exposes a complete SELECT list from its
-				// immediate Project. Never discard that wrapper from the binding.
-				if (0 == ulChild && 2 == pexprChild->Arity() &&
-					((0 != (pedge->m_ulAdapterFlags & SExactEdge::EafProjectPeelAgg) &&
-					  COperator::EopLogicalGbAgg == pexprChild->Pop()->Eopid()) ||
-					 (0 != (pedge->m_ulAdapterFlags & SExactEdge::EafGbAggPeelProject) &&
-					  COperator::EopLogicalProject == pexprChild->Pop()->Eopid())))
-				{
-					MatchOne(mp, pnodeState, (*pexprChild)[0], pdrgpentry,
-							 pdrgpnodeNext);
-				}
+				MatchOne(mp, state, child, entries, out);
 			}
-			pdrgpnodeCurrent->Release();
-			pdrgpnodeCurrent = pdrgpnodeNext;
+			current.swap(pending);
+			pending.clear();
 		}
-
-		pdrgpnodeResult->AppendArray(pdrgpnodeCurrent);
-		pdrgpnodeCurrent->Release();
 	}
-}
-
-INT
-CDSLRulePrefixIndex::ICompareRuleEntries(const void *pvLeft,
-									  const void *pvRight)
-{
-	const SRuleEntry *pentryLeft =
-		*static_cast<const SRuleEntry *const *>(pvLeft);
-	const SRuleEntry *pentryRight =
-		*static_cast<const SRuleEntry *const *>(pvRight);
-	if (pentryLeft->m_ulOrdinal < pentryRight->m_ulOrdinal)
-	{
-		return -1;
-	}
-	if (pentryLeft->m_ulOrdinal > pentryRight->m_ulOrdinal)
-	{
-		return 1;
-	}
-	return 0;
 }
 
 CDSLRuleArray *
-CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp,
-									 CExpression *pexpr) const
+CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) const
 {
-	GPOS_ASSERT(nullptr != mp);
-	GPOS_ASSERT(nullptr != pexpr);
+	GPOS_ASSERT(nullptr != mp && nullptr != pexpr);
 
-	using SRuleEntryConstArray =
-		CDynamicPtrArray<const SRuleEntry, CleanupNULL>;
-	SRuleEntryConstArray *pdrgpentry = GPOS_NEW(mp) SRuleEntryConstArray(mp);
-	AppendAvailableEntries(m_pnodeRoot, pdrgpentry);
+	MatchedRules entries;
+	AppendAvailableEntries(m_pnodeRoot, entries);
+	MatchOne(mp, m_pnodeRoot, pexpr, entries, nullptr);
 
-	SNodeArray *pdrgpnodeResult = GPOS_NEW(mp) SNodeArray(mp);
-	MatchOne(mp, m_pnodeRoot, pexpr, pdrgpentry, pdrgpnodeResult);
-	pdrgpnodeResult->Release();
-
-	pdrgpentry->Sort(ICompareRuleEntries);
-	CDSLRuleArray *pdrgprule = GPOS_NEW(mp) CDSLRuleArray(mp);
-	CDSLRule *prulePrevious = nullptr;
-	for (ULONG ul = 0; ul < pdrgpentry->Size(); ul++)
+	// Different adapter paths can reach the same rule. Restore file order
+	// before emitting one owning reference for each candidate.
+	std::sort(entries.begin(), entries.end(), [](const auto *left, const auto *right) {
+		return left->m_ulOrdinal < right->m_ulOrdinal;
+	});
+	const ULONG capacity = std::min<size_t>(entries.size(), UlRules());
+	auto *rules = GPOS_NEW(mp) CDSLRuleArray(mp, capacity);
+	CDSLRule *previous = nullptr;
+	for (const auto *entry : entries)
 	{
-		CDSLRule *prule = (*pdrgpentry)[ul]->m_prule;
-		// A representation adapter can index multiple paths for the same rule.
-		if (prule == prulePrevious)
-		{
-			continue;
-		}
-		prule->AddRef();
-		pdrgprule->Append(prule);
-		prulePrevious = prule;
+		CDSLRule *rule = entry->m_prule;
+		if (rule == previous) continue;
+		rule->AddRef();
+		rules->Append(rule);
+		previous = rule;
 	}
-	pdrgpentry->Release();
-	return pdrgprule;
+	return rules;
 }
 
 // EOF

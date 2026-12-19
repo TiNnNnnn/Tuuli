@@ -706,6 +706,10 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	for (ULONG ul = 0; ul < pdrgpexprBindings->Size(); ul++)
 	{
 		CExpression *pexprBinding = (*pdrgpexprBindings)[ul];
+		auto *scalar = (*pexprBinding)[2];
+		fValid = fValid && 0 == scalar->Arity() && scalar->Pgexpr() &&
+			scalar->Pgexpr()->Pgroup() == pgroupScalar &&
+			scalar->PdpDerive() == pgroupScalar->Pdp();
 		fProject = fProject || COperator::EopLogicalProject ==
 								 (*pexprBinding)[1]->Pop()->Eopid();
 		fSelect = fSelect || COperator::EopLogicalSelect ==

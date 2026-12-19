@@ -18,6 +18,8 @@
 #ifndef GPOPT_CDSLRulePrefixIndex_H
 #define GPOPT_CDSLRulePrefixIndex_H
 
+#include <vector>
+
 #include "gpos/base.h"
 #include "gpos/common/CDynamicPtrArray.h"
 
@@ -82,7 +84,8 @@ private:
 
 	using SRuleEntryArray = CDynamicPtrArray<SRuleEntry, CleanupDelete>;
 	using SExactEdgeArray = CDynamicPtrArray<SExactEdge, CleanupDelete>;
-	using SNodeArray = CDynamicPtrArray<const SNode, CleanupNULL>;
+	using NextNodes = std::vector<const SNode *>;
+	using MatchedRules = std::vector<const SRuleEntry *>;
 
 	struct SBindingState
 	{
@@ -160,18 +163,15 @@ private:
 	static BOOL FRuleAvailable(const SRuleEntry *pentry);
 	static BOOL FNodeHasAvailableTerminal(const SNode *pnode);
 	static BOOL FNodeHasAvailableRule(const SNode *pnode);
-	static void AppendAvailableEntries(
-		const SNode *pnode,
-		CDynamicPtrArray<const SRuleEntry, CleanupNULL> *pdrgpentry);
+	static void AppendAvailableEntries(const SNode *node, MatchedRules &entries);
 
-	// Match one template node starting at pnode against one live subtree. The
-	// returned states are trie positions after consuming that complete template
-	// node; terminals reached along a shorter safe prefix are collected eagerly.
-	void MatchOne(CMemoryPool *mp, const SNode *pnode, CExpression *pexpr,
-				  CDynamicPtrArray<const SRuleEntry, CleanupNULL> *pdrgpentry,
-				  SNodeArray *pdrgpnodeResult) const;
-
-	static INT ICompareRuleEntries(const void *pvLeft, const void *pvRight);
+	// Collect short-prefix terminals eagerly. Only an unconsumed sibling
+	// needs the trie positions reached after matching the whole subtree.
+	void MatchOne(CMemoryPool *mp, const SNode *node, CExpression *expr,
+				  MatchedRules &entries, NextNodes *next) const;
+	void MatchFirstChild(CMemoryPool *mp, const SExactEdge *edge,
+						 CExpression *child, MatchedRules &entries,
+						 NextNodes *next) const;
 
 	// Build one deterministic complete representative for an opaque Input
 	// group. Unlike CPatternTree binding this does not enumerate the Cartesian

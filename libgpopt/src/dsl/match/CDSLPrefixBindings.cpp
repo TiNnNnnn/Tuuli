@@ -83,15 +83,16 @@ CDSLRulePrefixIndex::PexprRepresentative(CMemoryPool *mp,
 	// a defensive ceiling: a group-bound leaf still carries the group's complete
 	// derived relational properties and can be grafted into an xform result
 	// without recursive memo insertion.
-	if (128 <= ulDepth)
+	const ULONG arity = pgexpr->Arity();
+	if (0 == arity || 128 <= ulDepth)
 	{
-		if (firstComplete && 0 != pgexpr->Arity()) *firstComplete = false;
+		if (firstComplete && 0 != arity) *firstComplete = false;
 		pgexpr->Pop()->AddRef();
 		return GPOS_NEW(mp) CExpression(mp, pgexpr->Pop(), pgexpr);
 	}
 
-	CExpressionArray *pdrgpexpr = GPOS_NEW(mp) CExpressionArray(mp);
-	for (ULONG ul = 0; ul < pgexpr->Arity(); ul++)
+	CExpressionArray *pdrgpexpr = GPOS_NEW(mp) CExpressionArray(mp, arity);
+	for (ULONG ul = 0; ul < arity; ul++)
 	{
 		pdrgpexpr->Append(
 			PexprRepresentative(mp, (*pgexpr)[ul], ulDepth + 1, firstComplete));
