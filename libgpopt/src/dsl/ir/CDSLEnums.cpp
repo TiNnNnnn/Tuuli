@@ -266,12 +266,74 @@ CDSLOpKindTable::UlSyms(EDslOpKind edslop)
 	return PdescOp(edslop)->ul_syms;
 }
 
-EDslSymbolKind
-CDSLOpKindTable::EsymkindAt(EDslOpKind edslop, ULONG ul)
+BOOL
+CDSLOpKindTable::FJoin(EDslOpKind kind)
 {
-	const SDslOpDesc *pdesc = PdescOp(edslop);
-	GPOS_ASSERT(ul < pdesc->ul_syms);
-	return pdesc->rgesymk[ul];
+	return EdslopInnerJoin == kind || EdslopLeftJoin == kind ||
+		   EdslopFullJoin == kind || EdslopSemiJoin == kind ||
+		   EdslopAntiJoin == kind || EdslopAntiJoinNotIn == kind;
+}
+
+BOOL
+CDSLOpKindTable::FApply(EDslOpKind kind)
+{
+	return EdslopInnerApply == kind || EdslopLeftOuterApply == kind ||
+		   EdslopSemiApply == kind || EdslopAntiApply == kind ||
+		   EdslopAntiApplyNotIn == kind;
+}
+
+BOOL
+CDSLOpKindTable::FValidSymbolCount(EDslOpKind kind, ULONG count)
+{
+	if (static_cast<ULONG>(kind) >= ul_num_ops) return false;
+	if (count == UlSyms(kind)) return true;
+	switch (kind)
+	{
+		case EdslopProj:
+		case EdslopExists:
+		case EdslopAntiJoinNotIn:
+			return 3 == count;
+		case EdslopAgg:
+			return 5 == count;
+		case EdslopFilter:
+			return 2 == count;
+		case EdslopInSubFilter:
+			return 1 == count;
+		case EdslopInnerJoin:
+		case EdslopLeftJoin:
+		case EdslopFullJoin:
+			return 2 <= count && count <= 5;
+		case EdslopUnion:
+		case EdslopIntersect:
+		case EdslopExcept:
+			return 0 == count || 2 == count;
+		default:
+			return 0 == count && FApply(kind) && EdslopAntiApplyNotIn != kind;
+	}
+}
+
+EDslSymbolKind
+CDSLOpKindTable::EsymkindAt(EDslOpKind kind, ULONG index)
+{
+	const SDslOpDesc *desc = PdescOp(kind);
+	GPOS_ASSERT(index < desc->ul_syms);
+	return desc->rgesymk[index];
+}
+
+EDslSymbolKind
+CDSLOpKindTable::EsymkindAt(EDslOpKind kind, ULONG index, ULONG count,
+						   EDslSortDir sort)
+{
+	GPOS_ASSERT(FValidSymbolCount(kind, count) && index < count);
+	if (EdslopProj == kind && 2 == index) return EdslsymExpr;
+	if (EdslopSort == kind && EdslsortSpec == sort) return EdslsymOrder;
+	if (3 == count && (FJoin(kind) || EdslopExists == kind))
+		return 0 == index ? EdslsymPred : EdslsymAttrs;
+
+	// Short forms omit the aggregate output or the join output/schema pair.
+	if (EdslopAgg == kind && 5 == count && index >= 2) ++index;
+	if (FJoin(kind) && 5 == count && index >= 2) index += 2;
+	return EsymkindAt(kind, index);
 }
 
 COperator::EOperatorId

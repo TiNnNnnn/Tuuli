@@ -280,11 +280,15 @@ public:
 	// number of relational children (WeTune OpKind.numPredecessors)
 	static ULONG UlChildren(EDslOpKind edslop);
 
-	// number of positional symbols inside <...>
+	// The canonical signature can have shorter or extended wire forms.
 	static ULONG UlSyms(EDslOpKind edslop);
+	static EDslSymbolKind EsymkindAt(EDslOpKind kind, ULONG index);
+	static BOOL FValidSymbolCount(EDslOpKind kind, ULONG count);
+	static EDslSymbolKind EsymkindAt(EDslOpKind kind, ULONG index, ULONG count,
+									 EDslSortDir sort);
 
-	// kind of the i-th positional symbol (i < UlSyms)
-	static EDslSymbolKind EsymkindAt(EDslOpKind edslop, ULONG ul);
+	static BOOL FJoin(EDslOpKind kind);
+	static BOOL FApply(EDslOpKind kind);
 
 	// ORCA logical operator this DSL operator maps to; returns
 	// COperator::EopSentinel for operators with no direct logical counterpart

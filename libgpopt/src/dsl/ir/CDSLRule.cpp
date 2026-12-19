@@ -80,24 +80,7 @@ CDSLOp::CDSLOp(CMemoryPool *,  // mp unused: children/syms arrays pre-built
 	GPOS_ASSERT(nullptr != pdrgpsym);
 	GPOS_ASSERT(nullptr != pdrgpchild);
 	GPOS_ASSERT(CDSLOpKindTable::UlChildren(edslop) == pdrgpchild->Size());
-	GPOS_ASSERT(CDSLOpKindTable::UlSyms(edslop) == pdrgpsym->Size() ||
-				(EdslopProj == edslop && 3 == pdrgpsym->Size()) ||
-				(EdslopAgg == edslop && 5 == pdrgpsym->Size()) ||
-				((EdslopInnerJoin == edslop || EdslopLeftJoin == edslop ||
-				  EdslopFullJoin == edslop) &&
-				 (2 == pdrgpsym->Size() || 3 == pdrgpsym->Size() ||
-				  4 == pdrgpsym->Size() ||
-				  5 == pdrgpsym->Size())) ||
-				(EdslopExists == edslop && 3 == pdrgpsym->Size()) ||
-				((EdslopSemiApply == edslop || EdslopAntiApply == edslop ||
-				  EdslopInnerApply == edslop || EdslopLeftOuterApply == edslop) &&
-				 0 == pdrgpsym->Size()) ||
-				(EdslopFilter == edslop && 2 == pdrgpsym->Size()) ||
-				(EdslopInSubFilter == edslop && 1 == pdrgpsym->Size()) ||
-				((EdslopUnion == edslop || EdslopIntersect == edslop ||
-				  EdslopExcept == edslop) &&
-				 (0 == pdrgpsym->Size() || 2 == pdrgpsym->Size())) ||
-				(EdslopAntiJoinNotIn == edslop && 3 == pdrgpsym->Size()));
+	GPOS_ASSERT(CDSLOpKindTable::FValidSymbolCount(edslop, pdrgpsym->Size()));
 }
 
 CDSLOp::~CDSLOp()

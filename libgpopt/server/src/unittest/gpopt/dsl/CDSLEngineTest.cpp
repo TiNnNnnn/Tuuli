@@ -932,6 +932,19 @@ CDSLEngineTest::EresUnittest_ReachableTransientEmptyGroup()
 GPOS_RESULT
 CDSLEngineTest::EresUnittest_CapabilityMetadata()
 {
+	// Exercise every compatible layout as well as the canonical signature.
+	const auto valid = CDSLOpKindTable::FValidSymbolCount;
+	if (valid(EdslopSentinel, 0) || valid(EdslopInnerJoin, 6) ||
+		valid(EdslopAntiApplyNotIn, 0) || valid(EdslopUnion, 1) ||
+		!valid(EdslopLeftOuterApply, 0) || !valid(EdslopExists, 3) ||
+		!valid(EdslopAgg, 5) || !valid(EdslopProj, 3) ||
+		EdslsymExpr != CDSLOpKindTable::EsymkindAt(EdslopProj, 2, 3, EdslsortNone) ||
+		EdslsymOrder != CDSLOpKindTable::EsymkindAt(EdslopSort, 0, 1, EdslsortSpec) ||
+		EdslsymFunc != CDSLOpKindTable::EsymkindAt(EdslopAgg, 2, 5, EdslsortNone) ||
+		EdslsymPred != CDSLOpKindTable::EsymkindAt(EdslopInnerJoin, 2, 5, EdslsortNone) ||
+		EdslsymPred != CDSLOpKindTable::EsymkindAt(EdslopFullJoin, 0, 3, EdslsortNone))
+		return GPOS_FAILED;
+
 	if (CDSLOpKindTable::FMatcherSupported(EdslopSentinel) ||
 		CDSLOpKindTable::FInstantiatorSupported(EdslopSentinel) ||
 		COperator::EopSentinel != CDSLOpKindTable::Eopid(EdslopSentinel, true))
@@ -942,6 +955,22 @@ CDSLEngineTest::EresUnittest_CapabilityMetadata()
 	for (ULONG ul = 0; ul < EdslopSentinel; ul++)
 	{
 		const EDslOpKind edslop = static_cast<EDslOpKind>(ul);
+		if (!valid(edslop, CDSLOpKindTable::UlSyms(edslop)) ||
+			valid(edslop, GPOPT_DSL_MAX_OP_SYMS + 1))
+			return GPOS_FAILED;
+		for (ULONG count = 1; count <= GPOPT_DSL_MAX_OP_SYMS; ++count)
+		{
+			if (!valid(edslop, count)) continue;
+			for (ULONG pos = 0; pos < count; ++pos)
+			{
+				const auto type = CDSLOpKindTable::EsymkindAt(edslop, pos, count, EdslsortNone);
+				if (EdslsymSentinel == type ||
+					(count == CDSLOpKindTable::UlSyms(edslop) &&
+					 type != CDSLOpKindTable::EsymkindAt(edslop, pos)))
+					return GPOS_FAILED;
+			}
+		}
+
 		const BOOL hasDistinctRoot = EdslopProj == edslop || EdslopUnion == edslop ||
 			EdslopIntersect == edslop || EdslopExcept == edslop;
 		if (hasDistinctRoot != (CDSLOpKindTable::Eopid(edslop, false) !=

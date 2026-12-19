@@ -61,83 +61,35 @@ FDeferredSemanticConstraint(EDslConstraintKind kind)
 BOOL
 FBindingTree(const CDSLOp *op, BOOL source)
 {
-	// A consumer captures its eligible, column-remapped inline definition;
-	// it is a source boundary, not a target CTE constructor.
-	if (EdslopInput == op->Edslop() || EdslopEmpty == op->Edslop() ||
-		(source && EdslopCTEConsumer == op->Edslop()))
-	{
-		return true;
-	}
-	if (EdslopCTEAnchor == op->Edslop())
-	{
-		return source && FBindingTree((*op)[0], source);
-	}
-	if (EdslopBind == op->Edslop())
-		return !source && nullptr != op->Pdrgpsym() &&
-			2 == op->Pdrgpsym()->Size() &&
-			1 == op->UlChildren() && FBindingTree((*op)[0], source);
-	const BOOL join = EdslopInnerJoin == op->Edslop() ||
-		EdslopLeftJoin == op->Edslop() || EdslopFullJoin == op->Edslop() ||
-		EdslopSemiJoin == op->Edslop() || EdslopAntiJoin == op->Edslop() ||
-		EdslopAntiJoinNotIn == op->Edslop();
-	const BOOL keyedJoin = EdslopInnerJoin == op->Edslop() ||
-		EdslopLeftJoin == op->Edslop();
-	const BOOL set = EdslopUnion == op->Edslop() ||
-		EdslopIntersect == op->Edslop() || EdslopExcept == op->Edslop();
-	const BOOL exists = EdslopExists == op->Edslop() ||
-		EdslopNotExists == op->Edslop();
-	const BOOL quantified = EdslopAny == op->Edslop() ||
-		EdslopAll == op->Edslop();
-	const BOOL apply = EdslopInnerApply == op->Edslop() ||
-		EdslopLeftOuterApply == op->Edslop() || EdslopSemiApply == op->Edslop() ||
-		EdslopAntiApply == op->Edslop() ||
-		(source && EdslopAntiApplyNotIn == op->Edslop());
-	if (nullptr == op->Pdrgpsym() ||
-		!(join ? (3 == op->Pdrgpsym()->Size() ||
-				  (keyedJoin && (2 == op->Pdrgpsym()->Size() ||
-								 4 == op->Pdrgpsym()->Size() ||
-								 5 == op->Pdrgpsym()->Size() ||
-								 7 == op->Pdrgpsym()->Size())) ||
-				  (EdslopAntiJoinNotIn == op->Edslop() && 6 == op->Pdrgpsym()->Size())) &&
-				 2 == op->UlChildren()
-			   : apply ? (4 == op->Pdrgpsym()->Size() ||
-						 (EdslopAntiApplyNotIn != op->Edslop() &&
-						  0 == op->Pdrgpsym()->Size())) && 2 == op->UlChildren()
-			   // Source short forms retain the captured positional maps. A
-			   // target must declare its output, with optional explicit input maps.
-			   : set ? (4 == op->Pdrgpsym()->Size() ||
-						 2 == op->Pdrgpsym()->Size() ||
-						 (source && 0 == op->Pdrgpsym()->Size())) &&
-						 2 == op->UlChildren()
-			   : quantified ? 2 == op->Pdrgpsym()->Size() && 2 == op->UlChildren()
-			   : exists ? (0 == op->Pdrgpsym()->Size() ||
-						   (EdslopExists == op->Edslop() && 3 == op->Pdrgpsym()->Size())) &&
-						  2 == op->UlChildren()
-			   : EdslopInSubFilter == op->Edslop()
-				   ? (1 == op->Pdrgpsym()->Size() || 5 == op->Pdrgpsym()->Size()) &&
-					 2 == op->UlChildren()
-			   : 1 == op->UlChildren() &&
-				 ((((source && EdslopMaxOneRow == op->Edslop()) ||
-				    (!source && EdslopAssertMaxOneRow == op->Edslop())) &&
-				   0 == op->Pdrgpsym()->Size()) ||
-				  (EdslopFilter == op->Edslop() &&
-				   (2 == op->Pdrgpsym()->Size() || 3 == op->Pdrgpsym()->Size())) ||
-				  ((EdslopCompute == op->Edslop() || EdslopProjectSet == op->Edslop()) &&
-				   3 == op->Pdrgpsym()->Size()) ||
-				  (EdslopLimit == op->Edslop() && 2 == op->Pdrgpsym()->Size()) ||
-				  (EdslopAgg == op->Edslop() &&
-				   (5 == op->Pdrgpsym()->Size() || 6 == op->Pdrgpsym()->Size())) ||
-				  (EdslopSort == op->Edslop() &&
-					(EdslsortAsc == op->Edslsort() || EdslsortDesc == op->Edslsort() ||
-					 EdslsortSpec == op->Edslsort()) &&
-				   1 == op->Pdrgpsym()->Size()) ||
-				  ((EdslopWindowRows == op->Edslop() || EdslopRowNumber == op->Edslop()) &&
-				   3 == op->Pdrgpsym()->Size()) ||
-				  (EdslopWindowFrame == op->Edslop() && 4 == op->Pdrgpsym()->Size()) ||
-				  (EdslopProj == op->Edslop() &&
-				   (2 == op->Pdrgpsym()->Size() || 3 == op->Pdrgpsym()->Size())))))
-	{
+	const EDslOpKind kind = op->Edslop();
+	if (!(source ? CDSLOpKindTable::FMatcherSupported(kind)
+				 : CDSLOpKindTable::FInstantiatorSupported(kind)) ||
+		nullptr == op->Pdrgpsym() || op->UlChildren() != CDSLOpKindTable::UlChildren(kind))
 		return false;
+	const ULONG count = op->Pdrgpsym()->Size();
+	if (!CDSLOpKindTable::FValidSymbolCount(kind, count)) return false;
+
+	// Typed lowering needs a complete full-join predicate, an ordered sort,
+	// and explicit target set outputs. NOT IN Apply is source-only here.
+	switch (kind)
+	{
+		case EdslopFullJoin:
+			if (3 != count) return false;
+			break;
+		case EdslopSort:
+			if (EdslsortAsc != op->Edslsort() && EdslsortDesc != op->Edslsort() &&
+				EdslsortSpec != op->Edslsort()) return false;
+			break;
+		case EdslopUnion:
+		case EdslopIntersect:
+		case EdslopExcept:
+			if (!source && 0 == count) return false;
+			break;
+		case EdslopAntiApplyNotIn:
+			if (!source) return false;
+			break;
+		default:
+			break;
 	}
 	for (ULONG i = 0; i < op->UlChildren(); i++)
 	{

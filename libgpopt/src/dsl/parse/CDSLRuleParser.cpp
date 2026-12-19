@@ -69,7 +69,6 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 				   EDslSide eside, CDSLSymbolArray *pdrgpsym_frag)
 {
 	CMemoryPool *mp = bctx.mp;
-	const ULONG ul_expected = CDSLOpKindTable::UlSyms(edslop);
 	const ULONG ul_given =
 		(nullptr == symlist_ctx) ? 0 : (ULONG) symlist_ctx->term().size();
 
@@ -93,70 +92,28 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 		return nullptr;
 	}
 	bctx.requires_typed_list |= fSelectList || EdslopProjectSet == edslop;
-	// A Join may bind a complete predicate (<p a a>), or
-	// equality keys followed by optional output and/or residual bindings. Keep
-	// every historical form wire-compatible.
-	const BOOL fJoin =
-		EdslopInnerJoin == edslop || EdslopLeftJoin == edslop ||
-		EdslopFullJoin == edslop;
-	const BOOL fCompatibleJoin = fJoin &&
-		(2 == ul_given || 3 == ul_given || 4 == ul_given ||
-		 5 == ul_given || 7 == ul_given);
-	const BOOL fExists = EdslopExists == edslop;
-	const BOOL fPredicateExists = fExists && 3 == ul_given;
-	const BOOL fSemiJoin = EdslopSemiJoin == edslop;
-	const BOOL fSemiApply = EdslopSemiApply == edslop;
-	const BOOL fAntiJoin = EdslopAntiJoin == edslop;
-	const BOOL fAntiApply = EdslopAntiApply == edslop;
-	const BOOL fAntiJoinNotIn = EdslopAntiJoinNotIn == edslop;
-	const BOOL fLegacyAntiJoinNotIn = fAntiJoinNotIn && 3 == ul_given;
-	const BOOL fAntiApplyNotIn = EdslopAntiApplyNotIn == edslop;
-	const BOOL fInnerApply = EdslopInnerApply == edslop ||
-		EdslopLeftOuterApply == edslop;
-	// Filter<p,localDeps> is the established spelling. The extended
-	// Filter<p,localDeps,outerDeps> form makes correlation explicit.
-	const BOOL fLegacyFilter = EdslopFilter == edslop && 2 == ul_given;
-	// Legacy InSubFilter<a> takes its inner equality key from the RHS projection.
-	// The extended form binds both key vectors and a residual predicate.
-	const BOOL fLegacyInSub = EdslopInSubFilter == edslop && 1 == ul_given;
-	// Existing WeTune corpora declare no Union symbols. The extended
-	// Union<a s> form exposes the ordered full-row output so a later operator can
-	// reference it (for example, full-row dedup above UnionAll).
-	const BOOL fSetOp = EdslopUnion == edslop || EdslopIntersect == edslop ||
-		EdslopExcept == edslop;
-	const BOOL fCompatibleSetOp = fSetOp && (0 == ul_given || 2 == ul_given);
-	if (ul_given != ul_expected && !fLegacyAgg && !fCompatibleJoin &&
-		!fPredicateExists && !fLegacyInSub && !fCompatibleSetOp && !fLegacyFilter &&
-		!fLegacyAntiJoinNotIn && !fSelectList &&
-		!((fSemiApply || fAntiApply || fInnerApply) && 0 == ul_given))
+	if (!CDSLOpKindTable::FValidSymbolCount(edslop, ul_given))
 	{
+		// Derive diagnostics from the same signatures used for validation.
+		ULONG counts[GPOPT_DSL_MAX_OP_SYMS + 1];
+		ULONG n = 0;
+		for (ULONG i = 0; i <= GPOPT_DSL_MAX_OP_SYMS; ++i)
+			if (CDSLOpKindTable::FValidSymbolCount(edslop, i)) counts[n++] = i;
 		std::ostringstream os;
 		os << "operator " << CDSLOpKindTable::SzName(edslop) << " expects ";
-		if (EdslopAgg == edslop)
-			os << "5 or 6";
-		else if (EdslopProj == edslop)
-			os << "2 or 3";
-		else if (fJoin)
-			os << "2, 3, 4, 5, or 7";
-		else if (fExists)
-			os << "0 or 3";
-		else if (fSemiApply || fAntiApply || fInnerApply)
-			os << "0 or 4";
-		else if (EdslopInSubFilter == edslop)
-			os << "1 or 5";
-		else if (fSetOp)
-			os << "0, 2, or 4";
-		else if (EdslopFilter == edslop)
-			os << "2 or 3";
-		else if (fAntiJoinNotIn)
-			os << "3 or 6";
-		else
-			os << ul_expected;
+		for (ULONG i = 0; i < n; ++i)
+		{
+			if (0 != i) os << (2 == n ? " or " : (i + 1 == n ? ", or " : ", "));
+			os << counts[i];
+		}
 		os << " symbol(s) in <...>, got " << ul_given;
 		bctx.Fail(os.str());
 		return nullptr;
 	}
 
+	const BOOL explicitPredicate = CDSLOpKindTable::FApply(edslop) ||
+		EdslopAntiJoinNotIn == edslop ||
+		(3 == ul_given && (CDSLOpKindTable::FJoin(edslop) || EdslopExists == edslop));
 	CDSLSymbolArray *pdrgpsym = GPOS_NEW(mp) CDSLSymbolArray(mp);
 	for (ULONG ul = 0; ul < ul_given; ul++)
 	{
@@ -168,55 +125,14 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 			return nullptr;
 		}
 		std::string name = name_token->getText();
-		const BOOL fValidNotInSymbol = !fAntiJoinNotIn ||
-			(3 == ul_given ? (0 == ul ? 'p' : 'a')
-						   : ((0 == ul || 3 == ul) ? 'p' : 'a')) == name[0];
-		const BOOL fSinglePredicateLayout =
-			(fJoin && 3 == ul_given) || fPredicateExists || fSemiJoin ||
-			fSemiApply || fAntiJoin || fAntiApply || fAntiApplyNotIn ||
-			fInnerApply;
-		const BOOL fValidSinglePredicateSymbol =
-			!fSinglePredicateLayout ||
-			(0 == ul ? 'p' == name[0] : 'a' == name[0]);
-		if (!fValidSinglePredicateSymbol || !fValidNotInSymbol)
+		const EDslSymbolKind esymk =
+			CDSLOpKindTable::EsymkindAt(edslop, ul, ul_given, edslsort);
+		if (explicitPredicate && CDSLOpKindTable::WcSymPrefix(esymk) != name[0])
 		{
 			bctx.Fail(
 				"predicate-bearing operator expects one <p> followed by <a> symbols");
 			pdrgpsym->Release();
 			return nullptr;
-		}
-		EDslSymbolKind esymk;
-		if (fSelectList && 2 == ul)
-		{
-			esymk = EdslsymExpr;
-		}
-		else if (EdslopSort == edslop && EdslsortSpec == edslsort)
-		{
-			esymk = EdslsymOrder;
-		}
-		else if (fLegacyAgg && 2 <= ul)
-		{
-			// Current schema is [a,a,a,f,s,p]; removing aggregateOutputAttrs
-			// yields the legacy [a,a,f,s,p] layout.
-			esymk = CDSLOpKindTable::EsymkindAt(edslop, ul + 1);
-		}
-		else if ((fJoin && 3 == ul_given) || fPredicateExists)
-		{
-			// Predicate-only binary operators use [p,a,a], independent of their
-			// canonical descriptor's historical symbol layout.
-			static const EDslSymbolKind rgesymkPredicate[] = {
-				EdslsymPred, EdslsymAttrs, EdslsymAttrs};
-			esymk = rgesymkPredicate[ul];
-		}
-		else if (fJoin && 5 == ul_given && 2 <= ul)
-		{
-			// Predicate-only Join<a a p a a> skips the optional output pair in
-			// the canonical [a,a,a,s,p,a,a] descriptor.
-			esymk = CDSLOpKindTable::EsymkindAt(edslop, ul + 2);
-		}
-		else
-		{
-			esymk = CDSLOpKindTable::EsymkindAt(edslop, ul);
 		}
 		auto existing = bctx.symtab.find(name);
 		if (existing != bctx.symtab.end())

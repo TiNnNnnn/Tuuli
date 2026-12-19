@@ -174,17 +174,11 @@ PopOperator(CMemoryPool *mp, EDslOpKind kind, BOOL distinct,
 	// and residual predicates without inspecting their shape.
 	const BOOL predicate_join = EdslopInnerJoin == kind || EdslopLeftJoin == kind ||
 		EdslopFullJoin == kind;
-	const EDslSymbolKind join_symbols[] = {
-		EdslsymPred, EdslsymAttrs, EdslsymAttrs};
-	const ULONG symbol_count = predicate_join ? GPOS_ARRAY_SIZE(join_symbols)
-		: CDSLOpKindTable::UlSyms(kind);
+	const ULONG symbol_count = predicate_join ? 3 : CDSLOpKindTable::UlSyms(kind);
 	for (ULONG i = 0; i < symbol_count; ++i)
 	{
-		const EDslSymbolKind symbol_kind = predicate_join
-			? join_symbols[i]
-			: (EdslopSort == kind && EdslsortSpec == sort
-				? EdslsymOrder
-				: CDSLOpKindTable::EsymkindAt(kind, i));
+		const EDslSymbolKind symbol_kind =
+			CDSLOpKindTable::EsymkindAt(kind, i, symbol_count, sort);
 		const std::string name(1, CDSLOpKindTable::WcSymPrefix(symbol_kind));
 		const std::string indexed = name + std::to_string(state.m_counts[symbol_kind]++);
 		symbols->Append(GPOS_NEW(mp) CDSLSymbol(mp, symbol_kind,
