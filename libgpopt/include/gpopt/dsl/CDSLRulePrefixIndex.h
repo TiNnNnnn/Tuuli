@@ -193,18 +193,19 @@ private:
 
 	// Consume one relational memo group (or one fixed root group expression)
 	// while advancing through the serialized source-template trie.
-	SBindingStateArray *PdrgpstateConsumeGroup(CMemoryPool *mp,
-										 const SNode *pnode,
-										 CGroup *pgroup, BOOL opaqueOnly = false) const;
-	SBindingStateArray *PdrgpstateConsumeGExpr(
-		CMemoryPool *mp, const SNode *pnode,
-		CGroupExpression *pgexpr, CExpression *view = nullptr) const;
+	void AppendGroupStates(CMemoryPool *mp, const SNode *node, CGroup *group,
+						   SBindingStateArray *states, BOOL opaqueOnly = false) const;
+	void AppendGExprStates(CMemoryPool *mp, const SNode *node,
+						   CGroupExpression *pgexpr, SBindingStateArray *states,
+						   CExpression *view = nullptr) const;
+	static void AppendChildStates(CMemoryPool *mp, SChildBindingState *prefix,
+								  SBindingStateArray *matches,
+								  SChildBindingStateArray *next,
+								  CExpression *tail = nullptr);
 
-	// Projection views may expose a relation below a native wrapper. Consume
-	// that relation while rebuilding exact memo wrappers around every binding.
-	SBindingStateArray *PdrgpstateConsumeAdaptedChild(
-		CMemoryPool *mp, const SNode *pnode, CGroup *pgroup,
-		ULONG ulAdapterFlags) const;
+	// Consume the relation below native wrappers and rebuild each original shell.
+	void AppendAdaptedChild(CMemoryPool *mp, const SNode *node, CGroup *group,
+							ULONG flags, SBindingStateArray *states) const;
 	static void AppendWrappedStates(CMemoryPool *mp,
 								 CGroupExpression *pgexprWrapper,
 								 SBindingStateArray *pdrgpstateInner,
