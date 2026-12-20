@@ -1,0 +1,78 @@
+{
+  "description": "INTERSECT ALL sums three bounded UNION ALL inputs and preserves NULL duplicates.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersectAll2LeftSemiJoin"
+      ],
+      "policy": "isolate_intersectall2semijoin.policy",
+      "stats_experiment": "intersectall_rank_union.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\"",
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_IntersectAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "1c97c09c804a110c",
+          "operators": [
+            "CLogicalIntersectAll",
+            "CLogicalUnionAll",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftSemiJoin",
+            "CLogicalSequenceProject",
+            "CLogicalUnionAll",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet",
+            "CLogicalSequenceProject",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersectAll2LeftSemiJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersectAll2LeftSemiJoin"
+    ],
+    "policy": "isolate_intersectall2semijoin.policy",
+    "output": [
+      "1",
+      "1",
+      "<null>",
+      "<null>"
+    ],
+    "postgres_output": [
+      "1",
+      "1",
+      "<null>",
+      "<null>"
+    ]
+  }
+}

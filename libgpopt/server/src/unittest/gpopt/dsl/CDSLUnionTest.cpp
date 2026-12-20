@@ -33,6 +33,7 @@
 #include "gpopt/operators/CLogicalCTEProducer.h"
 #include "gpopt/operators/CLogicalGet.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
+#include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CLogicalUnion.h"
 #include "gpopt/operators/CLogicalUnionAll.h"
@@ -1180,6 +1181,31 @@ CDSLUnionTest::EresUnittest_SetInputProjectionBindings()
 GPOS_RESULT
 CDSLUnionTest::EresUnittest_SetInputBindingsBuildJoin()
 {
+	// A checked sum can reach int8 max exactly, never one past it.
+	{
+		CAutoMemoryPool amp;
+		CMemoryPool *mp = amp.Pmp();
+		CDSLTestFixture fix(mp);
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp,
+			"Input<t0>|RowNumber<a0 o0 r0>(Input<t1>)|t1 := t0;AttrsEmpty(a0);"
+			"OrderEmpty(o0);OutputAttrs(a1,r0);ErrorFree(r0)"));
+		if (!rule.Value()) return GPOS_FAILED;
+		const auto *rank = (*rule->PfragTgt()->PopRoot()->Pdrgpsym())[2];
+		CColRefArray *lc = nullptr, *rc = nullptr;
+		CAutoRef<CExpression> left(GPOS_NEW(mp) CExpression(mp,
+			GPOS_NEW(mp) CLogicalLimit(mp, GPOS_NEW(mp) COrderSpec(mp), true, true, false),
+			fix.PexprLogicalGet("rank_left", 1, &lc), CUtils::PexprScalarConstInt8(mp, 0),
+			CUtils::PexprScalarConstInt8(mp, lint_max - 1)));
+		for (ULONG count : {1U, 2U})
+		{
+			CAutoRef<CExpression> right(CUtils::PexprLimit(mp,
+				fix.PexprLogicalGet("rank_right", 1, &rc), 0, count));
+			CAutoRef<CExpression> input(PexprSetOpById(mp, COperator::EopLogicalUnionAll,
+				left.Value(), lc, right.Value(), rc));
+			if (CDSLConstraintChecker(mp).FRankInputAllowed(rule.Value(), rank, input.Value()) !=
+				(count == 1)) return GPOS_FAILED;
+		}
+	}
 	// Four production replacements, each with ordinary and permuted input maps.
 	for (ULONG variant = 0; variant < 8; ++variant)
 	{

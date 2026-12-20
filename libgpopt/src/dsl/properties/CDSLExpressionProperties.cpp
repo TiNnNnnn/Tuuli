@@ -484,8 +484,8 @@ FScalarSubplanMayReturnMany(CMemoryPool *mp, CExpression *input)
 	return input->DeriveMaxCard().Ull() > 1 && !FAtMostOneDistinctGroup(mp, input);
 }
 
-static BOOL
-FReadLimitBound(CExpression *expr, LINT *bound)
+BOOL
+FNonnegativeLimitBound(CExpression *expr, LINT *bound)
 {
 	if (nullptr == expr) return false;
 	while (COperator::EopScalarCast == expr->Pop()->Eopid())
@@ -501,12 +501,6 @@ FReadLimitBound(CExpression *expr, LINT *bound)
 	if (!FIntegerConstant(expr, &value) || value < 0) return false;
 	if (bound) *bound = value;
 	return true;
-}
-
-BOOL
-FNonnegativeLimitBound(CExpression *expr)
-{
-	return FReadLimitBound(expr, nullptr);
 }
 
 static BOOL
@@ -931,8 +925,8 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 			LINT offset = 0, count = 0;
 			if (!CDSLMatchView::FOrderLimit(pexpr, &view) ||
 				!view.m_pexprChild->Pop()->FLogical() ||
-				!FReadLimitBound(view.m_pexprOffset, deterministic ? &offset : nullptr) ||
-				(hasCount && !FReadLimitBound(view.m_pexprCount, deterministic ? &count : nullptr)) ||
+				!FNonnegativeLimitBound(view.m_pexprOffset, deterministic ? &offset : nullptr) ||
+				(hasCount && !FNonnegativeLimitBound(view.m_pexprCount, deterministic ? &count : nullptr)) ||
 				!FOrderComparisonsProvablyErrorFree(view.m_pos)) return false;
 			if (deterministic && (0 != offset || hasCount) && !(hasCount && 0 == count))
 			{

@@ -3,6 +3,7 @@
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
+#include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalLimit.h"
 
@@ -11,43 +12,67 @@ using namespace gpnaucrates;
 
 namespace
 {
-BOOL
-FRankPositionsFit(CExpression *input)
+// A successful evaluation yields at most this many rows. Never use estimates.
+ULLONG
+UllRankRowBound(CExpression *input)
 {
 	switch (input->Pop()->Eopid())
 	{
 		case COperator::EopLogicalConstTableGet:
+			return CLogicalConstTableGet::PopConvert(input->Pop())->Pdrgpdrgpdatum()->Size();
 		case COperator::EopLogicalMaxOneRow:
-			return true;
+			return 1;
+		case COperator::EopLogicalUnion:
+		case COperator::EopLogicalUnionAll:
+		{
+			if (input->Arity() < 2) return ullong_max;
+			ULLONG total = 0;
+			for (ULONG i = 0; i < input->Arity(); ++i)
+			{
+				const ULLONG rows = UllRankRowBound((*input)[i]);
+				if (rows > lint_max - total) return ullong_max;
+				total += rows;
+			}
+			return total;
+		}
+		case COperator::EopLogicalIntersect:
+		case COperator::EopLogicalIntersectAll:
+			return input->Arity() == 2
+				? std::min(UllRankRowBound((*input)[0]), UllRankRowBound((*input)[1])) : ullong_max;
+		case COperator::EopLogicalDifference:
+		case COperator::EopLogicalDifferenceAll:
+			return input->Arity() == 2 ? UllRankRowBound((*input)[0]) : ullong_max;
 		case COperator::EopLogicalGbAgg:
 		{
 			const auto *agg = CLogicalGbAgg::PopConvert(input->Pop());
 			// Empty keys produce at most one row. Each nonempty key group
 			// consumes at least one input row and produces at most one row.
-			return agg->FGlobal() && !agg->FGeneratesDuplicates() &&
-				input->Arity() == 2 && !(*input)[1]->DeriveHasNonScalarFunction() &&
-				(agg->Pdrgpcr()->Size() == 0 || FRankPositionsFit((*input)[0]));
+			if (!agg->FGlobal() || agg->FGeneratesDuplicates() || input->Arity() != 2 ||
+				(*input)[1]->DeriveHasNonScalarFunction()) return ullong_max;
+			return agg->Pdrgpcr()->Size() == 0 ? 1 : UllRankRowBound((*input)[0]);
 		}
 		case COperator::EopLogicalGet:
-			return dslproperties::FScanRowsFitInt8(input);
 		case COperator::EopLogicalInnerJoin:
 			return dslproperties::FScanRowsFitInt8(input) &&
-				dslproperties::FQueryDemandInsensitive(input);
+				(input->Pop()->Eopid() == COperator::EopLogicalGet ||
+				 dslproperties::FQueryDemandInsensitive(input)) ? static_cast<ULLONG>(lint_max) : ullong_max;
 		case COperator::EopLogicalLimit:
 		{
 			const auto *limit = CLogicalLimit::PopConvert(input->Pop());
-			if (3 != input->Arity()) return false;
-			return (limit->FGlobal() && limit->FHasCount() &&
-					dslproperties::FNonnegativeLimitBound((*input)[2])) ||
-				FRankPositionsFit((*input)[0]);
+			if (3 != input->Arity()) return ullong_max;
+			LINT bound;
+			if (limit->FGlobal() && limit->FHasCount() &&
+				dslproperties::FNonnegativeLimitBound((*input)[2], &bound))
+				return static_cast<ULLONG>(bound);
+			return UllRankRowBound((*input)[0]);
 		}
 		case COperator::EopLogicalSelect:
 		case COperator::EopLogicalProject:
 		case COperator::EopLogicalSequenceProject:
-			return 2 == input->Arity() && !(*input)[1]->DeriveHasNonScalarFunction() &&
-				FRankPositionsFit((*input)[0]);
+			return 2 == input->Arity() && !(*input)[1]->DeriveHasNonScalarFunction()
+				? UllRankRowBound((*input)[0]) : ullong_max;
 		default:
-			return false;
+			return ullong_max;
 	}
 }
 
@@ -96,7 +121,7 @@ CDSLConstraintChecker::FRankInputAllowed(const CDSLRule *rule, const CDSLSymbol 
 		const auto *operand = (*guard->Pdrgpsym())[0];
 		if (EdslsymRank != operand->Esymkind()) continue;
 		if (rule->PsymBindingOrigin(operand) == rule->PsymBindingOrigin(rank))
-			return FRankPositionsFit(input);
+			return UllRankRowBound(input) <= static_cast<ULLONG>(lint_max);
 	}
 	return true;
 }
