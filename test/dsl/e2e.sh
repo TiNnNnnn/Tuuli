@@ -31,8 +31,12 @@ Usage: $0 [-t CASE]...
                    Disable one native xform in every state; may be repeated
   --disable-semantic-xforms AUDIT_JSON
                    Disable audited semantic rewrites; require ORCA plans and enable native xform tracing
+  --capture-native-instances
+                   Save plans from passing SQL cases for offline proofs without invoking RuleSolver
   --check-native-instances
                    Kernel-check expected captured source/target occurrences (RuleSolver/Rocq required)
+                   DSL_NATIVE_JOBS sets proof workers (default 1). Replay saved proofs with
+                   python3 test/dsl/native_batch.py ARTIFACT_DIR -j N
   -h, --help       Show this help
 EOF
 }
@@ -75,8 +79,8 @@ while (( $# > 0 )); do
             AUDIT_ARGS=(--disable-semantic-xforms "$2")
             shift 2
             ;;
-        --check-native-instances)
-            NATIVE_CHECK_ARGS=(--check-native-instances)
+        --check-native-instances|--capture-native-instances)
+            NATIVE_CHECK_ARGS+=("$1")
             shift
             ;;
         *)

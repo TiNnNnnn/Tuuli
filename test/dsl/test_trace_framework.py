@@ -409,15 +409,35 @@ class TraceFrameworkTest(unittest.TestCase):
                 self.assertEqual(main(), 1)  # Updating expected cannot bless a timeout.
 
             args.cases, args.check_native_instances = "b_success", True
+            expectation["plans"][0]["native_receipt_fields"] = {"kernel_checked": True}
+            (root / "expect/b_success.expect").write_text(canonical(expectation), encoding="utf-8")
             with patch("run_e2e_cases.parse_args", return_value=args), \
                  patch("run_e2e_cases.run_plan", return_value=""), \
                  patch("run_e2e_cases.check_native_routes", side_effect=error), patch("builtins.print"):
                 self.assertEqual(main(), 1)  # A kernel timeout must retain its original failure.
+            self.assertEqual((root / "result/b_success.output").read_text(), canonical(expectation))
+            self.assertIn("timed out", (root / "artifacts/native-results.json").read_text())
+            (root / "expect/b_success.expect").write_text(canonical({"plans": [{"name": "dsl-on"}]}))
             with patch("run_e2e_cases.parse_args", return_value=args), \
                  patch("run_e2e_cases.run_plan", return_value=""), \
                  patch("run_e2e_cases.check_native_routes", return_value=0), patch("builtins.print"), \
                  self.assertRaisesRegex(ValueError, "no expected source routes"):
                 main()
+
+    def test_native_batch_rejects_changed_plans_and_checks_the_rest(self):
+        import native_batch
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            batch = {name: native_batch.capture({}, "original") for name in ("a", "b")}
+            (root / "a.plan").write_text("changed")
+            (root / "b.plan").write_text("original")
+            check = MagicMock(return_value=2)
+            with patch("builtins.print"):
+                self.assertFalse(native_batch.verify(root, batch, check))
+            check.assert_called_once_with({}, "original", root / "b.native-instances")
+            results = json.loads((root / "native-results.json").read_text())
+            self.assertIn("changed", results["a"]["error"])
+            self.assertEqual(results["b"]["checked"], 2)
 
     def test_e2e_expected_sqlstate_rejects_success_and_other_failures(self) -> None:
         args = SimpleNamespace(psql="psql", host="socket", port="1")

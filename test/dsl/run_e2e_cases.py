@@ -41,7 +41,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--diff-dir", type=pathlib.Path, required=True)
     parser.add_argument("--artifact-dir", type=pathlib.Path, required=True)
     parser.add_argument("--cases")
-    parser.add_argument("--check-native-instances", action="store_true",
+    native = parser.add_mutually_exclusive_group()
+    native.add_argument("--capture-native-instances", action="store_true")
+    native.add_argument("--check-native-instances", action="store_true",
                         help="Kernel-check each expected source route and constructed target (requires RuleSolver/Rocq)")
     parser.add_argument("--disable-xform", action="append", default=[])
     parser.add_argument("--disable-semantic-xforms", type=pathlib.Path,
@@ -1015,7 +1017,13 @@ def main() -> int:
         }), encoding="utf-8")
 
     failed = []
-    native_instances = 0
+    captures = {}
+    capture_native = args.check_native_instances or getattr(args, "capture_native_instances", False)
+    if capture_native:
+        import native_batch
+        manifest = args.artifact_dir / "native-captures.json"
+        manifest.unlink(missing_ok=True)
+        (args.artifact_dir / "native-results.json").unlink(missing_ok=True)
     for sql_path in sql_files:
         case_name = sql_path.stem
         expect_path = args.expect_dir / f"{case_name}.expect"
@@ -1029,6 +1037,7 @@ def main() -> int:
             if key in expectation
         }
         actual["plans"] = []
+        case_captures = {}
 
         try:
             for plan in expectation.get("plans", []):
@@ -1036,9 +1045,10 @@ def main() -> int:
                 output = run_plan(args, query, settings)
                 artifact = args.artifact_dir / f"{case_name}.{plan['name']}.plan"
                 artifact.write_text(output + "\n", encoding="utf-8")
-                if args.check_native_instances:
-                    native_instances += check_native_routes(plan, output,
-                        args.artifact_dir / f"{case_name}.{plan['name']}.native-instances")
+                if capture_native and native_batch.requested(plan):
+                    if artifact.stem in case_captures or artifact.stem in captures:
+                        raise ValueError(f"duplicate native plan: {artifact.stem}")
+                    case_captures[artifact.stem] = native_batch.capture(plan, output + "\n")
                 if args.disable_semantic_xforms:
                     validate_execution_trace(output, args.disable_xform)
                 actual["plans"].append(actual_plan(plan, output))
@@ -1065,6 +1075,7 @@ def main() -> int:
         if "error" not in actual and actual_text == expected_text:
             if diff_path.exists():
                 diff_path.unlink()
+            captures.update(case_captures)
             print(f"ok {case_name}", flush=True)
         else:
             diff = difflib.unified_diff(
@@ -1077,10 +1088,15 @@ def main() -> int:
             failed.append(case_name)
             print(f"not ok {case_name}: {diff_path}", flush=True)
 
-    if args.check_native_instances and not native_instances and not failed:
+    if capture_native and not captures and not failed:
         raise ValueError("requested native checks but selected cases have no expected source routes")
-    if native_instances:
-        print(f"Conditional native kernel checks: {native_instances}; not deployment certificates")
+    if captures:
+        manifest.write_text(canonical(captures), encoding="utf-8")
+        if args.check_native_instances and not native_batch.verify(
+                args.artifact_dir, captures, check_native_routes, int(os.getenv("DSL_NATIVE_JOBS", "1"))):
+            return 1
+        if not args.check_native_instances:
+            print(f"Captured {len(captures)} plans without kernel checks: {manifest}")
     if failed:
         print(f"DSL E2E failed: {len(failed)} case(s)", file=sys.stderr)
         return 1
