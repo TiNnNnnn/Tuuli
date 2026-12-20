@@ -1,20 +1,11 @@
 /*
  * DSLRule.g4 — ANTLR4 grammar for the WeTune rewrite-rule DSL.
  *
- * A rule is three '|'-separated segments:  <source> | <target> | <constraints>?
- * where each fragment is a prefix-functional operator tree, e.g.
- *   Filter<p0 a1>(SortAsc<a0>(Input<t0>))
- * and constraints are ';'-separated, e.g.
- *   AttrsSub(a0,t0);TableEq(t1,t0);AttrsEq(a2,a1)
- *
- * This grammar recognises STRUCTURE ONLY. All semantic validation — operator
- * name legality + aliases (ExistsFilter->Exists, SimpleFilter->Filter, ...),
- * the number/kind of symbols each operator declares inside <...> (Filter=<pred
- * attrs>, Agg=<a a f s p>, ...), and constraint arity (TableEq=2, Reference=4)
- * — is performed in the C++ listener (CDSLRuleBuilder), mirroring WeTune's
- * OpKind.parse / SymbolsImpl.bindSymbol / Constraint.parse. Keeping the grammar
- * purely structural lets the builder emit precise error messages and stay a
- * byte-for-byte behavioural match with WeTune's hand-written parser.
+ * Two operator trees followed by optional bindings and guards, e.g.
+ *   Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a1 s1>(Input<t0>)|AttrsSub(a1,s0)
+ * CDSLRuleParser reads the typed contexts. CDSLInlineTerms lowers implicit
+ * references and constructors before CDSLRuleBindings checks their types
+ * and dependencies. The selected dialect determines which forms are legal.
  *
  * Symbols always carry a numeric index (t0, a1, p0, s0, f0, n0) — WeTune never
  * emits a bare letter — so SYMBOL is [a-z][0-9]+, which cannot collide with the

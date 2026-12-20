@@ -58,14 +58,10 @@ message(STATUS "ANTLR4 tool jar: ${ANTLR4_JAR}")
 set(DSL_GRAMMAR "${CMAKE_CURRENT_SOURCE_DIR}/DSLRule.g4")
 set(DSL_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated/dsl")
 
-# The generated translation units we compile. ANTLR 4.8 always emits the
-# listener pair even without -visitor; we compile them (harmless) since our
-# parser walks the typed contexts directly rather than via callbacks.
+# CDSLRuleParser reads typed contexts directly.
 set(DSL_GENERATED_SRC
     ${DSL_GENERATED_DIR}/DSLRuleLexer.cpp
     ${DSL_GENERATED_DIR}/DSLRuleParser.cpp
-    ${DSL_GENERATED_DIR}/DSLRuleListener.cpp
-    ${DSL_GENERATED_DIR}/DSLRuleBaseListener.cpp
 )
 
 add_custom_command(
@@ -74,7 +70,7 @@ add_custom_command(
         ${DSL_GENERATED_DIR}/DSLRuleParser.h
     COMMAND ${CMAKE_COMMAND} -E make_directory ${DSL_GENERATED_DIR}
     COMMAND ${Java_JAVA_EXECUTABLE} -jar ${ANTLR4_JAR}
-        -Dlanguage=Cpp -package dsl
+        -Dlanguage=Cpp -package dsl -no-listener
         -o ${DSL_GENERATED_DIR}
         ${DSL_GRAMMAR}
     DEPENDS ${DSL_GRAMMAR}
