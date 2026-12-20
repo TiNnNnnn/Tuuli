@@ -311,6 +311,7 @@ CDSLOrderLimitTest::EresUnittest_RowNumberConstructiveTarget()
 	CRefCount::SafeRelease(pexprTarget);
 	for (const CHAR *metadata : {
 		"OrderEmpty(o0);RankAttrs(a1,r0)",
+		"OrderEmpty(o0);OutputAttrs(a1,r0)",
 		"RankAttrs(a1,r0);OrderEmpty(o0)",
 		"o0 := o1;OrderEmpty(o1);r0 := r1;RankAttrs(a1,r1)",
 		"RankAttrs(a1,r0);RankAttrs(a2,r0);OrderEmpty(o0)",
@@ -429,8 +430,8 @@ CDSLOrderLimitTest::EresUnittest_RowNumberConstructiveTarget()
 	{
 		const std::string aliases =
 			"TableEq(t1,t0);AttrsEq(a1,a0);OrderEq(o1,o0);RankEq(r1,r0)";
-		const std::string rank = mode == 3 ? "RankAttrs(a1,r1)" :
-			mode == 1 ? "RankAttrs(a2,r0)" : "RankAttrs(a2,r1)";
+		const std::string rank = mode == 3 ? "OutputAttrs(a1,r1)" :
+			mode == 1 ? "OutputAttrs(a2,r0)" : mode == 2 ? "OutputAttrs(a2,r1)" : "RankAttrs(a2,r1)";
 		const std::string text =
 			"RowNumber<a0 o0 r0>(Input<t0>)|RowNumber<a1 o1 r1>(Input<t1>)|" +
 			(mode == 2 ? rank + ";" + aliases : aliases + ";" + rank);

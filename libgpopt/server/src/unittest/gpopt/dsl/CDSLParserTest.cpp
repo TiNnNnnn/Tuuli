@@ -356,6 +356,9 @@ EresInlineExpressions()
 		}
 	}
 	for (const CHAR *metadata : {"OrderEmpty(o0)", "RankAttrs(a1,r0)",
+		"OrderEmpty(o0);OutputAttrs(a1,o0)",
+		"OrderEmpty(o0);OutputAttrs(a1,r0);RankAttrs(a1,r0)",
+		"OrderEmpty(o0);OutputAttrs(a1,r0);r0 := r1;r1 := r0",
 		"OrderEmpty(o0);RankAttrs(a1,r0);r0 := r0",
 		"OrderEmpty(o0);RankAttrs(a1,r0);r0 := r1;r1 := r0",
 		"OrderEmpty(o0);RankAttrs(a1,r0);AttrsEmpty(a1)"})
