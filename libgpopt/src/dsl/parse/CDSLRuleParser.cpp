@@ -70,8 +70,12 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 				   EDslSide eside, CDSLSymbolArray *pdrgpsym_frag)
 {
 	CMemoryPool *mp = bctx.mp;
-	const ULONG ul_given =
+	const ULONG written =
 		(nullptr == symlist_ctx) ? 0 : (ULONG) symlist_ctx->term().size();
+	const BOOL inferSchema = EdslopProj == edslop && EdslsideTarget == eside &&
+		EDslSyntax::V1 != bctx.syntax && 1 == written &&
+		symlist_ctx->term(0)->SYMBOL() && 'a' == symlist_ctx->term(0)->getText()[0];
+	const ULONG ul_given = inferSchema ? 2 : written;
 
 	// MONSOON's checked-in rule corpus predates aggregateOutputAttrs and uses
 	// Agg<groupByAttrs aggregateAttrs aggFunc schema havingPred> (5 symbols).
@@ -92,7 +96,7 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 		bctx.Fail("ProjectSet requires DSL v2");
 		return nullptr;
 	}
-	bctx.requires_typed_list |= fSelectList || EdslopProjectSet == edslop;
+	bctx.requires_typed_list |= inferSchema || fSelectList || EdslopProjectSet == edslop;
 	if (!CDSLOpKindTable::FValidSymbolCount(edslop, ul_given))
 	{
 		// Derive diagnostics from the same signatures used for validation.
@@ -118,14 +122,15 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 	CDSLSymbolArray *pdrgpsym = GPOS_NEW(mp) CDSLSymbolArray(mp);
 	for (ULONG ul = 0; ul < ul_given; ul++)
 	{
-		auto *term = symlist_ctx->term(ul);
-		if (EDslSyntax::V1 == bctx.syntax && !term->SYMBOL())
+		auto *term = ul < written ? symlist_ctx->term(ul) : nullptr;
+		if (EDslSyntax::V1 == bctx.syntax && (!term || !term->SYMBOL()))
 		{
 			bctx.Fail("inline expressions require DSL v2");
 			pdrgpsym->Release();
 			return nullptr;
 		}
-		std::string name = bctx.Term(term, EdslsideSource == eside);
+		std::string name = term ? bctx.Term(term, EdslsideSource == eside)
+			: bctx.ProjectionSchema(bctx.TargetSlot(symlist_ctx->term(0)->getText()));
 		if (EdslsideTarget == eside && EDslSyntax::V1 != bctx.syntax)
 			name = bctx.TargetSlot(name);
 		const EDslSymbolKind esymk =

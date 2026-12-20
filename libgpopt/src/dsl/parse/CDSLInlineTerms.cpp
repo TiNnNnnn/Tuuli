@@ -54,6 +54,27 @@ SBuildCtx::TargetSlot(const std::string &name)
 	return alias;
 }
 
+// Proj<a> preserves the ordered columns. Keep the definition next to its input
+// so the explicit and compact forms can share a policy identity.
+std::string
+SBuildCtx::ProjectionSchema(const std::string &attrs)
+{
+	ULONG index = 0;
+	std::string schema;
+	do
+	{
+		schema = "s" + std::to_string(index++);
+	} while (!names.insert(schema).second);
+	auto pos = premises.begin();
+	while (pos != premises.end())
+	{
+		const auto &symbols = (pos++)->symbols;
+		if (!symbols.empty() && symbols.front() == attrs) break;
+	}
+	premises.insert(pos, SPremise{"SchemaFromAttrs", {schema, attrs}});
+	return schema;
+}
+
 void
 SBuildCtx::AppendClauses(dsl::DSLRuleParser::ConstraintsContext *clauses)
 {

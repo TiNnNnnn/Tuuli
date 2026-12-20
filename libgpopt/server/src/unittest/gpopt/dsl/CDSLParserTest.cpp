@@ -1294,6 +1294,22 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 	CRefCount::SafeRelease(expanded);
 	if (!same)
 		return GPOS_FAILED;
+	for (const char *op : {"Proj", "Proj*"})
+	{
+		const std::string start = std::string("Proj<a0 s0>(Input<t0>)|") + op;
+		CAutoRef<CDSLRule> implicit(Parse(mp, (start + "<a1>(Input<t0>)|OutputAttrs(a1,t0);ErrorFree(t0)").c_str()));
+		CAutoRef<CDSLRule> named(Parse(mp, (start + "<a1 s1>(Input<t0>)|OutputAttrs(a1,t0);"
+			"SchemaFromAttrs(s1,a1);ErrorFree(t0)").c_str()));
+		if (!implicit.Value() || !named.Value() ||
+			std::string(implicit->SzIdentity()) != named->SzIdentity())
+			return GPOS_FAILED;
+	}
+	CAutoRef<CDSLRule> captured(Parse(mp, "Filter<p0 a0>(Input<t0>)|Proj<a0>(Input<t0>)|"));
+	CAutoRef<CDSLRule> bound(Parse(mp, "Filter<p0 a0>(Input<t0>)|Proj<a1 s0>(Input<t1>)|"
+		"SchemaFromAttrs(s0,a1);t1 := t0;a1 := a0"));
+	if (!captured.Value() || !bound.Value() ||
+		std::string(captured->SzIdentity()) != bound->SzIdentity())
+		return GPOS_FAILED;
 	// The two domains follow the named predicate, even with keys or an Apply correlation.
 	for (const char *tree : {"InnerJoin<a2 a3 p0 a0 a1>(Input<t0>,Input<t1>)",
 							 "SemiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)",
@@ -1315,6 +1331,9 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 		return GPOS_FAILED;
 	}
 	for (auto text : {"Input<t0>|Input<t0>|t0 := t0",
+					  "Proj<a0>(Input<t0>)|Input<t0>|",
+					  "Input<t0>|Proj<t0>(Input<t0>)|",
+					  "Input<t0>|Proj<a0>(Input<t0>)|",
 					  "Filter<p0 a0>(Input<t0>)|Input<t0>|AttrsSub(p0,t0,t0)",
 					  "Filter<p0 a0 a1>(Input<t0>)|Input<t0>|AttrsSub(p0,t0,p0)",
 					  "Filter<p0 a0 a1>(Input<t0>)|Input<t0>|AttrsSub(a0,t0,t0)",

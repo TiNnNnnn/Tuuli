@@ -4036,6 +4036,18 @@ class TraceFrameworkTest(unittest.TestCase):
                 pending = re.search(r'legacy_hash=([0-9a-f]{16});', line).group(1)
             elif line and not line.startswith('#') and pending:
                 source, target, clauses = line.split('|')
+                # The historical corpus names each projected schema immediately
+                # after the column definition. Preserve that order in the digest.
+                reserved = set(re.findall(r'\bs\d+\b', line))
+                for op, attrs in re.findall(r'(Proj\*?)<(a\d+)>', target):
+                    schema = next(f's{i}' for i in range(len(reserved) + 1)
+                                  if f's{i}' not in reserved)
+                    reserved.add(schema)
+                    target = target.replace(f'{op}<{attrs}>', f'{op}<{attrs} {schema}>', 1)
+                    clauses, count = re.subn(
+                        rf'(?:OutputAttrs|AttrsUnion|AttrsIntersect)\({attrs},[^)]+\)',
+                        lambda m: f'{m[0]};SchemaFromAttrs({schema},{attrs})', clauses)
+                    self.assertEqual(count, 1)
                 captured = set(re.findall(r'\b[a-z]\d+\b', source))
                 defined = set()
                 legacy = []
