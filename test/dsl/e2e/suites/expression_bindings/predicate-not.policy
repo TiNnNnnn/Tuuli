@@ -1,7 +1,0 @@
-- rule: '*'
-  enabled: false
-- rule: 8a18f8a1cf49e804
-  enabled: true
-  placement: cbo
-  budget:
-    per_rule: 1

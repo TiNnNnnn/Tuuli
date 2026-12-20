@@ -48,7 +48,7 @@
       "policy": "roundtrip.policy",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f166b55f6ec92b7a\"",
-        "\"status\":\"applied\",\"rule_hash\":\"e47f4eee903217f2\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b4cff6c0801a75f8\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
@@ -61,10 +61,10 @@
       "trace": true,
       "policy": "eliminate.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"e47f4eee903217f2\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
+        "\"status\":\"applied\"",
         "Falling back to Postgres"
       ]
     }

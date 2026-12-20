@@ -1,4 +1,11 @@
 - rule: '*'
+  enabled: false
+- rule: f166b55f6ec92b7a
+  enabled: true
+  placement: cbo
+  budget:
+    per_rule: 1
+- rule: b4cff6c0801a75f8
   enabled: true
   placement: cbo
   budget:

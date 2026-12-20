@@ -243,18 +243,27 @@ def check_e2e_policies(binary, directory):
     library = directory / 'e2e.rules'
     library.write_text('\n'.join((dsl / 'rules' / name).read_text()
                                 for name in ('framework.rules', 'orca_replacements.rules')))
+    check_library_policies(binary, library, dsl / 'e2e/expect', dsl / 'rules')
+    for rules in sorted((dsl / 'e2e/suites').glob('*/rules')):
+        check_library_policies(binary, rules, rules.parent / 'expect', rules.parent)
+
+
+def check_library_policies(binary, library, expectations, policy_dir):
     policies = set()
-    for path in (dsl / 'e2e/expect').glob('*.expect'):
+    for path in expectations.glob('*.expect'):
         case = json.loads(path.read_text())
         for state in [*case.get('plans', []), case.get('rows', {})]:
             if state.get('policy'):
                 policies.add(state['policy'])
-    for policy in sorted(policies):
-        result = subprocess.run([binary, '--policy-snapshot', str(library),
-                                 str(dsl / 'rules' / policy)], capture_output=True, text=True)
-        assert result.returncode == 0, f'{policy}: {result.stderr}'
+    # The loader may admit part of a library. Check suites without policies too.
+    for policy in sorted(policies) or [None]:
+        args = [binary, '--policy-snapshot', str(library)]
+        if policy:
+            args.append(str(policy_dir / policy))
+        result = subprocess.run(args, capture_output=True, text=True)
+        assert result.returncode == 0, f'{library} {policy}: {result.stderr}'
         snapshot = json.loads(result.stdout)
-        assert snapshot['load']['failed'] == 0, snapshot.get('load_errors')
+        assert snapshot['load']['failed'] == 0, f"{library}: {snapshot.get('load_errors')}"
 
 
 def main():

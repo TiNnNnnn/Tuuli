@@ -1,11 +1,11 @@
 {
-  "description": "Proved PredicateNot definitions construct a DSL candidate while preserving NULL and duplicate rows",
+  "description": "Construct double negation over OR while preserving NULL and duplicate rows",
   "plans": [
     {
       "name": "dsl-off",
       "dsl": false,
       "trace": true,
-      "policy": "predicate-not.policy",
+      "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca"
       ],
@@ -18,9 +18,9 @@
       "name": "predicate-not-on",
       "xform_trace": true,
       "trace": true,
-      "policy": "predicate-not.policy",
+      "policy": "construct.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"8a18f8a1cf49e804\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f166b55f6ec92b7a\"",
         "CScalarBoolOp (EboolopNot)",
         "Optimizer: pg_orca"
       ],
@@ -42,7 +42,7 @@
     }
   ],
   "rows": {
-    "policy": "predicate-not.policy",
+    "policy": "construct.policy",
     "output": [
       ",2",
       "2,",
