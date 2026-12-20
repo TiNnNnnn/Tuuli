@@ -35,6 +35,16 @@
       "disable_xforms": [
         "CXformLeftSemiApply2LeftSemiJoin"
       ],
+      "stats_experiment": "left_semiapply_correlated_agg_expand_replacement.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "TYPED_GROUPING_BASIS_V1",
+      "native_template_proof_route": "automatic",
+      "native_receipt_fields": {
+        "template_environment_domain": "TYPED_GROUP_OWNERS_V1",
+        "top_level_group_owners_checked": true,
+        "instance_theorem": "actual_native_instance_at_checked_frame",
+        "template_proof_route": "automatic"
+      },
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
@@ -42,6 +52,26 @@
       "not_contains": [
         "Falling back to Postgres",
         "Xform: CXformLeftSemiApply2LeftSemiJoin\n"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "3cd6f7d81019ac9b",
+          "operators": [
+            "CLogicalLeftSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [
