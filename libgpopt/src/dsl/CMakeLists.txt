@@ -58,7 +58,7 @@ message(STATUS "ANTLR4 tool jar: ${ANTLR4_JAR}")
 set(DSL_GRAMMAR "${CMAKE_CURRENT_SOURCE_DIR}/DSLRule.g4")
 set(DSL_GENERATED_DIR "${CMAKE_BINARY_DIR}/generated/dsl")
 
-# CDSLRuleParser reads typed contexts directly.
+# CDSLRuleCompiler reads typed contexts directly.
 set(DSL_GENERATED_SRC
     ${DSL_GENERATED_DIR}/DSLRuleLexer.cpp
     ${DSL_GENERATED_DIR}/DSLRuleParser.cpp

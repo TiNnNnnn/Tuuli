@@ -3,19 +3,22 @@
  *
  * Two operator trees followed by optional bindings and guards, e.g.
  *   Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a1 s1>(Input<t0>)|AttrsSub(a1,s0)
- * CDSLRuleParser reads the typed contexts. CDSLRuleCompiler lowers implicit
+ * CDSLRuleCompiler reads the typed contexts and lowers implicit
  * references and constructors before CDSLRuleBindings checks their types
  * and dependencies. The selected dialect determines which forms are legal.
  *
- * Symbols always carry a numeric index (t0, a1, p0, s0, f0, n0) — WeTune never
- * emits a bare letter — so SYMBOL is [a-z][0-9]+, which cannot collide with the
- * capitalised operator/constraint identifiers matched by ID.
+ * Tuuli symbols are indexed. The proof frontend also accepts historical
+ * named variables. Neither form overlaps capitalised DSL operators.
  */
 grammar DSLRule;
 
+@lexer::members {
+    bool proofNames = false;
+}
+
 // Generated C++ classes are emitted into the `dsl` namespace via the ANTLR
 // `-package dsl` codegen flag (see libgpopt/src/dsl/CMakeLists.txt), keeping
-// them out of gpopt's global scope. CDSLRuleParser.cpp uses dsl::DSLRuleParser.
+// them out of gpopt's global scope. CDSLRuleCompiler.cpp uses dsl::DSLRuleParser.
 
 // ---- parser rules ----------------------------------------------------------
 // 'fragment' is a reserved word in ANTLR (fragment lexer rules), so the source
@@ -47,7 +50,7 @@ BIND   : ':=' ;
 // SYMBOL must precede ID; both are tried but ANTLR takes the longest match,
 // and 't0' (len 2) beats 't' (len 1). Capitalised names ('Input') fail SYMBOL
 // at char 0 and fall through to ID.
-SYMBOL : [a-z] [0-9]+ ;
+SYMBOL : [a-z] [0-9]+ | {proofNames}? [a-z] [a-zA-Z_0-9]* ;
 // Aggregate operators encode their function kind with an underscore
 // (Agg_sum/Agg_average/Agg_count/Agg_max/Agg_min).
 ID     : [A-Za-z] [A-Za-z_]* ;

@@ -321,6 +321,27 @@ target_include_directories(orca_core PUBLIC
 )
 
 # -------------------------------------------------------------------
+option(PG_ORCA_DSL_JNI "Build the shared rule frontend for RuleSolver" OFF)
+if(PG_ORCA_DSL_JNI)
+    # Only headers are needed. FindJNI before CMake 3.24 requires AWT even on headless JDKs.
+    find_path(JNI_HEADERS jni.h HINTS "$ENV{JAVA_HOME}/include" REQUIRED)
+    find_path(JNI_PLATFORM jni_md.h HINTS "${JNI_HEADERS}" PATH_SUFFIXES linux darwin win32 REQUIRED)
+    add_library(tuuli_dsl_jni SHARED
+        tools/dsl_jni/RuleCompiler.cpp
+        libgpopt/src/dsl/compile/CDSLRuleCompiler.cpp
+        libgpopt/src/dsl/ir/CDSLEnums.cpp
+        libgpopt/src/dsl/legacy/CDSLLegacySyntax.cpp
+        ${DSL_GENERATED_SRC})
+    add_dependencies(tuuli_dsl_jni dsl_codegen)
+    target_include_directories(tuuli_dsl_jni PRIVATE
+        ${JNI_HEADERS} ${JNI_PLATFORM} $<TARGET_PROPERTY:orca_core,INCLUDE_DIRECTORIES>)
+    target_compile_definitions(tuuli_dsl_jni PRIVATE USE_CMAKE)
+    target_link_libraries(tuuli_dsl_jni PRIVATE ${ANTLR4_LIB})
+    if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+        target_link_options(tuuli_dsl_jni PRIVATE "LINKER:-z,defs")
+    endif()
+endif()
+
 # PG integration layer (gpopt/ directory)
 # -------------------------------------------------------------------
 file(GLOB_RECURSE GPOPT_SRC CONFIGURE_DEPENDS

@@ -1,6 +1,6 @@
 #include "CDSLLegacySyntax.h"
 
-#include "gpos/common/clibwrapper.h"
+#include <cstring>
 
 using namespace gpopt;
 
@@ -31,7 +31,7 @@ dsllegacy::EdslopAlias(const CHAR *name)
 	};
 	for (const auto &alias : aliases)
 	{
-		if (0 == clib::Strcmp(name, alias.name)) return alias.kind;
+		if (0 == std::strcmp(name, alias.name)) return alias.kind;
 	}
 	return EdslopSentinel;
 }
@@ -39,7 +39,7 @@ dsllegacy::EdslopAlias(const CHAR *name)
 BOOL
 dsllegacy::FConstraint(const CHAR *name, EDslConstraintKind kind)
 {
-	if (0 == clib::Strcmp(name, "Eq") || 0 == clib::Strncmp(name, "Pick", 4) ||
+	if (0 == std::strcmp(name, "Eq") || 0 == std::strncmp(name, "Pick", 4) ||
 		EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(kind))
 		return true;
 	switch (kind)

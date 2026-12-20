@@ -24,54 +24,25 @@
 
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 
-#include "DSLRuleLexer.h"
 #include "CDSLRuleBindings.h"
 #include "../legacy/CDSLLegacyParser.h"
 #include "../legacy/CDSLLegacySyntax.h"
-#include "antlr4-runtime.h"
 
 using namespace gpopt;
 using namespace gpopt::dslparser;
 
 namespace
 {
-// Collects ANTLR lexer/parser syntax errors into a message buffer.
-class CCollectingErrorListener : public antlr4::BaseErrorListener
-{
-public:
-	std::string m_errs;
-	bool m_had_error = false;
-
-	void
-	syntaxError(antlr4::Recognizer *, antlr4::Token *, size_t, size_t charPos,
-				const std::string &msg, std::exception_ptr) override
-	{
-		m_had_error = true;
-		if (!m_errs.empty())
-		{
-			m_errs += "; ";
-		}
-		m_errs += "col " + std::to_string(charPos) + ": " + msg;
-	}
-};
-
-// forward decl
-CDSLOp *PopBuild(SBuildCtx &bctx, dsl::DSLRuleParser::OpContext *op_ctx,
-				 EDslSide eside, CDSLSymbolArray *pdrgpsym_frag);
-
 // Build the symbol array for one operator's <...> list. A repeated name on the
 // same side reuses the existing typed symbol; only the first occurrence is
 // added to the fragment declaration list. Cross-side reuse remains invalid.
 CDSLSymbolArray *
 PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 				   EDslSortDir edslsort,
-				   dsl::DSLRuleParser::SymlistContext *symlist_ctx,
+				   const std::vector<std::string> &slots,
 				   EDslSide eside, CDSLSymbolArray *pdrgpsym_frag)
 {
 	CMemoryPool *mp = bctx.mp;
-	std::vector<std::string> slots;
-	if (!bctx.compiler.CompileSlots(edslop, edslsort, symlist_ctx, eside, slots))
-		return nullptr;
 	const ULONG ul_given = slots.size();
 	const BOOL explicitPredicate = CDSLOpKindTable::FApply(edslop) ||
 		EdslopAntiJoinNotIn == edslop ||
@@ -117,61 +88,21 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 	return pdrgpsym;
 }
 
-// Recursively build a CDSLOp from an OpContext.
 CDSLOp *
-PopBuild(SBuildCtx &bctx, dsl::DSLRuleParser::OpContext *op_ctx, EDslSide eside,
-		 CDSLSymbolArray *pdrgpsym_frag)
+PopBuild(SBuildCtx &bctx, const SOperator &op, EDslSide eside, CDSLSymbolArray *pdrgpsym_frag)
 {
 	CMemoryPool *mp = bctx.mp;
-
-	// resolve operator token (aliases, '*', Sort direction)
-	std::string token = op_ctx->ID()->getText();
-	if (nullptr != op_ctx->STAR())
-	{
-		token += "*";
-	}
-	BOOL fStar = false;
-	EDslSortDir edslsort = EdslsortNone;
-	EDslAggFuncKind edslaggfunc = EdslaggfuncUnknown;
-	EDslOpKind edslop = CDSLOpKindTable::Parse(token.c_str(), &fStar, &edslsort,
-											  &edslaggfunc, bctx.compiler.syntax);
-	if (EdslopSentinel == edslop)
-	{
-		bctx.Fail("unknown operator: " + token);
-		return nullptr;
-	}
-
-	if (EdslopBind == edslop && EdslsideSource == eside)
-	{
-		bctx.Fail("Bind is a target-only deferred value constructor");
-		return nullptr;
-	}
-
-	// symbols (declarations)
 	CDSLSymbolArray *pdrgpsym = PdrgpsymBuildDecls(
-		bctx, edslop, edslsort, op_ctx->symlist(), eside, pdrgpsym_frag);
+		bctx, op.kind, op.sort, op.slots, eside, pdrgpsym_frag);
 	if (nullptr == pdrgpsym)
 	{
 		return nullptr;
 	}
 
-	// children
-	const ULONG ul_expected_children = CDSLOpKindTable::UlChildren(edslop);
-	std::vector<dsl::DSLRuleParser::OpContext *> child_ctxs = op_ctx->op();
-	if ((ULONG) child_ctxs.size() != ul_expected_children)
-	{
-		std::ostringstream os;
-		os << "operator " << CDSLOpKindTable::SzName(edslop) << " expects "
-		   << ul_expected_children << " child(ren), got " << child_ctxs.size();
-		bctx.Fail(os.str());
-		pdrgpsym->Release();
-		return nullptr;
-	}
-
 	CDSLOpArray *pdrgpchild = GPOS_NEW(mp) CDSLOpArray(mp);
-	for (ULONG ul = 0; ul < (ULONG) child_ctxs.size(); ul++)
+	for (const auto &child : op.children)
 	{
-		CDSLOp *pchild = PopBuild(bctx, child_ctxs[ul], eside, pdrgpsym_frag);
+		CDSLOp *pchild = PopBuild(bctx, child, eside, pdrgpsym_frag);
 		if (nullptr == pchild)
 		{
 			pdrgpchild->Release();	// cascades to already-built children
@@ -182,18 +113,18 @@ PopBuild(SBuildCtx &bctx, dsl::DSLRuleParser::OpContext *op_ctx, EDslSide eside,
 	}
 
 	return GPOS_NEW(mp)
-		CDSLOp(mp, edslop, fStar, edslsort, edslaggfunc, pdrgpsym,
+		CDSLOp(mp, op.kind, op.star, op.sort, op.function, pdrgpsym,
 				 pdrgpchild);
 }
 
 // Build one fragment (source or target). Returns NULL on failure.
 CDSLFragment *
-PfragBuild(SBuildCtx &bctx, dsl::DSLRuleParser::FragContext *frag_ctx,
+PfragBuild(SBuildCtx &bctx, const SOperator &root,
 		   EDslSide eside)
 {
 	CMemoryPool *mp = bctx.mp;
 	CDSLSymbolArray *pdrgpsym_frag = GPOS_NEW(mp) CDSLSymbolArray(mp);
-	CDSLOp *pop_root = PopBuild(bctx, frag_ctx->op(), eside, pdrgpsym_frag);
+	CDSLOp *pop_root = PopBuild(bctx, root, eside, pdrgpsym_frag);
 	if (nullptr == pop_root)
 	{
 		pdrgpsym_frag->Release();
@@ -626,39 +557,12 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 
 	try
 	{
-		antlr4::ANTLRInputStream input(sz_dsl);
-		dsl::DSLRuleLexer lexer(&input);
-		CCollectingErrorListener lex_errs;
-		lexer.removeErrorListeners();
-		lexer.addErrorListener(&lex_errs);
-
-		antlr4::CommonTokenStream tokens(&lexer);
-		dsl::DSLRuleParser parser(&tokens);
-		CCollectingErrorListener parse_errs;
-		parser.removeErrorListeners();
-		parser.addErrorListener(&parse_errs);
-
-		dsl::DSLRuleParser::Rule_Context *tree = parser.rule_();
-
-		if (lex_errs.m_had_error || parse_errs.m_had_error)
-		{
-			fatal = "syntax error: " + lex_errs.m_errs +
-					(parse_errs.m_errs.empty() ? "" : (" " + parse_errs.m_errs));
-		}
-		else if (EDslSyntax::V1 == syntax && nullptr != tree->constraints() &&
-				 !tree->constraints()->binding().empty())
-		{
-			fatal = "typed expression bindings require DSL v2";
-		}
+		if (!bctx.compiler.Compile(sz_dsl))
+			fatal = bctx.compiler.err;
 		else
 		{
-			bctx.compiler.ReserveSymbols(tokens);
-			// grammar guarantees exactly two fragments (source, target)
-			std::vector<dsl::DSLRuleParser::FragContext *> frags = tree->frag();
-			GPOS_ASSERT(2 == frags.size());
-
 			CDSLFragment *pfrag_src =
-				PfragBuild(bctx, frags[0], EdslsideSource);
+				PfragBuild(bctx, bctx.compiler.source, EdslsideSource);
 			CDSLFragment *pfrag_tgt = nullptr;
 			CDSLConstraintArray *pdrgpcon = nullptr;
 			CDSLExpressionDefinitions *definitions = nullptr;
@@ -667,9 +571,7 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 
 			if (nullptr != pfrag_src)
 			{
-				bctx.compiler.BeginTarget(tree->constraints());
-				pfrag_tgt = PfragBuild(bctx, frags[1], EdslsideTarget);
-				bctx.compiler.FinishTarget();
+				pfrag_tgt = PfragBuild(bctx, bctx.compiler.target, EdslsideTarget);
 			}
 			if (nullptr != pfrag_tgt && bctx.compiler.err.empty() &&
 				(EDslSyntax::V1 == syntax ||

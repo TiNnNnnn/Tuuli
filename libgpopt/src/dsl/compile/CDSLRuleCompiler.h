@@ -30,6 +30,19 @@ struct SPremise
 	std::vector<std::string> symbols;
 };
 
+struct SOperator
+{
+	std::string token;
+	EDslOpKind kind;
+	BOOL star;
+	EDslSortDir sort;
+	EDslAggFuncKind function;
+	std::vector<std::string> slots;
+	std::vector<SOperator> children;
+};
+
+enum class ECompilerInput { Tuuli, ProofRule, ProofTemplate };
+
 class CDSLRuleCompiler
 {
 private:
@@ -44,20 +57,27 @@ private:
 	std::string TargetSlot(const std::string &name);
 	std::string SchemaFromAttrs(const std::string &attrs);
 
-public:
-	explicit CDSLRuleCompiler(EDslSyntax dialect) : syntax(dialect) {}
-
-	const EDslSyntax syntax;
-	std::vector<SBinding> bindings;
-	std::vector<SPremise> premises;
-	BOOL requires_typed_list = false;
-	std::string err;
-
 	void ReserveSymbols(antlr4::CommonTokenStream &tokens);
 	BOOL CompileSlots(EDslOpKind op, EDslSortDir sort, dsl::DSLRuleParser::SymlistContext *list,
 					  EDslSide side, std::vector<std::string> &slots);
 	void BeginTarget(dsl::DSLRuleParser::ConstraintsContext *clauses);
 	void FinishTarget();
+	BOOL CompileOperator(dsl::DSLRuleParser::OpContext *node, EDslSide side, SOperator &op);
+
+public:
+	explicit CDSLRuleCompiler(EDslSyntax dialect, ECompilerInput input = ECompilerInput::Tuuli)
+		: syntax(dialect), mode(input) {}
+
+	const EDslSyntax syntax;
+	const ECompilerInput mode;
+	std::vector<SBinding> bindings;
+	std::vector<SPremise> premises;
+	BOOL requires_typed_list = false;
+	std::string err;
+
+	SOperator source, target;
+	BOOL inferred_schema = false;
+	BOOL Compile(const std::string &rule);
 
 	void
 	Fail(const std::string &msg)

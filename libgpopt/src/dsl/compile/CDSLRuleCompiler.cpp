@@ -1,11 +1,104 @@
 // Lower ANTLR terms and clauses directly into the rule builder's binding program.
 #include "CDSLRuleCompiler.h"
+#include "DSLRuleLexer.h"
 
 #include <algorithm>
 #include <sstream>
 
 namespace gpopt::dslparser
 {
+namespace
+{
+// Collects ANTLR lexer/parser syntax errors into a message buffer.
+class CCollectingErrorListener : public antlr4::BaseErrorListener
+{
+public:
+	std::string m_errs;
+	bool m_had_error = false;
+
+	void
+	syntaxError(antlr4::Recognizer *, antlr4::Token *, size_t, size_t charPos,
+				const std::string &msg, std::exception_ptr) override
+	{
+		m_had_error = true;
+		if (!m_errs.empty())
+		{
+			m_errs += "; ";
+		}
+		m_errs += "col " + std::to_string(charPos) + ": " + msg;
+	}
+};
+
+}  // namespace
+
+BOOL
+CDSLRuleCompiler::Compile(const std::string &rule)
+{
+	antlr4::ANTLRInputStream input(rule);
+	CCollectingErrorListener errors;
+	dsl::DSLRuleLexer lexer(&input);
+	lexer.proofNames = mode != ECompilerInput::Tuuli;
+	lexer.removeErrorListeners();
+	lexer.addErrorListener(&errors);
+	antlr4::CommonTokenStream tokens(&lexer);
+	dsl::DSLRuleParser parser(&tokens);
+	parser.removeErrorListeners();
+	parser.addErrorListener(&errors);
+	if (mode == ECompilerInput::ProofTemplate)
+	{
+		auto *fragment = parser.frag();
+		if (errors.m_had_error || tokens.LA(1) != antlr4::Token::EOF)
+		{
+			Fail("invalid template: " + errors.m_errs);
+			return false;
+		}
+		ReserveSymbols(tokens);
+		return CompileOperator(fragment->op(), EdslsideSource, source);
+	}
+	auto *tree = parser.rule_();
+	if (errors.m_had_error)
+		Fail("syntax error: " + errors.m_errs);
+	else if (EDslSyntax::V1 == syntax && tree->constraints() &&
+			 !tree->constraints()->binding().empty())
+		Fail("typed expression bindings require DSL v2");
+	if (!err.empty()) return false;
+
+	ReserveSymbols(tokens);
+	if (!CompileOperator(tree->frag(0)->op(), EdslsideSource, source)) return false;
+	BeginTarget(tree->constraints());
+	if (!err.empty() || !CompileOperator(tree->frag(1)->op(), EdslsideTarget, target)) return false;
+	FinishTarget();
+	return true;
+}
+
+BOOL
+CDSLRuleCompiler::CompileOperator(dsl::DSLRuleParser::OpContext *node, EDslSide side, SOperator &op)
+{
+	op.token = node->ID()->getText();
+	if (node->STAR()) op.token += "*";
+	op.kind = CDSLOpKindTable::Parse(op.token.c_str(), &op.star, &op.sort, &op.function, syntax);
+	// Proof-only variants retain their original tokens and are validated by
+	// the receiver. They must never acquire an executable ORCA operator ID.
+	if (EdslopSentinel == op.kind && mode == ECompilerInput::Tuuli)
+		Fail("unknown operator: " + op.token);
+	else if (EdslopBind == op.kind && EdslsideSource == side && mode != ECompilerInput::ProofTemplate)
+		Fail("Bind is a target-only deferred value constructor");
+	if (!err.empty() || !CompileSlots(op.kind, op.sort, node->symlist(), side, op.slots))
+		return false;
+	const auto children = node->op();
+	const auto expected = EdslopSentinel == op.kind ? children.size() : CDSLOpKindTable::UlChildren(op.kind);
+	if (children.size() != expected)
+	{
+		Fail("operator " + std::string(CDSLOpKindTable::SzName(op.kind)) + " expects " +
+			 std::to_string(expected) + " child(ren), got " + std::to_string(children.size()));
+		return false;
+	}
+	op.children.resize(expected);
+	for (size_t i = 0; i < expected; ++i)
+		if (!CompileOperator(children[i], side, op.children[i])) return false;
+	return true;
+}
+
 void
 CDSLRuleCompiler::ReserveSymbols(antlr4::CommonTokenStream &tokens)
 {
@@ -26,6 +119,7 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 		((EdslopProj == edslop && 1 == written) || (setOp && 3 == written));
 	if (inferSchema)
 	{
+		inferred_schema = true;
 		for (auto *term : terms)
 			if (!term->SYMBOL() || term->getText()[0] != 'a')
 			{
@@ -55,7 +149,7 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 		return false;
 	}
 	requires_typed_list |= inferSchema || fSelectList || EdslopProjectSet == edslop;
-	if (!CDSLOpKindTable::FValidSymbolCount(edslop, ul_given))
+	if (EdslopSentinel != edslop && !CDSLOpKindTable::FValidSymbolCount(edslop, ul_given))
 	{
 		// Derive diagnostics from the same signatures used for validation.
 		ULONG counts[GPOPT_DSL_MAX_OP_SYMS + 1];
@@ -88,7 +182,7 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 			: SchemaFromAttrs(slots.front());
 		if (EdslsideTarget == eside && EDslSyntax::V1 != syntax)
 			name = TargetSlot(name);
-		const EDslSymbolKind esymk =
+		const EDslSymbolKind esymk = EdslopSentinel == edslop ? EdslsymSentinel :
 			CDSLOpKindTable::EsymkindAt(edslop, ul, ul_given, edslsort);
 		if (EdslsideSource == eside && EdslsymPred == esymk && term->SYMBOL() &&
 			EDslSyntax::V1 != syntax)

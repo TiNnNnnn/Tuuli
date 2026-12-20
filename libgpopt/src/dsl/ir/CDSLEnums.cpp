@@ -14,7 +14,7 @@
 
 #include "../legacy/CDSLLegacySyntax.h"
 
-#include "gpos/common/clibwrapper.h"
+#include <cstring>
 
 using namespace gpopt;
 
@@ -397,9 +397,9 @@ CDSLOpKindTable::Parse(const CHAR *sz_token, BOOL *pfStar,
 
 	// Strip a trailing '*' (Proj* / Union*). WeTune sets a dedup flag for it.
 	CHAR rgch[64];
-	clib::Strncpy(rgch, sz_token, GPOS_ARRAY_SIZE(rgch) - 1);
+	std::strncpy(rgch, sz_token, GPOS_ARRAY_SIZE(rgch) - 1);
 	rgch[GPOS_ARRAY_SIZE(rgch) - 1] = '\0';
-	ULONG ul_len = clib::Strlen(rgch);
+	ULONG ul_len = std::strlen(rgch);
 	if (0 < ul_len && '*' == rgch[ul_len - 1])
 	{
 		*pfStar = true;
@@ -410,7 +410,7 @@ CDSLOpKindTable::Parse(const CHAR *sz_token, BOOL *pfStar,
 	EDslSortDir sort = EdslsortNone;
 	for (const auto &op : rg_op_desc)
 	{
-		if (0 == clib::Strcmp(rgch, op.sz_name))
+		if (0 == std::strcmp(rgch, op.sz_name))
 		{
 			kind = op.edslop;
 			break;
@@ -436,7 +436,7 @@ CDSLOpKindTable::Parse(const CHAR *sz_token, BOOL *pfStar,
 		};
 		for (const auto &variant : variants)
 		{
-			if (0 == clib::Strcmp(rgch, variant.name))
+			if (0 == std::strcmp(rgch, variant.name))
 			{
 				kind = variant.kind;
 				sort = variant.sort;
@@ -587,16 +587,16 @@ CDSLConstraintKindTable::Parse(const CHAR *sz_name)
 	// (ConstraintImpl.parse: fields[0].replace("Pick","Attrs")). Handle
 	// "PickSub"->"AttrsSub" and "PickEq"->"AttrsEq" by canonicalising first.
 	CHAR rgch[64];
-	if (0 == clib::Strncmp(sz_name, "Pick", 4))
+	if (0 == std::strncmp(sz_name, "Pick", 4))
 	{
-		clib::Strncpy(rgch, "Attrs", 6);
-		clib::Strncpy(rgch + 5, sz_name + 4, GPOS_ARRAY_SIZE(rgch) - 6);
+		std::strncpy(rgch, "Attrs", 6);
+		std::strncpy(rgch + 5, sz_name + 4, GPOS_ARRAY_SIZE(rgch) - 6);
 		rgch[GPOS_ARRAY_SIZE(rgch) - 1] = '\0';
 		sz_name = rgch;
 	}
 	for (ULONG ul = 0; ul < ul_num_cons; ul++)
 	{
-		if (0 == clib::Strcmp(sz_name, rg_con_desc[ul].sz_name))
+		if (0 == std::strcmp(sz_name, rg_con_desc[ul].sz_name))
 		{
 			return rg_con_desc[ul].edslcon;
 		}

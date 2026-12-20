@@ -100,6 +100,14 @@ EresVersionedLibrary()
 						"TableEq(t1,t0);p1 := p0;a1 := a0";
 	for (auto syntax : {EDslSyntax::Compat, EDslSyntax::V1, EDslSyntax::V2})
 	{
+		// A proof-only spelling must not silently become an executable rule.
+		for (auto text : {"Input<source>|Input<t1>|t1 := source",
+						  "Rank<a0 o0 r0>(Input<t0>)|Input<t1>|t1 := t0",
+						  "SortAscNullsFirst<a0>(Input<t0>)|Input<t1>|t1 := t0"})
+		{
+			CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, text, nullptr, &errors, syntax));
+			if (rule.Value() || !errors.Length()) return GPOS_FAILED;
+		}
 		const char *expansion = "ProjectSet<e0 a0 s0>(Input<t0>)|Input<t1>|t1 := t0";
 		CAutoRef<CDSLRule> expanded(CDSLRuleParser::PdslruleParse(mp, expansion, nullptr, &errors, syntax));
 		if ((syntax != EDslSyntax::V1) != (nullptr != expanded.Value()) ||
