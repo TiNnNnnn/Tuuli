@@ -1,5 +1,5 @@
 {
-  "description": "Scalar Bind lowers an uncorrelated aggregate argument at runtime; canonical native phase proof remains pending",
+  "description": "An uncorrelated scalar aggregate argument is materialized by a one-column LeftOuterApply",
   "replacement": {
     "xforms": [
       "CXformGbAgg2Apply"
@@ -10,7 +10,7 @@
       "de56dc10243c9158"
     ],
     "excluded_native_domains": [
-      "Canonical source/target proof for subqueries inside aggregate/window argument evaluation is not yet implemented"
+      "Physical Apply row encoding and cross-frame reuse remain unverified"
     ]
   },
   "plans": [
@@ -54,10 +54,36 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_gbagg2apply_scalar_direct.policy",
+      "native_observation": "restored_function_program",
+      "native_receipt_fields": {
+        "rule_instance_checked": true,
+        "observation": "restored_function_program"
+      },
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
         "\"status\":\"applied\",\"rule_hash\":\"de56dc10243c9158\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "de56dc10243c9158",
+          "route_sequence": 1,
+          "source_fingerprint": "33d64f1ac6cfef40",
+          "target_fingerprint": "f1f32ed47076767a",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftOuterApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [
