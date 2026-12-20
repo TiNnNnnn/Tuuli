@@ -1,5 +1,5 @@
 {
-  "description": "Surface Eq preserves rule identities, Memo insertion and independent PostgreSQL results",
+  "description": "Reused target slots allow both directions to insert alternatives and preserve PostgreSQL results",
   "plans": [
     {
       "name": "enabled",
@@ -7,8 +7,8 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"af3a657198c12a54\"",
-        "\"status\":\"applied\",\"rule_hash\":\"735eb4e3a8419b5c\""
+        "\"status\":\"applied\",\"rule_hash\":\"6c2467847f044e66\"",
+        "\"status\":\"applied\",\"rule_hash\":\"55dba03e7888a7a2\""
       ],
       "not_contains": [
         "Falling back to Postgres"

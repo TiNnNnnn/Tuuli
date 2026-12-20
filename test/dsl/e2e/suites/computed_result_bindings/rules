@@ -1,3 +1,4 @@
+# syntax: v2
 # Same public DSL rule checked by provesComputedResultRenamingThroughPublicDsl.
 # Strict Proj drops intermediate columns; it is NOT a safe native Compute
 # replacement when its CBO target loses the source group's pass-through columns.

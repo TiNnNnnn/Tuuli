@@ -1,3 +1,4 @@
+# syntax: v2
 # Existing compositional FormalSQL OUTCOME_EQ proofs; explicit ordinary Apply, no implicit unnesting.
 # Expose a DISTINCT subquery's actual input, including any Filter. No legacy
 # PredicateExists/NotExists or ExprList* constructor participates in this suite.

@@ -22,7 +22,7 @@
       "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"2cd26dca89c161b6\""
+        "\"status\":\"applied\",\"rule_hash\":\"08037136f10d1d14\""
       ],
       "not_contains": [
         "Falling back to Postgres"

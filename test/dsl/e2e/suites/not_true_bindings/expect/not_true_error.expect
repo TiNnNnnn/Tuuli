@@ -19,7 +19,7 @@
       "trace": true,
       "policy": "construct.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"ee412d84021943ea\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9a2dc0a2f86d0100\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [

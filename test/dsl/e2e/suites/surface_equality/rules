@@ -1,3 +1,4 @@
-# Same proved projection/limit rules as projection_limit, using canonical bindings.
-Proj<a0 s0>(Limit<n0 n1>(Input<t0>))|Limit<n2 n3>(Proj<a1 s1>(Input<t1>))|t1 := t0;a1 := a0;s1 := s0;ScalarEq(n2,n0);ScalarEq(n3,n1);ErrorFree(a0);ErrorFree(a1);Deterministic(a0)
-Limit<n0 n1>(Proj<a0 s0>(Input<t0>))|Proj<a1 s1>(Limit<n2 n3>(Input<t1>))|t1 := t0;a1 := a0;s1 := s0;ScalarEq(n2,n0);ScalarEq(n3,n1);ErrorFree(a0);ErrorFree(a1);Deterministic(a0)
+# syntax: v2
+# Same proved projection/limit rules as projection_limit, reusing captured slots directly.
+Proj<a0 s0>(Limit<n0 n1>(Input<t0>))|Limit<n0 n1>(Proj<a1 s0>(Input<t0>))|a1 := a0;ErrorFree(a0,a1);Deterministic(a0)
+Limit<n0 n1>(Proj<a0 s0>(Input<t0>))|Proj<a1 s0>(Limit<n0 n1>(Input<t0>))|a1 := a0;ErrorFree(a0,a1);Deterministic(a0)

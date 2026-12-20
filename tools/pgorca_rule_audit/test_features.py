@@ -245,6 +245,8 @@ def check_e2e_policies(binary, directory):
                                 for name in ('framework.rules', 'orca_replacements.rules')))
     check_library_policies(binary, library, dsl / 'e2e/expect', dsl / 'rules')
     for rules in sorted((dsl / 'e2e/suites').glob('*/rules')):
+        # An unversioned library silently falls back to the compatibility parser.
+        assert rules.read_text().startswith(('# syntax: v2\n', '# syntax: v1\n')), rules
         check_library_policies(binary, rules, rules.parent / 'expect', rules.parent)
 
 

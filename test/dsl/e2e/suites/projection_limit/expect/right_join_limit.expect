@@ -7,8 +7,8 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"af3a657198c12a54\"",
-        "\"status\":\"applied\",\"rule_hash\":\"735eb4e3a8419b5c\""
+        "\"status\":\"applied\",\"rule_hash\":\"f50288e02fc791aa\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0187856d255cd352\""
       ],
       "not_contains": [
         "Falling back to Postgres"

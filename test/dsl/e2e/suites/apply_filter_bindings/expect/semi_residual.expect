@@ -14,7 +14,7 @@
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"0cb98fb3ed1a4ac0\""
+        "\"status\":\"applied\",\"rule_hash\":\"7a1914e8b54f4d3e\""
       ],
       "provenance": {
         "required_sources": [],

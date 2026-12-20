@@ -1,6 +1,6 @@
 - rule: '*'
   enabled: false
-- rule: ee412d84021943ea
+- rule: 9a2dc0a2f86d0100
   enabled: true
   placement: cbo
   budget:

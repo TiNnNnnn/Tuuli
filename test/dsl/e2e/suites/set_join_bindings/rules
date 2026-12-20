@@ -1,3 +1,4 @@
+# syntax: v2
 # Inline-constructor probes for registered Intersect/Except syntax migrations.
 # Public native OUTCOME_EQ proofs remain pending; preserve all old premises.
 Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a5 s1>(InnerJoin<NullSafeEq(a3,a4) a3 a4>(Input<t2>,Input<t3>))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a3 := a1;a4 := a2;a5 := a1;s1 := s0

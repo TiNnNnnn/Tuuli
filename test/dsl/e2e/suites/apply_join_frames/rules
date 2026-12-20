@@ -1,3 +1,4 @@
+# syntax: v2
 # Join-to-Apply seeds exercise otherwise preprocessed-away source occurrences.
 InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|InnerApply<p1 a2 a3 a4>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;AttrsEmpty(a4)
 LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>)|LeftApply<p1 a2 a3 a4>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;AttrsEmpty(a4)

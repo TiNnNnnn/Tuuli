@@ -1,3 +1,4 @@
+# syntax: v2
 # Existing Compute/Filter movements, with references changed to bindings.
 # Source premises are unchanged. Public OUTCOME_EQ proof remains incomplete;
 # native source admission and dependency evidence must not be invented.

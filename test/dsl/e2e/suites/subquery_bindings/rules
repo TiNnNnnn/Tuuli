@@ -1,3 +1,4 @@
+# syntax: v2
 # Construction probe: preserve selected scalar-subquery value, errors and NULL.
 # Native FormalSQL OUTCOME_EQ; arbitrary captured inputs remain intact.
 # Certificate: 4f599040b439ed682f4fb396f82636391a491e821b9fe243d5a81aada66eab02

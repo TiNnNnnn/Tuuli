@@ -20,7 +20,7 @@
       "policy": "aggregate.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"8e5d017ea7c3b10b\"",
+        "\"status\":\"applied\",\"rule_hash\":\"44eecee62206b20f\"",
         "\"generated_alternatives\":1",
         "\"memo_inserted_alternatives\":1"
       ],
