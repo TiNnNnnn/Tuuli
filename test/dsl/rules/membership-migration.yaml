@@ -1,0 +1,6 @@
+experiment: membership-migration
+discover: false
+template_fingerprint: e7141f97d9acc738
+template_root: r
+template_bindings: true
+cardinalities:

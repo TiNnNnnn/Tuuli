@@ -1,0 +1,6 @@
+experiment: left-union-migration
+discover: false
+template_fingerprint: 60543c41114cf646
+template_root: r
+template_bindings: true
+cardinalities:
