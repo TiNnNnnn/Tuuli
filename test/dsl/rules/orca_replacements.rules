@@ -1,7 +1,7 @@
 # syntax: v2
 # Compose grouping-column projections through DISTINCT and retain child queries and errors.
 # FormalSQL/Rocq OUTCOME_EQ: kernel-checked; source digest 86ac258d2ece86ab8cc8a25a3dac8aafe5631f71cbed05362e29456ae551bb53. Replaces d0edd1db3ce9b8a8 and permits outer grouping keys.
-Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a2 s2>(Input<t1>)|AttrsSub(a1,s0);t1 := t0;a2 := a1;s2 := s1
+Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a1 s1>(Input<t0>)|AttrsSub(a1,s0)
 
 # Native FormalSQL OUTCOME_EQ: exact output columns are captured from the set
 # producer; both input maps remain explicit and arbitrary subqueries stay opaque.
@@ -26,11 +26,11 @@ Except*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a5 s1>(AntiJoin<p0 a3 a4>(Input<
 # occurrence tag, so the null-safe semi join retains min(left_count,right_count).
 # Compare the original key vectors positionally. AttrsUnion only describes
 # predicate dependencies and can discard a repeated input column.
-Intersect<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a9 s1>(SemiJoin<p0 a3 a4>(RowNumber<a5 o0 r0>(Input<t2>),RowNumber<a6 o1 r1>(Input<t3>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a5 := a1;a6 := a2;OrderEmpty(o0);OrderEmpty(o1);RankAttrs(a7,r0);RankAttrs(a8,r1);AttrsUnion(a3,a5,a7);AttrsUnion(a4,a6,a8);p1 := NullSafeEq(a5,a6);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);a9 := a5;s1 := s0;ErrorFree(r0);ErrorFree(r1)
+Intersect<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a9 s1>(SemiJoin<p0 a3 a4>(RowNumber<a5 o0 r0>(Input<t2>),RowNumber<a6 o1 r1>(Input<t3>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a5 := a1;a6 := a2;OrderEmpty(o0);OrderEmpty(o1);RankAttrs(a7,r0);RankAttrs(a8,r1);AttrsUnion(a3,a5,a7);AttrsUnion(a4,a6,a8);p1 := NullSafeEq(a5,a6);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);a9 := a5;s1 := s0;ErrorFree(r0,r1)
 
 # The anti-join sibling retains max(left_count-right_count,0), replacing
 # CXformDifferenceAll2LeftAntiSemiJoin with the same occurrence-tag encoding.
-Except<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a9 s1>(AntiJoin<p0 a3 a4>(RowNumber<a5 o0 r0>(Input<t2>),RowNumber<a6 o1 r1>(Input<t3>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a5 := a1;a6 := a2;OrderEmpty(o0);OrderEmpty(o1);RankAttrs(a7,r0);RankAttrs(a8,r1);AttrsUnion(a3,a5,a7);AttrsUnion(a4,a6,a8);p1 := NullSafeEq(a5,a6);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);a9 := a5;s1 := s0;ErrorFree(r0);ErrorFree(r1)
+Except<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a9 s1>(AntiJoin<p0 a3 a4>(RowNumber<a5 o0 r0>(Input<t2>),RowNumber<a6 o1 r1>(Input<t3>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a5 := a1;a6 := a2;OrderEmpty(o0);OrderEmpty(o1);RankAttrs(a7,r0);RankAttrs(a8,r1);AttrsUnion(a3,a5,a7);AttrsUnion(a4,a6,a8);p1 := NullSafeEq(a5,a6);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);a9 := a5;s1 := s0;ErrorFree(r0,r1)
 
 # Explicit left-Union InnerJoin distribution retains the complete ON predicate
 # and both positional input maps. Repeated RHS evaluation must be safe.
@@ -61,7 +61,7 @@ InnerJoin<p0 a0 a1>(Input<t0>,Union<a2 s0 a3 a4>(Input<t1>,Input<t2>))|Union<a5 
 # RHS key projection plus dedup supplies the bound without left-input uniqueness.
 # FormalSQL/Rocq BAG_OUTCOME_EQ: public template and conditional native instances
 # kernel-checked 2026-11-15; source digest 350b65b0821677ca070940a82a3ae8036fc9f09cec8d4578ae49beb0b74c7a73.
-SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4 s0>(InnerJoin<p1 a2 a3>(Input<t2>,Proj*<a5 s1>(Input<t3>)))|t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;OutputAttrs(a4,t0);SchemaFromAttrs(s0,a4);AttrsIntersect(a5,t1,a1);SchemaFromAttrs(s1,a5);CorrelationEquality(p0,a0,a1);AttrsSub(a0,t0);AttrsSub(a1,t1);Deterministic(p0)
+SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4 s0>(InnerJoin<p0 a0 a1>(Input<t0>,Proj*<a5 s1>(Input<t1>)))|OutputAttrs(a4,t0);SchemaFromAttrs(s0,a4);AttrsIntersect(a5,t1,a1);SchemaFromAttrs(s1,a5);CorrelationEquality(p0,a0,a1);AttrsSub(a0,t0);AttrsSub(a1,t1);Deterministic(p0)
 
 # Native Compute fusion retains inner-before-outer Item order and output layout.
 # FormalSQL/Rocq OUTCOME_EQ: source-conditional kernel-checked 2026-10-16;
@@ -70,7 +70,7 @@ SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4 s0>(InnerJoin<p1 a2 a3>(Input<t2
 # Native typing, schema and dependency contracts remain obligations, not a
 # deployment certificate; the same-occurrence PostgreSQL instance is checked.
 # Replaces the old structural concat certificate; SRFs are outside this domain.
-Compute<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Compute<ExprConcat(e1,e0) a2 s2>(Input<t1>)|t1 := t0;DepsDisjoint(e0,s1);AttrsUnion(a2,a0,a1);SchemaUnion(s2,s1,s0);ErrorFree(e1);Deterministic(e0);Deterministic(e1)
+Compute<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Compute<ExprConcat(e1,e0) a2 s2>(Input<t0>)|DepsDisjoint(e0,s1);AttrsUnion(a2,a0,a1);SchemaUnion(s2,s1,s0);ErrorFree(e1);Deterministic(e0,e1)
 
 # Partial Compute fusion moves one independent Item and keeps a nonempty residual.
 # Name the full source Item list so the outer projection restores its original order.
@@ -79,7 +79,7 @@ Compute<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Compute<ExprConcat(e1,e0) a2 s2>
 # FormalSQL/Rocq source-conditional BAG_OUTCOME_EQ. Native instances observe source outputs.
 # Prior implicit-output rule hash: 8a9abb305aaa9684.
 # DIRECT(expression-rewrite): retained columns and Item order are explicit.
-Compute<e5 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Proj<a13 s4>(Compute<e2 a2 s2>(Compute<ExprConcat(e3,Item(n1,a7,Item())) a3 s3>(Input<t1>)))|ExprConcat(e4,e6) := e5;Item(n0,a6,e0) := e6;t1 := t0;e2 := ExprConcat(e4,e0);e3 := e1;n1 := n0;a7 := a6;DepsDisjoint(a4,s1);DepsDisjoint(e4,a6);DepsDisjoint(e0,a6);ErrorFree(n0);ErrorFree(e1);Deterministic(n0);Deterministic(e1);a2 := ScalarDeps(e2);a4 := ScalarDeps(n0);AttrsUnion(a3,a1,a4);OutputAttrs(a8,e2);AttrsNonEmpty(a8);SchemaFromAttrs(s2,a8);SchemaUnion(s3,s1,a6);OutputAttrs(a9,t0);OutputAttrs(a10,e1);OutputAttrs(a11,e5);AttrsUnion(a12,a9,a10);AttrsUnion(a13,a12,a11);SchemaFromAttrs(s4,a13)
+Compute<e5 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Proj<a13 s4>(Compute<e2 a2 s2>(Compute<ExprConcat(e3,Item(n1,a7,Item())) a3 s3>(Input<t1>)))|ExprConcat(e4,e6) := e5;Item(n0,a6,e0) := e6;t1 := t0;e2 := ExprConcat(e4,e0);e3 := e1;n1 := n0;a7 := a6;DepsDisjoint(a4,s1);DepsDisjoint(e4,a6);DepsDisjoint(e0,a6);ErrorFree(n0,e1);Deterministic(n0,e1);a2 := ScalarDeps(e2);a4 := ScalarDeps(n0);AttrsUnion(a3,a1,a4);OutputAttrs(a8,e2);AttrsNonEmpty(a8);SchemaFromAttrs(s2,a8);SchemaUnion(s3,s1,a6);OutputAttrs(a9,t0);OutputAttrs(a10,e1);OutputAttrs(a11,e5);AttrsUnion(a12,a9,a10);AttrsUnion(a13,a12,a11);SchemaFromAttrs(s4,a13)
 
 # FormalSQL OUTCOME_EQ: native IN shares the quantified support observer;
 # preserve the comparison carrier and exact selected output column.
@@ -109,7 +109,7 @@ All<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|All<p1 a2>(Input<t2>,Proj<a3 s1>(I
 # must be total and deterministic because the target fixes evaluation order.
 # Intersect each conjunct's reads with the input and enclosing column sets.
 # Certificate: 3221381eeddc693a5629d179ac8addf4e9ff9cee7b7e0d69239f4541d4877735
-Filter<And(p0,p1) a0 a3>(Input<t0>)|Filter<p2 a1 a4>(Filter<p3 a2 a5>(Input<t1>))|t1 := t0;p2 := p0;p3 := p1;n0 := BoolValue(p0);n1 := BoolValue(p1);a6 := ScalarDeps(n0);a7 := ScalarDeps(n1);AttrsIntersect(a1,a6,a0);AttrsIntersect(a4,a6,a3);AttrsIntersect(a2,a7,a0);AttrsIntersect(a5,a7,a3);ErrorFree(p0);ErrorFree(p1);Deterministic(p0);Deterministic(p1)
+Filter<And(p0,p1) a0 a3>(Input<t0>)|Filter<p2 a1 a4>(Filter<p3 a2 a5>(Input<t1>))|t1 := t0;p2 := p0;p3 := p1;n0 := BoolValue(p0);n1 := BoolValue(p1);a6 := ScalarDeps(n0);a7 := ScalarDeps(n1);AttrsIntersect(a1,a6,a0);AttrsIntersect(a4,a6,a3);AttrsIntersect(a2,a7,a0);AttrsIntersect(a5,a7,a3);ErrorFree(p0,p1);Deterministic(p0,p1)
 
 # Native FormalSQL OUTCOME_EQ: existential demand ignores a non-row-expanding
 # Compute's SELECT values, including errors. Keep the arbitrary child intact;
@@ -255,7 +255,7 @@ Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a2 a8 a10 f1 s1 p1>(Bind<n2 a3>(Input<t1>
 
 # Direct source replaces legacy_hash=a99abbe636845413 (including predicate-only legacy_hash=b9355da14af5a789).
 # CONDITIONAL_NATIVE_INSTANCE / BAG_OUTCOME_EQ: complete predicate, retained physical row key; no virtual source DISTINCT.
-SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj*<a2 s0>(InnerJoin<p1 a3 a4>(Input<t2>,Input<t3>))|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;OutputAttrs(a5,t0);KeyAttrs(a6,t0);AttrsUnion(a2,a5,a6);SchemaFromAttrs(s0,a2);Unique(t0,a2);AttrsSub(a0,t0);AttrsSub(a1,t1);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
+SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj*<a2 s0>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|OutputAttrs(a5,t0);KeyAttrs(a6,t0);AttrsUnion(a2,a5,a6);SchemaFromAttrs(s0,a2);Unique(t0,a2);AttrsSub(a0,t0);AttrsSub(a1,t1);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
 
 # A unique inner join key is sufficient for pure outer-key grouping pushdown:
 # unmatched outer keys disappear on both sides, so no Reference premise is needed.
@@ -290,7 +290,7 @@ Proj*<a2 s0>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|Proj<a7 s2>(InnerJoin<p1 
 # Project the original grouping and aggregate outputs in source order after the join.
 # CONDITIONAL_NATIVE_INSTANCE / BAG_OUTCOME_EQ: generated template and native
 # outer/mixed grouping MIN instances kernel-checked 2026-11-06. ErrorFree remains required.
-Agg<a0 a1 a2 f0 s0 p0>(InnerJoin<p2 a3 a4>(Input<t0>,Input<t1>))|Proj<a14 s2>(InnerJoin<p3 a5 a6>(Agg<a7 a8 a9 f1 s1 p1>(Input<t2>),Input<t3>))|t2 := t0;t3 := t1;a5 := a3;a6 := a4;AttrsIntersect(a7,a0,t0);a8 := a1;a9 := a2;f1 := f0;AttrsUnion(a10,a7,a9);SchemaFromAttrs(s1,a10);p1 := p0;AttrsSub(a1,t0);AttrsSub(a3,a7);AttrsSub(a3,t0);AttrsSub(a4,t1);Reference(t0,a3,t1,a4);Unique(t1,a4);ErrorFree(a1);ErrorFree(a2);ErrorFree(p0);p3 := p2;CorrelationEquality(p2,a3,a4);ErrorFree(p2);Deterministic(p2);AttrsUnion(a14,a0,a2);SchemaFromAttrs(s2,a14)
+Agg<a0 a1 a2 f0 s0 p0>(InnerJoin<p2 a3 a4>(Input<t0>,Input<t1>))|Proj<a14 s2>(InnerJoin<p3 a5 a6>(Agg<a7 a8 a9 f1 s1 p1>(Input<t2>),Input<t3>))|t2 := t0;t3 := t1;a5 := a3;a6 := a4;AttrsIntersect(a7,a0,t0);a8 := a1;a9 := a2;f1 := f0;AttrsUnion(a10,a7,a9);SchemaFromAttrs(s1,a10);p1 := p0;AttrsSub(a1,t0);AttrsSub(a3,a7);AttrsSub(a3,t0);AttrsSub(a4,t1);Reference(t0,a3,t1,a4);Unique(t1,a4);ErrorFree(a1,a2,p0);p3 := p2;CorrelationEquality(p2,a3,a4);ErrorFree(p2);Deterministic(p2);AttrsUnion(a14,a0,a2);SchemaFromAttrs(s2,a14)
 
 # Residual-predicate sibling. The complete predicate and its exact dependency
 # split are preserved; every outer dependency must survive in the grouping.
@@ -298,7 +298,7 @@ Agg<a0 a1 a2 f0 s0 p0>(InnerJoin<p2 a3 a4>(Input<t0>,Input<t1>))|Proj<a14 s2>(In
 # CONDITIONAL_NATIVE_INSTANCE / BAG_OUTCOME_EQ: template and interleaved native
 # MIN/HAVING instance kernel-checked 2026-11-08. Key/residual captures are checked
 # partitions; the full ON and ErrorFree premises remain intact.
-Agg<a0 a1 a2 f0 s0 p0>(InnerJoin<p2 a3 a4>(Input<t0>,Input<t1>))|Proj<a14 s2>(InnerJoin<p3 a5 a6>(Agg<a7 a8 a9 f1 s1 p1>(Input<t2>),Input<t3>))|t2 := t0;t3 := t1;a5 := a3;a6 := a4;AttrsIntersect(a7,a0,t0);a8 := a1;a9 := a2;f1 := f0;AttrsUnion(a10,a7,a9);SchemaFromAttrs(s1,a10);p1 := p0;AttrsSub(a1,t0);AttrsSub(a3,a7);AttrsSub(a3,t0);AttrsSub(a4,t1);And(p4,p5) := p2;a11 := ScalarDeps(p4);AttrsIntersect(a12,a11,t0);AttrsIntersect(a13,a11,t1);Unique(t1,a13);ErrorFree(a1);ErrorFree(a2);ErrorFree(p0);p3 := p2;CorrelationEquality(p4,a12,a13);ErrorFree(p2);Deterministic(p2);AttrsUnion(a14,a0,a2);SchemaFromAttrs(s2,a14)
+Agg<a0 a1 a2 f0 s0 p0>(InnerJoin<p2 a3 a4>(Input<t0>,Input<t1>))|Proj<a14 s2>(InnerJoin<p3 a5 a6>(Agg<a7 a8 a9 f1 s1 p1>(Input<t2>),Input<t3>))|t2 := t0;t3 := t1;a5 := a3;a6 := a4;AttrsIntersect(a7,a0,t0);a8 := a1;a9 := a2;f1 := f0;AttrsUnion(a10,a7,a9);SchemaFromAttrs(s1,a10);p1 := p0;AttrsSub(a1,t0);AttrsSub(a3,a7);AttrsSub(a3,t0);AttrsSub(a4,t1);And(p4,p5) := p2;a11 := ScalarDeps(p4);AttrsIntersect(a12,a11,t0);AttrsIntersect(a13,a11,t1);Unique(t1,a13);ErrorFree(a1,a2,p0);p3 := p2;CorrelationEquality(p4,a12,a13);ErrorFree(p2);Deterministic(p2);AttrsUnion(a14,a0,a2);SchemaFromAttrs(s2,a14)
 
 # FORMALSQL_PROVED legacy_hash=63f2255d333e7489; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-17; certificate db83a0d26a7a7d7706d038e78cd5f9e235dc345c5bca8ba9c5be163055695afe.
 # Equivalent premise minimization replaces 2f343d5df0e707b5, not a syntax-only change.
@@ -363,7 +363,7 @@ CTEAnchor(Input<t0>)|Input<t1>|t1 := t0
 # dependencies; AttrsEmpty states the native xform's correlation domain, not
 # equality of RHS demand or error behavior. Predicate safety alone is insufficient.
 # PARTIAL_BINDING previous_legacy_hash=e3458abf2b3167d5; current_hash=c83cc9b54086d16c; native expression proof: UNKNOWN without source contracts. Source-conditional BAG_OUTCOME_EQ (2026-11-02), not a deployment certificate.
-SemiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|SemiJoin<p1 a3 a4>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0);OutputAttrs(a5,t0);OutputAttrs(a6,t1);DepsDisjoint(a5,a6)
+SemiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0);OutputAttrs(a5,t0);OutputAttrs(a6,t1);DepsDisjoint(a5,a6)
 
 # Cardinality-only existential domain: sliced rows need not be repeatable.
 # Source-conditional BAG_OUTCOME_EQ and actual native instances checked 2026-11-02.
@@ -402,7 +402,7 @@ SemiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a4>(Input<t1>))|Proj<a9 s1>(Filter
 # the current whole template has a separately checked BAG_OUTCOME_EQ proof.
 # The former structural assignment assumed aggregate movement outright;
 # its PROJECTED_BAG_EQ certificate is withdrawn (2026-10-24).
-SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a15 f0 s0 p1>(Filter<p2 a5 a6>(Input<t1>)))|Proj<a13 s3>(Filter<p4 a11 a12>(Proj*<a14 s2>(InnerJoin<p3 a9 a10>(Input<t2>,Agg<a7 a8 a16 f1 s1 p5>(Input<t3>)))))|t2 := t0;t3 := t1;a7 := a3;a8 := a4;f1 := f0;s1 := s0;p5 := p1;p6 := And(p0,p2);PredicateDomainSplit(p6,p3,p4,a9,a10,a11,a12,t0,s1);CorrelationEquality(p4,a11,a12);AttrsSub(a5,a3);AttrsNonEmpty(a5);OutputAttrs(a13,t0);Unique(t0,a13);AttrsUnion(a17,a7,a15);AttrsIntersect(a18,a17,a11);AttrsUnion(a14,a13,a18);SchemaFromAttrs(s2,a14);ErrorFree(p6);Deterministic(p6);ErrorFree(p0);Deterministic(p0);ErrorFree(p1);ErrorFree(p2);Deterministic(p2);ErrorFree(p3);Deterministic(p3);ErrorFree(p4);Deterministic(p4);ErrorFree(p5);ErrorFree(a4);ErrorFree(f0);ErrorFree(a8);ErrorFree(f1);ErrorFree(a14);ErrorFree(t1);Deterministic(t1);DepsDisjoint(t1,a13);a16 := a15;SchemaFromAttrs(s3,a13);Deterministic(p1);DepsDisjoint(p1,a13);AttrsSub(a4,t1);DepsDisjoint(a6,s0);DepsDisjoint(a4,a13)
+SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a15 f0 s0 p1>(Filter<p2 a5 a6>(Input<t1>)))|Proj<a13 s3>(Filter<p4 a11 a12>(Proj*<a14 s2>(InnerJoin<p3 a9 a10>(Input<t2>,Agg<a7 a8 a16 f1 s1 p5>(Input<t3>)))))|t2 := t0;t3 := t1;a7 := a3;a8 := a4;f1 := f0;s1 := s0;p5 := p1;p6 := And(p0,p2);PredicateDomainSplit(p6,p3,p4,a9,a10,a11,a12,t0,s1);CorrelationEquality(p4,a11,a12);AttrsSub(a5,a3);AttrsNonEmpty(a5);OutputAttrs(a13,t0);Unique(t0,a13);AttrsUnion(a17,a7,a15);AttrsIntersect(a18,a17,a11);AttrsUnion(a14,a13,a18);SchemaFromAttrs(s2,a14);ErrorFree(p6);Deterministic(p6);ErrorFree(p0);Deterministic(p0);ErrorFree(p1,p2);Deterministic(p2);ErrorFree(p3);Deterministic(p3);ErrorFree(p4);Deterministic(p4);ErrorFree(p5,a4,f0,a8,f1,a14,t1);Deterministic(t1);DepsDisjoint(t1,a13);a16 := a15;SchemaFromAttrs(s3,a13);Deterministic(p1);DepsDisjoint(p1,a13);AttrsSub(a4,t1);DepsDisjoint(a6,s0);DepsDisjoint(a4,a13)
 
 # When local correlation keys are not already grouped, construct the native
 # aggregate compensation from the expanded keys followed by aggregate outputs.
@@ -413,7 +413,7 @@ SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a15 f0 s0 p1>(Filter<p2 a5 a6>(Input<
 # The shared aggregate must read local arguments and its HAVING must be repeatable and independent of the left row.
 # PROJECTED_BAG_EQ certificate withdrawn (2026-10-25): it depended on the same
 # unrealizable structural PredicateDomainSplit premise as the ungrouped rule.
-SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a15 f0 s0 p1>(Filter<p2 a5 a6>(Input<t1>)))|Proj<a13 s3>(Filter<p4 a11 a12>(Proj*<a14 s2>(InnerJoin<p3 a9 a10>(Input<t2>,Agg<a7 a8 a16 f1 s1 p5>(Input<t3>)))))|t2 := t0;t3 := t1;AttrsUnion(a7,a3,a5);a8 := a4;f1 := f0;AttrsUnion(a17,a7,a15);SchemaFromAttrs(s1,a17);p5 := p1;p6 := And(p0,p2);PredicateDomainSplit(p6,p3,p4,a9,a10,a11,a12,t0,s1);CorrelationEquality(p2,a5,a6);CorrelationEquality(p4,a11,a12);AttrsNonEmpty(a3);AttrsNonEmpty(a5);OutputAttrs(a13,t0);Unique(t0,a13);AttrsIntersect(a18,a17,a11);AttrsUnion(a14,a13,a18);SchemaFromAttrs(s2,a14);ErrorFree(p6);Deterministic(p6);ErrorFree(p0);Deterministic(p0);ErrorFree(p1);ErrorFree(p2);Deterministic(p2);ErrorFree(p3);Deterministic(p3);ErrorFree(p4);Deterministic(p4);ErrorFree(p5);ErrorFree(a4);ErrorFree(f0);ErrorFree(a8);ErrorFree(f1);ErrorFree(a14);ErrorFree(t1);Deterministic(t1);DepsDisjoint(t1,a13);a16 := a15;SchemaFromAttrs(s3,a13);Deterministic(p1);DepsDisjoint(p1,a13);AttrsSub(a4,t1);DepsDisjoint(a6,s0);a19 := ScalarDeps(p0);AttrsIntersect(a20,a5,a19);AttrsSub(a20,s0);DepsDisjoint(a4,a13);a21 := ScalarDeps(p1);AttrsIntersect(a22,a5,a21);AttrsSub(a22,s0)
+SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a15 f0 s0 p1>(Filter<p2 a5 a6>(Input<t1>)))|Proj<a13 s3>(Filter<p4 a11 a12>(Proj*<a14 s2>(InnerJoin<p3 a9 a10>(Input<t2>,Agg<a7 a8 a16 f1 s1 p5>(Input<t3>)))))|t2 := t0;t3 := t1;AttrsUnion(a7,a3,a5);a8 := a4;f1 := f0;AttrsUnion(a17,a7,a15);SchemaFromAttrs(s1,a17);p5 := p1;p6 := And(p0,p2);PredicateDomainSplit(p6,p3,p4,a9,a10,a11,a12,t0,s1);CorrelationEquality(p2,a5,a6);CorrelationEquality(p4,a11,a12);AttrsNonEmpty(a3);AttrsNonEmpty(a5);OutputAttrs(a13,t0);Unique(t0,a13);AttrsIntersect(a18,a17,a11);AttrsUnion(a14,a13,a18);SchemaFromAttrs(s2,a14);ErrorFree(p6);Deterministic(p6);ErrorFree(p0);Deterministic(p0);ErrorFree(p1,p2);Deterministic(p2);ErrorFree(p3);Deterministic(p3);ErrorFree(p4);Deterministic(p4);ErrorFree(p5,a4,f0,a8,f1,a14,t1);Deterministic(t1);DepsDisjoint(t1,a13);a16 := a15;SchemaFromAttrs(s3,a13);Deterministic(p1);DepsDisjoint(p1,a13);AttrsSub(a4,t1);DepsDisjoint(a6,s0);a19 := ScalarDeps(p0);AttrsIntersect(a20,a5,a19);AttrsSub(a20,s0);DepsDisjoint(a4,a13);a21 := ScalarDeps(p1);AttrsIntersect(a22,a5,a21);AttrsSub(a22,s0)
 
 # Replaces CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations. AntiApply
 # binds the exact inner-to-outer dependency set; AttrsEmpty is therefore the
@@ -421,7 +421,7 @@ SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a15 f0 s0 p1>(Filter<p2 a5 a6>(Input<
 # semantics, distinct from the NULL-aware AntiJoinNotIn family. Predicate safety
 # does not establish equal RHS demand or error behavior.
 # PARTIAL_BINDING previous_legacy_hash=561de687652328df; current_hash=65a5256ee2c9513c; native expression proof: UNKNOWN without source contracts. Source-conditional BAG_OUTCOME_EQ (2026-11-02), not a deployment certificate.
-AntiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|AntiJoin<p1 a3 a4>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0);OutputAttrs(a5,t0);OutputAttrs(a6,t1);DepsDisjoint(a5,a6)
+AntiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0);OutputAttrs(a5,t0);OutputAttrs(a6,t1);DepsDisjoint(a5,a6)
 
 # Cardinality-only existential domain: sliced rows need not be repeatable.
 # Source-conditional BAG_OUTCOME_EQ and actual native instances checked 2026-11-02.
@@ -431,7 +431,7 @@ AntiApply<p0 a0 a1 a2>(Input<t0>,Limit<n0 n1>(Input<t1>))|AntiJoin<p1 a3 a4>(Inp
 # The user comparison is ALL; ORCA stores its inverse on the NULL-aware Join.
 # After UNKNOWN, ALL may still read an error that the Join skips. Require a
 # total, repeatable RHS and comparison independently of the correlation check.
-AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Input<t1>)|AntiJoinNotIn<p1 a3 a4>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;AttrsEmpty(a2);AttrsSub(a0,t0);AttrsSub(a1,t1);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0)
+AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Input<t1>)|AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|AttrsEmpty(a2);AttrsSub(a0,t0);AttrsSub(a1,t1);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0)
 
 # Replaces the single correlated-Filter decorrelation domain of
 # CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn. The first target predicate
@@ -484,7 +484,7 @@ Window<a0 o0 m0 w0>(Filter<p0 a1 a2>(Input<t0>))|Filter<p1 a4 a5>(Window<a3 o1 m
 # Explicit RHS safety, repeatability, independence and output separation guard eager evaluation.
 # The base-table-only certificate is withdrawn; native source evidence remains required.
 # Public native ROW_STREAM instance kernel-checked 2026-10-18; runtime/encoding conditions remain explicit, not an arbitrary-input deployment certificate.
-SemiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|SemiJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(a0,t0);AttrsSub(a1,t1);AttrsSub(a3,t1);AttrsSub(a2,t0);Deterministic(p0);Deterministic(p1);Deterministic(p2);ErrorFree(p0);ErrorFree(p1);ErrorFree(p2);ErrorFree(t1);Deterministic(t1);OutputAttrs(a7,t0);OutputAttrs(a8,t1);DepsDisjoint(t1,a7);DepsDisjoint(a7,a8)
+SemiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|SemiJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(a0,t0);AttrsSub(a1,t1);AttrsSub(a3,t1);AttrsSub(a2,t0);Deterministic(p0,p1,p2);ErrorFree(p0,p1,p2,t1);Deterministic(t1);OutputAttrs(a7,t0);OutputAttrs(a8,t1);DepsDisjoint(t1,a7);DepsDisjoint(a7,a8)
 
 # Retired the atomic Window/SemiApply composition (legacy 89d76d6fc25aebd2).
 # Existing Window/Filter movement followed by correlated SemiApply decorrelation
@@ -509,7 +509,7 @@ Filter<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>))|Filter<p2 a4 a5>(Input<t1>)|t1 := 
 # FORMALSQL_PROVED: OUTCOME_EQ kernel-checked 2026-11-04 using the existing
 # generic filter-swap proof; actual Window residual source/target also checked.
 # DIRECT(predicate-order): exchange two distinct predicates and their dependencies.
-Filter<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>))|Filter<p2 a4 a5>(Filter<p3 a6 a7>(Input<t1>))|t1 := t0;p2 := p1;a4 := a2;a5 := a3;p3 := p0;a6 := a0;a7 := a1;ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1)
+Filter<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>))|Filter<p1 a2 a3>(Filter<p0 a0 a1>(Input<t0>))|ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1)
 
 # Replaces the single correlated-Filter decorrelation domain of
 # CXformLeftAntiSemiApply2LeftAntiSemiJoin. This is ordinary NOT EXISTS
@@ -520,7 +520,7 @@ Filter<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>))|Filter<p2 a4 a5>(Filter<p3 a6 a7>(
 # Explicit RHS safety, repeatability, independence and output separation guard eager evaluation.
 # The base-table-only certificate is withdrawn; native source evidence remains required.
 # Public native ROW_STREAM instance kernel-checked 2026-10-18; runtime/encoding conditions remain explicit, not an arbitrary-input deployment certificate.
-AntiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|AntiJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(a0,t0);AttrsSub(a1,t1);AttrsSub(a3,t1);AttrsSub(a2,t0);Deterministic(p0);Deterministic(p1);Deterministic(p2);ErrorFree(p0);ErrorFree(p1);ErrorFree(p2);ErrorFree(t1);Deterministic(t1);OutputAttrs(a7,t0);OutputAttrs(a8,t1);DepsDisjoint(t1,a7);DepsDisjoint(a7,a8)
+AntiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|AntiJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(a0,t0);AttrsSub(a1,t1);AttrsSub(a3,t1);AttrsSub(a2,t0);Deterministic(p0,p1,p2);ErrorFree(p0,p1,p2,t1);Deterministic(t1);OutputAttrs(a7,t0);OutputAttrs(a8,t1);DepsDisjoint(t1,a7);DepsDisjoint(a7,a8)
 
 # Moves a correlated Filter above a safe Compute/LET layer, exposing the
 # Filter-rooted inner alternative consumed by the SemiApply decorrelation rule
@@ -547,16 +547,16 @@ Filter<p0 a1 a2>(Compute<e0 a0 s0>(Input<t0>))|Compute<e1 a3 s1>(Filter<p1 a4 a5
 # Safety of named aggregate outputs is checked on both inputs. COUNT needs a
 # row bound after the predicate moves, even if the original group was bounded.
 # Native MIN and COUNT checks are conditional on the captured input and frame.
-Agg<a0 a1 a8 f0 s0 p0>(Filter<p1 a2 a3>(Input<t0>))|Filter<p2 a6 a7>(Agg<a4 a5 a9 f1 s1 p3>(Input<t1>))|t1 := t0;a4 := a0;a5 := a1;a9 := a8;f1 := f0;s1 := s0;p3 := p0;p2 := p1;a6 := a2;a7 := a3;AttrsSub(a2,a0);AttrsNonEmpty(a2);Deterministic(p1);ErrorFree(a1);ErrorFree(a8);ErrorFree(p0);ErrorFree(p1)
+Agg<a0 a1 a8 f0 s0 p0>(Filter<p1 a2 a3>(Input<t0>))|Filter<p2 a6 a7>(Agg<a4 a5 a9 f1 s1 p3>(Input<t1>))|t1 := t0;a4 := a0;a5 := a1;a9 := a8;f1 := f0;s1 := s0;p3 := p0;p2 := p1;a6 := a2;a7 := a3;AttrsSub(a2,a0);AttrsNonEmpty(a2);Deterministic(p1);ErrorFree(a1,a8,p0,p1)
 
 # Add the correlation keys to a nonempty grouping and retain both observers.
 # HAVING must be repeatable and independent of the left row. Extra keys must
 # not capture outer reads. The aggregate output must be safe on both inputs,
 # including the unfiltered side of the new join. A global group needs compensation.
-SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|SemiJoin<p3 a7 a8>(Input<t2>,Agg<a9 a10 a12 f1 s1 p4>(Input<t3>))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsUnion(a7,a0,a2);AttrsUnion(a8,a1,a5);AttrsUnion(a9,a3,a5);a10 := a4;f1 := f0;AttrsUnion(a13,a9,a11);SchemaFromAttrs(s1,a13);p4 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a3);AttrsNonEmpty(a5);AttrsSub(a0,t0);AttrsSub(a1,s0);AttrsSub(a3,t1);AttrsSub(a4,t1);AttrsSub(a5,t1);AttrsSub(a2,t0);Deterministic(p0);Deterministic(p2);Deterministic(p3);ErrorFree(p0);ErrorFree(a4);ErrorFree(a11);ErrorFree(p1);ErrorFree(p2);ErrorFree(p3);a12 := a11;ErrorFree(t1);Deterministic(t1);OutputAttrs(a14,t0);OutputAttrs(a15,t1);DepsDisjoint(t1,a14);DepsDisjoint(a14,a15);a16 := ScalarDeps(p1);AttrsIntersect(a17,a5,a16);AttrsSub(a17,s0);a18 := ScalarDeps(p0);AttrsIntersect(a19,a5,a18);AttrsSub(a19,s0);Deterministic(p1);DepsDisjoint(p1,a14)
+SemiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|SemiJoin<p3 a7 a8>(Input<t2>,Agg<a9 a10 a12 f1 s1 p4>(Input<t3>))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsUnion(a7,a0,a2);AttrsUnion(a8,a1,a5);AttrsUnion(a9,a3,a5);a10 := a4;f1 := f0;AttrsUnion(a13,a9,a11);SchemaFromAttrs(s1,a13);p4 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a3);AttrsNonEmpty(a5);AttrsSub(a0,t0);AttrsSub(a1,s0);AttrsSub(a3,t1);AttrsSub(a4,t1);AttrsSub(a5,t1);AttrsSub(a2,t0);Deterministic(p0,p2,p3);ErrorFree(p0,a4,a11,p1,p2,p3);a12 := a11;ErrorFree(t1);Deterministic(t1);OutputAttrs(a14,t0);OutputAttrs(a15,t1);DepsDisjoint(t1,a14);DepsDisjoint(a14,a15);a16 := ScalarDeps(p1);AttrsIntersect(a17,a5,a16);AttrsSub(a17,s0);a18 := ScalarDeps(p0);AttrsIntersect(a19,a5,a18);AttrsSub(a19,s0);Deterministic(p1);DepsDisjoint(p1,a14)
 
 # NOT EXISTS has the same grouping, ownership and demand requirements.
-AntiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|AntiJoin<p3 a7 a8>(Input<t2>,Agg<a9 a10 a12 f1 s1 p4>(Input<t3>))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsUnion(a7,a0,a2);AttrsUnion(a8,a1,a5);AttrsUnion(a9,a3,a5);a10 := a4;f1 := f0;AttrsUnion(a13,a9,a11);SchemaFromAttrs(s1,a13);p4 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a3);AttrsNonEmpty(a5);AttrsSub(a0,t0);AttrsSub(a1,s0);AttrsSub(a3,t1);AttrsSub(a4,t1);AttrsSub(a5,t1);AttrsSub(a2,t0);Deterministic(p0);Deterministic(p2);Deterministic(p3);ErrorFree(p0);ErrorFree(a4);ErrorFree(a11);ErrorFree(p1);ErrorFree(p2);ErrorFree(p3);a12 := a11;ErrorFree(t1);Deterministic(t1);OutputAttrs(a14,t0);OutputAttrs(a15,t1);DepsDisjoint(t1,a14);DepsDisjoint(a14,a15);a16 := ScalarDeps(p1);AttrsIntersect(a17,a5,a16);AttrsSub(a17,s0);a18 := ScalarDeps(p0);AttrsIntersect(a19,a5,a18);AttrsSub(a19,s0);Deterministic(p1);DepsDisjoint(p1,a14)
+AntiApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|AntiJoin<p3 a7 a8>(Input<t2>,Agg<a9 a10 a12 f1 s1 p4>(Input<t3>))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsUnion(a7,a0,a2);AttrsUnion(a8,a1,a5);AttrsUnion(a9,a3,a5);a10 := a4;f1 := f0;AttrsUnion(a13,a9,a11);SchemaFromAttrs(s1,a13);p4 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a3);AttrsNonEmpty(a5);AttrsSub(a0,t0);AttrsSub(a1,s0);AttrsSub(a3,t1);AttrsSub(a4,t1);AttrsSub(a5,t1);AttrsSub(a2,t0);Deterministic(p0,p2,p3);ErrorFree(p0,a4,a11,p1,p2,p3);a12 := a11;ErrorFree(t1);Deterministic(t1);OutputAttrs(a14,t0);OutputAttrs(a15,t1);DepsDisjoint(t1,a14);DepsDisjoint(a14,a15);a16 := ScalarDeps(p1);AttrsIntersect(a17,a5,a16);AttrsSub(a17,s0);a18 := ScalarDeps(p0);AttrsIntersect(a19,a5,a18);AttrsSub(a19,s0);Deterministic(p1);DepsDisjoint(p1,a14)
 
 # Group each UNION ALL arm on the mapped keys and retain the final grouping.
 Proj*<a0 s0>(Union<a1 s1 a2 a3>(Input<t0>,Input<t1>))|Proj*<a4 s2>(Union<a4 s2 a4 a4>(Proj*<a4 s2>(Input<t2>),Proj*<a4 s2>(Input<t3>)))|AttrsSub(a0,a1);AttrsSub(a0,s1);t2 := t0;t3 := t1;a4 := a0;s2 := s0;p0 := NullSafeEq(a0,a0);ErrorFree(p0)
@@ -578,11 +578,11 @@ Proj*<a0 s0>(Union*<a1 s1 a10 a11>(Input<t0>,Input<t1>))|Union*<a2 s2 a12 a13>(P
 # deriving the smaller child-dependent grouping used by later xforms.
 # FormalSQL/Rocq BAG_OUTCOME_EQ. The target preserves the complete aggregate call,
 # including its arguments and output column, when adding the FD-backed minimal key.
-Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a5 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);t1 := t0;a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;MinimalGrouping(a0,s0);ErrorFree(a0);ErrorFree(a1);ErrorFree(p0);a5 := a4
+Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a5 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);t1 := t0;a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;MinimalGrouping(a0,s0);ErrorFree(a0,a1,p0);a5 := a4
 
 # DIRECT(metadata-property): pure grouping retains both its keys and its input.
 # A proven FD supplies the smaller physical grouping key on a non-unique input.
-Proj*<a0 s0>(Input<t0>)|Proj*<a1 s1>(Input<t1>)|t1 := t0;a1 := a0;s1 := s0;AttrsSub(a0,t0);MinimalGrouping(a0,s0)
+Proj*<a0 s0>(Input<t0>)|Proj*<a0 s0>(Input<t0>)|AttrsSub(a0,t0);MinimalGrouping(a0,s0)
 
 # Replaces CXformInnerApply2InnerJoinNoCorrelations. InnerApply exposes the
 # exact right-to-left dependency set separately from the scalar predicate's
@@ -631,7 +631,7 @@ LeftApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<
 # The semi and anti branches each read the left input, which must be repeatable and error-free.
 # Whole-template BAG_OUTCOME_EQ and source output projection kernel-checked 2026-11-27.
 # Supersedes the Compute-wrapped compensation template 78a01eeb9531e7b2.
-LeftApply<p0 a2 a3 a4>(Input<t0>,Agg<a5 a6 a7 f0 s2 p1>(Filter<p2 a8 a4>(Input<t1>)))|Union<a33 s8 a34 a35>(Proj<a23 s6>(LeftJoin<p3 a12 a13>(SemiJoin<p5 a24 a25>(Input<t2>,Input<t4>),Agg<a14 a15 a16 f1 s5 p4>(Input<t3>))),LeftJoin<p6 a26 a27>(AntiJoin<p7 a28 a29>(Input<t5>,Input<t6>),Agg<a30 a31 a32 f2 s7 p8>(Empty<t7>)))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsNonEmpty(a4);AttrsUnion(a12,a2,a4);AttrsUnion(a13,a3,a8);AttrsUnion(a14,a5,a8);a15 := a6;a16 := a7;f1 := f0;AttrsUnion(a17,a14,a16);SchemaFromAttrs(s5,a17);p4 := p1;CorrelationEquality(p2,a8,a4);AttrsNonEmpty(a8);Deterministic(p0);Deterministic(p1);Deterministic(p2);Deterministic(p3);Deterministic(p4);ErrorFree(p0);ErrorFree(a6);ErrorFree(f0);ErrorFree(p1);ErrorFree(p2);ErrorFree(p3);ErrorFree(a15);ErrorFree(f1);ErrorFree(p4);ErrorFree(t1);Deterministic(t1);OutputAttrs(a18,t0);DepsDisjoint(t1,a18);AttrsSub(a6,t1);a19 := ScalarDeps(p1);AttrsSub(a19,s2);a20 := ScalarDeps(p0);AttrsIntersect(a21,a8,a20);AttrsSub(a21,s2);DepsDisjoint(a6,a18);AttrsUnion(a22,a5,a7);AttrsUnion(a23,a18,a22);SchemaFromAttrs(s6,a23);t4 := t1;t5 := t0;t6 := t1;t7 := t1;p5 := p2;a24 := a4;a25 := a8;p7 := p2;a28 := a4;a29 := a8;p6 := p0;a26 := a2;a27 := a3;a30 := a5;a31 := a6;a32 := a7;f2 := f0;s7 := s2;p8 := p1;a33 := a23;s8 := s6;a34 := a23;a35 := a23;Deterministic(t0);ErrorFree(t0)
+LeftApply<p0 a2 a3 a4>(Input<t0>,Agg<a5 a6 a7 f0 s2 p1>(Filter<p2 a8 a4>(Input<t1>)))|Union<a33 s8 a34 a35>(Proj<a23 s6>(LeftJoin<p3 a12 a13>(SemiJoin<p5 a24 a25>(Input<t2>,Input<t4>),Agg<a14 a15 a16 f1 s5 p4>(Input<t3>))),LeftJoin<p6 a26 a27>(AntiJoin<p7 a28 a29>(Input<t5>,Input<t6>),Agg<a30 a31 a32 f2 s7 p8>(Empty<t7>)))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsNonEmpty(a4);AttrsUnion(a12,a2,a4);AttrsUnion(a13,a3,a8);AttrsUnion(a14,a5,a8);a15 := a6;a16 := a7;f1 := f0;AttrsUnion(a17,a14,a16);SchemaFromAttrs(s5,a17);p4 := p1;CorrelationEquality(p2,a8,a4);AttrsNonEmpty(a8);Deterministic(p0,p1,p2,p3,p4);ErrorFree(p0,a6,f0,p1,p2,p3,a15,f1,p4,t1);Deterministic(t1);OutputAttrs(a18,t0);DepsDisjoint(t1,a18);AttrsSub(a6,t1);a19 := ScalarDeps(p1);AttrsSub(a19,s2);a20 := ScalarDeps(p0);AttrsIntersect(a21,a8,a20);AttrsSub(a21,s2);DepsDisjoint(a6,a18);AttrsUnion(a22,a5,a7);AttrsUnion(a23,a18,a22);SchemaFromAttrs(s6,a23);t4 := t1;t5 := t0;t6 := t1;t7 := t1;p5 := p2;a24 := a4;a25 := a8;p7 := p2;a28 := a4;a29 := a8;p6 := p0;a26 := a2;a27 := a3;a30 := a5;a31 := a6;a32 := a7;f2 := f0;s7 := s2;p8 := p1;a33 := a23;s8 := s6;a34 := a23;a35 := a23;Deterministic(t0);ErrorFree(t0)
 
 # Line 1 replaces the grouping-subset branch of CXformCollapseGbAgg, including
 # equal grouping sets. Proj* admits only pure, unsplit global dedup aggregates.
@@ -759,7 +759,7 @@ Filter<p0 a0>(LeftJoin<p1 a1 a2>(Input<t0>,Input<t1>))|Filter<p2 a3>(InnerJoin<p
 # FormalSQL source-conditional BAG_OUTCOME_EQ, digest
 # cf3b6c9829f17f54aebe18892e63c002ae6a6fbb32a419eb74ba299f2d9c6f31.
 # Native Global GbAgg occurrences are observed on their grouping outputs.
-Proj*<a0 s0>(Input<t0>)|Proj<a1 s1>(Input<t1>)|t1 := t0;a1 := a0;s1 := s0;AttrsSub(a0,t0);Unique(t0,a0)
+Proj*<a0 s0>(Input<t0>)|Proj<a0 s0>(Input<t0>)|AttrsSub(a0,t0);Unique(t0,a0)
 
 # Reject right-only rows using the filter's observation of NULL left outputs.
 # Composes with the existing LeftJoin-to-InnerJoin rule when both sides reject NULL.
@@ -768,11 +768,11 @@ Filter<p0 a0>(FullJoin<p1 a1 a2>(Input<t0>,Input<t1>))|Filter<p2 a3>(LeftJoin<p3
 
 # Reject left-only rows, then exchange the preserved input.
 # Restore the source column order explicitly after exchanging the inputs.
-Filter<p0 a0>(FullJoin<p1 a1 a2>(Input<t0>,Input<t1>))|Proj<a8 s0>(Filter<p2 a3>(LeftJoin<p3 a4 a5>(Input<t2>,Input<t3>)))|ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1);ErrorFree(t0);ErrorFree(t1);OutputAttrs(a7,t1);PredicateNullRejecting(p0,a7);OutputAttrs(a6,t0);AttrsUnion(a8,a6,a7);SchemaFromAttrs(s0,a8);t2 := t1;t3 := t0;p2 := p0;p3 := p1;a3 := a0;a4 := a2;a5 := a1
+Filter<p0 a0>(FullJoin<p1 a1 a2>(Input<t0>,Input<t1>))|Proj<a8 s0>(Filter<p2 a3>(LeftJoin<p3 a4 a5>(Input<t2>,Input<t3>)))|ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1);ErrorFree(t0,t1);OutputAttrs(a7,t1);PredicateNullRejecting(p0,a7);OutputAttrs(a6,t0);AttrsUnion(a8,a6,a7);SchemaFromAttrs(s0,a8);t2 := t1;t3 := t0;p2 := p0;p3 := p1;a3 := a0;a4 := a2;a5 := a1
 
 # CXformInnerApplyWithOuterKey2InnerJoin: group the joined rows by their unique outer owner.
 # BAG_OUTCOME_EQ under the unique-owner, NULL-on-empty, NULL-rejection and expression safety guards.
-InnerApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a5 f0 s0 p1>(Filter<p2 a6 a2>(Input<t1>)))|Filter<p3 a7>(Agg<a8 a9 a10 f1 s1 p4>(InnerJoin<p5 a11 a12>(Input<t2>,Input<t3>)))|t2 := t0;t3 := t1;p3 := p0;AttrsUnion(a7,a0,a1);OutputAttrs(a8,t0);Unique(t0,a8);a9 := a4;a10 := a5;f1 := f0;p4 := p1;AttrsUnion(a13,a8,a10);SchemaFromAttrs(s1,a13);p5 := p2;a11 := a2;a12 := a6;AttrsEmpty(a3);AttrsNonEmpty(a2);AttrsSub(a2,t0);AttrsSub(a6,t1);AttrsSub(a4,t1);DepsDisjoint(a4,a8);a14 := ScalarDeps(p1);AttrsSub(a14,s0);DepsDisjoint(t1,a8);NullOnEmpty(f0);PredicateNullRejecting(p0,a5);ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1);ErrorFree(p2);Deterministic(p2);ErrorFree(f0);ErrorFree(a4);ErrorFree(t1);Deterministic(t1)
+InnerApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a5 f0 s0 p1>(Filter<p2 a6 a2>(Input<t1>)))|Filter<p3 a7>(Agg<a8 a9 a10 f1 s1 p4>(InnerJoin<p5 a11 a12>(Input<t2>,Input<t3>)))|t2 := t0;t3 := t1;p3 := p0;AttrsUnion(a7,a0,a1);OutputAttrs(a8,t0);Unique(t0,a8);a9 := a4;a10 := a5;f1 := f0;p4 := p1;AttrsUnion(a13,a8,a10);SchemaFromAttrs(s1,a13);p5 := p2;a11 := a2;a12 := a6;AttrsEmpty(a3);AttrsNonEmpty(a2);AttrsSub(a2,t0);AttrsSub(a6,t1);AttrsSub(a4,t1);DepsDisjoint(a4,a8);a14 := ScalarDeps(p1);AttrsSub(a14,s0);DepsDisjoint(t1,a8);NullOnEmpty(f0);PredicateNullRejecting(p0,a5);ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1);ErrorFree(p2);Deterministic(p2);ErrorFree(f0,a4,t1);Deterministic(t1)
 
 # Lift a safe Filter from the preserved input of a left join. Its outer reads must remain visible.
 # FormalSQL source-conditional OUTCOME_EQ, 6d2cde2456cc135f85af5943ac9516bafe496fdf66c04576221642b2b1e31d32.
@@ -799,13 +799,13 @@ Filter<p0 a0>(Intersect*<a1 s0 a2 a3>(Input<t0>,Input<t1>))|Intersect*<a4 s1 a5 
 Filter<p0 a0>(Except*<a1 s0 a2 a3>(Input<t0>,Input<t1>))|Except*<a4 s1 a5 a6>(Filter<p1 a7>(Proj<a8 s2>(Input<t2>)),Filter<p2 a9>(Proj<a10 s3>(Input<t3>)))|t2 := t0;t3 := t1;p1 := p0;p2 := p0;a7 := a0;a9 := a0;a8 := a2;a10 := a3;s2 := s0;s3 := s0;a4 := a1;s1 := s0;a5 := a1;a6 := a1;AttrsSub(a0,a1);Deterministic(p0);ErrorFree(p0)
 
 # Push a local grouping-key predicate below a safe non-scalar aggregate.
-Filter<p1 a2 a3>(Agg<a0 a1 a8 f0 s0 p0>(Input<t0>))|Agg<a4 a5 a9 f1 s1 p3>(Filter<p2 a6 a7>(Input<t1>))|t1 := t0;a4 := a0;a5 := a1;a9 := a8;f1 := f0;s1 := s0;p3 := p0;p2 := p1;a6 := a2;a7 := a3;AttrsSub(a2,a0);AttrsNonEmpty(a2);Deterministic(p1);ErrorFree(a1);ErrorFree(a8);ErrorFree(p0);ErrorFree(p1);Deterministic(f0);Deterministic(p0);AttrsEmpty(a3)
+Filter<p1 a2 a3>(Agg<a0 a1 a8 f0 s0 p0>(Input<t0>))|Agg<a4 a5 a9 f1 s1 p3>(Filter<p2 a6 a7>(Input<t1>))|t1 := t0;a4 := a0;a5 := a1;a9 := a8;f1 := f0;s1 := s0;p3 := p0;p2 := p1;a6 := a2;a7 := a3;AttrsSub(a2,a0);AttrsNonEmpty(a2);Deterministic(p1);ErrorFree(a1,a8,p0,p1);Deterministic(f0,p0);AttrsEmpty(a3)
 
 # Merge independent local items into a set projection, preserving SRF order and padding.
-Compute<e0 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e0,e1) a2 s2>(Input<t1>)|t1 := t0;DepsDisjoint(a0,s1);AttrsUnion(a2,a0,a1);SchemaUnion(s2,s0,s1);ErrorFree(e0);Deterministic(e0)
+Compute<e0 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e0,e1) a2 s2>(Input<t0>)|DepsDisjoint(a0,s1);AttrsUnion(a2,a0,a1);SchemaUnion(s2,s0,s1);ErrorFree(e0);Deterministic(e0)
 
 # Fold local input fields into a set projection when its calls and scalar items are independent of them.
-ProjectSet<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e0,e1) a2 s2>(Input<t1>)|t1 := t0;DepsDisjoint(a0,s1);AttrsUnion(a2,a0,a1);SchemaUnion(s2,s0,s1);ErrorFree(e1);Deterministic(e1)
+ProjectSet<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e0,e1) a2 s2>(Input<t0>)|DepsDisjoint(a0,s1);AttrsUnion(a2,a0,a1);SchemaUnion(s2,s0,s1);ErrorFree(e1);Deterministic(e1)
 
 # DIRECT(expression-rewrite): move one independent local Item below the remaining projection, preserving SRF rounds and residual order.
 Compute<e5 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|Compute<e2 a2 s2>(ProjectSet<ExprConcat(Item(n1,a7,Item()),e3) a3 s3>(Input<t1>))|ExprConcat(e4,e6) := e5;Item(n0,a6,e0) := e6;t1 := t0;e2 := ExprConcat(e4,e0);e3 := e1;n1 := n0;a7 := a6;DepsDisjoint(a4,s1);DepsDisjoint(e4,a6);DepsDisjoint(e0,a6);ErrorFree(n0);Deterministic(n0);a2 := ScalarDeps(e2);a4 := ScalarDeps(n0);AttrsUnion(a3,a1,a4);OutputAttrs(a8,e2);AttrsNonEmpty(a8);SchemaFromAttrs(s2,a8);SchemaFromAttrs(s4,a6);SchemaUnion(s3,s4,s1)
@@ -823,7 +823,7 @@ Proj*<a0 s0>(Union<a0 s1 a1 a2>(Input<t0>,Proj*<a2 s2>(Union<a2 s3 a3 a4>(Input<
 Agg<a0 a1 a2 f0 s0 p0>(Union<a3 s1 a4 a5>(Input<t0>,Input<t1>))|Agg<a6 a7 a8 f1 s2 p1>(Union<a6 s3 a6 a6>(Agg<a6 a7 a8 f1 s2 p2>(Input<t2>),Agg<a6 a7 a8 f1 s2 p2>(Input<t3>)))|AttrsEmpty(a0);AttrsEmpty(a2);t2 := t0;t3 := t1;a6 := a0;a7 := a1;a8 := a2;f1 := f0;s2 := s0;p1 := p0;SchemaFromAttrs(s3,a6);p2 := NullSafeEq(a0,a0)
 
 # The final empty group observes success or error of each arm.
-Agg<a0 a1 a2 f0 s0 p0>(Union<a3 s1 a4 a5>(Input<t0>,Agg<a5 a6 a7 f1 s2 p1>(Union<a5 s3 a8 a9>(Input<t1>,Input<t2>))))|Agg<a10 a11 a12 f2 s4 p2>(Union<a13 s5 a14 a15>(Input<t3>,Union<a15 s6 a16 a17>(Input<t4>,Input<t5>)))|AttrsEmpty(a0);AttrsEmpty(a2);AttrsEmpty(a5);AttrsEmpty(a7);ErrorFree(p1);Deterministic(p1);t3 := t0;t4 := t1;t5 := t2;a10 := a0;a11 := a1;a12 := a2;f2 := f0;s4 := s0;p2 := p0;a13 := a3;s5 := s1;a14 := a4;a15 := a5;s6 := s3;a16 := a8;a17 := a9
+Agg<a0 a1 a2 f0 s0 p0>(Union<a3 s1 a4 a5>(Input<t0>,Agg<a5 a6 a7 f1 s2 p1>(Union<a5 s3 a8 a9>(Input<t1>,Input<t2>))))|Agg<a0 a1 a2 f0 s0 p0>(Union<a3 s1 a4 a5>(Input<t0>,Union<a5 s3 a8 a9>(Input<t1>,Input<t2>)))|AttrsEmpty(a0);AttrsEmpty(a2);AttrsEmpty(a5);AttrsEmpty(a7);ErrorFree(p1);Deterministic(p1)
 
 # Bind a total, deterministic ON subquery on the input supplying all its dependencies.
 InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|InnerJoin<p1 a3 a4>(Bind<n2 a5>(Input<t3>),Input<t4>)|t3 := t0;t4 := t1;Context(n0) := p0;Subquery(a2,t2) := n0;n2 := n0;a5 := a2;n1 := Column(a2);p1 := Context(p0,n1);a6 := ScalarDeps(p1);AttrsIntersect(a7,a6,t0);AttrsIntersect(a8,a6,t1);AttrsUnion(a3,a7,a5);a4 := a8;a9 := ScalarDeps(n0);AttrsSub(a9,t0);DepsDisjoint(p0,a2);OutputAttrs(a10,t0);OutputAttrs(a11,t1);DepsDisjoint(a10,a2);DepsDisjoint(a11,a2);ErrorFree(n0);Deterministic(n0)

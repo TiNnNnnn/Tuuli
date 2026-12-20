@@ -1274,9 +1274,7 @@ CDSLParserTest::EresUnittest_Aliases()
 }
 
 //---------------------------------------------------------------------------
-// Shared symbol namespace: reusing a name on BOTH sides is a "value already
-// present" error (WeTune BiMap); constraints correctly reference symbols
-// across sides.
+// Source captures remain separate from their typed target references.
 //---------------------------------------------------------------------------
 GPOS_RESULT
 CDSLParserTest::EresUnittest_SymbolNamespace()
@@ -1284,12 +1282,36 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 
-	// t0 declared on both sides -> redeclaration error.
-	CDSLRule *bad = Parse(mp, "Input<t0>|Input<t0>|");
+	const std::string source = "Filter<Not(Not(p0)) a0>(Input<t0>)|";
+	CDSLRule *compact = Parse(mp, (source + "Filter<p0 a0>(Input<t0>)|"
+		"ErrorFree(p0, t0);Deterministic(t0,p0)").c_str());
+	CDSLRule *expanded = Parse(mp, (source + "Filter<p3 a1>(Input<t1>)|"
+		"ErrorFree(p0);ErrorFree(t0);Deterministic(t0);Deterministic(p0);"
+		"t1 := t0;p3 := p0;a1 := a0").c_str());
+	const BOOL same = compact && expanded &&
+		std::string(compact->SzIdentity()) == expanded->SzIdentity();
+	CRefCount::SafeRelease(compact);
+	CRefCount::SafeRelease(expanded);
+	if (!same)
+		return GPOS_FAILED;
+	CDSLRule *bad = CDSLRuleParser::PdslruleParse(
+		mp, "Input<t0>|Input<t0>|", nullptr, nullptr, EDslSyntax::V1);
 	if (nullptr != bad)
 	{
 		bad->Release();
 		return GPOS_FAILED;
+	}
+	for (auto text : {"Input<t0>|Input<t0>|t0 := t0",
+					  "Input<t0>|Input<t1>|t1 := t0;ErrorFree(t0,t9)",
+					  "Input<t0>|Input<t1>|t1 := t0;Deterministic(t0,)",
+					  "Proj<a0 s0>(Input<t0>)|Proj<a1 a0>(Input<t1>)|t1 := t0;a1 := a0"})
+	{
+		bad = Parse(mp, text);
+		if (bad)
+		{
+			bad->Release();
+			return GPOS_FAILED;
+		}
 	}
 	// disjoint names + cross-side constraint -> OK.
 	CDSLRule *ok = Parse(mp, "Input<t0>|Input<t1>|TableEq(t1,t0)");

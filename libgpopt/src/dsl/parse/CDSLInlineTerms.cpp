@@ -1,25 +1,59 @@
 // Lower typed inline terms before validating the common relational tree.
 #include "CDSLRuleBindings.h"
 
+#include <algorithm>
 #include <unordered_set>
 
 using namespace gpopt;
 namespace
 {
+struct SInlineTerms
+{
+	std::unordered_set<std::string> names;
+	std::unordered_map<std::string, std::string> captures;
+	std::vector<std::string> bindings;
+	ULONG next = 0;
+
+	// Constructor arguments and premises read captures directly. Only target
+	// slots need distinct declarations, shared across repeated occurrences.
+	std::string
+	TargetSlot(const std::string &name)
+	{
+		auto it = captures.find(name);
+		if (it == captures.end())
+			return name;
+		auto &alias = it->second;
+		if (alias.empty())
+		{
+			ULONG index = 0;
+			do
+			{
+				alias = name[0] + std::to_string(index++);
+			} while (!names.insert(alias).second);
+			bindings.push_back(alias + " := " + name);
+		}
+		return alias;
+	}
+};
+
 // Lower surface syntax only. Matching direction, types, scope, constructor
 // support and proof/runtime semantics remain owned by the binding pipeline.
 std::string
-LowerInlineTerm(dsl::DSLRuleParser::TermContext *term, BOOL source,
-				std::unordered_set<std::string> &names, ULONG &next,
-				std::vector<std::string> &bindings)
+LowerInlineTerm(dsl::DSLRuleParser::TermContext *term, BOOL source, SInlineTerms &state)
 {
 	if (nullptr != term->SYMBOL())
-		return term->SYMBOL()->getText();
+	{
+		const auto name = term->SYMBOL()->getText();
+		if (source)
+			state.captures.try_emplace(name);
+		return name;
+	}
+	auto &bindings = state.bindings;
 	std::string output;
 	do
 	{
-		output = "p" + std::to_string(next++);
-	} while (!names.insert(output).second);
+		output = "p" + std::to_string(state.next++);
+	} while (!state.names.insert(output).second);
 	// Source capture declarations follow the pattern root before its children;
 	// target definitions follow their operands. Preserve existing named-rule IDs.
 	const size_t slot = bindings.size();
@@ -30,7 +64,7 @@ LowerInlineTerm(dsl::DSLRuleParser::TermContext *term, BOOL source,
 	{
 		if (call.back() != '(')
 			call += ',';
-		call += LowerInlineTerm(operand, source, names, next, bindings);
+		call += LowerInlineTerm(operand, source, state);
 	}
 	call += ')';
 	if (source)
@@ -41,9 +75,7 @@ LowerInlineTerm(dsl::DSLRuleParser::TermContext *term, BOOL source,
 }
 
 std::string
-LowerInlineOp(dsl::DSLRuleParser::OpContext *op, BOOL source,
-			  std::unordered_set<std::string> &names, ULONG &next,
-			  std::vector<std::string> &bindings)
+LowerInlineOp(dsl::DSLRuleParser::OpContext *op, BOOL source, SInlineTerms &state)
 {
 	std::string result = op->ID()->getText();
 	if (nullptr != op->STAR())
@@ -55,7 +87,8 @@ LowerInlineOp(dsl::DSLRuleParser::OpContext *op, BOOL source,
 		{
 			if (result.back() != '<')
 				result += ' ';
-			result += LowerInlineTerm(term, source, names, next, bindings);
+			const auto slot = LowerInlineTerm(term, source, state);
+			result += source ? slot : state.TargetSlot(slot);
 		}
 		result += '>';
 	}
@@ -66,7 +99,7 @@ LowerInlineOp(dsl::DSLRuleParser::OpContext *op, BOOL source,
 		{
 			if (result.back() != '(')
 				result += ',';
-			result += LowerInlineOp(child, source, names, next, bindings);
+			result += LowerInlineOp(child, source, state);
 		}
 		result += ')';
 	}
@@ -77,35 +110,54 @@ LowerInlineOp(dsl::DSLRuleParser::OpContext *op, BOOL source,
 std::string
 gpopt::dslparser::LowerInlineRule(dsl::DSLRuleParser::Rule_Context *tree, antlr4::CommonTokenStream &tokens)
 {
-	std::unordered_set<std::string> names;
+	SInlineTerms state;
 	for (auto *token : tokens.getTokens())
 		if (dsl::DSLRuleParser::SYMBOL == token->getType())
-			names.insert(token->getText());
-	ULONG next = 0;
-	std::vector<std::string> bindings;
-	const std::string source = LowerInlineOp(
-		tree->frag(0)->op(), true, names, next, bindings);
+			state.names.insert(token->getText());
+	auto &bindings = state.bindings;
+	const std::string source = LowerInlineOp(tree->frag(0)->op(), true, state);
 	const size_t sourceBindings = bindings.size();
-	const std::string target = LowerInlineOp(
-		tree->frag(1)->op(), false, names, next, bindings);
-	if (!bindings.empty())
+	const std::string target = LowerInlineOp(tree->frag(1)->op(), false, state);
+	// Expand lists in place. The normal unary checker must validate every slot.
+	auto *constraints = tree->constraints();
+	antlr4::TokenStreamRewriter guards(&tokens);
+	bool grouped = false;
+	if (constraints)
 	{
-		std::string lowered = source + "|" + target + "|";
-		for (size_t i = 0; i <= bindings.size(); i++)
+		for (auto *guard : constraints->constraint())
 		{
-			if (i == sourceBindings && nullptr != tree->constraints())
+			const auto name = guard->ID()->getText();
+			if (name != "ErrorFree" && name != "Deterministic")
+				continue;
+			const auto symbols = guard->SYMBOL();
+			if (symbols.size() < 2)
+				continue;
+			std::string expanded;
+			for (auto *symbol : symbols)
 			{
-				if (lowered.back() != '|')
-					lowered += ';';
-				lowered += tree->constraints()->getText();
+				if (!expanded.empty())
+					expanded += ';';
+				expanded += name + "(" + symbol->getText() + ")";
 			}
-			if (i == bindings.size())
-				break;
-			if (lowered.back() != '|')
-				lowered += ';';
-			lowered += bindings[i];
+			guards.replace(guard->getStart(), guard->getStop(), expanded);
+			grouped = true;
 		}
-		return lowered;
 	}
-	return {};
+	if (bindings.empty() && !grouped)
+		return {};
+	// Existing policy IDs include declaration order. Emit implicit t-slots
+	// first, preserving the order of all explicit bindings and constructors.
+	std::stable_partition(bindings.begin() + sourceBindings, bindings.end(),
+						  [](const std::string &binding) { return binding.front() == 't'; });
+	if (constraints)
+		bindings.insert(bindings.begin() + sourceBindings,
+			grouped ? guards.getText(constraints->getSourceInterval()) : constraints->getText());
+	std::string lowered = source + "|" + target + "|";
+	for (const auto &binding : bindings)
+	{
+		if (lowered.back() != '|')
+			lowered += ';';
+		lowered += binding;
+	}
+	return lowered;
 }
