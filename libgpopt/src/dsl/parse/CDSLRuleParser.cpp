@@ -18,6 +18,7 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRuleParser.h"
 
+#include <algorithm>
 #include <exception>
 #include <sstream>
 #include <string>
@@ -117,14 +118,16 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 	CDSLSymbolArray *pdrgpsym = GPOS_NEW(mp) CDSLSymbolArray(mp);
 	for (ULONG ul = 0; ul < ul_given; ul++)
 	{
-		const auto name_token = symlist_ctx->term(ul)->SYMBOL();
-		if (nullptr == name_token)
+		auto *term = symlist_ctx->term(ul);
+		if (EDslSyntax::V1 == bctx.syntax && !term->SYMBOL())
 		{
 			bctx.Fail("inline expressions require DSL v2");
 			pdrgpsym->Release();
 			return nullptr;
 		}
-		std::string name = name_token->getText();
+		std::string name = bctx.Term(term, EdslsideSource == eside);
+		if (EdslsideTarget == eside && EDslSyntax::V1 != bctx.syntax)
+			name = bctx.TargetSlot(name);
 		const EDslSymbolKind esymk =
 			CDSLOpKindTable::EsymkindAt(edslop, ul, ul_given, edslsort);
 		if (explicitPredicate && CDSLOpKindTable::WcSymPrefix(esymk) != name[0])
@@ -251,31 +254,29 @@ PfragBuild(SBuildCtx &bctx, dsl::DSLRuleParser::FragContext *frag_ctx,
 // operator fragments or by an earlier restricted LET output. A constructive
 // output may introduce a target-local symbol into pdrgpsymTarget.
 CDSLConstraintArray *
-PdrgpconBuild(SBuildCtx &bctx,
-			  dsl::DSLRuleParser::ConstraintsContext *cons_ctx,
-			  CDSLSymbolArray *pdrgpsymTarget)
+PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 {
 	CMemoryPool *mp = bctx.mp;
 	CDSLConstraintArray *pdrgpcon = GPOS_NEW(mp) CDSLConstraintArray(mp);
-	if (nullptr == cons_ctx)
+	if (bctx.premises.empty())
 	{
 		return pdrgpcon;  // constraints are optional
 	}
 	// Metadata definitions and typed bindings form one dependency graph. Declare
 	// fixed-type outputs first; FBuildBindings later rejects cycles/free inputs.
 	// Other legacy expression decompositions keep their existing parsing path.
-	if (!cons_ctx->binding().empty())
+	if (!bctx.bindings.empty())
 	{
-		for (auto *con : cons_ctx->constraint())
+		for (const auto &con : bctx.premises)
 		{
-			const auto kind = CDSLConstraintKindTable::Parse(con->ID()->getText().c_str());
-			const auto symbols = con->SYMBOL();
+			const auto kind = CDSLConstraintKindTable::Parse(con.name.c_str());
+			const auto &symbols = con.symbols;
 			if (!CDSLConstraintKindTable::FBindingMetadata(kind) ||
 				symbols.size() != CDSLConstraintKindTable::UlArity(kind)) continue;
 			for (ULONG slot = 0; slot < symbols.size(); slot++)
 			{
 				const auto type = CDSLConstraintKindTable::EsymkindDerivedOutput(kind, slot);
-				const std::string name = symbols[slot]->getText();
+				const auto &name = symbols[slot];
 				if (EdslsymSentinel == type || bctx.symtab.count(name)) continue;
 				CDSLSymbol *symbol = GPOS_NEW(mp) CDSLSymbol(mp, type, name.c_str(),
 					bctx.next_id++, EdslsideTarget);
@@ -285,10 +286,10 @@ PdrgpconBuild(SBuildCtx &bctx,
 		}
 	}
 
-	for (auto *con_ctx : cons_ctx->constraint())
+	for (const auto &con : bctx.premises)
 	{
-		std::string cname = con_ctx->ID()->getText();
-		std::vector<antlr4::tree::TerminalNode *> syms = con_ctx->SYMBOL();
+		const auto &cname = con.name;
+		const auto &syms = con.symbols;
 		EDslConstraintKind edslcon = CDSLConstraintKindTable::Parse(cname.c_str());
 		if (EDslSyntax::V2 == bctx.syntax && dsllegacy::FConstraint(cname.c_str(), edslcon))
 		{
@@ -297,7 +298,7 @@ PdrgpconBuild(SBuildCtx &bctx,
 			return nullptr;
 		}
 		if ("Eq" == cname)
-			edslcon = dsllegacy::EdslconEquality(bctx, con_ctx);
+			edslcon = dsllegacy::EdslconEquality(bctx, syms);
 		if (EdslconSentinel == edslcon)
 		{
 			bctx.Fail("unknown constraint: " + cname);
@@ -319,8 +320,7 @@ PdrgpconBuild(SBuildCtx &bctx,
 		bool ok = true;
 		for (ULONG ulSym = 0; ulSym < syms.size(); ulSym++)
 		{
-			auto *sym_node = syms[ulSym];
-			std::string name = sym_node->getText();
+			const auto &name = syms[ulSym];
 			auto it = bctx.symtab.find(name);
 			if (it == bctx.symtab.end())
 			{
@@ -672,12 +672,9 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 		}
 		else
 		{
-			if (EDslSyntax::V1 != syntax)
-			{
-				const auto lowered = LowerInlineRule(tree, tokens);
-				if (!lowered.empty())
-					return PdslruleParse(mp, lowered.c_str(), sz_verdict, pstrErr, syntax);
-			}
+			for (auto *token : tokens.getTokens())
+				if (dsl::DSLRuleParser::SYMBOL == token->getType())
+					bctx.names.insert(token->getText());
 			// grammar guarantees exactly two fragments (source, target)
 			std::vector<dsl::DSLRuleParser::FragContext *> frags = tree->frag();
 			GPOS_ASSERT(2 == frags.size());
@@ -692,21 +689,25 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 
 			if (nullptr != pfrag_src)
 			{
+				bctx.AppendClauses(tree->constraints());
+				const size_t targetStart = bctx.bindings.size();
 				pfrag_tgt = PfragBuild(bctx, frags[1], EdslsideTarget);
+				// Policy IDs include binding order. Keep implicit table references first.
+				std::stable_partition(bctx.bindings.begin() + targetStart, bctx.bindings.end(),
+					[](const SBinding &b) { return b.output.front() == 't'; });
 			}
 			if (nullptr != pfrag_tgt && bctx.err.empty() &&
 				(EDslSyntax::V1 == syntax ||
-				 FDeclareBindings(bctx, tree->constraints(), pfrag_src, pfrag_tgt)))
+				 FDeclareBindings(bctx, pfrag_src, pfrag_tgt)))
 			{
-				pdrgpcon = PdrgpconBuild(bctx, tree->constraints(),
-										 pfrag_tgt->Pdrgpsym());
+				pdrgpcon = PdrgpconBuild(bctx, pfrag_tgt->Pdrgpsym());
 			}
 
 			if (nullptr != pdrgpcon)
 			{
 				definitions =
 					GPOS_NEW(mp) CDSLExpressionDefinitions(mp, EDslSyntax::V2 == syntax ? nullptr : pdrgpcon);
-				if (EDslSyntax::V1 != syntax && !FBuildBindings(bctx, tree->constraints(), pfrag_src,
+				if (EDslSyntax::V1 != syntax && !FBuildBindings(bctx, pfrag_src,
 									pfrag_tgt, sourceSymbols, pdrgpcon,
 									definitions))
 				{

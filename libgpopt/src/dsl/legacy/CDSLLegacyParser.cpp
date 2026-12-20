@@ -4,16 +4,15 @@
 using namespace gpopt;
 
 EDslConstraintKind
-dsllegacy::EdslconEquality(dslparser::SBuildCtx &ctx, dsl::DSLRuleParser::ConstraintContext *constraint)
+dsllegacy::EdslconEquality(dslparser::SBuildCtx &ctx, const std::vector<std::string> &symbols)
 {
-	const auto symbols = constraint->SYMBOL();
 	if (2 != symbols.size())
 	{
 		ctx.Fail("Eq expects two symbols");
 		return EdslconSentinel;
 	}
-	const auto left = ctx.symtab.find(symbols[0]->getText());
-	const auto right = ctx.symtab.find(symbols[1]->getText());
+	const auto left = ctx.symtab.find(symbols[0]);
+	const auto right = ctx.symtab.find(symbols[1]);
 	if (left == ctx.symtab.end() || right == ctx.symtab.end() ||
 		left->second->Esymkind() != right->second->Esymkind())
 	{

@@ -38,7 +38,8 @@ symlist     : LT term+ GT ;
 term        : SYMBOL | ID LP ( term ( COMMA term )* )? RP ;
 constraints : (constraint | binding) ( SEMI (constraint | binding) )* ;
 constraint  : ID LP SYMBOL ( COMMA SYMBOL )* RP ;
-binding     : call BIND SYMBOL | SYMBOL BIND (call | SYMBOL) ;
+binding     : pattern=call BIND output=SYMBOL
+            | output=SYMBOL BIND (build=call | input=SYMBOL) ;
 call        : ID LP ( SYMBOL ( COMMA SYMBOL )* )? RP ;
 
 // ---- lexer rules -----------------------------------------------------------

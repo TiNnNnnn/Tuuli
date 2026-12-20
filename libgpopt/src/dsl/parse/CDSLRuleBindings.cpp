@@ -10,12 +10,6 @@ namespace gpopt::dslparser
 {
 namespace
 {
-auto
-Bindings(dsl::DSLRuleParser::ConstraintsContext *ctx)
-{
-	return ctx ? ctx->binding() : std::vector<dsl::DSLRuleParser::BindingContext *>{};
-}
-
 BOOL
 FOpContainsSymbol(const CDSLOp *op, const CDSLSymbol *symbol)
 {
@@ -102,10 +96,10 @@ FBindingTree(const CDSLOp *op, BOOL source)
 }  // namespace
 
 BOOL
-FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
+FDeclareBindings(SBuildCtx &bctx,
 				 CDSLFragment *source, CDSLFragment *target)
 {
-	if (EDslSyntax::V2 != bctx.syntax && (nullptr == ctx || ctx->binding().empty()))
+	if (EDslSyntax::V2 != bctx.syntax && bctx.bindings.empty())
 	{
 		if (bctx.requires_typed_list)
 		{
@@ -123,20 +117,19 @@ FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 	}
 	// Constructor signatures declare types, not symbol-name prefixes. Source
 	// captures precede target terms; references and overloads share inference.
-	const auto bindings = Bindings(ctx);
-	std::vector<dsl::DSLRuleParser::BindingContext *> pending;
+	std::vector<SBinding *> pending;
 	// Metadata outputs participate in type inference before aliases are declared.
 	std::unordered_map<std::string, EDslSymbolKind> metadataTypes;
-	for (auto *con : ctx ? ctx->constraint() : std::vector<dsl::DSLRuleParser::ConstraintContext *>{})
+	for (const auto &con : bctx.premises)
 	{
-		const auto kind = CDSLConstraintKindTable::Parse(con->ID()->getText().c_str());
-		const auto symbols = con->SYMBOL();
+		const auto kind = CDSLConstraintKindTable::Parse(con.name.c_str());
+		const auto &symbols = con.symbols;
 		if (!CDSLConstraintKindTable::FBindingMetadata(kind) ||
 			symbols.size() != CDSLConstraintKindTable::UlArity(kind)) continue;
 		for (ULONG slot = 0; slot < symbols.size(); slot++)
 		{
 			const auto type = CDSLConstraintKindTable::EsymkindDerivedOutput(kind, slot);
-			if (EdslsymSentinel != type) metadataTypes.emplace(symbols[slot]->getText(), type);
+			if (EdslsymSentinel != type) metadataTypes.emplace(symbols[slot], type);
 		}
 	}
 	auto knownType = [&](const std::string &name) {
@@ -164,14 +157,9 @@ FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 		return true;
 	};
 	for (BOOL match : {true, false})
-	{
-		for (auto *binding : bindings)
-		{
-			const BOOL isMatch =
-				binding->getStart()->getType() == dsl::DSLRuleParser::ID;
-			if (match == isMatch) pending.push_back(binding);
-		}
-	}
+		for (auto &binding : bctx.bindings)
+			if (binding.match == match)
+				pending.push_back(&binding);
 	// ponytail: O(n^2) dependency passes; index only if rule sizes warrant it.
 	// A constructor may
 	// publish types only after exactly one complete signature remains possible.
@@ -181,12 +169,12 @@ FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 		for (auto it = pending.begin(); it != pending.end();)
 		{
 			auto *binding = *it;
-			const BOOL match = binding->getStart()->getType() == dsl::DSLRuleParser::ID;
-			const auto output = binding->SYMBOL(0)->getText();
-			auto *call = binding->call();
-			if (nullptr == call)
+			const BOOL match = binding->match;
+			const auto &output = binding->output;
+			const auto &operands = binding->operands;
+			if (binding->constructor.empty())
 			{
-				const auto input = binding->SYMBOL(1)->getText();
+				const auto &input = operands.front();
 				auto kind = knownType(output);
 				if (EdslsymSentinel == kind) kind = knownType(input);
 				if (EdslsymSentinel == kind) { ++it; continue; }
@@ -198,22 +186,20 @@ FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 			std::vector<EDslSymbolKind> types;
 
 			types.push_back(knownType(output));
-			for (auto *operand : call->SYMBOL()) types.push_back(knownType(operand->getText()));
+			for (const auto &operand : operands) types.push_back(knownType(operand));
 			const auto *signature = CDSLExpressionDefinitions::PsigBinding(
-				call->ID()->getText().c_str(), call->SYMBOL().size(), types);
+				binding->constructor.c_str(), operands.size(), types);
 			if (nullptr == signature)
 			{
 				++it;
 				continue;
 			}
-			if (!declare(binding->SYMBOL(0)->getText(),
-						 signature->types[0], match))
-			{
+			binding->kind = signature->kind;
+			if (!declare(output, signature->types[0], match))
 				return false;
-			}
-			for (ULONG i = 0; i < call->SYMBOL().size(); ++i)
+			for (ULONG i = 0; i < operands.size(); ++i)
 			{
-				if (!declare(call->SYMBOL(i)->getText(), signature->types[i + 1], match))
+				if (!declare(operands[i], signature->types[i + 1], match))
 				{
 					return false;
 				}
@@ -230,16 +216,15 @@ FDeclareBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 }
 
 BOOL
-FBuildBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
+FBuildBindings(SBuildCtx &bctx,
 			   CDSLFragment *source, CDSLFragment *target, ULONG sourceSymbols,
 			   const CDSLConstraintArray *constraints,
 			   CDSLExpressionDefinitions *definitions)
 {
-	if (EDslSyntax::V2 != bctx.syntax && (nullptr == ctx || ctx->binding().empty()))
+	if (EDslSyntax::V2 != bctx.syntax && bctx.bindings.empty())
 	{
 		return true;
 	}
-	const auto bindings = Bindings(ctx);
 	using Definitions = CDSLExpressionDefinitions;
 	std::unordered_set<const CDSLSymbol *> available;
 	std::unordered_map<const CDSLSymbol *, const CDSLSymbol *> aliases;
@@ -247,9 +232,9 @@ FBuildBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 	std::vector<const CDSLConstraint *> columnChecks;
 	std::vector<const CDSLConstraint *> deferredChecks;
 	std::unordered_set<const CDSLSymbol *> constructed;
-	for (auto *binding : bindings)
-		if (binding->getStart()->getType() != dsl::DSLRuleParser::ID)
-			constructed.insert(bctx.symtab.at(binding->SYMBOL(0)->getText()));
+	for (const auto &binding : bctx.bindings)
+		if (!binding.match)
+			constructed.insert(bctx.symtab.at(binding.output));
 	for (ULONG i = 0; i < sourceSymbols; i++)
 	{
 		available.insert((*source->Pdrgpsym())[i]);
@@ -334,12 +319,10 @@ FBuildBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 			}
 		}
 	}
-	for (auto *binding : bindings)
+	for (const auto &binding : bctx.bindings)
 	{
-		const BOOL match =
-			binding->getStart()->getType() == dsl::DSLRuleParser::ID;
-		const auto *output = bctx.symtab.at(binding->SYMBOL(0)->getText());
-		auto *call = binding->call();
+		const BOOL match = binding.match;
+		auto *output = bctx.symtab.at(binding.output);
 		if (!match &&
 			(EdslsideSource == output->Eside() || aliases.count(output) ||
 			 columnDerivations.count(output)))
@@ -349,33 +332,22 @@ FBuildBindings(SBuildCtx &bctx, dsl::DSLRuleParser::ConstraintsContext *ctx,
 			return false;
 		}
 		CDSLSymbolArray *symbols = GPOS_NEW(bctx.mp) CDSLSymbolArray(bctx.mp);
-		const_cast<CDSLSymbol *>(output)->AddRef();
-		symbols->Append(const_cast<CDSLSymbol *>(output));
-		const auto operands = nullptr != call ? call->SYMBOL() :
-			std::vector<antlr4::tree::TerminalNode *>{binding->SYMBOL(1)};
-		for (auto *operand : operands)
+		output->AddRef();
+		symbols->Append(output);
+		for (const auto &operand : binding.operands)
 		{
-			CDSLSymbol *right = bctx.symtab.at(operand->getText());
+			CDSLSymbol *right = bctx.symtab.at(operand);
 			right->AddRef();
 			symbols->Append(right);
 		}
-		// FDeclareBindings already checked the public signature and types.
-		std::vector<EDslSymbolKind> types;
-		for (ULONG i = 0; i < symbols->Size(); ++i) types.push_back((*symbols)[i]->Esymkind());
-		const auto *signature = nullptr == call ? nullptr : Definitions::PsigBinding(
-			call->ID()->getText().c_str(), operands.size(), types);
-		GPOS_ASSERT(nullptr == call || nullptr != signature);
-		if (match && nullptr != signature &&
-			(EdslexprScalarDeps == signature->kind ||
-			 EdslexprNulls == signature->kind))
+		if (match && (EdslexprScalarDeps == binding.kind || EdslexprNulls == binding.kind))
 		{
 			bctx.Fail("this constructor supports target bindings only");
 			symbols->Release();
 			return false;
 		}
 		const BOOL valid = definitions->FAppendBinding(
-			bctx.mp, nullptr == call ? EdslexprRef :
-				nullptr == signature ? EdslexprSentinel : signature->kind,
+			bctx.mp, binding.kind,
 			match ? Definitions::EMatch : Definitions::EBuild, symbols);
 		symbols->Release();
 		if (!valid)

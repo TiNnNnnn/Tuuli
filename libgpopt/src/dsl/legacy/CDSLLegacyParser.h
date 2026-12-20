@@ -5,7 +5,7 @@
 
 namespace gpopt::dsllegacy
 {
-EDslConstraintKind EdslconEquality(dslparser::SBuildCtx &ctx, dsl::DSLRuleParser::ConstraintContext *constraint);
+EDslConstraintKind EdslconEquality(dslparser::SBuildCtx &ctx, const std::vector<std::string> &symbols);
 }
 
 #endif
