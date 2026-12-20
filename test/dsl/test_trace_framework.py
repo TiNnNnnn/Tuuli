@@ -3984,6 +3984,30 @@ class TraceFrameworkTest(unittest.TestCase):
         import hashlib
         import re
 
+        def expand_guards(line):
+            return re.sub(r'\b(ErrorFree|Deterministic)\(([a-z]\d+(?:,[a-z]\d+)+)\)',
+                          lambda m: ';'.join(f'{m[1]}({x})' for x in m[2].split(',')), line)
+
+        def restore_references(line, offset):
+            # Historical digests include alias names and the position of the binding block.
+            source, target, clauses = line.split('|')
+            symbol = re.compile(r'\b[a-z]\d+\b')
+            captured = set(symbol.findall(source))
+            reserved = set(symbol.findall(line))
+            aliases = {}
+            for name in symbol.findall(target):
+                if name in captured and name not in aliases:
+                    alias = next(f'{name[0]}{i}' for i in range(len(reserved) + 1)
+                                 if f'{name[0]}{i}' not in reserved)
+                    aliases[name] = alias
+                    reserved.add(alias)
+            target = symbol.sub(lambda m: aliases.get(m[0], m[0]), target)
+            bindings = [f'{aliases[x]} := {x}' for x in sorted(aliases, key=lambda x: x[0] != 't')]
+            parts = clauses.split(';') if clauses else []
+            self.assertLessEqual(offset, len(parts))
+            parts[offset:offset] = bindings
+            return source, target, ';'.join(parts)
+
         kinds = {'t': 'Table', 'p': 'Predicate', 'a': 'Attrs',
                  's': 'Schema', 'e': 'ExprList', 'f': 'Func',
                  'o': 'Order', 'm': 'Frame', 'w': 'Window'}
@@ -3992,6 +4016,8 @@ class TraceFrameworkTest(unittest.TestCase):
         checked = 0
         revised = None
         for line in (SCRIPT_DIR / 'rules/orca_replacements.rules').read_text().splitlines():
+            if line and not line.startswith('#'):
+                line = expand_guards(line)
             if line.startswith('# REVISED_TARGET '):
                 self.assertIsNone(pending)
                 self.assertIsNone(revised)
@@ -4034,8 +4060,10 @@ class TraceFrameworkTest(unittest.TestCase):
                 else:
                     self.assertIn('native expression proof: UNKNOWN', line)
                 pending = re.search(r'legacy_hash=([0-9a-f]{16});', line).group(1)
+                position = re.search(r'; bindings_after=(\d+);', line)
+                offset = int(position[1]) if position else 0
             elif line and not line.startswith('#') and pending:
-                source, target, clauses = line.split('|')
+                source, target, clauses = restore_references(line, offset)
                 # The historical corpus names each projected schema immediately
                 # after the column definition. Preserve that order in the digest.
                 reserved = set(re.findall(r'\bs\d+\b', line))

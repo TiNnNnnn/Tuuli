@@ -83,8 +83,8 @@ Compute<e5 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Proj<a13>(Compute<e2 a2 s2>(Comp
 
 # FormalSQL OUTCOME_EQ: native IN shares the quantified support observer;
 # preserve the comparison carrier and exact selected output column.
-# FORMALSQL_PROVED legacy_hash=4f678f34086c5cd7; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate 43acc55ed6bd05ab0c275a7b96ed5fc8b729a7f4e00b90ad979e81f7df188ab9. Generic IN-subquery metadata preservation.
-InSubFilter<a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|InSubFilter<a2>(Input<t2>,Proj<a3 s1>(Input<t3>))|AttrsSub(a0,t0);AttrsSub(a1,t1);t2 := t0;t3 := t1;a2 := a0;a3 := a1;s1 := s0
+# FORMALSQL_PROVED legacy_hash=4f678f34086c5cd7; bindings_after=2; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate 43acc55ed6bd05ab0c275a7b96ed5fc8b729a7f4e00b90ad979e81f7df188ab9. Generic IN-subquery metadata preservation.
+InSubFilter<a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|InSubFilter<a0>(Input<t0>,Proj<a1 s0>(Input<t1>))|AttrsSub(a0,t0);AttrsSub(a1,t1)
 
 # Native FormalSQL OUTCOME_EQ: existential demand ignores the entire key-only
 # dedup projection, not just DISTINCT. This also replaces the former targets
@@ -92,16 +92,16 @@ InSubFilter<a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|InSubFilter<a2>(Input<t2>,Pro
 # Expose the arbitrary child directly so
 # the explicit Filter-to-Apply rules can continue without legacy unnesting.
 # FORMALSQL_PROVED legacy_hash=c5f8a0d48bd0caa0; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate d134c6d6755786586338b082e7415ec175ea2e2a77d9eb741a2ba0f0d921fca0. Generic EXISTS projection erasure.
-Exists(Input<t0>,Proj*<a0 s0>(Input<t1>))|Exists(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;AttrsSub(a0,t1)
+Exists(Input<t0>,Proj*<a0 s0>(Input<t1>))|Exists(Input<t0>,Input<t1>)|AttrsSub(a0,t1)
 # FORMALSQL_PROVED legacy_hash=122614492e52a90e; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate 946e99ca2834239014258321c165b4b7a0cba4c27c5cb2c11581af7fc17846f5. Generic NOT EXISTS projection erasure.
-NotExists(Input<t0>,Proj*<a0 s0>(Input<t1>))|NotExists(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;AttrsSub(a0,t1)
+NotExists(Input<t0>,Proj*<a0 s0>(Input<t1>))|NotExists(Input<t0>,Input<t1>)|AttrsSub(a0,t1)
 
 # FormalSQL OUTCOME_EQ: quantified truth depends on support, not multiplicity.
-# FORMALSQL_PROVED legacy_hash=2849a93909743846; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate aa863d3c86cd46361dd78c65b30d72878ea07c562c30dfe7f808c540185246b3. Generic quantified-support projection contract.
-Any<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|Any<p1 a2>(Input<t2>,Proj<a3 s1>(Input<t3>))|AttrsSub(a0,t0);AttrsSub(a1,t1);t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;s1 := s0
+# FORMALSQL_PROVED legacy_hash=2849a93909743846; bindings_after=2; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate aa863d3c86cd46361dd78c65b30d72878ea07c562c30dfe7f808c540185246b3. Generic quantified-support projection contract.
+Any<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|Any<p0 a0>(Input<t0>,Proj<a1 s0>(Input<t1>))|AttrsSub(a0,t0);AttrsSub(a1,t1)
 
-# FORMALSQL_PROVED legacy_hash=6c2c9e08ef81ce6a; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate 073eea39221243d09c8c54474a29da53453b51049188b9596ab696a7264ee6e4. Generic universal-support projection contract.
-All<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|All<p1 a2>(Input<t2>,Proj<a3 s1>(Input<t3>))|AttrsSub(a0,t0);AttrsSub(a1,t1);t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;s1 := s0
+# FORMALSQL_PROVED legacy_hash=6c2c9e08ef81ce6a; bindings_after=2; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate 073eea39221243d09c8c54474a29da53453b51049188b9596ab696a7264ee6e4. Generic universal-support projection contract.
+All<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|All<p0 a0>(Input<t0>,Proj<a1 s0>(Input<t1>))|AttrsSub(a0,t0);AttrsSub(a1,t1)
 
 # Native FormalSQL OUTCOME_EQ: split any safe conjunction, including prefixes
 # where a subquery is followed by a derived ordinary predicate. One structural
@@ -115,9 +115,9 @@ Filter<And(p0,p1) a0 a3>(Input<t0>)|Filter<p2 a1 a4>(Filter<p3 a2 a5>(Input<t1>)
 # Compute's SELECT values, including errors. Keep the arbitrary child intact;
 # a Filter below it still controls demand and can feed explicit Apply lowering.
 # FORMALSQL_PROVED legacy_hash=0e9d354269094743; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate af0203e55efce002654e704faeee9fe7e51f42097d21de98cf4b96c820e5e559. Generic existential Compute elision.
-Exists(Input<t0>,Compute<e0 a0 s0>(Input<t1>))|Exists(Input<t2>,Input<t3>)|t2 := t0;t3 := t1
+Exists(Input<t0>,Compute<e0 a0 s0>(Input<t1>))|Exists(Input<t0>,Input<t1>)|
 # FORMALSQL_PROVED legacy_hash=4206cdd3c5c54551; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-14; certificate 5f79cd820dc445b3d71b526e5d8bf4fb445391a6f84e5d018d63b401a6732bee. Generic NOT EXISTS Compute elision.
-NotExists(Input<t0>,Compute<e0 a0 s0>(Input<t1>))|NotExists(Input<t2>,Input<t3>)|t2 := t0;t3 := t1
+NotExists(Input<t0>,Compute<e0 a0 s0>(Input<t1>))|NotExists(Input<t0>,Input<t1>)|
 
 # Native FormalSQL OUTCOME_EQ: lower existential Filters with arbitrary inputs.
 # Derive actual outer references and intersect them with the current left input.
@@ -133,9 +133,9 @@ NotExists(Input<t0>,Filter<p0 a0 a1>(Input<t1>))|AntiApply<p1 a2 a3 a4>(Input<t2
 # child. The native existential adapter drops unused leading SELECT values;
 # its captured target correspondence must preserve capped demand and errors.
 # FORMALSQL_PROVED legacy_hash=e2e072406216a7c4; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate ec89c67b518aec7c6d8d36129337f43e0da6d040acfce2c40037f91bc2424b6e. Generic EXISTS-to-SemiApply observation.
-Filter<Exists(t1) a0 a1>(Input<t0>)|SemiApply(Input<t2>,Input<t3>)|t2 := t0;t3 := t1
+Filter<Exists(t1) a0 a1>(Input<t0>)|SemiApply(Input<t0>,Input<t1>)|
 # FORMALSQL_PROVED legacy_hash=60220412bc8838da; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate d8f60fdf542308bdcbedc365095f393af43a56a9cc086964c5f927cb9689c0d1. Generic NOT EXISTS-to-AntiApply observation.
-Filter<Not(Exists(t1)) a0 a1>(Input<t0>)|AntiApply(Input<t2>,Input<t3>)|t2 := t0;t3 := t1
+Filter<Not(Exists(t1)) a0 a1>(Input<t0>)|AntiApply(Input<t0>,Input<t1>)|
 
 # Native FormalSQL OUTCOME_EQ: capture the quantified comparison and scalar
 # argument explicitly, derive its dependencies, and retain the complete inner
@@ -300,24 +300,24 @@ Agg<a0 a1 a2 f0 s0 p0>(InnerJoin<p2 a3 a4>(Input<t0>,Input<t1>))|Proj<a14>(Inner
 # partitions; the full ON and ErrorFree premises remain intact.
 Agg<a0 a1 a2 f0 s0 p0>(InnerJoin<p2 a3 a4>(Input<t0>,Input<t1>))|Proj<a14>(InnerJoin<p3 a5 a6>(Agg<a7 a8 a9 f1 s1 p1>(Input<t2>),Input<t3>))|t2 := t0;t3 := t1;a5 := a3;a6 := a4;AttrsIntersect(a7,a0,t0);a8 := a1;a9 := a2;f1 := f0;AttrsUnion(a10,a7,a9);SchemaFromAttrs(s1,a10);p1 := p0;AttrsSub(a1,t0);AttrsSub(a3,a7);AttrsSub(p2,t0,t1);And(p4,p5) := p2;a11 := ScalarDeps(p4);AttrsIntersect(a12,a11,t0);AttrsIntersect(a13,a11,t1);Unique(t1,a13);ErrorFree(a1,a2,p0);p3 := p2;CorrelationEquality(p4,a12,a13);ErrorFree(p2);Deterministic(p2);AttrsUnion(a14,a0,a2)
 
-# FORMALSQL_PROVED legacy_hash=63f2255d333e7489; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-17; certificate db83a0d26a7a7d7706d038e78cd5f9e235dc345c5bca8ba9c5be163055695afe.
+# FORMALSQL_PROVED legacy_hash=63f2255d333e7489; bindings_after=2; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-17; certificate db83a0d26a7a7d7706d038e78cd5f9e235dc345c5bca8ba9c5be163055695afe.
 # Equivalent premise minimization replaces 2f343d5df0e707b5, not a syntax-only change.
 # Rejecting-join source transport preserves arbitrary left and projection errors.
 # PredicateFalse already proves predicate safety; only the discarded input needs ErrorFree.
-LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>)|LeftJoin<p1 a2 a3>(Input<t2>,Empty<t3>)|AttrsSub(p0,t0,t1);PredicateFalse(p0);t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;ErrorFree(t1)
+LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>)|LeftJoin<p0 a0 a1>(Input<t0>,Empty<t1>)|AttrsSub(p0,t0,t1);PredicateFalse(p0);ErrorFree(t1)
 
-# FORMALSQL_PROVED legacy_hash=4eae1bf9bf99bd11; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-17; certificate adca8eea10d9452c7f9c4f5d29778cffe9eb51c96c692d076137d6803db3313e.
+# FORMALSQL_PROVED legacy_hash=4eae1bf9bf99bd11; bindings_after=3; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-17; certificate adca8eea10d9452c7f9c4f5d29778cffe9eb51c96c692d076137d6803db3313e.
 # The input-safety correction replaces ffb6e215e00b6e40, not a syntax-only change.
 # Compose generic rejecting-filter elimination with join construction; arbitrary
 # child queries remain opaque and require their own total, error-free contract.
-LeftJoin<p0 a0 a1>(Input<t0>,Filter<p1 a2>(Input<t1>))|LeftJoin<p2 a3 a4>(Input<t2>,Empty<t3>)|AttrsSub(p0,t0,t1);AttrsSub(a2,t1);PredicateFalse(p1);t2 := t0;t3 := t1;p2 := p0;a3 := a0;a4 := a1;ErrorFree(t1)
+LeftJoin<p0 a0 a1>(Input<t0>,Filter<p1 a2>(Input<t1>))|LeftJoin<p0 a0 a1>(Input<t0>,Empty<t1>)|AttrsSub(p0,t0,t1);AttrsSub(a2,t1);PredicateFalse(p1);ErrorFree(t1)
 
 # Replaces CXformLeftSemiJoin2CrossProduct for safe inputs and a right-independent ON.
 # STRENGTHENED legacy_hash=cf0e900e86c12973; added: Deterministic(t1) ErrorFree(t1) ErrorFree(t0) Deterministic(t0)
 # A cross product can evaluate the limited RHS first and skip the LHS entirely.
 # Guard both captured inputs as well as ON, including filters below either input.
 # FormalSQL/Rocq BAG_OUTCOME_EQ: kernel-checked 2026-12-05.
-SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4>(InnerJoin<p1 a2 a3>(Input<t2>,Limit<n0 n1>(Input<t3>)))|t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;AttrsSub(a0,t0);AttrsEmpty(a1);Deterministic(p0);ScalarOne(n0);ScalarZero(n1);ErrorFree(p0);ErrorFree(p1);OutputAttrs(a4,t0);Deterministic(t1);ErrorFree(t1);ErrorFree(t0);Deterministic(t0)
+SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4>(InnerJoin<p1 a2 a3>(Input<t2>,Limit<n0 n1>(Input<t3>)))|t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;AttrsSub(a0,t0);AttrsEmpty(a1);Deterministic(p0);ScalarOne(n0);ScalarZero(n1);ErrorFree(p0,p1);OutputAttrs(a4,t0);Deterministic(t1);ErrorFree(t1,t0);Deterministic(t0)
 
 # Replaces CXformLeftAntiSemiJoin2CrossProduct without its empty-input and
 # nullable-predicate defects. For a predicate independent of the inner input,
@@ -333,7 +333,7 @@ SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4>(InnerJoin<p1 a2 a3>(Input<t2>,L
 # Full captured-query migration remains pending: empty-left RHS demand and
 # repeated input observations must be justified independently of TableShared.
 # LIMIT 1 bounds each existence probe even when its physical implementation counts rows.
-AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(Exists(Filter<p1 a5>(Input<t2>),Limit<n0 n1>(Input<t3>)),NotExists(Input<t4>,Limit<n0 n1>(Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := NotTrue(p0);a5 := a0;AttrsSub(a0,t0);AttrsNonEmpty(a0);AttrsEmpty(a1);OutputAttrs(a2,t0);a3 := a2;a4 := a2;Deterministic(p0);ErrorFree(p0);ErrorFree(t1);ErrorFree(t0);ScalarOne(n0);ScalarZero(n1)
+AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(Exists(Filter<p1 a5>(Input<t2>),Limit<n0 n1>(Input<t3>)),NotExists(Input<t4>,Limit<n0 n1>(Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := NotTrue(p0);a5 := a0;AttrsSub(a0,t0);AttrsNonEmpty(a0);AttrsEmpty(a1);OutputAttrs(a2,t0);a3 := a2;a4 := a2;Deterministic(p0);ErrorFree(p0,t1,t0);ScalarOne(n0);ScalarZero(n1)
 
 # Replace CXformLeftAntiSemiJoinNotIn2CrossProduct for an ALL comparison that
 # does not depend on the inner input. A non-empty inner keeps TRUE outer rows;
@@ -343,20 +343,20 @@ AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(Exists(Filter<p1 a5>(Inp
 # STRENGTHENED legacy_hash=f70361e9c881f014; native expression proof: UNKNOWN; added: ErrorFree(t0)
 # Native-off SQL covers empty and nonempty inputs; CTE reader prefixes are kernel-checked.
 # Sharing both inputs can evaluate an otherwise unused column of either producer.
-AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(Exists(Filter<p1 a5>(Input<t2>),Limit<n0 n1>(Input<t3>)),NotExists(Input<t4>,Limit<n0 n1>(Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := p0;a5 := a0;AttrsSub(a0,t0);AttrsEmpty(a1);OutputAttrs(a2,t0);a3 := a2;a4 := a2;Deterministic(p0);ErrorFree(p0);ErrorFree(t1);ErrorFree(t0);ScalarOne(n0);ScalarZero(n1)
+AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(Exists(Filter<p1 a5>(Input<t2>),Limit<n0 n1>(Input<t3>)),NotExists(Input<t4>,Limit<n0 n1>(Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := p0;a5 := a0;AttrsSub(a0,t0);AttrsEmpty(a1);OutputAttrs(a2,t0);a3 := a2;a4 := a2;Deterministic(p0);ErrorFree(p0,t1,t0);ScalarOne(n0);ScalarZero(n1)
 
 # Replace CXformInlineCTEConsumer. The table symbol is the consumer's existing
 # column-remapped inline definition; the same rule composes under Filter.
 # Native eligibility and column remapping remain enforced by the CTE source
 # matcher, not by a free equivalence assumption.
 # FORMALSQL_PROVED legacy_hash=f2116d97cabfa066; FormalSQL/Rocq BAG_EQ: kernel-checked 2026-10-13; certificate 11800464b25c56047adbfaad763eb188eebb80ae6800f70885e66fd4ea8b0d90. Generic transparent CTE consumer observation.
-CTEConsumer<t0>|Input<t1>|t1 := t0
+CTEConsumer<t0>|Input<t0>|
 
 # Replace CXformCTEAnchor2TrivialSelect after every consumer is eligible for
 # inlining. The source-only anchor has the same relational result as its child;
 # the matcher retains ORCA's consumer-count, outer-reference and safety gates.
 # FORMALSQL_PROVED legacy_hash=e3e3886bcb546d48; FormalSQL/Rocq BAG_EQ: kernel-checked 2026-10-13; certificate b9f7c1e5a528aad6dcc9fcb2e291ff991a359310accbde7895ba3cfa6a5c7f54. Generic transparent CTE anchor observation.
-CTEAnchor(Input<t0>)|Input<t1>|t1 := t0
+CTEAnchor(Input<t0>)|Input<t0>|
 
 # Replaces CXformLeftSemiApply2LeftSemiJoinNoCorrelations. SemiApply exposes
 # immediate outer/inner correlation separately from the top predicate's local
@@ -390,7 +390,7 @@ SemiApply<p0 a0 a1 a2>(Input<t0>,Limit<n0 n1>(Input<t1>))|SemiJoin<p1 a3 a4>(Inp
 # Native-off EXISTS and positive ANY exercise the declared DSL row interface.
 # The conditional bag proof retains left uniqueness, RHS scope, repeatability
 # and scalar safety premises.
-SemiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a4>(Input<t1>))|Proj<a9 s1>(Filter<p3 a7 a8>(Proj*<a10>(InnerJoin<p2 a5 a6>(Input<t2>,Input<t3>))))|t2 := t0;t3 := t1;p4 := And(p0,p1);PredicateDomainSplit(p4,p2,p3,a5,a6,a7,a8,t0,t1);CorrelationEquality(p3,a7,a8);OutputAttrs(a9,t0);Unique(t0,a9);OutputAttrs(a11,t1);AttrsIntersect(a12,a11,a7);AttrsUnion(a10,a9,a12);ErrorFree(p4);Deterministic(p4);ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1);ErrorFree(p2);Deterministic(p2);ErrorFree(p3);Deterministic(p3);ErrorFree(a10);ErrorFree(t1);Deterministic(t1);DepsDisjoint(t1,a9);DepsDisjoint(a9,a11);SchemaFromAttrs(s1,a9)
+SemiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a4>(Input<t1>))|Proj<a9 s1>(Filter<p3 a7 a8>(Proj*<a10>(InnerJoin<p2 a5 a6>(Input<t2>,Input<t3>))))|t2 := t0;t3 := t1;p4 := And(p0,p1);PredicateDomainSplit(p4,p2,p3,a5,a6,a7,a8,t0,t1);CorrelationEquality(p3,a7,a8);OutputAttrs(a9,t0);Unique(t0,a9);OutputAttrs(a11,t1);AttrsIntersect(a12,a11,a7);AttrsUnion(a10,a9,a12);ErrorFree(p4);Deterministic(p4);ErrorFree(p0);Deterministic(p0);ErrorFree(p1);Deterministic(p1);ErrorFree(p2);Deterministic(p2);ErrorFree(p3);Deterministic(p3);ErrorFree(a10,t1);Deterministic(t1);DepsDisjoint(t1,a9);DepsDisjoint(a9,a11);SchemaFromAttrs(s1,a9)
 
 # This grouped rewrite requires the inner filter's local reads to be grouping keys.
 # Its outer reads must stay outside the aggregate output schema when the filter moves.
@@ -453,7 +453,7 @@ AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|AntiJoinNotIn
 # APPENDED source_sha256=c3833f6ecf3a43661aa39c00a0a75f06f7b0ca3685d94e7ae3e95f2a609d2b59; legacy_hash=d215eba1903c75b0; added: OutputAttrs(a16,t0);DepsDisjoint(t1,a16);Deterministic(p1);a17 := ScalarDeps(p1);AttrsSub(a17,s0);a18 := ScalarDeps(p0);AttrsIntersect(a19,a5,a18);AttrsSub(a19,s0);DepsDisjoint(a4,a16)
 # The original grouping list is nonempty. Removing the left frame must preserve aggregate argument ownership.
 # Isolated native-off instances check the actual NOT IN outputs with retained and expanded keys.
-AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a13 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|AntiJoinNotIn<p3 a7 a8 p4 a9 a10>(Input<t2>,Agg<a11 a12 a14 f1 s1 p5>(Input<t3>))|t2 := t0;t3 := t1;p3 := p0;a7 := a0;a8 := a1;p4 := p2;a9 := a2;a10 := a5;AttrsUnion(a11,a3,a5);a12 := a4;f1 := f0;AttrsUnion(a15,a11,a14);SchemaFromAttrs(s1,a15);p5 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a3);AttrsNonEmpty(a5);AttrsSub(a0,t0);AttrsSub(a1,s0);AttrsSub(a3,t1);AttrsSub(a4,t1);AttrsSub(a5,t1);AttrsSub(a2,t0);Deterministic(p0);Deterministic(p3);Deterministic(p2);Deterministic(p4);ErrorFree(p0);ErrorFree(a4);ErrorFree(f0);ErrorFree(p1);ErrorFree(p2);ErrorFree(p3);ErrorFree(a12);ErrorFree(f1);ErrorFree(p5);ErrorFree(p4);a14 := a13;ErrorFree(t1);Deterministic(t1);OutputAttrs(a16,t0);DepsDisjoint(t1,a16);Deterministic(p1);a17 := ScalarDeps(p1);AttrsSub(a17,s0);a18 := ScalarDeps(p0);AttrsIntersect(a19,a5,a18);AttrsSub(a19,s0);DepsDisjoint(a4,a16)
+AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a13 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|AntiJoinNotIn<p3 a7 a8 p4 a9 a10>(Input<t2>,Agg<a11 a12 a14 f1 s1 p5>(Input<t3>))|t2 := t0;t3 := t1;p3 := p0;a7 := a0;a8 := a1;p4 := p2;a9 := a2;a10 := a5;AttrsUnion(a11,a3,a5);a12 := a4;f1 := f0;AttrsUnion(a15,a11,a14);SchemaFromAttrs(s1,a15);p5 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a3);AttrsNonEmpty(a5);AttrsSub(a0,t0);AttrsSub(a1,s0);AttrsSub(a3,t1);AttrsSub(a4,t1);AttrsSub(a5,t1);AttrsSub(a2,t0);Deterministic(p0,p3,p2,p4);ErrorFree(p0,a4,f0,p1,p2,p3,a12,f1,p5,p4);a14 := a13;ErrorFree(t1);Deterministic(t1);OutputAttrs(a16,t0);DepsDisjoint(t1,a16);Deterministic(p1);a17 := ScalarDeps(p1);AttrsSub(a17,s0);a18 := ScalarDeps(p0);AttrsIntersect(a19,a5,a18);AttrsSub(a19,s0);DepsDisjoint(a4,a16)
 
 # Pull a correlated Filter above a Window when every local correlation key is
 # covered by the partition. These are operator-local rules: once the Filter is
@@ -462,10 +462,10 @@ AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a13 f0 s0 p1>(Filter<p2 a5 a2>(I
 # Apply-specific lowering is hidden in this normalization.
 # FORMALSQL_PROVED legacy_hash=72d6733f04cb8b0d; FormalSQL/Rocq BAG_EQ: kernel-checked 2026-10-13. The generic Window/Filter
 # movement proof accepts the typed partition/dependency bindings.
-WindowRows<a0 o0 w0>(Filter<p0 a1 a2>(Input<t0>))|Filter<p1 a4 a5>(WindowRows<a3 o1 w1>(Input<t1>))|t1 := t0;a3 := a0;o1 := o0;w1 := w0;p1 := p0;a4 := a1;a5 := a2;CorrelationEquality(p0,a1,a2);AttrsNonEmpty(a1);AttrsSub(a1,a0);DepsDisjoint(a0,a2);DepsDisjoint(o0,a2);DepsDisjoint(w0,a2);Deterministic(p0);ErrorFree(p0);ErrorFree(p1);ErrorFree(w0);ErrorFree(w1)
+WindowRows<a0 o0 w0>(Filter<p0 a1 a2>(Input<t0>))|Filter<p1 a4 a5>(WindowRows<a3 o1 w1>(Input<t1>))|t1 := t0;a3 := a0;o1 := o0;w1 := w0;p1 := p0;a4 := a1;a5 := a2;CorrelationEquality(p0,a1,a2);AttrsNonEmpty(a1);AttrsSub(a1,a0);DepsDisjoint(a0,a2);DepsDisjoint(o0,a2);DepsDisjoint(w0,a2);Deterministic(p0);ErrorFree(p0,p1,w0,w1)
 # FORMALSQL_PROVED legacy_hash=878a42451564c19e; FormalSQL/Rocq BAG_EQ: kernel-checked 2026-10-13. The same generic movement
 # proof covers explicit frames without a frame-specific lemma.
-Window<a0 o0 m0 w0>(Filter<p0 a1 a2>(Input<t0>))|Filter<p1 a4 a5>(Window<a3 o1 m1 w1>(Input<t1>))|t1 := t0;a3 := a0;o1 := o0;m1 := m0;w1 := w0;p1 := p0;a4 := a1;a5 := a2;CorrelationEquality(p0,a1,a2);AttrsNonEmpty(a1);AttrsSub(a1,a0);DepsDisjoint(a0,a2);DepsDisjoint(o0,a2);DepsDisjoint(m0,a2);DepsDisjoint(w0,a2);Deterministic(p0);ErrorFree(p0);ErrorFree(p1);ErrorFree(w0);ErrorFree(w1)
+Window<a0 o0 m0 w0>(Filter<p0 a1 a2>(Input<t0>))|Filter<p1 a4 a5>(Window<a3 o1 m1 w1>(Input<t1>))|t1 := t0;a3 := a0;o1 := o0;m1 := m0;w1 := w0;p1 := p0;a4 := a1;a5 := a2;CorrelationEquality(p0,a1,a2);AttrsNonEmpty(a1);AttrsSub(a1,a0);DepsDisjoint(a0,a2);DepsDisjoint(o0,a2);DepsDisjoint(m0,a2);DepsDisjoint(w0,a2);Deterministic(p0);ErrorFree(p0,p1,w0,w1)
 
 # An enclosing safe Compute composes the Window/Filter movement above with
 # the Compute/Filter rule below. Both frame forms have conditional proofs;
@@ -502,7 +502,7 @@ SemiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|SemiJoin<p2 a5 a6>
 # Typed binding: derive conjunction safety from its leaves; retain the exact
 # local/outer dependency partition checked by the Filter builder.
 # FORMALSQL_PROVED legacy_hash=7c68bb1fdb16fe65; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-15; certificate b190385b7a2457008bad49c7ec6b52c5eb6243a37ce0cc246aef420d2938cfab. Native Filter composition with rooted attributes and context-local safety.
-Filter<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>))|Filter<p2 a4 a5>(Input<t1>)|t1 := t0;p2 := And(p0,p1);AttrsUnion(a4,a0,a2);AttrsUnion(a5,a1,a3);AttrsSub(a0,t0);AttrsSub(a2,t0);Deterministic(p0);Deterministic(p1);ErrorFree(p0);ErrorFree(p1)
+Filter<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>))|Filter<p2 a4 a5>(Input<t1>)|t1 := t0;p2 := And(p0,p1);AttrsUnion(a4,a0,a2);AttrsUnion(a5,a1,a3);AttrsSub(a0,t0);AttrsSub(a2,t0);Deterministic(p0,p1);ErrorFree(p0,p1)
 
 # Exchange complete predicates and their local/outer dependencies, not aliases
 # of the same predicate. Both predicates must be total and deterministic.
@@ -591,7 +591,7 @@ Proj*<a0 s0>(Input<t0>)|Proj*<a0 s0>(Input<t0>)|AttrsSub(a0,t0);MinimalGrouping(
 # BAG_OUTCOME_EQ preserves left errors, but requires a safe, repeatable RHS/ON.
 # Previous legacy_hash ebadfb129130abb8 lacked these demand guards.
 # PARTIAL_BINDING legacy_hash=eb967d997c2f6274; native expression proof: UNKNOWN without source contracts; source-conditional BAG_OUTCOME_EQ and actual native instances kernel-checked 2026-10-17, not deployment certificates.
-InnerApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|InnerJoin<p1 a3 a4>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0)
+InnerApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0)
 
 # Replaces CXformLeftOuterApply2LeftOuterJoinNoCorrelations. LeftApply shares
 # the JoinApply correlation contract with InnerApply but retains NULL-extension
@@ -601,7 +601,7 @@ InnerApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|InnerJoin<p1 a3 a4>(Input<t2>,Input
 # The same shared observations proof and demand guards apply to LeftApply.
 # Previous legacy_hash 4fbf993ef8bfe114 lacked these demand guards.
 # PARTIAL_BINDING legacy_hash=11462cc21b166ff0; native expression proof: UNKNOWN without source contracts; source-conditional BAG_OUTCOME_EQ and actual native instances kernel-checked 2026-10-17, not deployment certificates.
-LeftApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|LeftJoin<p1 a3 a4>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0)
+LeftApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>)|AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0)
 
 # Replaces the correlated-Filter branch of CXformInnerApply2InnerJoin.  The
 # Apply predicate and the right Filter predicate become one Join predicate;
@@ -609,12 +609,12 @@ LeftApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|LeftJoin<p1 a3 a4>(Input<t2>,Input<t
 # dependent RHS evaluation additionally requires a safe, repeatable base query
 # whose free references are disjoint from the left output domain.
 # PARTIAL_BINDING legacy_hash=c22b24a146ac5c98; native expression proof: UNKNOWN without source contracts; source-conditional BAG_OUTCOME_EQ and actual native instances kernel-checked 2026-10-17, not deployment certificates. Previous legacy_hash 22de86cebf7ac288 lacked RHS demand guards.
-InnerApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|InnerJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(p0,t0,t1);AttrsSub(p1,t1,t0);OutputAttrs(a7,t0);DepsDisjoint(t1,a7);ErrorFree(t1);Deterministic(t1);Deterministic(p0);Deterministic(p1);ErrorFree(p0);ErrorFree(p1)
+InnerApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|InnerJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(p0,t0,t1);AttrsSub(p1,t1,t0);OutputAttrs(a7,t0);DepsDisjoint(t1,a7);ErrorFree(t1);Deterministic(t1,p0,p1);ErrorFree(p0,p1)
 
 # LeftOuter sibling of the rule above.  The same predicate/dependency fusion
 # applies, while LeftJoin retains the unmatched outer row with NULL-extension.
 # PARTIAL_BINDING legacy_hash=a80f10fe12541472; native expression proof: UNKNOWN without source contracts; source-conditional BAG_OUTCOME_EQ and actual native instances kernel-checked 2026-10-17, not deployment certificates. Previous legacy_hash 283d176f5bcef54e lacked RHS demand guards.
-LeftApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|LeftJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(p0,t0,t1);AttrsSub(p1,t1,t0);OutputAttrs(a7,t0);DepsDisjoint(t1,a7);ErrorFree(t1);Deterministic(t1);Deterministic(p0);Deterministic(p1);ErrorFree(p0);ErrorFree(p1)
+LeftApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|LeftJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(p0,t0,t1);AttrsSub(p1,t1,t0);OutputAttrs(a7,t0);DepsDisjoint(t1,a7);ErrorFree(t1);Deterministic(t1,p0,p1);ErrorFree(p0,p1)
 
 # Move the correlated filter across Group for NULL-on-empty aggregates.
 # Rocq verifies the captured MAX binding when the aggregate belongs to this group.
@@ -623,7 +623,7 @@ LeftApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|LeftJoin<p2 a5 a6>
 # REVISED_TARGET legacy_hash=aadc8145770efb3b; preserved_guards=40; source_guards_sha256=537addcf6c7994d122fc027d12d3bf7160d145011c9030cb2bdb2b786a1e2d33
 # Project the original Apply columns after the join so the added grouping keys stay internal.
 # Whole-template certification requires checking aggregate ownership at both evaluation sites.
-LeftApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|Proj<a23>(LeftJoin<p3 a7 a8>(Input<t2>,Agg<a9 a10 a12 f1 s1 p4>(Input<t3>)))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsNonEmpty(a2);AttrsUnion(a7,a0,a2);AttrsUnion(a8,a1,a5);AttrsUnion(a9,a3,a5);a10 := a4;f1 := f0;AttrsUnion(a13,a9,a12);SchemaFromAttrs(s1,a13);p4 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a5);NullOnEmpty(f0);Deterministic(p0);Deterministic(p1);Deterministic(p2);Deterministic(p3);Deterministic(p4);ErrorFree(p0);ErrorFree(a4);ErrorFree(f0);ErrorFree(p1);ErrorFree(p2);ErrorFree(p3);ErrorFree(a10);ErrorFree(f1);ErrorFree(p4);a12 := a11;ErrorFree(t1);Deterministic(t1);OutputAttrs(a14,t0);DepsDisjoint(t1,a14);AttrsSub(a4,t1);a15 := ScalarDeps(p1);AttrsSub(a15,s0);a16 := ScalarDeps(p0);AttrsIntersect(a17,a5,a16);AttrsSub(a17,s0);DepsDisjoint(a4,a14);AttrsUnion(a22,a3,a11);AttrsUnion(a23,a14,a22)
+LeftApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<t1>)))|Proj<a23>(LeftJoin<p3 a7 a8>(Input<t2>,Agg<a9 a10 a12 f1 s1 p4>(Input<t3>)))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsNonEmpty(a2);AttrsUnion(a7,a0,a2);AttrsUnion(a8,a1,a5);AttrsUnion(a9,a3,a5);a10 := a4;f1 := f0;AttrsUnion(a13,a9,a12);SchemaFromAttrs(s1,a13);p4 := p1;CorrelationEquality(p2,a5,a2);AttrsNonEmpty(a5);NullOnEmpty(f0);Deterministic(p0,p1,p2,p3,p4);ErrorFree(p0,a4,f0,p1,p2,p3,a10,f1,p4);a12 := a11;ErrorFree(t1);Deterministic(t1);OutputAttrs(a14,t0);DepsDisjoint(t1,a14);AttrsSub(a4,t1);a15 := ScalarDeps(p1);AttrsSub(a15,s0);a16 := ScalarDeps(p0);AttrsIntersect(a17,a5,a16);AttrsSub(a17,s0);DepsDisjoint(a4,a14);AttrsUnion(a22,a3,a11);AttrsUnion(a23,a14,a22)
 
 # Split a correlated aggregate on whether the right input has a matching key.
 # On a miss, evaluate the original Group, HAVING and ON over a typed empty input.
@@ -718,7 +718,7 @@ LeftApply<p0 a2 a3 a4>(Input<t0>,Agg<a5 a6 a7 f0 s2 p1>(Filter<p2 a8 a4>(Input<t
 # conflated with scalar-subquery outcome semantics.
 # SOURCE_CONDITIONAL legacy_hash=770daa019ca274ae; FormalSQL/Rocq OUTCOME_EQ: kernel-checked stream equivalence.
 # Each native occurrence must establish its input, rank encoding and observed Assert behavior.
-MaxOneRow(Input<t0>)|AssertMaxOneRow(Input<t1>)|t1 := t0
+MaxOneRow(Input<t0>)|AssertMaxOneRow(Input<t0>)|
 
 # Replace CXformExpandFullOuterJoin with the same shared-input relational
 # identity: A FULL JOIN B = (A LEFT JOIN B) UNION ALL
@@ -728,7 +728,7 @@ MaxOneRow(Input<t0>)|AssertMaxOneRow(Input<t1>)|t1 := t0
 # STRENGTHENED legacy_hash=ce7a7b473a32e273; added: ErrorFree(p0) ErrorFree(t0) ErrorFree(t1)
 # Both producers and the predicate must tolerate earlier demand in the first branch.
 # The shared-bag proof covers typed NULLs; complete physical CTE execution correspondence is pending.
-FullJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(LeftJoin<p1 a5 a6>(Input<t2>,Input<t3>),Compute<e0 a7 s1>(AntiJoin<p2 a8 a9>(Input<t4>,Input<t5>)))|t2 := t0;t5 := t0;TableShared(t2,t5);t3 := t1;t4 := t1;TableShared(t3,t4);p1 := p0;p2 := p0;a5 := a0;a6 := a1;a8 := a1;a9 := a0;OutputAttrs(a10,t0);OutputAttrs(a11,t1);AttrsUnion(a2,a10,a11);a3 := a2;e0 := ExprNulls(a10);OutputAttrs(a12,e0);AttrsUnion(a4,a12,a11);AttrsEmpty(a7);SchemaFromAttrs(s1,a12);Deterministic(p0);ErrorFree(p0);ErrorFree(t0);ErrorFree(t1)
+FullJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(LeftJoin<p1 a5 a6>(Input<t2>,Input<t3>),Compute<e0 a7 s1>(AntiJoin<p2 a8 a9>(Input<t4>,Input<t5>)))|t2 := t0;t5 := t0;TableShared(t2,t5);t3 := t1;t4 := t1;TableShared(t3,t4);p1 := p0;p2 := p0;a5 := a0;a6 := a1;a8 := a1;a9 := a0;OutputAttrs(a10,t0);OutputAttrs(a11,t1);AttrsUnion(a2,a10,a11);a3 := a2;e0 := ExprNulls(a10);OutputAttrs(a12,e0);AttrsUnion(a4,a12,a11);AttrsEmpty(a7);SchemaFromAttrs(s1,a12);Deterministic(p0);ErrorFree(p0,t0,t1)
 
 # Replace CXformLeftOuter2InnerUnionAllLeftAntiSemiJoin by splitting LEFT JOIN
 # into matched rows and NULL-extended unmatched rows using UNION ALL. The matched
@@ -737,7 +737,7 @@ FullJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(LeftJoin<p1 a5 a6>(Input
 # STRENGTHENED legacy_hash=92983d6d3650ab0c; added: ErrorFree(p0) ErrorFree(t0) ErrorFree(t1)
 # The shared-bag proof checks the typed NULLs and both positional Union inputs.
 # Native observations bind the CTE readers; complete physical execution correspondence is pending.
-LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(InnerJoin<p1 a5 a6>(Input<t2>,Input<t3>),Compute<e0 a7 s1>(AntiJoin<p2 a8 a9>(Input<t4>,Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := p0;p2 := p0;a5 := a0;a6 := a1;a8 := a0;a9 := a1;OutputAttrs(a10,t0);OutputAttrs(a11,t1);AttrsUnion(a2,a10,a11);a3 := a2;e0 := ExprNulls(a11);OutputAttrs(a12,e0);AttrsUnion(a4,a10,a12);AttrsEmpty(a7);SchemaFromAttrs(s1,a12);Deterministic(p0);ErrorFree(p0);ErrorFree(t0);ErrorFree(t1)
+LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(InnerJoin<p1 a5 a6>(Input<t2>,Input<t3>),Compute<e0 a7 s1>(AntiJoin<p2 a8 a9>(Input<t4>,Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := p0;p2 := p0;a5 := a0;a6 := a1;a8 := a0;a9 := a1;OutputAttrs(a10,t0);OutputAttrs(a11,t1);AttrsUnion(a2,a10,a11);a3 := a2;e0 := ExprNulls(a11);OutputAttrs(a12,e0);AttrsUnion(a4,a10,a12);AttrsEmpty(a7);SchemaFromAttrs(s1,a12);Deterministic(p0);ErrorFree(p0,t0,t1)
 
 # Safe decomposition of CXformInnerApplyWithOuterKey2InnerJoin. A
 # NULL-rejecting Apply predicate first exposes unmatched rows through
