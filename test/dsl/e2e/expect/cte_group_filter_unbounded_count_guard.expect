@@ -1,5 +1,5 @@
 {
-  "description": "A filter cannot skip COUNT finalization without a bound on group size",
+  "description": "A cross product can exceed the int8 COUNT bound even when each scan has a physical tuple key.",
   "plans": [
     {
       "name": "guard",
@@ -28,13 +28,13 @@
     ],
     "policy": "isolate_cte_filter_group_key.policy",
     "output": [
-      "2,2"
+      "2,8"
     ],
     "postgres_output": [
-      "2,2"
+      "2,8"
     ],
     "off_output": [
-      "2,2"
+      "2,8"
     ]
   }
 }

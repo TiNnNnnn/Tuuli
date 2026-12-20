@@ -1,19 +1,19 @@
 {
-  "description": "An unbounded COUNT introduced by EXISTS lowering cannot establish RHS error freedom for Apply-to-Join",
+  "description": "COUNT over a single local heap has a finite physical row bound.",
   "plans": [
     {
-      "name": "guarded",
+      "name": "replacement",
       "trace": true,
       "disable_xforms": [
         "CXformInnerApply2InnerJoinNoCorrelations"
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"89f3e67ef03908c5\""
+        "\"status\":\"applied\",\"rule_hash\":\"89f3e67ef03908c5\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"89f3e67ef03908c5\"",
-        "Xform: CXformInnerApply2InnerJoinNoCorrelations"
+        "Falling back to Postgres",
+        "Xform: CXformInnerApply2InnerJoinNoCorrelations\n"
       ]
     }
   ],
@@ -28,6 +28,12 @@
       "3"
     ],
     "postgres_output": [
+      "1",
+      "1",
+      "2",
+      "3"
+    ],
+    "off_output": [
       "1",
       "1",
       "2",

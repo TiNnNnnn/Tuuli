@@ -1,5 +1,5 @@
 {
-  "description": "Safety gap: unbounded COUNT cannot satisfy aggregate ErrorFree; preserve the original query and reject the unsafe rewrite",
+  "description": "COUNT over a single local heap has a finite physical row bound.",
   "plans": [
     {
       "name": "native",
@@ -11,13 +11,11 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"ff6efbdc467373d3\"",
-        "\"failed_constraint\":\"ErrorFree\""
-      ],
-      "not_contains": [
-        "Falling back to Postgres",
         "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
         "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
       ]
     },
     {
@@ -29,7 +27,7 @@
       ]
     },
     {
-      "name": "safety-guard",
+      "name": "replacement",
       "xform_trace": false,
       "trace": true,
       "disable_xforms": [
@@ -37,13 +35,12 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"ff6efbdc467373d3\"",
-        "\"failed_constraint\":\"ErrorFree\""
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
+        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
-        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
+        "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoin\n"
       ]
     }
   ],
@@ -55,6 +52,9 @@
       "4"
     ],
     "postgres_output": [
+      "4"
+    ],
+    "off_output": [
       "4"
     ]
   }

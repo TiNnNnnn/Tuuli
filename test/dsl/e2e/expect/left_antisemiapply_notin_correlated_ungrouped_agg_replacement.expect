@@ -1,5 +1,5 @@
 {
-  "description": "Unbounded COUNT is not demand-insensitive; reject the native ALL carrier before binding and preserve the original query",
+  "description": "A bound on COUNT does not certify every aggregate rewrite of a correlated NOT IN.",
   "plans": [
     {
       "name": "native",
@@ -11,7 +11,8 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"4519f706d2bb3d7b\""
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"4519f706d2bb3d7b\"",
+        "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -38,7 +39,8 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"4519f706d2bb3d7b\""
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"4519f706d2bb3d7b\"",
+        "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -55,6 +57,10 @@
       "2"
     ],
     "postgres_output": [
+      "1",
+      "2"
+    ],
+    "off_output": [
       "1",
       "2"
     ]

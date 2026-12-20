@@ -3,19 +3,14 @@
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
-#include "gpopt/metadata/CTableDescriptor.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
-#include "gpopt/operators/CLogicalGet.h"
 #include "gpopt/operators/CLogicalLimit.h"
-#include "naucrates/md/IMDRelation.h"
 
 using namespace gpopt;
 using namespace gpnaucrates;
 
 namespace
 {
-// A single local PostgreSQL heap has a 32-bit block number and a 16-bit
-// offset within each block. A successful scan cannot reach the int8 limit.
 BOOL
 FRankPositionsFit(CExpression *input)
 {
@@ -34,14 +29,9 @@ FRankPositionsFit(CExpression *input)
 				(agg->Pdrgpcr()->Size() == 0 || FRankPositionsFit((*input)[0]));
 		}
 		case COperator::EopLogicalGet:
-		{
-			const auto *table = CLogicalGet::PopConvert(input->Pop())->Ptabdesc();
-			return !table->IsPartitioned() &&
-				table->GetRelDistribution() == IMDRelation::EreldistrMasterOnly &&
-				table->RetrieveRelStorageType() == IMDRelation::ErelstorageHeap;
-		}
+			return dslproperties::FScanRowsFitInt8(input);
 		case COperator::EopLogicalInnerJoin:
-			return dslproperties::FInt4KeyBoundsRows(input) &&
+			return dslproperties::FScanRowsFitInt8(input) &&
 				dslproperties::FQueryDemandInsensitive(input);
 		case COperator::EopLogicalLimit:
 		{

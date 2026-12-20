@@ -1,5 +1,5 @@
 {
-  "description": "Correlated Filter fusion does not make an unbounded COUNT RHS error-free",
+  "description": "A cross product can exceed the int8 COUNT bound even when each scan has a physical tuple key.",
   "plans": [
     {
       "name": "guarded",
@@ -22,14 +22,14 @@
       "CXformInnerApply2InnerJoin"
     ],
     "output": [
-      "1,1,2",
-      "2,2,1",
-      "3,3,1"
+      "1,1,8",
+      "2,2,4",
+      "3,3,4"
     ],
     "postgres_output": [
-      "1,1,2",
-      "2,2,1",
-      "3,3,1"
+      "1,1,8",
+      "2,2,4",
+      "3,3,4"
     ]
   }
 }

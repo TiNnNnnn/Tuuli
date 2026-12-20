@@ -17,6 +17,25 @@ using namespace gpopt;
 
 namespace
 {
+// A TRUE Select protects the Memo from ancestor/descendant merges.
+// Moving only that carrier across a unary node creates no new computation.
+BOOL
+FTrueFilter(CExpression *expr)
+{
+	return expr->Pop()->Eopid() == COperator::EopLogicalSelect &&
+		expr->Arity() == 2 && CUtils::FScalarConstTrue((*expr)[1]);
+}
+
+BOOL
+FMovesCarrier(CExpression *outer, CExpression *inner)
+{
+	if (!FTrueFilter(outer) || inner->Arity() != 2 || !FTrueFilter((*inner)[0]))
+		return false;
+	auto *child = (*outer)[0];
+	return child->Arity() == 2 && inner->Pop()->Matches(child->Pop()) &&
+		(*inner)[1]->Matches((*child)[1]) && (*(*inner)[0])[0]->Matches((*child)[0]);
+}
+
 // An eliminating rewrite can rebuild an expression already present below the
 // source binding. Direct insertion then finds that descendant group, but merging
 // it with its ancestor would create a Memo cycle. Recognize exact bound-tree
@@ -152,6 +171,8 @@ CDSLRuleEngine::Evaluate(CMemoryPool *mp, const CDSLRule *prule,
 	}
 	if (fFingerprint)
 		details.targetFingerprint = CExpression::HashValue(pexprTarget);
-	const auto status = pexprTarget->Matches(pexpr) ? EdsldecisionDuplicate : EdsldecisionReady;
+	const BOOL duplicate = pexprTarget->Matches(pexpr) ||
+		(pexpr->Pgexpr() && (FMovesCarrier(pexpr, pexprTarget) || FMovesCarrier(pexprTarget, pexpr)));
+	const auto status = duplicate ? EdsldecisionDuplicate : EdsldecisionReady;
 	return CDSLRewriteDecision(pmodel, status, std::move(details), pexprTarget, &pending);
 }

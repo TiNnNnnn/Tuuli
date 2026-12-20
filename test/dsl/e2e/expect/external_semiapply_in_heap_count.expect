@@ -1,0 +1,89 @@
+{
+  "description": "The physical tuple key of a single local heap bounds COUNT even without a declared primary key.",
+  "plans": [
+    {
+      "name": "replacement",
+      "xform_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "policy": "external_semiapply_in_grouped_range.policy",
+      "stats_experiment": "external_semiapply_in_grouped_count.yaml",
+      "native_observation": "correlated_group_bag_outcomes",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_receipt_fields": {
+        "observation": "correlated_group_bag_outcomes",
+        "query_change_checked": true
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
+        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
+      ],
+      "not_contains": [
+        "xform: CXformLeftSemiApplyInWithExternalCorrs2InnerJoin,",
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "157ec43b6ea48c28",
+          "source_tree": "CLogicalGbAgg/2 CLogicalSelect/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformLeftSemiApply2LeftSemiJoin"
+    ],
+    "policy": "external_semiapply_in_grouped_range.policy",
+    "output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,0",
+      "2,2,0",
+      "2,2,0",
+      "2,,0",
+      ",3,0"
+    ],
+    "postgres_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,0",
+      "2,2,0",
+      "2,2,0",
+      "2,,0",
+      ",3,0"
+    ],
+    "off_output": [
+      "1,1,1",
+      "1,1,1",
+      "1,1,1",
+      "1,2,0",
+      "2,2,0",
+      "2,2,0",
+      "2,,0",
+      ",3,0"
+    ]
+  }
+}

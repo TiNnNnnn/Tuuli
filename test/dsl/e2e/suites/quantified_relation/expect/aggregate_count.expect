@@ -1,5 +1,5 @@
 {
-  "description": "COUNT requires a cardinality bound before assuming error freedom",
+  "description": "COUNT over a single local heap has a finite physical row bound.",
   "plans": [
     {
       "name": "dsl-on-native-unnest-off",
@@ -12,14 +12,15 @@
       ],
       "policy": "construct.policy",
       "contains": [
-        "\"status\":\"match_rejected\",\"rule_hash\":\"eb808b80935652d6\""
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\"",
-        "Xform: CXformSelect2Apply",
-        "Xform: CXformSimplifySelectWithSubquery",
-        "Xform: CXformSubquery2CorrelatedApply",
-        "Xform: CXformRemoveSubqDistinct"
+        "Falling back to Postgres",
+        "Xform: CXformSelect2Apply\n",
+        "Xform: CXformSimplifySelectWithSubquery\n",
+        "Xform: CXformSubquery2CorrelatedApply\n",
+        "Xform: CXformRemoveSubqDistinct\n"
       ]
     }
   ],
@@ -30,6 +31,10 @@
       "3"
     ],
     "postgres_output": [
+      "2",
+      "3"
+    ],
+    "off_output": [
       "2",
       "3"
     ]

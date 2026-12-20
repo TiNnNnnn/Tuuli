@@ -1,5 +1,5 @@
 {
-  "description": "Safety gap: unbounded COUNT cannot satisfy aggregate ErrorFree; preserve the original query and reject the unsafe rewrite",
+  "description": "COUNT over a single local heap has a finite physical row bound.",
   "plans": [
     {
       "name": "native",
@@ -9,14 +9,13 @@
     {
       "name": "shadow",
       "trace": true,
+      "policy": "isolate_group_semiapply_expand.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"3cd6f7d81019ac9b\"",
-        "\"failed_constraint\":\"ErrorFree\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
       ],
       "not_contains": [
-        "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
+        "Falling back to Postgres"
       ]
     },
     {
@@ -25,24 +24,34 @@
       "trace": true,
       "disable_xforms": [
         "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApply2LeftSemiJoin"
       ]
     },
     {
-      "name": "safety-guard",
-      "xform_trace": false,
+      "name": "replacement",
       "trace": true,
       "disable_xforms": [
         "CXformLeftSemiApply2LeftSemiJoin"
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"3cd6f7d81019ac9b\"",
-        "\"failed_constraint\":\"ErrorFree\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
-      ]
+        "Xform: CXformLeftSemiApply2LeftSemiJoin\n"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiApply2LeftSemiJoin"
+        ]
+      }
     }
   ],
   "rows": {
@@ -55,6 +64,11 @@
       "3"
     ],
     "postgres_output": [
+      "1",
+      "1",
+      "3"
+    ],
+    "off_output": [
       "1",
       "1",
       "3"

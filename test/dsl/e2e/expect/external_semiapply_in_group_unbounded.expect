@@ -1,5 +1,5 @@
 {
-  "description": "A heap with duplicates provides no row bound for COUNT. The grouped predicate must stay below the aggregate.",
+  "description": "A cross product can exceed the int8 COUNT bound even when each scan has a physical tuple key.",
   "plans": [
     {
       "name": "replacement",
