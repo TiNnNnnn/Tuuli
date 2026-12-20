@@ -1,5 +1,15 @@
 {
   "description": "Relational SemiJoin conversion preserves the computed RHS and its result or error; scalar IN adapter safety is a separate boundary",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "scope": "A projected multiplication key stays below deduplication, including integer overflow",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "a261a04c12ff6cb5"
+    ]
+  },
   "plans": [
     {
       "name": "native",
@@ -10,7 +20,7 @@
       ]
     },
     {
-      "name": "native-enabled-guard",
+      "name": "shadow",
       "trace": true,
       "policy": "isolate_typed_membership.policy",
       "contains": [
@@ -19,6 +29,9 @@
       ],
       "not_contains": [
         "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformLeftSemiJoin2InnerJoin"
       ]
     },
     {
@@ -33,12 +46,14 @@
       ]
     },
     {
-      "name": "native-disabled-guard",
+      "name": "replacement",
       "trace": true,
       "disable_xforms": [
         "CXformLeftSemiJoin2InnerJoin"
       ],
       "policy": "isolate_typed_membership.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
@@ -46,7 +61,37 @@
       "not_contains": [
         "Falling back to Postgres",
         "Xform: CXformLeftSemiJoin2InnerJoin"
-      ]
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a261a04c12ff6cb5",
+          "route_sequence": 5,
+          "source_fingerprint": "982996cf39a47617",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiJoin2InnerJoin"
+        ]
+      }
     }
   ],
   "rows": {

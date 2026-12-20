@@ -1,5 +1,16 @@
 {
-  "description": "SemiJoin-to-InnerJoin replacement preserves nullable equality semantics",
+  "description": "A nullable left key still matches once. With a primary key on the right, the second DSL rule removes the intermediate grouping.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "scope": "Single equality on the primary key of the right input, nullable left key",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "a261a04c12ff6cb5",
+      "a77d6b1ba11308d1"
+    ]
+  },
   "plans": [
     {
       "name": "typed-membership",
@@ -8,12 +19,33 @@
         "CXformLeftSemiJoin2InnerJoin"
       ],
       "policy": "isolate_typed_membership.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
       ],
       "not_contains": [
         "Falling back to Postgres",
         "\"status\":\"applied\",\"rule_hash\":\"9dc5c70cd1245677\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a261a04c12ff6cb5",
+          "route_sequence": 4,
+          "source_fingerprint": "a233820c543057ec",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [
@@ -26,7 +58,7 @@
       }
     },
     {
-      "name": "replacement",
+      "name": "all-rules",
       "trace": true,
       "disable_xforms": [
         "CXformLeftSemiJoin2InnerJoin"
@@ -37,17 +69,108 @@
       "alternative": [
         "CXformDSLRule_InSub"
       ]
+    },
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftSemiJoin2InnerJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "membership-unique.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+      ],
+      "alternative": [
+        "CXformLeftSemiJoin2InnerJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformSimplifyGbAgg"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiJoin2InnerJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformSimplifyGbAgg"
+      ],
+      "policy": "membership-unique.policy",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\"",
+        "\"status\":\"applied\",\"rule_hash\":\"a77d6b1ba11308d1\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"9dc5c70cd1245677\""
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "a261a04c12ff6cb5",
+          "dst_rule": "a77d6b1ba11308d1",
+          "relation": "memo_consumes",
+          "src_target_path": "r/0/1",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a77d6b1ba11308d1",
+          "route_sequence": 5,
+          "source_fingerprint": "2c4b2233ee117446",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiJoin2InnerJoin",
+          "CXformSimplifyGbAgg"
+        ]
+      }
     }
   ],
   "rows": {
     "disable_xforms": [
-      "CXformLeftSemiJoin2InnerJoin"
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformSimplifyGbAgg"
     ],
-    "policy": "isolate_typed_membership.policy",
+    "policy": "membership-unique.policy",
     "output": [
       "10"
     ],
     "postgres_output": [
+      "10"
+    ],
+    "off_output": [
       "10"
     ]
   }

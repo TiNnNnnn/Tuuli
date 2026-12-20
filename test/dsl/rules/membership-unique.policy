@@ -1,0 +1,7 @@
+# Keep only the two steps after relational unnesting.
+- rule: '*'
+  enabled: false
+- rule: 'a261a04c12ff6cb5'
+  enabled: true
+- rule: 'a77d6b1ba11308d1'
+  enabled: true
