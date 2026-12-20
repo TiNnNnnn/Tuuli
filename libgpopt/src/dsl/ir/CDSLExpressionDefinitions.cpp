@@ -39,6 +39,7 @@ const CDSLExpressionDefinitions::SBindingSignature binding_signatures[] = {
 	{EdslexprScalarDeps, "ScalarDeps", 1, {EdslsymAttrs, EdslsymScalar}},
 	{EdslexprScalarDeps, "ScalarDeps", 1, {EdslsymAttrs, EdslsymExpr}},
 	{EdslexprScalarDeps, "ScalarDeps", 1, {EdslsymAttrs, EdslsymPred}},
+	{EdslexprScalarDeps, "ScalarDeps", 1, {EdslsymAttrs, EdslsymFunc}},
 	{EdslexprExists, "Exists", 1, {EdslsymPred, EdslsymTable}},
 	{EdslexprAny, "Any", 4, {EdslsymPred, EdslsymCompareHead, EdslsymValueList, EdslsymAttrs, EdslsymTable}},
 	{EdslexprAll, "All", 4, {EdslsymPred, EdslsymCompareHead, EdslsymValueList, EdslsymAttrs, EdslsymTable}},

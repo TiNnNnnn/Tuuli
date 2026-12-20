@@ -10,6 +10,14 @@ namespace gpopt::dslparser
 {
 namespace
 {
+// A function list needs the metadata resolver, which visits every aggregate.
+BOOL
+FFunctionDeps(const SBuildCtx &bctx, const SBinding &binding)
+{
+	return !binding.match && EdslexprScalarDeps == binding.kind &&
+		EdslsymFunc == bctx.symtab.at(binding.operands.front())->Esymkind();
+}
+
 BOOL
 FOpContainsSymbol(const CDSLOp *op, const CDSLSymbol *symbol)
 {
@@ -212,6 +220,10 @@ FDeclareBindings(SBuildCtx &bctx,
 			return false;
 		}
 	}
+	// Use declaration order, not the order in which overloads were resolved.
+	for (const auto &binding : bctx.bindings)
+		if (FFunctionDeps(bctx, binding))
+			bctx.premises.push_back({"FuncAttrs", {binding.output, binding.operands.front()}});
 	return true;
 }
 
@@ -323,6 +335,9 @@ FBuildBindings(SBuildCtx &bctx,
 	{
 		const BOOL match = binding.match;
 		auto *output = bctx.symtab.at(binding.output);
+		if (FFunctionDeps(bctx, binding) && EdslsideTarget == output->Eside() &&
+			!aliases.count(output))
+			continue;  // Already registered in columnDerivations.
 		if (!match &&
 			(EdslsideSource == output->Eside() || aliases.count(output) ||
 			 columnDerivations.count(output)))

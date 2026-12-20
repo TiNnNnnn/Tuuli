@@ -1326,6 +1326,20 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 		CAutoRef<CDSLRule> bad(Parse(mp, (merge + invalid).c_str()));
 		if (bad.Value()) return GPOS_FAILED;
 	}
+	const std::string group = "Agg<a0 a1 a2 f0 s0 p0>(Input<t0>)|"
+		"Agg<a3 a4 a5 f1 s1 p1>(Input<t1>)|t1 := t0;a3 := a0;a5 := a2;s1 := s0;p1 := p0;";
+	CAutoRef<CDSLRule> deps(Parse(mp, (group + "a4 := ScalarDeps(f1);f1 := f0").c_str()));
+	CAutoRef<CDSLRule> functions(Parse(mp, (group + "f1 := f0;FuncAttrs(a4,f1)").c_str()));
+	if (!deps.Value() || !functions.Value() ||
+		std::string(deps->SzIdentity()) != functions->SzIdentity())
+		return GPOS_FAILED;
+	for (const char *invalid : {"a1 := ScalarDeps(f1);a4 := a1", "ScalarDeps(f0) := a1;a4 := a1",
+								"a4 := ScalarDeps(f1);a4 := a1", "a4 := ScalarDeps(f1);FuncAttrs(a4,f1)",
+								"a4 := ScalarDeps(f1);a4 := ScalarDeps(f0)", "a4 := ScalarDeps(s0)"})
+	{
+		CAutoRef<CDSLRule> bad(Parse(mp, (group + "f1 := f0;" + invalid).c_str()));
+		if (bad.Value()) return GPOS_FAILED;
+	}
 	// The two domains follow the named predicate, even with keys or an Apply correlation.
 	for (const char *tree : {"InnerJoin<a2 a3 p0 a0 a1>(Input<t0>,Input<t1>)",
 							 "SemiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)",

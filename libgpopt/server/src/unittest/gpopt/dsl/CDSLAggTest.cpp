@@ -467,7 +467,7 @@ EresAggregateContexts()
 			(mode == 3 ? "ScalarOne(n1);" : mode == 0 ? "n1 := Column(a6);" : "n1 := Column(a0);") +
 			"f2 := f0;f3 := Context(f2,n1);f1 := f3;" +
 			(safety ? "ErrorFree(f1);Deterministic(f1);" : "") +
-			(mode == 2 ? "a4 := a1" : "FuncAttrs(a4,f1)");
+			(mode == 2 ? "a4 := a1" : "a4 := ScalarDeps(f1)");
 		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, text.c_str()));
 		GPOS_UNITTEST_ASSERT(nullptr != rule.Value());
 		CExpression *get = nullptr, *agg = nullptr;
