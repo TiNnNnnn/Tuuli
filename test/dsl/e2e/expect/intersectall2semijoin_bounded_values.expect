@@ -11,6 +11,7 @@
       "stats_experiment": "intersectall2semijoin_bounded_values.yaml",
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\"",
         "Optimizer: pg_orca"

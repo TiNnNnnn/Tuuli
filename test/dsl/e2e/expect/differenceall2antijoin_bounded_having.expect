@@ -66,6 +66,7 @@
       "stats_experiment": "differenceall2antijoin_bounded_having.yaml",
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
         "WindowAgg",

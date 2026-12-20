@@ -12,6 +12,7 @@
       "stats_experiment": "differenceall2antijoin_group_bound.yaml",
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\"",
         "Optimizer: pg_orca",
