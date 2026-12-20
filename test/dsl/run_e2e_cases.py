@@ -193,7 +193,7 @@ def policy_setting(args: argparse.Namespace, expected: dict[str, object]) -> str
 def experiment_setting(args: argparse.Namespace, expected: dict[str, object], config=None) -> str:
     experiment = expected.get("stats_experiment")
     if config is None and experiment is None and "rule_source_routes" in expected:
-        config = capture_config(expected["rule_source_routes"])
+        config = capture_config(expected["rule_source_routes"], trace_edges="rule_edges" in expected)
     if config is not None:
         with tempfile.NamedTemporaryFile("w", dir=args.artifact_dir, prefix="capture-",
                                          suffix=".yaml", delete=False) as fixture:
@@ -582,7 +582,8 @@ def draft_replacement(args, query, plans, route):
     if len(replacements) != 1 or "stats_experiment" in replacements[0]:
         raise ValueError("draft requires one replacement plan without an explicit experiment")
     plan = dict(replacements[0], trace=True)
-    probe = f"experiment: native-route\ndiscover: false\ntemplate_route: {route}\ncardinalities:\n"
+    probe = ("experiment: native-route\ndiscover: false\ntrace_rule_edges: false\n"
+             f"template_route: {route}\ncardinalities:\n")
     records = read_records(run_plan(args, query, plan, config=probe))
     matches = [r["route_input_context"] for r in records
                if r.get("kind") == "rule_route" and r.get("route_sequence") == route

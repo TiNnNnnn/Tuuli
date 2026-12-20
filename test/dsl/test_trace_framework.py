@@ -844,6 +844,7 @@ class TraceFrameworkTest(unittest.TestCase):
         self.assertEqual(captured["target_operators"], ["CLogicalProject"])
         draft = draft_routes([route, candidate, dict(candidate, sequence=2)])
         self.assertEqual(draft, [dict(pattern, source_fingerprint="0123456789abcdef",
+                                      target_fingerprint="fedcba9876543210",
                                       target_operators=["CLogicalProject"])])
         with tempfile.TemporaryDirectory() as directory:
             args = SimpleNamespace(artifact_dir=Path(directory), policy_dir=Path(directory))
@@ -851,7 +852,10 @@ class TraceFrameworkTest(unittest.TestCase):
             fixture, = Path(directory).glob("*.yaml")
             self.assertIn(str(fixture.resolve()), setting)
             self.assertIn("template_route: 2\ntemplate_fingerprint: 0123456789abcdef\n", fixture.read_text())
+            self.assertIn("trace_rule_edges: false\n", fixture.read_text())
             self.assertEqual(experiment_setting(args, dict(expected, stats_experiment=fixture.name)), setting)
+            experiment_setting(args, {"rule_source_routes": draft, "rule_edges": []})
+            self.assertTrue(any("trace_rule_edges: true\n" in p.read_text() for p in Path(directory).glob("*.yaml")))
         for bad in ([], [pattern], [dict(draft[0], route_sequence=True)],
                     [dict(draft[0], source_fingerprint="0123456789abcdef\n")],
                     draft + [dict(draft[0], route_sequence=3)]):

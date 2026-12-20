@@ -1,5 +1,5 @@
 {
-  "description": "Repeated scalar Bind extraction lowers multiple aggregate arguments; canonical native phase proof remains pending",
+  "description": "Repeated scalar Bind extraction in one aggregate argument, including a COALESCE prefix and a mixed-width addition",
   "replacement": {
     "xforms": [
       "CXformGbAgg2Apply"
@@ -10,7 +10,7 @@
       "de56dc10243c9158"
     ],
     "excluded_native_domains": [
-      "Canonical source/target proof for subqueries inside aggregate/window argument evaluation is not yet implemented"
+      "The logical program checks do not certify physical SubPlan execution or cache behavior"
     ]
   },
   "plans": [
@@ -55,10 +55,104 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_gbagg2apply_multi_scalar_direct.policy",
+      "native_observation": "restored_function_program",
+      "native_receipt_fields": {
+        "rule_instance_checked": true,
+        "observation": "restored_function_program"
+      },
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
         "\"status\":\"applied\",\"rule_hash\":\"de56dc10243c9158\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "de56dc10243c9158",
+          "route_sequence": 1,
+          "source_fingerprint": "68201be961200997",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_fingerprint": "a885104e4a4c4409"
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformGbAgg2Apply",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    },
+    {
+      "name": "replacement_next",
+      "trace": true,
+      "disable_xforms": [
+        "CXformGbAgg2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_gbagg2apply_multi_scalar_direct.policy",
+      "native_observation": "restored_function_program",
+      "native_receipt_fields": {
+        "rule_instance_checked": true,
+        "observation": "restored_function_program"
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "CXformDSLRule_Agg",
+        "\"status\":\"applied\",\"rule_hash\":\"de56dc10243c9158\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "de56dc10243c9158",
+          "route_sequence": 5,
+          "source_fingerprint": "a885104e4a4c4409",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_fingerprint": "76df39551c7cb859"
+        }
       ],
       "provenance": {
         "required_sources": [

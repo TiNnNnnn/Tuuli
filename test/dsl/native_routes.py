@@ -197,7 +197,7 @@ def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> l
                         or any(not isinstance(n, dict) or not isinstance(n.get("orca_operator"), str)
                                for n in actual_target["nodes"])):
                     raise ValueError("source route has an incomplete target tree")
-                occurrence.update(target_snapshot=actual_target,
+                occurrence.update(target_snapshot=actual_target, target_fingerprint=target["fingerprint"],
                     target_operators=[n["orca_operator"] for n in actual_target["nodes"]])
                 if record["rule_hash"] in compare_roots:
                     occurrence["root_column_changes"] = root_column_changes(snapshot, actual_target)
@@ -250,7 +250,7 @@ def match_routes(records, patterns):
     return [p for i, p in enumerate(patterns) if i in matched], selected
 
 
-def capture_config(patterns):
+def capture_config(patterns, *, trace_edges=False):
     """One experiment can capture several candidates on one source route."""
     selector = None
     if not isinstance(patterns, list) or not patterns:
@@ -266,6 +266,7 @@ def capture_config(patterns):
             raise ValueError("conflicting source routes in one capture")
         selector = route, fingerprint
     return ("experiment: native-route\ndiscover: false\n"
+            f"trace_rule_edges: {'true' if trace_edges else 'false'}\n"
             f"template_route: {route}\ntemplate_fingerprint: {fingerprint}\n"
             "template_root: r\ntemplate_bindings: true\ncardinalities:\n")
 
@@ -277,7 +278,8 @@ def draft_routes(records):
         if not item.get("target_operators"):
             raise ValueError("candidate has no constructed target")
         pattern = {key: item[key] for key in (
-            "rule_hash", "route_sequence", "source_fingerprint", "operators", "target_operators")}
+            "rule_hash", "route_sequence", "source_fingerprint", "target_fingerprint",
+            "operators", "target_operators")}
         if pattern not in patterns:
             patterns.append(pattern)
     if not patterns:
