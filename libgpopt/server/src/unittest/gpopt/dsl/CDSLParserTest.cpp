@@ -1318,6 +1318,15 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 			std::string(implicit->SzIdentity()) != named->SzIdentity())
 			return GPOS_FAILED;
 	}
+	const std::string joined = "Union<a0 s0 a1 a2>(InnerJoin<p0 a3 a4>(Input<t0>,Input<t1>),Input<t2>)|";
+	const std::string arms = "(Input<t2>,InnerJoin<p0 a3 a4>(Input<t0>,Input<t1>))|a5 := a0;a6 := a2;a7 := a1;";
+	CAutoRef<CDSLRule> swapped(Parse(mp, (joined + "Union<a5 a6 a7>" + arms +
+		"AttrsSub(p0,t0,t1);ErrorFree(t0,t1)").c_str()));
+	CAutoRef<CDSLRule> mapped(Parse(mp, (joined + "Union<a5 s1 a6 a7>" + arms +
+		"AttrsSub(a3,t0);AttrsSub(a4,t1);ErrorFree(t0);ErrorFree(t1);SchemaFromAttrs(s1,a5)").c_str()));
+	if (!swapped.Value() || !mapped.Value() ||
+		std::string(swapped->SzIdentity()) != mapped->SzIdentity())
+		return GPOS_FAILED;
 	CAutoRef<CDSLRule> captured(Parse(mp, "Filter<p0 a0>(Input<t0>)|Proj<a0>(Input<t0>)|"));
 	CAutoRef<CDSLRule> bound(Parse(mp, "Filter<p0 a0>(Input<t0>)|Proj<a1 s0>(Input<t1>)|"
 		"SchemaFromAttrs(s0,a1);t1 := t0;a1 := a0"));

@@ -7,7 +7,7 @@
 //	@doc:
 //		ANTLR4-backed implementation of the DSL rule parser + semantic builder.
 //
-//		The parser lowers inline terms and builds fragments and constraints.
+//		The parser builds fragments and constraints from compiler output.
 //		The binding builder checks types and dependencies in the same symbol
 //		table. Repeated same-side names share their original declaration.
 //
@@ -18,7 +18,6 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRuleParser.h"
 
-#include <algorithm>
 #include <exception>
 #include <sstream>
 #include <string>
@@ -70,95 +69,19 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 				   EDslSide eside, CDSLSymbolArray *pdrgpsym_frag)
 {
 	CMemoryPool *mp = bctx.mp;
-	const ULONG written =
-		(nullptr == symlist_ctx) ? 0 : (ULONG) symlist_ctx->term().size();
-	const BOOL setOp = EdslopUnion == edslop || EdslopIntersect == edslop || EdslopExcept == edslop;
-	const BOOL inferSchema = EdslsideTarget == eside && EDslSyntax::V1 != bctx.syntax &&
-		((EdslopProj == edslop && 1 == written) || (setOp && 3 == written));
-	if (inferSchema)
-	{
-		for (auto *term : symlist_ctx->term())
-			if (!term->SYMBOL() || term->getText()[0] != 'a')
-			{
-				bctx.Fail("inferred output schema requires attribute symbols");
-				return nullptr;
-			}
-	}
-	const ULONG ul_given = written + (inferSchema ? 1 : 0);
-
-	// MONSOON's checked-in rule corpus predates aggregateOutputAttrs and uses
-	// Agg<groupByAttrs aggregateAttrs aggFunc schema havingPred> (5 symbols).
-	// Current SQLSolver adds aggregateOutputAttrs as the third symbol (6 total).
-	// Accept both wire formats; the matcher/instantiator infer legacy aggregate
-	// output columns from schema - groupByAttrs.
-	const BOOL fLegacyAgg = EdslopAgg == edslop && 5 == ul_given;
-	const BOOL fSelectList = EdslopProj == edslop && 3 == ul_given;
-	if ((fLegacyAgg && EDslSyntax::V2 == bctx.syntax) ||
-		(fSelectList && EDslSyntax::V1 == bctx.syntax))
-	{
-		bctx.Fail(fLegacyAgg ? "DSL v2 Agg requires aggregate output attributes" :
-							   "explicit Proj lists require DSL v2");
+	std::vector<std::string> slots;
+	if (!bctx.compiler.CompileSlots(edslop, edslsort, symlist_ctx, eside, slots))
 		return nullptr;
-	}
-	if (EdslopProjectSet == edslop && EDslSyntax::V1 == bctx.syntax)
-	{
-		bctx.Fail("ProjectSet requires DSL v2");
-		return nullptr;
-	}
-	bctx.requires_typed_list |= inferSchema || fSelectList || EdslopProjectSet == edslop;
-	if (!CDSLOpKindTable::FValidSymbolCount(edslop, ul_given))
-	{
-		// Derive diagnostics from the same signatures used for validation.
-		ULONG counts[GPOPT_DSL_MAX_OP_SYMS + 1];
-		ULONG n = 0;
-		for (ULONG i = 0; i <= GPOPT_DSL_MAX_OP_SYMS; ++i)
-			if (CDSLOpKindTable::FValidSymbolCount(edslop, i)) counts[n++] = i;
-		std::ostringstream os;
-		os << "operator " << CDSLOpKindTable::SzName(edslop) << " expects ";
-		for (ULONG i = 0; i < n; ++i)
-		{
-			if (0 != i) os << (2 == n ? " or " : (i + 1 == n ? ", or " : ", "));
-			os << counts[i];
-		}
-		os << " symbol(s) in <...>, got " << ul_given;
-		bctx.Fail(os.str());
-		return nullptr;
-	}
-
+	const ULONG ul_given = slots.size();
 	const BOOL explicitPredicate = CDSLOpKindTable::FApply(edslop) ||
 		EdslopAntiJoinNotIn == edslop ||
 		(3 == ul_given && (CDSLOpKindTable::FJoin(edslop) || EdslopExists == edslop));
 	CDSLSymbolArray *pdrgpsym = GPOS_NEW(mp) CDSLSymbolArray(mp);
 	for (ULONG ul = 0; ul < ul_given; ul++)
 	{
-		// Slot 1 is the output schema. Set inputs keep their positional maps.
-		auto *term = inferSchema && ul == 1 ? nullptr :
-			symlist_ctx->term(inferSchema && ul > 1 ? ul - 1 : ul);
-		if (EDslSyntax::V1 == bctx.syntax && (!term || !term->SYMBOL()))
-		{
-			bctx.Fail("inline expressions require DSL v2");
-			pdrgpsym->Release();
-			return nullptr;
-		}
-		std::string name = term ? bctx.Term(term, EdslsideSource == eside)
-			: bctx.SchemaFromAttrs(bctx.TargetSlot(symlist_ctx->term(0)->getText()));
-		if (EdslsideTarget == eside && EDslSyntax::V1 != bctx.syntax)
-			name = bctx.TargetSlot(name);
+		const auto &name = slots[ul];
 		const EDslSymbolKind esymk =
 			CDSLOpKindTable::EsymkindAt(edslop, ul, ul_given, edslsort);
-		if (EdslsideSource == eside && EdslsymPred == esymk && term->SYMBOL() &&
-			EDslSyntax::V1 != bctx.syntax)
-		{
-			// Predicate slots carry two read sets (left/right or local/outer).
-			// An Apply correlation slot belongs to its input, not the predicate.
-			auto [it, fresh] = bctx.predicate_scopes.try_emplace(name);
-			if (fresh && ul + 2 < ul_given &&
-				EdslsymAttrs == CDSLOpKindTable::EsymkindAt(edslop, ul + 1, ul_given, edslsort) &&
-				EdslsymAttrs == CDSLOpKindTable::EsymkindAt(edslop, ul + 2, ul_given, edslsort))
-				it->second = {symlist_ctx->term(ul + 1)->getText(), symlist_ctx->term(ul + 2)->getText()};
-			else
-				it->second = {};
-		}
 		if (explicitPredicate && CDSLOpKindTable::WcSymPrefix(esymk) != name[0])
 		{
 			bctx.Fail(
@@ -211,7 +134,7 @@ PopBuild(SBuildCtx &bctx, dsl::DSLRuleParser::OpContext *op_ctx, EDslSide eside,
 	EDslSortDir edslsort = EdslsortNone;
 	EDslAggFuncKind edslaggfunc = EdslaggfuncUnknown;
 	EDslOpKind edslop = CDSLOpKindTable::Parse(token.c_str(), &fStar, &edslsort,
-											  &edslaggfunc, bctx.syntax);
+											  &edslaggfunc, bctx.compiler.syntax);
 	if (EdslopSentinel == edslop)
 	{
 		bctx.Fail("unknown operator: " + token);
@@ -287,14 +210,14 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 {
 	CMemoryPool *mp = bctx.mp;
 	CDSLConstraintArray *pdrgpcon = GPOS_NEW(mp) CDSLConstraintArray(mp);
-	if (bctx.premises.empty())
+	if (bctx.compiler.premises.empty())
 	{
 		return pdrgpcon;  // constraints are optional
 	}
 	// Resolve overloads from declared slots before introducing local outputs.
-	if (EDslSyntax::V1 != bctx.syntax)
+	if (EDslSyntax::V1 != bctx.compiler.syntax)
 	{
-		for (auto &con : bctx.premises)
+		for (auto &con : bctx.compiler.premises)
 		{
 			if (con.name == "AttrsUnion" && con.symbols.size() == 3)
 			{
@@ -313,9 +236,9 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 	// Metadata definitions and typed bindings form one dependency graph. Declare
 	// fixed-type outputs first; FBuildBindings later rejects cycles/free inputs.
 	// Other legacy expression decompositions keep their existing parsing path.
-	if (!bctx.bindings.empty())
+	if (!bctx.compiler.bindings.empty())
 	{
-		for (const auto &con : bctx.premises)
+		for (const auto &con : bctx.compiler.premises)
 		{
 			const auto kind = CDSLConstraintKindTable::Parse(con.name.c_str());
 			const auto &symbols = con.symbols;
@@ -334,12 +257,12 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 		}
 	}
 
-	for (const auto &con : bctx.premises)
+	for (const auto &con : bctx.compiler.premises)
 	{
 		const auto &cname = con.name;
 		const auto &syms = con.symbols;
 		EDslConstraintKind edslcon = CDSLConstraintKindTable::Parse(cname.c_str());
-		if (EDslSyntax::V2 == bctx.syntax && dsllegacy::FConstraint(cname.c_str(), edslcon))
+		if (EDslSyntax::V2 == bctx.compiler.syntax && dsllegacy::FConstraint(cname.c_str(), edslcon))
 		{
 			bctx.Fail("legacy constraint is unavailable in DSL v2: " + cname);
 			pdrgpcon->Release();
@@ -397,7 +320,7 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 			pdrgpcon->Release();
 			return nullptr;
 		}
-		if (EDslSyntax::V1 != bctx.syntax && EdslconAttrsSub == edslcon &&
+		if (EDslSyntax::V1 != bctx.compiler.syntax && EdslconAttrsSub == edslcon &&
 			(EdslsymAttrs != (*pdrgpsym)[0]->Esymkind() ||
 			 (EdslsymAttrs != (*pdrgpsym)[1]->Esymkind() &&
 			  EdslsymTable != (*pdrgpsym)[1]->Esymkind() &&
@@ -679,7 +602,7 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 		pdrgpcon->Append(GPOS_NEW(mp) CDSLConstraint(
 			mp, edslcon, pdrgpsym, "Eq" == cname));
 	}
-	if (EDslSyntax::V2 != bctx.syntax && !CDSLExpressionDefinitions::FValidLegacyDefinitions(pdrgpcon))
+	if (EDslSyntax::V2 != bctx.compiler.syntax && !CDSLExpressionDefinitions::FValidLegacyDefinitions(pdrgpcon))
 	{
 		bctx.Fail("invalid or cyclic expression definition graph");
 		pdrgpcon->Release();
@@ -696,9 +619,7 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 {
 	GPOS_ASSERT(nullptr != sz_dsl);
 
-	SBuildCtx bctx;
-	bctx.mp = mp;
-	bctx.syntax = syntax;
+	SBuildCtx bctx(mp, syntax);
 
 	CDSLRule *pdslrule = nullptr;
 	std::string fatal;
@@ -731,9 +652,7 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 		}
 		else
 		{
-			for (auto *token : tokens.getTokens())
-				if (dsl::DSLRuleParser::SYMBOL == token->getType())
-					bctx.names.insert(token->getText());
+			bctx.compiler.ReserveSymbols(tokens);
 			// grammar guarantees exactly two fragments (source, target)
 			std::vector<dsl::DSLRuleParser::FragContext *> frags = tree->frag();
 			GPOS_ASSERT(2 == frags.size());
@@ -748,14 +667,11 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 
 			if (nullptr != pfrag_src)
 			{
-				bctx.AppendClauses(tree->constraints());
-				const size_t targetStart = bctx.bindings.size();
+				bctx.compiler.BeginTarget(tree->constraints());
 				pfrag_tgt = PfragBuild(bctx, frags[1], EdslsideTarget);
-				// Policy IDs include binding order. Keep implicit table references first.
-				std::stable_partition(bctx.bindings.begin() + targetStart, bctx.bindings.end(),
-					[](const SBinding &b) { return b.output.front() == 't'; });
+				bctx.compiler.FinishTarget();
 			}
-			if (nullptr != pfrag_tgt && bctx.err.empty() &&
+			if (nullptr != pfrag_tgt && bctx.compiler.err.empty() &&
 				(EDslSyntax::V1 == syntax ||
 				 FDeclareBindings(bctx, pfrag_src, pfrag_tgt)))
 			{
@@ -793,7 +709,7 @@ CDSLRuleParser::PdslruleParse(CMemoryPool *mp, const CHAR *sz_dsl,
 				{
 					pfrag_src->Release();
 				}
-				fatal = bctx.err.empty() ? "semantic error" : bctx.err;
+				fatal = bctx.compiler.err.empty() ? "semantic error" : bctx.compiler.err;
 			}
 		}
 	}

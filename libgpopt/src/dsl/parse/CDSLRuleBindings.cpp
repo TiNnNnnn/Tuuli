@@ -107,9 +107,9 @@ BOOL
 FDeclareBindings(SBuildCtx &bctx,
 				 CDSLFragment *source, CDSLFragment *target)
 {
-	if (EDslSyntax::V2 != bctx.syntax && bctx.bindings.empty())
+	if (EDslSyntax::V2 != bctx.compiler.syntax && bctx.compiler.bindings.empty())
 	{
-		if (bctx.requires_typed_list)
+		if (bctx.compiler.requires_typed_list)
 		{
 			bctx.Fail("explicit projection lists require typed expression bindings");
 			return false;
@@ -128,7 +128,7 @@ FDeclareBindings(SBuildCtx &bctx,
 	std::vector<SBinding *> pending;
 	// Metadata outputs participate in type inference before aliases are declared.
 	std::unordered_map<std::string, EDslSymbolKind> metadataTypes;
-	for (const auto &con : bctx.premises)
+	for (const auto &con : bctx.compiler.premises)
 	{
 		const auto kind = CDSLConstraintKindTable::Parse(con.name.c_str());
 		const auto &symbols = con.symbols;
@@ -165,7 +165,7 @@ FDeclareBindings(SBuildCtx &bctx,
 		return true;
 	};
 	for (BOOL match : {true, false})
-		for (auto &binding : bctx.bindings)
+		for (auto &binding : bctx.compiler.bindings)
 			if (binding.match == match)
 				pending.push_back(&binding);
 	// ponytail: O(n^2) dependency passes; index only if rule sizes warrant it.
@@ -221,9 +221,9 @@ FDeclareBindings(SBuildCtx &bctx,
 		}
 	}
 	// Use declaration order, not the order in which overloads were resolved.
-	for (const auto &binding : bctx.bindings)
+	for (const auto &binding : bctx.compiler.bindings)
 		if (FFunctionDeps(bctx, binding))
-			bctx.premises.push_back({"FuncAttrs", {binding.output, binding.operands.front()}});
+			bctx.compiler.premises.push_back({"FuncAttrs", {binding.output, binding.operands.front()}});
 	return true;
 }
 
@@ -233,7 +233,7 @@ FBuildBindings(SBuildCtx &bctx,
 			   const CDSLConstraintArray *constraints,
 			   CDSLExpressionDefinitions *definitions)
 {
-	if (EDslSyntax::V2 != bctx.syntax && bctx.bindings.empty())
+	if (EDslSyntax::V2 != bctx.compiler.syntax && bctx.compiler.bindings.empty())
 	{
 		return true;
 	}
@@ -244,7 +244,7 @@ FBuildBindings(SBuildCtx &bctx,
 	std::vector<const CDSLConstraint *> columnChecks;
 	std::vector<const CDSLConstraint *> deferredChecks;
 	std::unordered_set<const CDSLSymbol *> constructed;
-	for (const auto &binding : bctx.bindings)
+	for (const auto &binding : bctx.compiler.bindings)
 		if (!binding.match)
 			constructed.insert(bctx.symtab.at(binding.output));
 	for (ULONG i = 0; i < sourceSymbols; i++)
@@ -331,7 +331,7 @@ FBuildBindings(SBuildCtx &bctx,
 			}
 		}
 	}
-	for (const auto &binding : bctx.bindings)
+	for (const auto &binding : bctx.compiler.bindings)
 	{
 		const BOOL match = binding.match;
 		auto *output = bctx.symtab.at(binding.output);

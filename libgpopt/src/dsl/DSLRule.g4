@@ -3,7 +3,7 @@
  *
  * Two operator trees followed by optional bindings and guards, e.g.
  *   Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a1 s1>(Input<t0>)|AttrsSub(a1,s0)
- * CDSLRuleParser reads the typed contexts. CDSLInlineTerms lowers implicit
+ * CDSLRuleParser reads the typed contexts. CDSLRuleCompiler lowers implicit
  * references and constructors before CDSLRuleBindings checks their types
  * and dependencies. The selected dialect determines which forms are legal.
  *
