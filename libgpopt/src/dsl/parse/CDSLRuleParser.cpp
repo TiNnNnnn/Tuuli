@@ -280,6 +280,17 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 	{
 		return pdrgpcon;  // constraints are optional
 	}
+	// Only a declared schema slot disambiguates the union before local outputs exist.
+	if (EDslSyntax::V1 != bctx.syntax)
+	{
+		for (auto &con : bctx.premises)
+		{
+			if (con.name != "AttrsUnion" || con.symbols.size() != 3) continue;
+			auto output = bctx.symtab.find(con.symbols.front());
+			if (output != bctx.symtab.end() && output->second->Esymkind() == EdslsymSchema)
+				con.name = "SchemaUnion";
+		}
+	}
 	// Metadata definitions and typed bindings form one dependency graph. Declare
 	// fixed-type outputs first; FBuildBindings later rejects cycles/free inputs.
 	// Other legacy expression decompositions keep their existing parsing path.

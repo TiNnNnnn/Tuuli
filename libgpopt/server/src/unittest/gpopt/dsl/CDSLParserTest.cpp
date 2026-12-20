@@ -1310,6 +1310,22 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 	if (!captured.Value() || !bound.Value() ||
 		std::string(captured->SzIdentity()) != bound->SzIdentity())
 		return GPOS_FAILED;
+	const std::string merge = "Compute<e0 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|"
+		"ProjectSet<ExprConcat(e0,e1) a2 s2>(Input<t0>)|AttrsUnion(a2,a0,a1);";
+	for (const char *args : {"(s2,s0,s1)", "(s2,s1,a0)"})
+	{
+		CAutoRef<CDSLRule> compact(Parse(mp, (merge + "AttrsUnion" + args).c_str()));
+		CAutoRef<CDSLRule> typed(Parse(mp, (merge + "SchemaUnion" + args).c_str()));
+		if (!compact.Value() || !typed.Value() ||
+			std::string(compact->SzIdentity()) != typed->SzIdentity())
+			return GPOS_FAILED;
+	}
+	for (const char *invalid : {"AttrsUnion(s2,a0,s1)", "AttrsUnion(s2,s1,e1)",
+								"AttrsUnion(s2,s2,s1)", "AttrsUnion(s2,s1,s0);AttrsUnion(a3,s1,s0)"})
+	{
+		CAutoRef<CDSLRule> bad(Parse(mp, (merge + invalid).c_str()));
+		if (bad.Value()) return GPOS_FAILED;
+	}
 	// The two domains follow the named predicate, even with keys or an Apply correlation.
 	for (const char *tree : {"InnerJoin<a2 a3 p0 a0 a1>(Input<t0>,Input<t1>)",
 							 "SemiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)",

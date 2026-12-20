@@ -4072,6 +4072,8 @@ class TraceFrameworkTest(unittest.TestCase):
                 # A scope must resolve to exactly one source slot pair in this corpus.
                 expanded = []
                 for clause in remaining:
+                    if clause.startswith('AttrsUnion(s'):
+                        clause = clause.replace('AttrsUnion', 'SchemaUnion', 1)
                     scope = re.fullmatch(r'AttrsSub\((p\d+),([ast]\d+),([ast]\d+)\)', clause)
                     if not scope:
                         expanded.append(clause)
