@@ -40,7 +40,7 @@ private:
 	};
 	using Path = std::vector<SStep>;
 
-	using RuleList = std::vector<const CDSLRule *>;
+	struct SRulePass;
 
 	// Both caches retain immutable expressions. Hashes only reject mismatches.
 	struct SExpressionKey
@@ -112,21 +112,18 @@ private:
 						 const std::string &targetPath,
 						 const CDSLTargetInputOriginArray &inputOrigins);
 	void DiscardTargetNodes(const std::string &prefix);
-	BOOL FCandidate(const CDSLRuleArray *pdrgCandidates,
-					const CDSLRule *prule) const;
 	BOOL FBudgetAvailable(const std::string &nodeKey, const CDSLRule *rule,
 						  const SDSLRulePolicy &policy) const;
 	void ReserveBudget(const std::string &nodeKey, const CDSLRule *rule,
 					   const SDSLRulePolicy &policy, ULONG addedNodes);
 	void ObserveReadyAlternatives(
 		const Path &path, const std::string &bindingPath, CExpression *pexprRoot,
-		CExpression *pexprSource,
-		const CDSLRule *pruleSelected, const RuleList &ordered,
-		const CDSLRuleArray *candidates, ULONG ulFirst);
+		CExpression *pexprSource, const CDSLRule *pruleSelected,
+		const SRulePass &pass, ULONG first);
 
-	BOOL FApplyAtNode(const RuleList &ordered, const Path &path,
-					  CExpression *root, CExpression *source, CExpression **newRoot);
-	BOOL FRunPass(const RuleList &rules, EDslRuleOrder order, CExpression **root);
+	BOOL FApplyAtNode(SRulePass &pass, const Path &path, CExpression *root,
+					  CExpression *source, CExpression **newRoot);
+	BOOL FRunPass(SRulePass &pass, EDslRuleOrder order, CExpression **root);
 	void RunPhase(EDslRulePhase phase, CExpression **ppexprRoot);
 
 public:

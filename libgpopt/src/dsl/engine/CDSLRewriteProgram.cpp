@@ -8,6 +8,7 @@
 #include "../CDSLExpressionTree.h"
 
 #include <algorithm>
+#include <functional>
 #include <optional>
 
 #include "gpos/common/CAutoRef.h"
@@ -201,22 +202,42 @@ CDSLRewriteProgram::DiscardTargetNodes(const std::string &prefix)
 	}
 }
 
-BOOL
-CDSLRewriteProgram::FCandidate(const CDSLRuleArray *pdrgCandidates,
-								   const CDSLRule *prule) const
+// Snapshot positions carry priority and the tie-break order of the rule library.
+struct CDSLRewriteProgram::SRulePass
 {
-	// Programmatically constructed rule arrays (unit tests and future catalog
-	// snapshots) need no process-global trie membership. Production rules always
-	// have a non-zero engine id and therefore use the trie exclusively.
-	if (0 == m_pengine->UlRuleId(prule))
-		return true;
-	for (ULONG candidate = 0; candidate < pdrgCandidates->Size(); ++candidate)
+	const std::vector<const CDSLRule *> &rules;
+	using Entry = std::pair<const CDSLRule *, ULONG>;
+	std::vector<Entry> indexed;
+	bool sorted = false;
+	std::vector<ULONG> direct;
+	std::vector<ULONG> selected;
+
+	explicit SRulePass(const std::vector<const CDSLRule *> &rules) : rules(rules) {}
+
+	void Select(const CDSLRuleArray &matches)
 	{
-		if ((*pdrgCandidates)[candidate] == prule)
-			return true;
+		// Programmatic rules can be absent from the process-wide trie.
+		selected = direct;
+		if (indexed.empty() || !matches.Size())
+			return;
+		auto byRule = [](const Entry &a, const Entry &b) {
+			return std::less<const CDSLRule *>{}(a.first, b.first);
+		};
+		if (!sorted)
+		{
+			std::sort(indexed.begin(), indexed.end(), byRule);
+			sorted = true;
+		}
+		for (ULONG i = 0; i < matches.Size(); ++i)
+		{
+			auto range = std::equal_range(indexed.begin(), indexed.end(),
+										  Entry{matches[i], 0}, byRule);
+			for (auto it = range.first; it != range.second; ++it)
+				selected.push_back(it->second);
+		}
+		std::sort(selected.begin(), selected.end());
 	}
-	return false;
-}
+};
 
 BOOL
 CDSLRewriteProgram::FBudgetAvailable(const std::string &nodeKey,
@@ -256,9 +277,8 @@ CDSLRewriteProgram::ReserveBudget(const std::string &nodeKey, const CDSLRule *ru
 void
 CDSLRewriteProgram::ObserveReadyAlternatives(
 	const Path &path, const std::string &bindingPath, CExpression *pexprRoot,
-	CExpression *pexprSource,
-	const CDSLRule *pruleSelected,
-	const RuleList &ordered, const CDSLRuleArray *candidates, ULONG ulFirst)
+	CExpression *pexprSource, const CDSLRule *pruleSelected,
+	const SRulePass &pass, ULONG first)
 {
 	// This is validation telemetry, not search. With tracing disabled the RBO
 	// retains its first-applicable cost and evaluates no losing alternatives.
@@ -267,11 +287,9 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 		return;
 	}
 
-	for (ULONG ul = ulFirst; ul < ordered.size(); ul++)
+	for (ULONG i = first; i < pass.selected.size(); ++i)
 	{
-		const CDSLRule *prule = ordered[ul];
-		if (!FCandidate(candidates, prule))
-			continue;
+		const auto *prule = pass.rules[pass.selected[i]];
 		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
 		auto decision = m_pengine->Evaluate(
 			m_mp, prule, pexprSource, true /*fingerprint*/);
@@ -305,7 +323,7 @@ CDSLRewriteProgram::ObserveReadyAlternatives(
 }
 
 BOOL
-CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
+CDSLRewriteProgram::FApplyAtNode(SRulePass &pass,
 								 const Path &path, CExpression *pexprRoot,
 								 CExpression *pexprSource,
 								 CExpression **ppexprNewRoot)
@@ -316,21 +334,19 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 	*ppexprNewRoot = nullptr;
 	if (m_fHardBudgetExhausted || !pexprSource->Pop()->FLogical())
 		return false;
-	std::string bindingPath;
 
 	CAutoRef<CDSLRuleArray> candidates(m_pengine->PdrgpruleCandidates(
 		m_mp, pexprSource->Pop()->Eopid(), pexprSource,
 		false /*fFilterCBO: this scheduler applies its own RBO snapshot*/));
+	pass.Select(*candidates.Value());
+	if (pass.selected.empty())
+		return false;
+	const auto bindingPath = StrPath(path);
 	std::optional<SExpressionKey> source;
 	Lineage *lineage = nullptr;
-	for (ULONG ulRule = 0; ulRule < ordered.size(); ulRule++)
+	for (ULONG i = 0; i < pass.selected.size(); ++i)
 	{
-		const CDSLRule *prule = ordered[ulRule];
-		if (!FCandidate(candidates.Value(), prule))
-			continue;
-
-		if (bindingPath.empty())
-			bindingPath = StrPath(path);
+		const auto *prule = pass.rules[pass.selected[i]];
 		const SDSLRulePolicy &policy = m_psnapshot->Policy(prule);
 		std::string nodeKey;
 		if (!policy.m_fFixpoint || 0 != policy.m_ulBudgetPerNode)
@@ -440,7 +456,7 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 								 "source_alternative_replaced", nullptr, pexprRoot,
 								 bindingPath.c_str());
 		ObserveReadyAlternatives(path, bindingPath, pexprRoot, pexprSource,
-								 prule, ordered, candidates.Value(), ulRule + 1);
+								 prule, pass, i + 1);
 		decision.PublishSharedInputs();
 		*ppexprNewRoot = pexprNewRoot;
 		return true;
@@ -449,10 +465,10 @@ CDSLRewriteProgram::FApplyAtNode(const RuleList &ordered,
 }
 
 BOOL
-CDSLRewriteProgram::FRunPass(const RuleList &rules, EDslRuleOrder order,
+CDSLRewriteProgram::FRunPass(SRulePass &pass, EDslRuleOrder order,
 							  CExpression **root)
 {
-	if (rules.empty())
+	if (pass.indexed.empty() && pass.direct.empty())
 		return false;
 
 	const BOOL bottomUp = EdslorderBottomUp == order;
@@ -466,7 +482,7 @@ CDSLRewriteProgram::FRunPass(const RuleList &rules, EDslRuleOrder order,
 		// Top-down tries a node on entry, bottom-up after its last child.
 		const bool visit = bottomUp ? next == node->Arity() : next == 0;
 		CExpression *replacement = nullptr;
-		if (visit && FApplyAtNode(rules, path, *root, node, &replacement))
+		if (visit && FApplyAtNode(pass, path, *root, node, &replacement))
 		{
 			// The replacement rebuilt all ancestors. Rebind before releasing them.
 			node = replacement;
@@ -501,11 +517,18 @@ CDSLRewriteProgram::FRunPass(const RuleList &rules, EDslRuleOrder order,
 void
 CDSLRewriteProgram::RunPhase(EDslRulePhase phase, CExpression **root)
 {
-	RuleList topDown, bottomUp;
-	for (const auto *rule : m_psnapshot->RboRules(phase))
+	const auto &rules = m_psnapshot->RboRules(phase);
+	if (rules.empty())
+		return;
+	SRulePass topDown(rules), bottomUp(rules);
+	for (ULONG i = 0; i < rules.size(); ++i)
 	{
-		const auto order = m_psnapshot->Policy(rule).m_edslorder;
-		(order == EdslorderTopDown ? topDown : bottomUp).push_back(rule);
+		const auto order = m_psnapshot->Policy(rules[i]).m_edslorder;
+		auto &pass = order == EdslorderTopDown ? topDown : bottomUp;
+		if (m_pengine->UlRuleId(rules[i]))
+			pass.indexed.emplace_back(rules[i], i);
+		else
+			pass.direct.push_back(i);
 	}
 
 	BOOL changed;

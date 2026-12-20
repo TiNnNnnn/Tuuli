@@ -1,0 +1,11 @@
+- rule: '*'
+  placement: rbo
+  phase: pre_join
+  effect: changes_join_graph
+  order: bottom_up
+- rule: 58483b210e2ba41f
+  placement: rbo
+  phase: pre_join
+  effect: preserves_join_graph
+  order: bottom_up
+  priority: 1

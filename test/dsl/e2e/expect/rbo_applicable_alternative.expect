@@ -17,6 +17,20 @@
       "not_contains": [
         "\"status\":\"applied_rbo\",\"rule_hash\":\"58483b210e2ba41f\""
       ]
+    },
+    {
+      "name": "reverse_priority",
+      "trace": true,
+      "policy": "rbo_reverse_priority.policy",
+      "stats_experiment": "discover_experiment.yaml",
+      "contains": [
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"58483b210e2ba41f\"",
+        "\"status\":\"applicable_rbo\",\"rule_hash\":\"99e455b4667b3729\"",
+        "\"selected_rule_hash\":\"58483b210e2ba41f\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"99e455b4667b3729\""
+      ]
     }
   ],
   "rows": {
