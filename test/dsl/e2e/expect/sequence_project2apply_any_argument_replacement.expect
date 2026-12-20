@@ -54,7 +54,6 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_sequence_project2apply_boolean.policy",
-      "stats_experiment": "sequence_project2apply_any_argument_replacement.yaml",
       "native_observation": "restored_function_program",
       "native_receipt_fields": {
         "rule_instance_checked": true,
@@ -82,7 +81,8 @@
             "CLogicalProject",
             "CLogicalSelect",
             "CLogicalGet"
-          ]
+          ],
+          "source_fingerprint": "f045d03a66e75945"
         }
       ],
       "provenance": {

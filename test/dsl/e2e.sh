@@ -33,6 +33,8 @@ Usage: $0 [-t CASE]...
                    Disable audited semantic rewrites; require ORCA plans and enable native xform tracing
   --capture-native-instances
                    Save plans from passing SQL cases for offline proofs without invoking RuleSolver
+  --draft-native-route N
+                   Draft source/target assertions for replacement route N in ARTIFACT_DIR/*.routes.json
   --check-native-instances
                    Kernel-check expected captured source/target occurrences (RuleSolver/Rocq required)
                    DSL_NATIVE_JOBS sets proof workers (default 1). Replay saved proofs with
@@ -78,6 +80,11 @@ while (( $# > 0 )); do
             (( $# >= 2 )) || fail "$1 requires a runtime coverage.json"
             [[ -r "$2" ]] || fail "runtime audit not found: $2"
             AUDIT_ARGS=(--disable-semantic-xforms "$2")
+            shift 2
+            ;;
+        --draft-native-route)
+            (( $# >= 2 )) || fail "$1 requires a positive route sequence"
+            NATIVE_CHECK_ARGS+=("$1" "$2")
             shift 2
             ;;
         --check-native-instances|--capture-native-instances)

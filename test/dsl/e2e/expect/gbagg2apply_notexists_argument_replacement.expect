@@ -55,10 +55,37 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_gbagg2apply_notexists_direct.policy",
+      "native_observation": "restored_function_program",
+      "native_receipt_fields": {
+        "rule_instance_checked": true,
+        "observation": "restored_function_program"
+      },
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
         "\"status\":\"applied\",\"rule_hash\":\"c495ae45c6e7d9fa\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c495ae45c6e7d9fa",
+          "route_sequence": 1,
+          "source_fingerprint": "8df198b017dbd867",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

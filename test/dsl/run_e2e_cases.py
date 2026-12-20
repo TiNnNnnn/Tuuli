@@ -3,7 +3,7 @@
 
 from __future__ import annotations
 
-from native_routes import canonical, match_routes, read_records, source_binding_matches
+from native_routes import canonical, capture_config, draft_routes, match_routes, read_records, source_binding_matches
 from native_checks import check_native_routes
 from replacement_contract import (validate_replacement_matrix, XFORM_RE, REPLACEMENT_STATES, PROVENANCE_SOURCES)
 
@@ -44,6 +44,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--artifact-dir", type=pathlib.Path, required=True)
     parser.add_argument("--cases")
     native = parser.add_mutually_exclusive_group()
+    native.add_argument("--draft-native-route", type=int, metavar="N")
     native.add_argument("--capture-native-instances", action="store_true")
     native.add_argument("--check-native-instances", action="store_true",
                         help="Kernel-check each expected source route and constructed target (requires RuleSolver/Rocq)")
@@ -189,23 +190,28 @@ def policy_setting(args: argparse.Namespace, expected: dict[str, object]) -> str
     return f"SET pg_orca.dsl_rule_policy_path='{escaped}';"
 
 
-def experiment_setting(args: argparse.Namespace, expected: dict[str, object]) -> str:
+def experiment_setting(args: argparse.Namespace, expected: dict[str, object], config=None) -> str:
     experiment = expected.get("stats_experiment")
-    if experiment is None:
+    if config is None and experiment is None and "rule_source_routes" in expected:
+        config = capture_config(expected["rule_source_routes"])
+    if config is not None:
+        with tempfile.NamedTemporaryFile("w", dir=args.artifact_dir, prefix="capture-",
+                                         suffix=".yaml", delete=False) as fixture:
+            fixture.write(config)
+            path = pathlib.Path(fixture.name).resolve()
+    elif experiment is None:
         return "RESET pg_orca.dsl_stats_experiment_path;"
-    if (
-        not isinstance(experiment, str)
-        or pathlib.Path(experiment).name != experiment
-    ):
-        raise ValueError(f"invalid experiment fixture name: {experiment!r}")
-    path = (args.policy_dir / experiment).resolve()
-    if not path.is_file():
-        raise ValueError(f"experiment fixture not found: {path}")
+    else:
+        if not isinstance(experiment, str) or pathlib.Path(experiment).name != experiment:
+            raise ValueError(f"invalid experiment fixture name: {experiment!r}")
+        path = (args.policy_dir / experiment).resolve()
+        if not path.is_file():
+            raise ValueError(f"experiment fixture not found: {path}")
     escaped = str(path).replace("'", "''")
     return f"SET pg_orca.dsl_stats_experiment_path='{escaped}';"
 
 
-def run_plan(args: argparse.Namespace, query: str, plan: dict[str, object]) -> str:
+def run_plan(args: argparse.Namespace, query: str, plan: dict[str, object], *, config=None) -> str:
     enabled = "on" if plan.get("dsl", True) else "off"
     trace = "on" if plan.get("trace", False) else "off"
     xform_trace = "on" if plan.get("xform_trace", plan.get("trace", False)) else "off"
@@ -221,7 +227,7 @@ LOAD 'pg_orca';
 SET pg_orca.enable_orca=on;
 SET pg_orca.enable_dsl_rule={enabled};
 {policy_setting(args, plan)}
-{experiment_setting(args, plan)}
+{experiment_setting(args, plan, config)}
 {bool_guc_setting('pg_orca.enable_assert_maxonerow', plan.get('assert_maxonerow'), False)}
 {bool_guc_setting('optimizer_cte_inlining', plan.get('cte_inlining', 'default'), False)}
 {cte_inlining_bound_setting(plan)}
@@ -570,12 +576,36 @@ def minimal_rule_sets(args, query, expectation, postgres_rows, artifact):
     return {"candidates": rules, "minimal_for_operator": minima}
 
 
+def draft_replacement(args, query, plans, route):
+    """Resolve the live fingerprint, then request complete bindings for exactly that input."""
+    replacements = [p for p in plans if p["name"] == "replacement"]
+    if len(replacements) != 1 or "stats_experiment" in replacements[0]:
+        raise ValueError("draft requires one replacement plan without an explicit experiment")
+    plan = dict(replacements[0], trace=True)
+    probe = f"experiment: native-route\ndiscover: false\ntemplate_route: {route}\ncardinalities:\n"
+    records = read_records(run_plan(args, query, plan, config=probe))
+    matches = [r["route_input_context"] for r in records
+               if r.get("kind") == "rule_route" and r.get("route_sequence") == route
+               and isinstance(r.get("route_input_context"), dict)]
+    if len(matches) != 1:
+        raise ValueError(f"expected one occurrence of route {route}, found {len(matches)}")
+    selector = {"route_sequence": route, "source_fingerprint": matches[0].get("template_fingerprint")}
+    output = run_plan(args, query, plan, config=capture_config([selector]))
+    patterns = draft_routes(read_records(output))
+    if any(p[key] != value for p in patterns for key, value in selector.items()):
+        raise ValueError("source changed between route discovery and binding capture")
+    return {"rule_source_routes": patterns}
+
+
 def selected(case_name: str, patterns: list[str]) -> bool:
     return any(fnmatch.fnmatchcase(case_name, pattern) for pattern in patterns)
 
 
 def main() -> int:
     args = parse_args()
+    route = getattr(args, "draft_native_route", None)
+    if route is not None and route < 1:
+        raise ValueError("expected a positive route sequence")
     patterns = args.cases.split(",") if args.cases else ["*"]
     sql_files = [
         path
@@ -606,6 +636,9 @@ def main() -> int:
         (args.artifact_dir / "native-results.json").unlink(missing_ok=True)
     for sql_path in sql_files:
         case_name = sql_path.stem
+        draft = args.artifact_dir / f"{case_name}.routes.json"
+        if route is not None:
+            draft.unlink(missing_ok=True)
         expect_path = args.expect_dir / f"{case_name}.expect"
         expected_text = expect_path.read_text(encoding="utf-8")
         expectation = json.loads(expected_text)
@@ -656,6 +689,10 @@ def main() -> int:
             if diff_path.exists():
                 diff_path.unlink()
             captures.update(case_captures)
+            if route is not None:
+                fragment = draft_replacement(args, query, expectation["plans"], route)
+                draft.write_text(canonical(fragment), encoding="utf-8")
+                print(f"Draft only, review before use: {draft}")
             print(f"ok {case_name}", flush=True)
         else:
             diff = difflib.unified_diff(

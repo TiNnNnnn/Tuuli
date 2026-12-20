@@ -55,7 +55,6 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_gbagg2apply_all_direct.policy",
-      "stats_experiment": "gbagg2apply_all_argument_replacement.yaml",
       "native_observation": "restored_function_program",
       "native_receipt_fields": {
         "rule_instance_checked": true,
@@ -83,7 +82,8 @@
             "CLogicalProject",
             "CLogicalSelect",
             "CLogicalGet"
-          ]
+          ],
+          "source_fingerprint": "9754dbe54929a872"
         }
       ],
       "provenance": {

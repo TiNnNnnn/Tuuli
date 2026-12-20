@@ -182,13 +182,15 @@ from ml_orca.graph.render_rule_dependency_graph import graph_counts, query_edge_
 from ml_orca.trace.replacement_rule_classification import audit_rule_file, audit_rule_text
 from ml_orca.collect.run_dphyper_stability import imported_cases, parse_dphyper_events, summarize
 from native_checks import check_native_routes, native_rule_texts, native_server_abi
-from native_routes import bind_source_captures, source_route_occurrences
+from native_routes import bind_source_captures, capture_config, draft_routes, source_route_occurrences
 from run_e2e_cases import (
     run_sql as run_e2e_sql,
     actual_rows,
     actual_plan,
     bool_guc_setting,
     disabled_xform_settings,
+    draft_replacement,
+    experiment_setting,
     memo_provenance,
     produced_alternative,
     validate_replacement_matrix,
@@ -747,6 +749,25 @@ class TraceFrameworkTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "one captured root"):
             root_column_changes(tree({}), {"nodes": []})
 
+    def test_route_draft_requires_a_stable_source_on_both_runs(self):
+        plans = [{"name": "replacement", "policy": "isolate.policy"}]
+        observed = {"kind": "rule_route", "route_sequence": 2,
+                    "route_input_context": {"template_fingerprint": "0123456789abcdef"}}
+        pattern = {"route_sequence": 2, "source_fingerprint": "0123456789abcdef"}
+        with patch("run_e2e_cases.run_plan") as run, \
+             patch("run_e2e_cases.read_records", return_value=[observed]), \
+             patch("run_e2e_cases.draft_routes", return_value=[pattern]):
+            self.assertEqual(draft_replacement(None, "SELECT 1", plans, 2), {"rule_source_routes": [pattern]})
+            probe, capture = run.call_args_list
+            self.assertNotIn("template_bindings", probe.kwargs["config"])
+            self.assertEqual(capture.kwargs["config"], capture_config([pattern]))
+            self.assertEqual(capture.args[2], dict(plans[0], trace=True))
+            with self.assertRaisesRegex(ValueError, "found 0"):
+                draft_replacement(None, "SELECT 1", plans, 1)
+            observed["route_input_context"]["template_fingerprint"] = "fedcba9876543210"
+            with self.assertRaisesRegex(ValueError, "source changed"):
+                draft_replacement(None, "SELECT 1", plans, 2)
+
     def test_source_routes_require_one_live_occurrence_not_query_input(self) -> None:
         import copy
         snapshot = {"schema": "pgorca.dsl.plan-template.v1", "complete": True,
@@ -770,6 +791,8 @@ class TraceFrameworkTest(unittest.TestCase):
         self.assertEqual(len(captures), 1)
         self.assertIs(captures[0]["snapshot"], snapshot)
         self.assertIs(captures[0]["bindings"], candidate["binding_context"]["source_bindings"])
+        with self.assertRaisesRegex(ValueError, "constructed target"):
+            draft_routes([route, candidate])
         with patch("ml_orca.collect.run_workload_comparison.trace_records", return_value=[route, candidate]):
             self.assertEqual(actual_plan(expected, "decoded trace"), expected)
         closed = {"kind": "rule_route_outcome", "route_sequence": 2}
@@ -819,6 +842,21 @@ class TraceFrameworkTest(unittest.TestCase):
         self.assertIs(captured["target_snapshot"], snapshot)
         self.assertIs(captured["construction"], construction)
         self.assertEqual(captured["target_operators"], ["CLogicalProject"])
+        draft = draft_routes([route, candidate, dict(candidate, sequence=2)])
+        self.assertEqual(draft, [dict(pattern, source_fingerprint="0123456789abcdef",
+                                      target_operators=["CLogicalProject"])])
+        with tempfile.TemporaryDirectory() as directory:
+            args = SimpleNamespace(artifact_dir=Path(directory), policy_dir=Path(directory))
+            setting = experiment_setting(args, {"rule_source_routes": draft})
+            fixture, = Path(directory).glob("*.yaml")
+            self.assertIn(str(fixture.resolve()), setting)
+            self.assertIn("template_route: 2\ntemplate_fingerprint: 0123456789abcdef\n", fixture.read_text())
+            self.assertEqual(experiment_setting(args, dict(expected, stats_experiment=fixture.name)), setting)
+        for bad in ([], [pattern], [dict(draft[0], route_sequence=True)],
+                    [dict(draft[0], source_fingerprint="0123456789abcdef\n")],
+                    draft + [dict(draft[0], route_sequence=3)]):
+            with self.assertRaises(ValueError):
+                capture_config(bad)
         for change in (
             lambda c: c.pop("target_fingerprint"),
             lambda c: c.update(target_fingerprint="0123456789abcdef"),

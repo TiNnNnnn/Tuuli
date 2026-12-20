@@ -248,3 +248,38 @@ def match_routes(records, patterns):
             matched.update(hits)
             selected.append(occurrence)
     return [p for i, p in enumerate(patterns) if i in matched], selected
+
+
+def capture_config(patterns):
+    """One experiment can capture several candidates on one source route."""
+    selector = None
+    if not isinstance(patterns, list) or not patterns:
+        raise ValueError("missing source route patterns")
+    for pattern in patterns:
+        if not isinstance(pattern, dict):
+            raise ValueError("invalid source route pattern")
+        route, fingerprint = pattern.get("route_sequence"), pattern.get("source_fingerprint")
+        if (type(route) is not int or route < 1 or not isinstance(fingerprint, str)
+                or not re.fullmatch(r"[0-9a-f]{16}", fingerprint)):
+            raise ValueError("capture requires a route sequence and source fingerprint")
+        if selector and selector != (route, fingerprint):
+            raise ValueError("conflicting source routes in one capture")
+        selector = route, fingerprint
+    return ("experiment: native-route\ndiscover: false\n"
+            f"template_route: {route}\ntemplate_fingerprint: {fingerprint}\n"
+            "template_root: r\ntemplate_bindings: true\ncardinalities:\n")
+
+
+def draft_routes(records):
+    """Draft structural assertions only. Review against independent SQL and provenance checks."""
+    patterns = []
+    for item in source_route_occurrences(records):
+        if not item.get("target_operators"):
+            raise ValueError("candidate has no constructed target")
+        pattern = {key: item[key] for key in (
+            "rule_hash", "route_sequence", "source_fingerprint", "operators", "target_operators")}
+        if pattern not in patterns:
+            patterns.append(pattern)
+    if not patterns:
+        raise ValueError("no evaluated source/target pairs")
+    return patterns
