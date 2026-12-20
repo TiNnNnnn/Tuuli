@@ -26,6 +26,9 @@
         "CXformUnion2UnionAll",
         "CXformCollapseGbAgg"
       ],
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\"",
@@ -42,6 +45,34 @@
       ],
       "alternative": [
         "CXformDSLRule_Agg"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "b8d238534963ca6b",
+          "route_sequence": 22,
+          "source_fingerprint": "accadbb33da05fd7",
+          "target_fingerprint": "f1fa18b5c771471e",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalUnionAll",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalUnionAll",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalUnionAll",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],
