@@ -41,6 +41,8 @@ struct SBuildCtx
 	std::vector<SPremise> premises;
 	std::unordered_set<std::string> names;
 	std::unordered_map<std::string, std::string> captures;
+	// A predicate used at multiple source sites has no implicit scope.
+	std::unordered_map<std::string, std::pair<std::string, std::string>> predicate_scopes;
 	ULONG next_expr = 0;
 	ULONG next_id = 0;
 	BOOL requires_typed_list = false;

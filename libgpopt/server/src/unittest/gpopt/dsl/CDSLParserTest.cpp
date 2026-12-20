@@ -1294,6 +1294,19 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 	CRefCount::SafeRelease(expanded);
 	if (!same)
 		return GPOS_FAILED;
+	// The two domains follow the named predicate, even with keys or an Apply correlation.
+	for (const char *tree : {"InnerJoin<a2 a3 p0 a0 a1>(Input<t0>,Input<t1>)",
+							 "SemiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)",
+							 "AntiJoinNotIn<p1 a2 a3 p0 a0 a1>(Input<t0>,Input<t1>)",
+							 "SemiApply<p1 a2 a3 a1>(Input<t1>,Filter<p0 a0 a1>(Input<t0>))"})
+	{
+		const std::string pair = std::string(tree) + "|Input<t2>|t2 := t0;";
+		CAutoRef<CDSLRule> scoped(Parse(mp, (pair + "AttrsSub(p0,t0,t1)").c_str()));
+		CAutoRef<CDSLRule> explicit_reads(Parse(mp, (pair + "AttrsSub(a0,t0);AttrsSub(a1,t1)").c_str()));
+		if (!scoped.Value() || !explicit_reads.Value() ||
+			std::string(scoped->SzIdentity()) != explicit_reads->SzIdentity())
+			return GPOS_FAILED;
+	}
 	CDSLRule *bad = CDSLRuleParser::PdslruleParse(
 		mp, "Input<t0>|Input<t0>|", nullptr, nullptr, EDslSyntax::V1);
 	if (nullptr != bad)
@@ -1302,6 +1315,11 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 		return GPOS_FAILED;
 	}
 	for (auto text : {"Input<t0>|Input<t0>|t0 := t0",
+					  "Filter<p0 a0>(Input<t0>)|Input<t0>|AttrsSub(p0,t0,t0)",
+					  "Filter<p0 a0 a1>(Input<t0>)|Input<t0>|AttrsSub(p0,t0,p0)",
+					  "Filter<p0 a0 a1>(Input<t0>)|Input<t0>|AttrsSub(a0,t0,t0)",
+					  "Filter<p0 a0 a1>(Filter<p0 a2 a3>(Input<t0>))|Input<t0>|AttrsSub(p0,t0,t0)",
+					  "Input<t0>|Filter<p0 a0 a1>(Input<t0>)|AttrsSub(p0,t0,t0)",
 					  "Input<t0>|Input<t1>|t1 := t0;ErrorFree(t0,t9)",
 					  "Input<t0>|Input<t1>|t1 := t0;Deterministic(t0,)",
 					  "Proj<a0 s0>(Input<t0>)|Proj<a1 a0>(Input<t1>)|t1 := t0;a1 := a0"})

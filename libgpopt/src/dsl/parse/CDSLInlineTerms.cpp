@@ -76,6 +76,18 @@ SBuildCtx::AppendClauses(dsl::DSLRuleParser::ConstraintsContext *clauses)
 	for (auto *node : clauses->constraint())
 	{
 		const auto name = node->ID()->getText();
+		if (syntax != EDslSyntax::V1 && name == "AttrsSub" && node->SYMBOL().size() == 3)
+		{
+			auto scope = predicate_scopes.find(node->SYMBOL(0)->getText());
+			if (scope == predicate_scopes.end() || scope->second.first.empty())
+			{
+				Fail("AttrsSub with two domains requires one source predicate with two read sets");
+				return;
+			}
+			premises.push_back({name, {scope->second.first, node->SYMBOL(1)->getText()}});
+			premises.push_back({name, {scope->second.second, node->SYMBOL(2)->getText()}});
+			continue;
+		}
 		if (syntax != EDslSyntax::V1 && (name == "ErrorFree" || name == "Deterministic"))
 		{
 			for (auto *symbol : node->SYMBOL())

@@ -4056,6 +4056,21 @@ class TraceFrameworkTest(unittest.TestCase):
                 list_outputs = dict((expr, attrs) for attrs, expr in
                                     re.findall(r'OutputAttrs\((a\d+),(e\d+)\)', clauses))
                 remaining = clauses.split(';')
+                # Reconstruct the two original reads independently of the parser.
+                # A scope must resolve to exactly one source slot pair in this corpus.
+                expanded = []
+                for clause in remaining:
+                    scope = re.fullmatch(r'AttrsSub\((p\d+),([ast]\d+),([ast]\d+)\)', clause)
+                    if not scope:
+                        expanded.append(clause)
+                        continue
+                    predicate, left, right = scope.groups()
+                    self.assertEqual(len(re.findall(rf'\b{predicate}\b', source)), 1)
+                    reads = re.findall(rf'\b{predicate} (a\d+) (a\d+)\b', source)
+                    self.assertEqual(len(reads), 1)
+                    a, b = reads[0]
+                    expanded.extend((f'AttrsSub({a},{left})', f'AttrsSub({b},{right})'))
+                remaining = expanded
                 for guard in added:
                     self.assertEqual(remaining.count(guard), 1, guard)
                     remaining.remove(guard)

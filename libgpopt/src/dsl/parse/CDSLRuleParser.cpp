@@ -130,6 +130,19 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 			name = bctx.TargetSlot(name);
 		const EDslSymbolKind esymk =
 			CDSLOpKindTable::EsymkindAt(edslop, ul, ul_given, edslsort);
+		if (EdslsideSource == eside && EdslsymPred == esymk && term->SYMBOL() &&
+			EDslSyntax::V1 != bctx.syntax)
+		{
+			// Predicate slots carry two read sets (left/right or local/outer).
+			// An Apply correlation slot belongs to its input, not the predicate.
+			auto [it, fresh] = bctx.predicate_scopes.try_emplace(name);
+			if (fresh && ul + 2 < ul_given &&
+				EdslsymAttrs == CDSLOpKindTable::EsymkindAt(edslop, ul + 1, ul_given, edslsort) &&
+				EdslsymAttrs == CDSLOpKindTable::EsymkindAt(edslop, ul + 2, ul_given, edslsort))
+				it->second = {symlist_ctx->term(ul + 1)->getText(), symlist_ctx->term(ul + 2)->getText()};
+			else
+				it->second = {};
+		}
 		if (explicitPredicate && CDSLOpKindTable::WcSymPrefix(esymk) != name[0])
 		{
 			bctx.Fail(
@@ -345,6 +358,17 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 		}
 		if (!ok)
 		{
+			pdrgpsym->Release();
+			pdrgpcon->Release();
+			return nullptr;
+		}
+		if (EDslSyntax::V1 != bctx.syntax && EdslconAttrsSub == edslcon &&
+			(EdslsymAttrs != (*pdrgpsym)[0]->Esymkind() ||
+			 (EdslsymAttrs != (*pdrgpsym)[1]->Esymkind() &&
+			  EdslsymTable != (*pdrgpsym)[1]->Esymkind() &&
+			  EdslsymSchema != (*pdrgpsym)[1]->Esymkind())))
+		{
+			bctx.Fail("AttrsSub expects attributes and a column domain");
 			pdrgpsym->Release();
 			pdrgpcon->Release();
 			return nullptr;
