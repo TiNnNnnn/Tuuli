@@ -37,6 +37,7 @@ Usage: $0 [-t CASE]...
                    Kernel-check expected captured source/target occurrences (RuleSolver/Rocq required)
                    DSL_NATIVE_JOBS sets proof workers (default 1). Replay saved proofs with
                    python3 test/dsl/native_batch.py ARTIFACT_DIR -j N
+                   Add -t 'CASE_GLOB' or --failed for a partial replay under ARTIFACT_DIR/replay/
   -h, --help       Show this help
 EOF
 }

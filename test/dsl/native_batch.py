@@ -2,10 +2,12 @@
 
 import argparse
 from concurrent.futures import ProcessPoolExecutor
+from fnmatch import fnmatchcase
 import hashlib
 import json
 from pathlib import Path
 import sys
+from time import monotonic
 import traceback
 
 
@@ -19,30 +21,46 @@ def requested(plan):
 
 
 def _check(task):
-    checker, root, name, entry = task
+    checker, source, root, name, entry = task
+    start = monotonic()
     try:
-        if Path(name).name != name:
-            raise ValueError("invalid capture name")
         (root / f"{name}.native-error.log").unlink(missing_ok=True)
-        output = (root / f"{name}.plan").read_bytes()
+        output = (source / f"{name}.plan").read_bytes()
         if hashlib.sha256(output).hexdigest() != entry["sha256"]:
             raise ValueError("plan changed since SQL capture")
         count = checker(entry["plan"], output.decode(), root / f"{name}.native-instances")
         if not count:
             raise ValueError("no expected source routes")
-        return {"checked": count}
+        result = {"checked": count}
     except Exception as error:
         # Keep the other cases running, including when one proof times out.
-        (root / f"{Path(name).name}.native-error.log").write_text(traceback.format_exc(), encoding="utf-8")
-        return {"checked": 0, "error": f"{type(error).__name__}: {error}"[:400]}
+        (root / f"{name}.native-error.log").write_text(traceback.format_exc(), encoding="utf-8")
+        result = {"checked": 0, "error": f"{type(error).__name__}: {error}"[:400]}
+    return {**result, "seconds": round(monotonic() - start, 3)}
 
 
-def verify(root, captures, checker, jobs=1):
+def verify(source, captures, checker, jobs=1, *, pattern=None, failed=False):
+    if any(not name or Path(name).name != name for name in captures):
+        raise ValueError("invalid capture name")
+    root = source
+    if pattern is not None or failed:
+        # A partial run cannot replace the last full report or its receipts.
+        root = source / "replay"
+        if failed:
+            previous = json.loads((source / "native-results.json").read_text(encoding="utf-8"))
+            if previous.keys() != captures.keys():
+                raise ValueError("full report does not match captured plans")
+            captures = {k: v for k, v in captures.items() if not previous[k]["checked"]}
+        if pattern is not None:
+            captures = {k: v for k, v in captures.items()
+                        if fnmatchcase(k, pattern) or fnmatchcase(k.rpartition(".")[0], pattern)}
+        root.mkdir(exist_ok=True)
+        print(f"Partial replay of {len(captures)} plan(s) in {root}")
     if jobs < 1 or not captures:
         raise ValueError("positive jobs and at least one captured plan required")
     report = root / "native-results.json"
     report.unlink(missing_ok=True)
-    tasks = [(checker, root, name, entry) for name, entry in captures.items()]
+    tasks = [(checker, source, root, name, entry) for name, entry in captures.items()]
     if jobs == 1:
         results = list(map(_check, tasks))
     else:
@@ -58,11 +76,14 @@ def verify(root, captures, checker, jobs=1):
 
 
 if __name__ == "__main__":
-    from run_e2e_cases import check_native_routes
+    from native_checks import check_native_routes
 
     parser = argparse.ArgumentParser(description="Replay saved proof inputs only. Does not run SQL or verify the current build.")
     parser.add_argument("artifacts", type=Path)
     parser.add_argument("-j", "--jobs", type=int, default=1)
+    parser.add_argument("-t", "--test", help="case name or case.plan glob, writes to replay/")
+    parser.add_argument("--failed", action="store_true", help="retry failures from the last full report")
     args = parser.parse_args()
     batch = json.loads((args.artifacts / "native-captures.json").read_text(encoding="utf-8"))
-    sys.exit(0 if verify(args.artifacts, batch, check_native_routes, args.jobs) else 1)
+    sys.exit(0 if verify(args.artifacts, batch, check_native_routes, args.jobs,
+                         pattern=args.test, failed=args.failed) else 1)

@@ -181,15 +181,12 @@ from ml_orca.graph.merge_rule_graph import merge_graph, read_trace_inputs, rende
 from ml_orca.graph.render_rule_dependency_graph import graph_counts, query_edge_support
 from ml_orca.trace.replacement_rule_classification import audit_rule_file, audit_rule_text
 from ml_orca.collect.run_dphyper_stability import imported_cases, parse_dphyper_events, summarize
+from native_checks import check_native_routes, native_rule_texts, native_server_abi
+from native_routes import bind_source_captures, source_route_occurrences
 from run_e2e_cases import (
     run_sql as run_e2e_sql,
     actual_rows,
     actual_plan,
-    bind_source_captures,
-    source_route_occurrences,
-    native_rule_texts,
-    check_native_routes,
-    native_server_abi,
     bool_guc_setting,
     disabled_xform_settings,
     memo_provenance,
@@ -439,6 +436,28 @@ class TraceFrameworkTest(unittest.TestCase):
             self.assertIn("changed", results["a"]["error"])
             self.assertEqual(results["b"]["checked"], 2)
 
+    def test_native_partial_replay_isolated_from_full_acceptance(self):
+        import native_batch
+        with tempfile.TemporaryDirectory() as directory, patch("builtins.print"):
+            root = Path(directory)
+            batch = {k: native_batch.capture({}, k) for k in ("one.on", "two.on", "two.off")}
+            for name in batch:
+                (root / f"{name}.plan").write_text(name)
+            report = root / "native-results.json"
+            full = {k: {"checked": int(k != "two.on")} for k in batch}
+            report.write_text(json.dumps(full))
+            check = MagicMock(return_value=1)
+            self.assertTrue(native_batch.verify(root, batch, check, failed=True))
+            check.assert_called_once_with({}, "two.on", root / "replay/two.on.native-instances")
+            self.assertTrue(native_batch.verify(root, batch, check, pattern="two"))
+            partial = json.loads((root / "replay/native-results.json").read_text())
+            self.assertEqual(set(partial), {"two.on", "two.off"})
+            self.assertEqual(json.loads(report.read_text()), full)
+            with self.assertRaises(ValueError):
+                native_batch.verify(root, batch, check, pattern="unknown*")
+            with self.assertRaises(ValueError):
+                native_batch.verify(root, {"one.on": batch["one.on"]}, check, failed=True)
+
     def test_e2e_expected_sqlstate_rejects_success_and_other_failures(self) -> None:
         args = SimpleNamespace(psql="psql", host="socket", port="1")
         for code, output, accepted in (
@@ -641,7 +660,7 @@ class TraceFrameworkTest(unittest.TestCase):
                         "dst_rule": "consumer", "dst_candidate_sequence": dst}
             with self.subTest(src=src, dst=dst), patch(
                     "ml_orca.collect.run_workload_comparison.trace_records", return_value=[producer, observed]
-            ), patch("run_e2e_cases.source_route_occurrences", return_value=captures):
+            ), patch("native_routes.source_route_occurrences", return_value=captures):
                 result = actual_plan(expected, "trace")
                 self.assertEqual(result["rule_edges"], [edge] if matches else [])
                 self.assertEqual(result["rule_source_routes"], [route])
@@ -718,7 +737,7 @@ class TraceFrameworkTest(unittest.TestCase):
                 actual_plan({"rule_binding_matches": [{"rule_hash": "fusion", "symbols": [None]}]}, "")
 
     def test_root_metadata_keeps_absence_unknown_and_empty_distinct(self):
-        from run_e2e_cases import root_column_changes
+        from native_routes import root_column_changes
         def tree(facts):
             return {"nodes": [{"path": "r", "column_facts": facts}]}
         self.assertEqual(root_column_changes(tree({}), tree({"keys": None})),
@@ -855,8 +874,7 @@ class TraceFrameworkTest(unittest.TestCase):
              patch.dict("os.environ", {"WETUNE_HOME": directory}), \
              patch.dict(sys.modules, {"native_instance": SimpleNamespace(check_native_instance=checker)}), \
              patch.object(sys, "path", list(sys.path)), \
-             patch("run_e2e_cases.actual_plan", return_value={"rule_source_routes": [pattern]}), \
-             patch("run_e2e_cases.source_route_occurrences", return_value=[occurrence]), \
+             patch("native_routes.source_route_occurrences", return_value=[occurrence]), \
              patch("ml_orca.collect.run_workload_comparison.trace_records", return_value=[]):
             expected = {"rule_source_routes": [pattern]}
             with self.assertRaisesRegex(ValueError, "constructed target"):
@@ -869,7 +887,7 @@ class TraceFrameworkTest(unittest.TestCase):
             self.assertEqual(checker.call_args.kwargs, {"observe_compute": False, "equivalence_mode": "OUTCOME_EQ"})
             args = checker.call_args.args
             self.assertEqual(args[:3], (canonical_rule, occurrence["snapshot"], occurrence["target_snapshot"]))
-            with patch("run_e2e_cases.bind_source_captures", return_value={"checked_binding": True}) as binder:
+            with patch("native_checks.bind_source_captures", return_value={"checked_binding": True}) as binder:
                 self.assertEqual(args[3]({"manifest": True}), {"checked_binding": True})
                 binder.assert_called_once_with(occurrence["bindings"], {"manifest": True})
             self.assertEqual(check_native_routes(
@@ -934,7 +952,7 @@ class TraceFrameworkTest(unittest.TestCase):
                     {**expected, "native_observation": "restored_function_program"}, output, Path(directory)), 1)
                 self.assertEqual(owned.call_args.args[:3],
                                  (canonical_rule, occurrence["snapshot"], occurrence["target_snapshot"]))
-                with patch("run_e2e_cases.bind_source_captures", return_value={"checked": True}) as binder:
+                with patch("native_checks.bind_source_captures", return_value={"checked": True}) as binder:
                     self.assertEqual(owned.call_args.args[3]({"captures": []}), {"checked": True})
                     binder.assert_called_once_with(occurrence["bindings"], {"captures": []})
                 owned.side_effect = ValueError("unclosed function phase")
@@ -966,11 +984,11 @@ class TraceFrameworkTest(unittest.TestCase):
         rule = "Input<t0>|Input<t1>|t1 := t0"
         output = "Rule: " + rule + "\n"
         rule_hash = next(iter(native_rule_texts(output)))
-        occurrence = {"rule_hash": rule_hash, "route_sequence": 1, "candidate_sequence": 2,
+        occurrence = {"rule_hash": rule_hash, "operators": ["CLogicalGet"], "route_sequence": 1, "candidate_sequence": 2,
                       "snapshot": {"source": True}, "target_snapshot": {"target": True}}
         paths = {"source_scalar_path": [1, 0], "scalar_path": [1, 0], "lookup_path": [0]}
         expected = {"native_observation": "selected_scalar_consumer", "execution_observation": paths,
-                    "rule_source_routes": [{"rule_hash": rule_hash}]}
+                    "rule_source_routes": [{"rule_hash": rule_hash, "operators": ["CLogicalGet"]}]}
         checker = MagicMock()
         artifact = MagicMock()
         with tempfile.TemporaryDirectory() as directory, \
@@ -978,11 +996,11 @@ class TraceFrameworkTest(unittest.TestCase):
              patch.dict(sys.modules, {"native_instance": SimpleNamespace(check_native_instance=artifact),
                  "native_execution_observation": SimpleNamespace(check_execution_observation=checker)}), \
              patch.object(sys, "path", list(sys.path)), \
-             patch("run_e2e_cases.actual_plan", return_value={"rule_source_routes": expected["rule_source_routes"]}), \
-             patch("run_e2e_cases.source_route_occurrences", return_value=[occurrence]), \
-             patch("run_e2e_cases.native_server_abi", return_value={"byteorder": "big"}), \
+             patch("native_routes.source_route_occurrences", return_value=[occurrence]), \
+             patch("native_checks.native_server_abi", return_value={"byteorder": "big"}), \
              patch("ml_orca.collect.run_workload_comparison.trace_records", return_value=[]) as reader:
             self.assertEqual(check_native_routes(expected, output, Path(directory)), 1)
+            reader.assert_called_once_with(output)
             artifact.assert_not_called()
             self.assertEqual(checker.call_args.args[:4], (occurrence["snapshot"],
                 occurrence["target_snapshot"], output, {**paths, "byteorder": "big"}))
