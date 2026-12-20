@@ -50,7 +50,7 @@ struct SBuildCtx
 
 	std::string Term(dsl::DSLRuleParser::TermContext *term, BOOL source);
 	std::string TargetSlot(const std::string &name);
-	std::string ProjectionSchema(const std::string &attrs);
+	std::string SchemaFromAttrs(const std::string &attrs);
 	void AppendClauses(dsl::DSLRuleParser::ConstraintsContext *clauses);
 
 	void

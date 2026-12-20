@@ -4039,11 +4039,13 @@ class TraceFrameworkTest(unittest.TestCase):
                 # The historical corpus names each projected schema immediately
                 # after the column definition. Preserve that order in the digest.
                 reserved = set(re.findall(r'\bs\d+\b', line))
-                for op, attrs in re.findall(r'(Proj\*?)<(a\d+)>', target):
+                compact = r'(Proj\*?|(?:Union|Intersect|Except)\*?)<(a\d+)((?: a\d+ a\d+)?)>'
+                for op, attrs, ports in re.findall(compact, target):
+                    self.assertEqual(bool(ports), not op.startswith("Proj"))
                     schema = next(f's{i}' for i in range(len(reserved) + 1)
                                   if f's{i}' not in reserved)
                     reserved.add(schema)
-                    target = target.replace(f'{op}<{attrs}>', f'{op}<{attrs} {schema}>', 1)
+                    target = target.replace(f'{op}<{attrs}{ports}>', f'{op}<{attrs} {schema}{ports}>', 1)
                     clauses, count = re.subn(
                         rf'(?:OutputAttrs|AttrsUnion|AttrsIntersect)\({attrs},[^)]+\)',
                         lambda m: f'{m[0]};SchemaFromAttrs({schema},{attrs})', clauses)

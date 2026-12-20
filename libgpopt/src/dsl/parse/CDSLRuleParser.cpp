@@ -72,10 +72,19 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 	CMemoryPool *mp = bctx.mp;
 	const ULONG written =
 		(nullptr == symlist_ctx) ? 0 : (ULONG) symlist_ctx->term().size();
-	const BOOL inferSchema = EdslopProj == edslop && EdslsideTarget == eside &&
-		EDslSyntax::V1 != bctx.syntax && 1 == written &&
-		symlist_ctx->term(0)->SYMBOL() && 'a' == symlist_ctx->term(0)->getText()[0];
-	const ULONG ul_given = inferSchema ? 2 : written;
+	const BOOL setOp = EdslopUnion == edslop || EdslopIntersect == edslop || EdslopExcept == edslop;
+	const BOOL inferSchema = EdslsideTarget == eside && EDslSyntax::V1 != bctx.syntax &&
+		((EdslopProj == edslop && 1 == written) || (setOp && 3 == written));
+	if (inferSchema)
+	{
+		for (auto *term : symlist_ctx->term())
+			if (!term->SYMBOL() || term->getText()[0] != 'a')
+			{
+				bctx.Fail("inferred output schema requires attribute symbols");
+				return nullptr;
+			}
+	}
+	const ULONG ul_given = written + (inferSchema ? 1 : 0);
 
 	// MONSOON's checked-in rule corpus predates aggregateOutputAttrs and uses
 	// Agg<groupByAttrs aggregateAttrs aggFunc schema havingPred> (5 symbols).
@@ -122,7 +131,9 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 	CDSLSymbolArray *pdrgpsym = GPOS_NEW(mp) CDSLSymbolArray(mp);
 	for (ULONG ul = 0; ul < ul_given; ul++)
 	{
-		auto *term = ul < written ? symlist_ctx->term(ul) : nullptr;
+		// Slot 1 is the output schema. Set inputs keep their positional maps.
+		auto *term = inferSchema && ul == 1 ? nullptr :
+			symlist_ctx->term(inferSchema && ul > 1 ? ul - 1 : ul);
 		if (EDslSyntax::V1 == bctx.syntax && (!term || !term->SYMBOL()))
 		{
 			bctx.Fail("inline expressions require DSL v2");
@@ -130,7 +141,7 @@ PdrgpsymBuildDecls(SBuildCtx &bctx, EDslOpKind edslop,
 			return nullptr;
 		}
 		std::string name = term ? bctx.Term(term, EdslsideSource == eside)
-			: bctx.ProjectionSchema(bctx.TargetSlot(symlist_ctx->term(0)->getText()));
+			: bctx.SchemaFromAttrs(bctx.TargetSlot(symlist_ctx->term(0)->getText()));
 		if (EdslsideTarget == eside && EDslSyntax::V1 != bctx.syntax)
 			name = bctx.TargetSlot(name);
 		const EDslSymbolKind esymk =

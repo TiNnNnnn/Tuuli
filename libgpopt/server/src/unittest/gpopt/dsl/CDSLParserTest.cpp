@@ -1307,6 +1307,17 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 			std::string(implicit->SzIdentity()) != named->SzIdentity())
 			return GPOS_FAILED;
 	}
+	for (const char *op : {"Union", "Union*", "Intersect", "Intersect*", "Except", "Except*"})
+	{
+		const std::string start = std::string("Union<a0 s0 a1 a2>(Input<t0>,Input<t1>)|") + op;
+		const std::string end = ">(Input<t1>,Input<t0>)|a3 := a0;a4 := a2;a5 := a1";
+		CAutoRef<CDSLRule> implicit(Parse(mp, (start + "<a3 a4 a5" + end).c_str()));
+		CAutoRef<CDSLRule> named(Parse(mp, (start + "<a3 s1 a4 a5" + end +
+			";SchemaFromAttrs(s1,a3)").c_str()));
+		if (!implicit.Value() || !named.Value() ||
+			std::string(implicit->SzIdentity()) != named->SzIdentity())
+			return GPOS_FAILED;
+	}
 	CAutoRef<CDSLRule> captured(Parse(mp, "Filter<p0 a0>(Input<t0>)|Proj<a0>(Input<t0>)|"));
 	CAutoRef<CDSLRule> bound(Parse(mp, "Filter<p0 a0>(Input<t0>)|Proj<a1 s0>(Input<t1>)|"
 		"SchemaFromAttrs(s0,a1);t1 := t0;a1 := a0"));
@@ -1365,6 +1376,8 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 	}
 	for (auto text : {"Input<t0>|Input<t0>|t0 := t0",
 					  "Proj<a0>(Input<t0>)|Input<t0>|",
+					  "Union<a0 a1 a2>(Input<t0>,Input<t1>)|Input<t0>|",
+					  "Input<t0>|Union<a0 s0 a1>(Input<t0>,Input<t0>)|OutputAttrs(a0,t0);a1 := a0",
 					  "Input<t0>|Proj<t0>(Input<t0>)|",
 					  "Input<t0>|Proj<a0>(Input<t0>)|",
 					  "Filter<p0 a0>(Input<t0>)|Input<t0>|AttrsSub(p0,t0,t0)",

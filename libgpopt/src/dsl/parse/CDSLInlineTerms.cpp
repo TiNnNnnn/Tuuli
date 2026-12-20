@@ -54,10 +54,10 @@ SBuildCtx::TargetSlot(const std::string &name)
 	return alias;
 }
 
-// Proj<a> preserves the ordered columns. Keep the definition next to its input
+// Preserve the ordered output columns. Keep the definition next to its input
 // so the explicit and compact forms can share a policy identity.
 std::string
-SBuildCtx::ProjectionSchema(const std::string &attrs)
+SBuildCtx::SchemaFromAttrs(const std::string &attrs)
 {
 	ULONG index = 0;
 	std::string schema;
