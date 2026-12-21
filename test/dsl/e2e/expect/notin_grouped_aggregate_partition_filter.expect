@@ -94,6 +94,12 @@
       "stats_experiment": "qualified_notin_group_direct.yaml",
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "manual",
+      "native_receipt_fields": {
+        "template_proof_route": "manual",
+        "environment_domain": "TYPED_GROUPING_BASIS_V1",
+        "deployment_certified": false
+      },
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"4519f706d2bb3d7b\""

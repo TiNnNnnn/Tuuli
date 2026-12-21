@@ -39,14 +39,45 @@
     },
     {
       "name": "replacement",
-      "xform_trace": false,
+      "xform_trace": true,
       "trace": true,
       "disable_xforms": [
         "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn"
       ],
       "policy": "isolate_notin_grouped_aggregate.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "manual",
+      "native_receipt_fields": {
+        "template_proof_route": "manual",
+        "environment_domain": "TYPED_GROUPING_BASIS_V1",
+        "deployment_certified": false
+      },
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"4519f706d2bb3d7b\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4519f706d2bb3d7b",
+          "route_sequence": 6,
+          "source_fingerprint": "39827623b3e0e903",
+          "target_fingerprint": "43a4f0cf0e9708da",
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [

@@ -8,12 +8,43 @@
         "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn"
       ],
       "policy": "isolate_notin_grouped_aggregate.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "manual",
+      "native_receipt_fields": {
+        "template_proof_route": "manual",
+        "environment_domain": "TYPED_GROUPING_BASIS_V1",
+        "deployment_certified": false
+      },
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"4519f706d2bb3d7b\""
       ],
       "not_contains": [
         "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "4519f706d2bb3d7b",
+          "route_sequence": 6,
+          "source_fingerprint": "2d301dff52210213",
+          "target_fingerprint": "7d06bbd3989fc221",
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],

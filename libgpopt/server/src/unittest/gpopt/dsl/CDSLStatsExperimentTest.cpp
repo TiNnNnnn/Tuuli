@@ -33,6 +33,9 @@
 #include "gpopt/xforms/CXformUtils.h"
 #include "naucrates/traceflags/traceflags.h"
 #include "gpopt/operators/CScalarConst.h"
+#include "gpopt/operators/CScalarArray.h"
+#include "gpopt/operators/CScalarArrayCmp.h"
+#include "naucrates/base/CDatumInt4GPDB.h"
 #include "gpopt/operators/CScalarCast.h"
 #include "gpopt/operators/CScalarCoalesce.h"
 #include "gpopt/operators/CScalarSortGroupClause.h"
@@ -1769,6 +1772,27 @@ CDSLStatsExperimentTest::EresUnittest_ConstantInputContext()
 	BOOL valid = check(CUtils::PexprScalarConstInt4(mp, -7),
 		"\"constant\":{\"kind\":\"int4\",\"is_null\":false,\"value_observed\":true,\"value\":-7}");
 	valid &= check(CUtils::PexprScalarConstInt4(mp, 0), "\"value_observed\":true,\"value\":0}");
+	for (auto mode : {CScalarArrayCmp::EarrcmpAny, CScalarArrayCmp::EarrcmpAll})
+	{
+		auto *items = GPOS_NEW(mp) CScalarConstArray(mp);
+		for (BOOL is_null : {false, true})
+			items->Append(GPOS_NEW(mp) CScalarConst(mp, GPOS_NEW(mp) CDatumInt4GPDB(
+				GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, 23), 7, is_null)));
+		auto *array = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarArray(mp,
+			GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, 23),
+			GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, 1007), false, items));
+		auto *cmp = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarArrayCmp(mp,
+			GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, 96),
+			GPOS_NEW(mp) CWStringConst(GPOS_WSZ_LIT("=")), mode), CUtils::PexprScalarConstInt4(mp, 1), array);
+		BOOL complete = false;
+		const auto plan = CDSLPlanTemplate::Serialize(mp, cmp, &complete);
+		const auto elements = plan.find("\"array_element_type\":\"0.23.1.0\",\"array_elements\":[");
+		const auto first = plan.find("\"value_observed\":true,\"value\":7}", elements);
+		valid &= complete && plan.find(CScalarArrayCmp::EarrcmpAny == mode ?
+			"\"array_quantifier\":\"any\"" : "\"array_quantifier\":\"all\"") != std::string::npos &&
+			plan.find("\"value_observed\":true,\"value\":null}", first) != std::string::npos;
+		cmp->Release();
+	}
 	valid &= check(CUtils::PexprScalarConstInt8(mp, std::numeric_limits<LINT>::min()),
 		"\"kind\":\"int8\",\"is_null\":false,\"value_observed\":true,\"value\":-9223372036854775808}");
 	valid &= check(CUtils::PexprScalarConstInt8(mp, std::numeric_limits<LINT>::max()),

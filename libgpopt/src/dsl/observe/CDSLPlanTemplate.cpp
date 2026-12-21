@@ -50,6 +50,8 @@
 #include "gpopt/operators/CLogicalSequenceProject.h"
 #include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CScalarAggFunc.h"
+#include "gpopt/operators/CScalarArray.h"
+#include "gpopt/operators/CScalarArrayCmp.h"
 #include "gpopt/operators/CScalarBoolOp.h"
 #include "gpopt/operators/CScalarBooleanTest.h"
 #include "gpopt/operators/CScalarCmp.h"
@@ -248,6 +250,15 @@ std::string
 MetadataId(CMemoryPool *mp, IMDId *id)
 {
 	return JsonString(dslplan::Text(mp, id->GetBuffer()));
+}
+
+void
+AppendDatum(CMemoryPool *mp, std::ostream &out, IDatum *datum)
+{
+	out << "{\"type\":" << MetadataId(mp, datum->MDId())
+		<< ",\"typmod\":" << datum->TypeModifier();
+	ConstantContext(out, datum);
+	out << '}';
 }
 
 void
@@ -583,11 +594,7 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 				for (ULONG j = 0; j < row->Size(); ++j)
 				{
 					if (j) *out << ',';
-					IDatum *datum = (*row)[j];
-					*out << "{\"type\":" << MetadataId(mp, datum->MDId())
-						<< ",\"typmod\":" << datum->TypeModifier();
-					ConstantContext(*out, datum);
-					*out << '}';
+					AppendDatum(mp, *out, (*row)[j]);
 				}
 				*out << ']';
 			}
@@ -615,6 +622,28 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 		// remain on the existing child paths; IDs alone certify no semantics.
 		if (nullptr != scalar->MdIdOp())
 			*out << ",\"operator_mdid\":" << MetadataId(mp, scalar->MdIdOp());
+		if (const auto *cmp = dynamic_cast<const CScalarArrayCmp *>(scalar))
+		{
+			if (CScalarArrayCmp::EarrcmpAny == cmp->Earrcmpt())
+				*out << ",\"array_quantifier\":\"any\"";
+			else if (CScalarArrayCmp::EarrcmpAll == cmp->Earrcmpt())
+				*out << ",\"array_quantifier\":\"all\"";
+		}
+		// Folded arrays own their constants directly, outside the child tree.
+		if (const auto *array = dynamic_cast<const CScalarArray *>(scalar);
+			array && !array->FMultiDimensional() && 0 == expr->Arity())
+		{
+			const auto *items = array->PdrgPconst();
+			*out << ",\"array_element_type\":" << MetadataId(mp, array->PmdidElem())
+				<< ",\"array_elements\":[";
+			for (ULONG i = 0; i < items->Size(); ++i)
+			{
+				GPOS_CHECK_ABORT;
+				if (i) *out << ',';
+				AppendDatum(mp, *out, (*items)[i]->GetDatum());
+			}
+			*out << ']';
+		}
 		if (COperator::EopScalarWindowFunc == expr->Pop()->Eopid())
 		{
 			const auto *function = CScalarWindowFunc::PopConvert(expr->Pop());
