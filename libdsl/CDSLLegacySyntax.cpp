@@ -5,11 +5,11 @@
 using namespace gpopt;
 
 EDslOpKind
-dsllegacy::EdslopAlias(const CHAR *name)
+dsllegacy::EdslopAlias(const char *name)
 {
 	static const struct
 	{
-		const CHAR *name;
+		const char *name;
 		EDslOpKind kind;
 	} aliases[] = {
 		{"FullOuterJoin", EdslopFullJoin},
@@ -36,8 +36,8 @@ dsllegacy::EdslopAlias(const CHAR *name)
 	return EdslopSentinel;
 }
 
-BOOL
-dsllegacy::FConstraint(const CHAR *name, EDslConstraintKind kind)
+bool
+dsllegacy::FConstraint(const char *name, EDslConstraintKind kind)
 {
 	if (0 == std::strcmp(name, "Eq") || 0 == std::strncmp(name, "Pick", 4) ||
 		EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(kind))

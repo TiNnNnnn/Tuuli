@@ -8,8 +8,8 @@
 #include <vector>
 
 #include "DSLRuleParser.h"
-#include "gpopt/dsl/CDSLEnums.h"
-#include "gpopt/dsl/CDSLExpressionDefinitions.h"
+#include "CDSLRuleKinds.h"
+#include "CDSLBindingSignatures.h"
 
 namespace gpopt::dslparser
 {
@@ -17,7 +17,7 @@ namespace gpopt::dslparser
 // denotes a reference. The resolved kind is consumed by FBuildBindings.
 struct SBinding
 {
-	BOOL match;
+	bool match;
 	std::string output;
 	std::string constructor;
 	std::vector<std::string> operands;
@@ -34,7 +34,7 @@ struct SOperator
 {
 	std::string token;
 	EDslOpKind kind;
-	BOOL star;
+	bool star;
 	EDslSortDir sort;
 	EDslAggFuncKind function;
 	std::vector<std::string> slots;
@@ -50,19 +50,19 @@ private:
 	std::unordered_map<std::string, std::string> captures;
 	// A predicate used at multiple source sites has no implicit scope.
 	std::unordered_map<std::string, std::pair<std::string, std::string>> predicate_scopes;
-	ULONG next_expr = 0;
+	std::uint32_t next_expr = 0;
 	size_t target_start = 0;
 
-	std::string Term(dsl::DSLRuleParser::TermContext *term, BOOL source);
+	std::string Term(dsl::DSLRuleParser::TermContext *term, bool source);
 	std::string TargetSlot(const std::string &name);
 	std::string SchemaFromAttrs(const std::string &attrs);
 
 	void ReserveSymbols(antlr4::CommonTokenStream &tokens);
-	BOOL CompileSlots(EDslOpKind op, EDslSortDir sort, dsl::DSLRuleParser::SymlistContext *list,
+	bool CompileSlots(EDslOpKind op, EDslSortDir sort, dsl::DSLRuleParser::SymlistContext *list,
 					  EDslSide side, std::vector<std::string> &slots);
 	void BeginTarget(dsl::DSLRuleParser::ConstraintsContext *clauses);
 	void FinishTarget();
-	BOOL CompileOperator(dsl::DSLRuleParser::OpContext *node, EDslSide side, SOperator &op);
+	bool CompileOperator(dsl::DSLRuleParser::OpContext *node, EDslSide side, SOperator &op);
 
 public:
 	explicit CDSLRuleCompiler(EDslSyntax dialect, ECompilerInput input = ECompilerInput::Tuuli)
@@ -72,12 +72,12 @@ public:
 	const ECompilerInput mode;
 	std::vector<SBinding> bindings;
 	std::vector<SPremise> premises;
-	BOOL requires_typed_list = false;
+	bool requires_typed_list = false;
 	std::string err;
 
 	SOperator source, target;
-	BOOL inferred_schema = false;
-	BOOL Compile(const std::string &rule);
+	bool inferred_schema = false;
+	bool Compile(const std::string &rule);
 
 	void
 	Fail(const std::string &msg)

@@ -1,0 +1,329 @@
+// The rule language uses positional symbol types, independent of the host optimizer.
+#pragma once
+
+#include <cstdint>
+
+namespace gpopt
+{
+// Unversioned libraries can contain both historical observations and typed bindings.
+enum class EDslSyntax { Compat, V1, V2 };
+
+// Kind of a DSL symbol. The first six entries mirror the legacy WeTune prefix;
+// Expr is the shared EXPR_LIST kind for an exact scalar expression list.
+// DSL prefix letters (t/a/p/s/f/n/e) are only a naming CONVENTION; the
+// authoritative kind of a symbol is decided POSITIONALLY by the operator that
+// declares it (see rgul_dsl_op_sym_schema below), exactly as WeTune does in
+// SymbolsImpl.bindSymbol().
+enum EDslSymbolKind
+{
+	EdslsymTable = 0,	 // t
+	EdslsymAttrs,		 // a
+	EdslsymPred,		 // p
+	EdslsymSchema,		 // s
+	EdslsymFunc,		 // f
+	EdslsymScalar,		 // n
+	EdslsymExpr,		 // e (exact CScalarProjectList / expression list)
+	EdslsymOrder,		 // o (complete window order-spec array)
+	EdslsymWindow,		 // w (exact window project list)
+	EdslsymFrame,		 // m (complete window-frame array)
+	EdslsymFrameBound,	 // b (one ROWS frame boundary and optional offset)
+	EdslsymRank,			 // r (rank output attribute and value embedding)
+	EdslsymCallHead,      // h (source call carrier: operator and argument types)
+	EdslsymValueList,     // v (ordered scalar values, no output columns)
+	EdslsymCompareHead,   // c (resolved quantified comparison and selected column)
+	EdslsymSentinel
+};
+
+// Kind of a DSL operator. The first 11 entries mirror WeTune OpKind. Compute is
+// MONSOON's explicit ORCA ComputeScalar/LET operator; unlike WeTune Proj it does
+// not prune the relational child's columns.
+enum EDslOpKind
+{
+	EdslopInput = 0,
+	EdslopInnerJoin,
+	EdslopLeftJoin,
+	EdslopFilter,		 // WeTune SIMPLE_FILTER
+	EdslopInSubFilter,
+	EdslopExists,		 // WeTune EXISTS_FILTER
+	EdslopNotExists,	 // negated existential subquery filter
+	EdslopProj,
+	EdslopAgg,
+	EdslopSort,
+	EdslopLimit,
+	EdslopUnion,		 // WeTune SET_OP
+	EdslopCompute,		 // ORCA CLogicalProject / ComputeScalar
+	EdslopAny,			 // quantified comparison: predicate is TRUE for some row
+	EdslopAll,			 // quantified comparison: predicate is TRUE for every row
+	EdslopEmpty,		 // zero-row relation carrying a bound table schema
+	EdslopSemiJoin,		 // explicit relational left semi join
+	EdslopSemiApply,	 // dependent left semi apply with explicit correlations
+	EdslopAntiJoin,		 // explicit relational left anti semi join
+	EdslopAntiApply,	 // dependent left anti semi apply with explicit correlations
+	EdslopInnerApply,	 // dependent inner apply with explicit correlations
+	EdslopLeftOuterApply,  // dependent left outer apply with explicit correlations
+	EdslopAntiJoinNotIn,   // NULL-aware relational left anti semi join
+	EdslopAntiApplyNotIn,  // dependent NULL-aware anti apply
+	EdslopWindowRows,	   // cumulative/default-frame window
+	EdslopWindowFrame,	   // window with explicit frame metadata
+	EdslopMaxOneRow,		   // scalar-subquery cardinality contract
+	EdslopAssertMaxOneRow,  // executable assertion for the same contract
+	EdslopIntersect,		   // INTERSECT ALL / DISTINCT set operation
+	EdslopExcept,			   // EXCEPT ALL / DISTINCT set operation
+	EdslopRowNumber,		   // ROW_NUMBER with explicit partition/order/output
+	EdslopFullJoin,		   // full outer join
+	EdslopCTEConsumer,	   // source-only reference bound to its inline definition
+	EdslopCTEAnchor,		   // source-only inlinable CTE scope
+	EdslopBind,			   // target-only deferred scalar query binding
+	EdslopProjectSet,       // row expansion by a target list containing SRFs
+	EdslopSentinel
+};
+
+// Sort direction carried by a Sort operator (WeTune SortAsc / SortDesc / Sort).
+enum EDslSortDir
+{
+	EdslsortNone = 0,	 // bare "Sort"
+	EdslsortAsc,
+	EdslsortDesc,
+	EdslsortSpec		 // SortBy<o>: exact per-key direction/null ordering
+};
+
+// Optional aggregate-function kind encoded by newer SQLSolver spellings such
+// as Agg_count. MONSOON's established rules use bare Agg, which leaves the kind
+// unknown and matches the bound aggregate expression(s) without name filtering.
+enum EDslAggFuncKind
+{
+	EdslaggfuncUnknown = 0,
+	EdslaggfuncSum,
+	EdslaggfuncAverage,
+	EdslaggfuncCount,
+	EdslaggfuncMax,
+	EdslaggfuncMin,
+	EdslaggfuncSentinel
+};
+
+// Which side of the rule a symbol was first declared on. WeTune shares ONE
+// SymbolNaming across source and target, and reusing a name on both sides is a
+// parse error ("value already present"); we record the side to reproduce that.
+enum EDslSide
+{
+	EdslsideSource = 0,
+	EdslsideTarget
+};
+
+// Kind of a DSL constraint. The through-Reference prefix mirrors WeTune
+// Constraint.Kind in the same order. Scalar-safety and expression-list
+// constraints preserve the established pgORCA append-only identities; names
+// and arities are shared with WeTune even where later enum ordinals differ.
+enum EDslConstraintKind
+{
+	EdslconTableEq = 0,
+	EdslconAttrsEq,
+	EdslconPredicateEq,
+	EdslconSchemaEq,
+	EdslconFuncEq,
+	EdslconScalarEq,
+	EdslconAttrsSub,
+	EdslconUnique,
+	EdslconNotNull,
+	EdslconReference,
+	EdslconErrorFree,
+	EdslconDeterministic,
+	EdslconExprListEq,
+	EdslconExprConcat,
+	// DepsDisjoint(left,right): dependency-bearing scalar/window metadata and
+	// column vectors have disjoint column domains. This is the shared scope
+	// primitive for movement.
+	EdslconDepsDisjoint,
+	EdslconExprSplit,
+	// Ordered column-vector intersection. The first symbol is derived from the
+	// second by retaining only columns exposed by the third symbol (a relational
+	// subtree or another column vector). Attrs and Schema vectors are both
+	// supported, which keeps the operation independent of any one DSL operator.
+	EdslconAttrsIntersect,
+	EdslconPredicateFalse,
+	// Fixed scalar constructors used by target-side Limit/Top-N templates.
+	// They are semantic predicates over any scalar symbol, not xform-specific
+	// flags, and can also validate a source-side bound constant.
+	EdslconScalarOne,
+	EdslconScalarZero,
+	// Empty ordered column vector. Source bindings are applicability guards;
+	// target-only bindings are materialized by the instantiator.
+	EdslconAttrsEmpty,
+	// Non-empty ordered column vector, independent of any consuming operator.
+	EdslconAttrsNonEmpty,
+	// PredicateAnd(out,left,right): out is the canonical conjunction of two
+	// predicate symbols. Target-only outputs are materialized lazily.
+	EdslconPredicateAnd,
+	// AttrsUnion(out,left,right): stable, duplicate-free union of two attribute
+	// vectors. Target-only outputs are materialized lazily.
+	EdslconAttrsUnion,
+	// SchemaUnion(out,input,extra): stable, duplicate-free extension of an
+	// aggregate output schema with relational attributes.
+	EdslconSchemaUnion,
+	// MinimalGrouping(group,schema): derive ORCA's child-dependent minimal
+	// grouping metadata for the aggregate identified by its full grouping and
+	// output schema.  This property does not change relational semantics.
+	EdslconMinimalGrouping,
+	// CorrelationEquality(pred,local,outer): pred is a non-empty conjunction of
+	// cross-domain column equalities and covers exactly both dependency vectors.
+	// This is operator-independent decorrelation evidence; aggregate grouping,
+	// join construction, and other consumers remain separate constraints.
+	EdslconCorrelationEquality,
+	EdslconOrderEq,
+	EdslconWindowEq,
+	EdslconFrameEq,
+	// CumulativeFrame(frame): every frame is unbounded-preceding through the
+	// current row with no row exclusion.
+	EdslconCumulativeFrame,
+	// FullPartitionFrame(frame): every frame spans the complete partition.
+	EdslconFullPartitionFrame,
+	// BoundedRowsFrame(frame,preceding,following): a ROWS frame with two
+	// explicit offsets.
+	EdslconBoundedRowsFrame,
+	// RowsFrame(frame,start,end): an arbitrary well-formed ROWS frame.
+	EdslconRowsFrame,
+	// OutputAttrs(out,relation): out is the complete ordered logical output
+	// vector of relation. Target-only out symbols are materialized lazily.
+	// Uniqueness is deliberately expressed by the independent Unique constraint.
+	EdslconOutputAttrs,
+	// SchemaFromAttrs(schema,attrs): schema is the same ordered concrete column
+	// vector as attrs, crossing the DSL's distinct symbol namespaces explicitly.
+	EdslconSchemaFromAttrs,
+	// PredicateDomainSplit(source,residual,external,
+	// residual_outer,residual_inner,external_local,external_outer,outer,inner):
+	// partition one complete source predicate by the two current relational
+	// domains. Predicate composition is expressed independently by PredicateAnd.
+	// A conjunct mixing both current domains with an external domain is rejected.
+	EdslconPredicateDomainSplit,
+	// FuncAttrs(output,funcs): output is the exact dependency set of funcs.
+	EdslconFuncAttrs,
+	// NullOnEmpty(funcs): every aggregate in the function list returns SQL
+	// NULL, rather than an identity value such as COUNT's zero, on an empty
+	// input. This is the generic guard for NULL-extending decorrelation.
+	EdslconNullOnEmpty,
+	// EmptyInputCompensation(upper,lower,outputs,funcs): lower maps aggregate
+	// outputs to intermediate columns and upper replaces every zero-on-empty
+	// aggregate use with its SQL empty-input default.
+	EdslconEmptyInputCompensation,
+	// PredicateNullSafeEq(out,left,right): out is the conjunction of positional
+	// IS NOT DISTINCT FROM comparisons between two ordered attribute vectors.
+	EdslconPredicateNullSafeEq,
+	EdslconRankEq,
+	EdslconOrderEmpty,
+	EdslconRankAttrs,
+	// ExprNulls(expressions,template_attrs,output_attrs): construct an ordered
+	// project list of typed SQL NULLs and its fresh output columns.
+	EdslconExprNulls,
+	// TableShared(left,right): the two target Input occurrences are evaluated
+	// once and exposed through separate column identities.
+	EdslconTableShared,
+	// PredicateNotTrue(out,input): out is SQL's two-valued (input IS NOT TRUE).
+	EdslconPredicateNotTrue,
+	// PredicateNullRejecting(predicate,attrs): predicate cannot be TRUE when
+	// every referenced column in attrs is NULL.
+	EdslconPredicateNullRejecting,
+	// PredicateNot(out,input): SQL three-valued NOT, distinct from IS NOT TRUE.
+	EdslconPredicateNot,
+	// SliceCompose(outer_count, outer_offset, inner_count, inner_offset,
+	//              result_count, result_offset): composition of finite slices.
+	EdslconSliceCompose,
+	EdslconKeyAttrs,  // KeyAttrs(attrs, relation): a selected derived key.
+	EdslconSentinel
+};
+
+// Max number of positional symbols any operator declares inside <...> (Agg = 6).
+#define GPOPT_DSL_MAX_OP_SYMS 7
+
+//---------------------------------------------------------------------------
+//	@class:
+//		CDSLOpSignature
+//
+//	@doc:
+//		Static, allocation-free lookup for per-operator metadata. All methods
+//		are pure functions of the enum; no state, safe to call anywhere.
+//---------------------------------------------------------------------------
+class CDSLOpSignature
+{
+public:
+	// canonical printed name, e.g. EdslopFilter -> "Filter" (no '*', no dir)
+	static const char *SzName(EDslOpKind edslop);
+
+	// number of relational children (WeTune OpKind.numPredecessors)
+	static std::uint32_t UlChildren(EDslOpKind edslop);
+
+	// The canonical signature can have shorter or extended wire forms.
+	static std::uint32_t UlSyms(EDslOpKind edslop);
+	static EDslSymbolKind EsymkindAt(EDslOpKind kind, std::uint32_t index);
+	static bool FValidSymbolCount(EDslOpKind kind, std::uint32_t count);
+	static EDslSymbolKind EsymkindAt(EDslOpKind kind, std::uint32_t index, std::uint32_t count,
+									 EDslSortDir sort);
+
+	static bool FJoin(EDslOpKind kind);
+	static bool FApply(EDslOpKind kind);
+
+	// The complete-predicate Exists and keyed InSubFilter share the join builder.
+	static bool FJoinLayout(EDslOpKind kind, std::uint32_t count);
+
+	// Static execution capabilities used by both diagnostics and corpus audit.
+	// These describe whether the current generic engine has a matcher/target
+	// builder for an operator kind; they do not claim that a particular live
+	// SQL expression will satisfy a rule's bindings or metadata constraints.
+	static bool FMatcherSupported(EDslOpKind edslop);
+	static bool FInstantiatorSupported(EDslOpKind edslop);
+
+
+	// resolve an input operator token (with aliases + '*'/dir suffixes stripped)
+	// to a kind. Mirrors WeTune OpKind.parse. Returns EdslopSentinel if unknown.
+	// On return, *pfStar / *pedslsort report the parsed '*' and Sort direction.
+	static EDslOpKind Parse(const char *sz_token, bool *pfStar,
+							EDslSortDir *pedslsort,
+							EDslAggFuncKind *pedslaggfunc, EDslSyntax syntax = EDslSyntax::Compat);
+
+	// canonical suffix used after "Agg_"; NULL for Unknown/Sentinel.
+	static const char *SzAggFuncName(EDslAggFuncKind edslaggfunc);
+
+	// letter conventionally used to print a symbol of this kind (t/a/p/s/f/n)
+	static char WcSymPrefix(EDslSymbolKind esymk);
+};
+
+//---------------------------------------------------------------------------
+//	@class:
+//		CDSLConstraintKindTable
+//
+//	@doc:
+//		Static lookup for constraint metadata (name + arity). Mirrors WeTune
+//		Constraint.Kind.
+//---------------------------------------------------------------------------
+class CDSLConstraintKindTable
+{
+public:
+	// printed name, e.g. EdslconAttrsSub -> "AttrsSub"
+	static const char *SzName(EDslConstraintKind edslcon);
+
+	// number of symbol arguments (TableEq..NotNull = 2, Reference = 4)
+	static std::uint32_t UlArity(EDslConstraintKind edslcon);
+
+	// Lower the author-facing Eq by declared type. Unsupported types fail closed.
+	static EDslConstraintKind EdslconEquality(EDslSymbolKind esymkind);
+	static EDslSymbolKind EsymkindEquality(EDslConstraintKind kind);
+
+	// Fixed type of a constructively defined output position. Sentinel means
+	// the position is an input/premise and cannot introduce a local symbol.
+	static EDslSymbolKind EsymkindDerivedOutput(EDslConstraintKind edslcon,
+											 std::uint32_t ulPosition);
+
+	// resolve a constraint name to its kind; also accepts the legacy "Pick*"
+	// spelling WeTune rewrites to "Attrs*". Returns EdslconSentinel if unknown.
+	static EDslConstraintKind Parse(const char *sz_name);
+
+	// Whether CDSLConstraintChecker implements this constraint kind.
+	static bool FCheckerSupported(EDslConstraintKind edslcon);
+
+	// Pure column metadata supported alongside oriented expression bindings.
+	static bool FUnionSignature(EDslConstraintKind kind, EDslSymbolKind result,
+								EDslSymbolKind left, EDslSymbolKind right);
+	static bool FColumnDerivation(EDslConstraintKind edslcon);
+	static bool FScalarLiteral(EDslConstraintKind edslcon);
+	static bool FBindingMetadata(EDslConstraintKind edslcon);
+};
+}  // namespace gpopt

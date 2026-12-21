@@ -9,40 +9,13 @@
 #include "gpos/base.h"
 
 #include "gpopt/dsl/CDSLRule.h"
+#include "libdsl/CDSLBindingSignatures.h"
 
 namespace gpopt
 {
 using namespace gpos;
 
-enum EDslExpressionKind
-{
-	EdslexprAnd = 0,
-	EdslexprNullSafeEq,
-	EdslexprExists,
-	EdslexprNotExists,
-	EdslexprAny,
-	EdslexprAll,
-	EdslexprCompare,
-	EdslexprScalarSubquery,
-	EdslexprNulls,
-	EdslexprNotTrue,
-	EdslexprNot,
-	EdslexprRef,
-	EdslexprOr,
-	EdslexprItem,
-	EdslexprBoolValue,
-	EdslexprCase,
-	EdslexprValueBool,
-	EdslexprCall,
-	EdslexprArgs,
-	EdslexprColumn,
-	EdslexprScalarDeps,
-	EdslexprConcat,
-	EdslexprContext,
-	EdslexprSentinel
-};
-
-class CDSLExpressionDefinitions
+class CDSLExpressionDefinitions : public CDSLBindingSignatures
 {
 public:
 	enum EBinding
@@ -123,19 +96,6 @@ public:
 	BOOL FHasLegacyLists() const { return m_hasLegacyLists; }
 	// Only source-side structure restricts matching views; target builders do not.
 	BOOL FHasMatchBindings() const;
-	// Public constructors only; legacy constraints have different signatures.
-	struct SBindingSignature
-	{
-		EDslExpressionKind kind;
-		const CHAR *name;
-		ULONG arity;
-		EDslSymbolKind types[5];  // Result first, then operands.
-	};
-	static const SBindingSignature *PsigBinding(const CHAR *name, ULONG arity,
-		const std::vector<EDslSymbolKind> &types = {});
-	static const SBindingSignature *PsigBinding(EDslExpressionKind kind,
-		ULONG arity, const std::vector<EDslSymbolKind> &types = {});
-	static const CHAR *SzBindingName(EDslExpressionKind kind);
 	void OsPrintBindings(IOstream &os, BOOL separator) const;
 
 	// Reject duplicate definitions and cycles before a rule is admitted.

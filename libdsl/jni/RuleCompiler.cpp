@@ -1,9 +1,39 @@
 // Java owns the resulting symbols. No ORCA pointers or serialized IR cross JNI.
 #include <jni.h>
+#include <iterator>
 
-#include "libgpopt/src/dsl/compile/CDSLRuleCompiler.h"
+#include "../CDSLRuleCompiler.h"
 
 using namespace gpopt::dslparser;
+
+// Transfer the overload table once per class loader. Symbol ordinals differ across runtimes.
+extern "C" JNIEXPORT void JNICALL
+Java_wtune_superopt_substitution_NativeRuleCompiler_signaturesV1(
+	JNIEnv *env, jclass cls)
+{
+	auto accept = env->GetStaticMethodID(cls, "signature", "(Ljava/lang/String;[C)V");
+	if (!accept) return;
+	std::size_t count;
+	const auto *table = gpopt::CDSLBindingSignatures::Signatures(count);
+	for (std::size_t i = 0; i < count; ++i)
+	{
+		const auto &signature = table[i];
+		auto name = env->NewStringUTF(signature.name);
+		if (!name) return;
+		const jsize size = signature.arity + 1;
+		auto types = env->NewCharArray(size);
+		if (!types) return;
+		jchar kinds[std::size(gpopt::CDSLBindingSignatures::SBindingSignature{}.types)];
+		for (jsize j = 0; j < size; ++j)
+			kinds[j] = gpopt::CDSLOpSignature::WcSymPrefix(signature.types[j]);
+		env->SetCharArrayRegion(types, 0, size, kinds);
+		if (env->ExceptionCheck()) return;
+		env->CallStaticVoidMethod(cls, accept, name, types);
+		env->DeleteLocalRef(name);
+		env->DeleteLocalRef(types);
+		if (env->ExceptionCheck()) return;
+	}
+}
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_wtune_superopt_substitution_NativeRuleCompiler_lowerV1(

@@ -26,7 +26,7 @@
 
 #include "CDSLRuleBindings.h"
 #include "../legacy/CDSLLegacyParser.h"
-#include "../legacy/CDSLLegacySyntax.h"
+#include "libdsl/CDSLLegacySyntax.h"
 
 using namespace gpopt;
 using namespace gpopt::dslparser;

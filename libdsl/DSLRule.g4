@@ -17,7 +17,7 @@ grammar DSLRule;
 }
 
 // Generated C++ classes are emitted into the `dsl` namespace via the ANTLR
-// `-package dsl` codegen flag (see libgpopt/src/dsl/CMakeLists.txt), keeping
+// `-package dsl` codegen flag (see libdsl/CMakeLists.txt), keeping
 // them out of gpopt's global scope. CDSLRuleCompiler.cpp uses dsl::DSLRuleParser.
 
 // ---- parser rules ----------------------------------------------------------

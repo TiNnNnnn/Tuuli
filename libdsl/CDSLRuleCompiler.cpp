@@ -31,7 +31,7 @@ public:
 
 }  // namespace
 
-BOOL
+bool
 CDSLRuleCompiler::Compile(const std::string &rule)
 {
 	antlr4::ANTLRInputStream input(rule);
@@ -71,12 +71,12 @@ CDSLRuleCompiler::Compile(const std::string &rule)
 	return true;
 }
 
-BOOL
+bool
 CDSLRuleCompiler::CompileOperator(dsl::DSLRuleParser::OpContext *node, EDslSide side, SOperator &op)
 {
 	op.token = node->ID()->getText();
 	if (node->STAR()) op.token += "*";
-	op.kind = CDSLOpKindTable::Parse(op.token.c_str(), &op.star, &op.sort, &op.function, syntax);
+	op.kind = CDSLOpSignature::Parse(op.token.c_str(), &op.star, &op.sort, &op.function, syntax);
 	// Proof-only variants retain their original tokens and are validated by
 	// the receiver. They must never acquire an executable ORCA operator ID.
 	if (EdslopSentinel == op.kind && mode == ECompilerInput::Tuuli)
@@ -86,10 +86,10 @@ CDSLRuleCompiler::CompileOperator(dsl::DSLRuleParser::OpContext *node, EDslSide 
 	if (!err.empty() || !CompileSlots(op.kind, op.sort, node->symlist(), side, op.slots))
 		return false;
 	const auto children = node->op();
-	const auto expected = EdslopSentinel == op.kind ? children.size() : CDSLOpKindTable::UlChildren(op.kind);
+	const auto expected = EdslopSentinel == op.kind ? children.size() : CDSLOpSignature::UlChildren(op.kind);
 	if (children.size() != expected)
 	{
-		Fail("operator " + std::string(CDSLOpKindTable::SzName(op.kind)) + " expects " +
+		Fail("operator " + std::string(CDSLOpSignature::SzName(op.kind)) + " expects " +
 			 std::to_string(expected) + " child(ren), got " + std::to_string(children.size()));
 		return false;
 	}
@@ -107,15 +107,15 @@ CDSLRuleCompiler::ReserveSymbols(antlr4::CommonTokenStream &tokens)
 			names.insert(token->getText());
 }
 
-BOOL
+bool
 CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 							   dsl::DSLRuleParser::SymlistContext *symlist_ctx,
 							   EDslSide eside, std::vector<std::string> &slots)
 {
 	const auto terms = symlist_ctx ? symlist_ctx->term() : std::vector<dsl::DSLRuleParser::TermContext *>{};
-	const ULONG written = terms.size();
-	const BOOL setOp = EdslopUnion == edslop || EdslopIntersect == edslop || EdslopExcept == edslop;
-	const BOOL inferSchema = EdslsideTarget == eside && EDslSyntax::V1 != syntax &&
+	const std::uint32_t written = terms.size();
+	const bool setOp = EdslopUnion == edslop || EdslopIntersect == edslop || EdslopExcept == edslop;
+	const bool inferSchema = EdslsideTarget == eside && EDslSyntax::V1 != syntax &&
 		((EdslopProj == edslop && 1 == written) || (setOp && 3 == written));
 	if (inferSchema)
 	{
@@ -127,15 +127,15 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 				return false;
 			}
 	}
-	const ULONG ul_given = written + (inferSchema ? 1 : 0);
+	const std::uint32_t ul_given = written + (inferSchema ? 1 : 0);
 
 	// MONSOON's checked-in rule corpus predates aggregateOutputAttrs and uses
 	// Agg<groupByAttrs aggregateAttrs aggFunc schema havingPred> (5 symbols).
 	// Current SQLSolver adds aggregateOutputAttrs as the third symbol (6 total).
 	// Accept both wire formats; the matcher/instantiator infer legacy aggregate
 	// output columns from schema - groupByAttrs.
-	const BOOL fLegacyAgg = EdslopAgg == edslop && 5 == ul_given;
-	const BOOL fSelectList = EdslopProj == edslop && 3 == ul_given;
+	const bool fLegacyAgg = EdslopAgg == edslop && 5 == ul_given;
+	const bool fSelectList = EdslopProj == edslop && 3 == ul_given;
 	if ((fLegacyAgg && EDslSyntax::V2 == syntax) ||
 		(fSelectList && EDslSyntax::V1 == syntax))
 	{
@@ -149,16 +149,16 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 		return false;
 	}
 	requires_typed_list |= inferSchema || fSelectList || EdslopProjectSet == edslop;
-	if (EdslopSentinel != edslop && !CDSLOpKindTable::FValidSymbolCount(edslop, ul_given))
+	if (EdslopSentinel != edslop && !CDSLOpSignature::FValidSymbolCount(edslop, ul_given))
 	{
 		// Derive diagnostics from the same signatures used for validation.
-		ULONG counts[GPOPT_DSL_MAX_OP_SYMS + 1];
-		ULONG n = 0;
-		for (ULONG i = 0; i <= GPOPT_DSL_MAX_OP_SYMS; ++i)
-			if (CDSLOpKindTable::FValidSymbolCount(edslop, i)) counts[n++] = i;
+		std::uint32_t counts[GPOPT_DSL_MAX_OP_SYMS + 1];
+		std::uint32_t n = 0;
+		for (std::uint32_t i = 0; i <= GPOPT_DSL_MAX_OP_SYMS; ++i)
+			if (CDSLOpSignature::FValidSymbolCount(edslop, i)) counts[n++] = i;
 		std::ostringstream os;
-		os << "operator " << CDSLOpKindTable::SzName(edslop) << " expects ";
-		for (ULONG i = 0; i < n; ++i)
+		os << "operator " << CDSLOpSignature::SzName(edslop) << " expects ";
+		for (std::uint32_t i = 0; i < n; ++i)
 		{
 			if (0 != i) os << (2 == n ? " or " : (i + 1 == n ? ", or " : ", "));
 			os << counts[i];
@@ -169,7 +169,7 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 	}
 
 	slots.reserve(ul_given);
-	for (ULONG ul = 0; ul < ul_given; ul++)
+	for (std::uint32_t ul = 0; ul < ul_given; ul++)
 	{
 		// Slot 1 is the output schema. Set inputs keep their positional maps.
 		auto *term = inferSchema && ul == 1 ? nullptr : terms[inferSchema && ul > 1 ? ul - 1 : ul];
@@ -183,7 +183,7 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 		if (EdslsideTarget == eside && EDslSyntax::V1 != syntax)
 			name = TargetSlot(name);
 		const EDslSymbolKind esymk = EdslopSentinel == edslop ? EdslsymSentinel :
-			CDSLOpKindTable::EsymkindAt(edslop, ul, ul_given, edslsort);
+			CDSLOpSignature::EsymkindAt(edslop, ul, ul_given, edslsort);
 		if (EdslsideSource == eside && EdslsymPred == esymk && term->SYMBOL() &&
 			EDslSyntax::V1 != syntax)
 		{
@@ -191,8 +191,8 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 			// An Apply correlation slot belongs to its input, not the predicate.
 			auto [it, fresh] = predicate_scopes.try_emplace(name);
 			if (fresh && ul + 2 < ul_given &&
-				EdslsymAttrs == CDSLOpKindTable::EsymkindAt(edslop, ul + 1, ul_given, edslsort) &&
-				EdslsymAttrs == CDSLOpKindTable::EsymkindAt(edslop, ul + 2, ul_given, edslsort))
+				EdslsymAttrs == CDSLOpSignature::EsymkindAt(edslop, ul + 1, ul_given, edslsort) &&
+				EdslsymAttrs == CDSLOpSignature::EsymkindAt(edslop, ul + 2, ul_given, edslsort))
 				it->second = {terms[ul + 1]->getText(), terms[ul + 2]->getText()};
 			else
 				it->second = {};
@@ -203,7 +203,7 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 }
 
 std::string
-CDSLRuleCompiler::Term(dsl::DSLRuleParser::TermContext *term, BOOL source)
+CDSLRuleCompiler::Term(dsl::DSLRuleParser::TermContext *term, bool source)
 {
 	if (auto *symbol = term->SYMBOL())
 	{
@@ -243,7 +243,7 @@ CDSLRuleCompiler::TargetSlot(const std::string &name)
 	auto &alias = it->second;
 	if (alias.empty())
 	{
-		ULONG index = 0;
+		std::uint32_t index = 0;
 		do
 		{
 			alias = name[0] + std::to_string(index++);
@@ -258,7 +258,7 @@ CDSLRuleCompiler::TargetSlot(const std::string &name)
 std::string
 CDSLRuleCompiler::SchemaFromAttrs(const std::string &attrs)
 {
-	ULONG index = 0;
+	std::uint32_t index = 0;
 	std::string schema;
 	do
 	{

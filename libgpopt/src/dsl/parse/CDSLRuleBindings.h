@@ -5,7 +5,7 @@
 #include <string>
 #include <unordered_map>
 
-#include "../compile/CDSLRuleCompiler.h"
+#include "libdsl/CDSLRuleCompiler.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLRule.h"
 
