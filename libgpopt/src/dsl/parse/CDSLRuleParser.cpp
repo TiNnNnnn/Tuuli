@@ -145,25 +145,6 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 	{
 		return pdrgpcon;  // constraints are optional
 	}
-	// Resolve overloads from declared slots before introducing local outputs.
-	if (EDslSyntax::V1 != bctx.compiler.syntax)
-	{
-		for (auto &con : bctx.compiler.premises)
-		{
-			if (con.name == "AttrsUnion" && con.symbols.size() == 3)
-			{
-				auto output = bctx.symtab.find(con.symbols.front());
-				if (output != bctx.symtab.end() && output->second->Esymkind() == EdslsymSchema)
-					con.name = "SchemaUnion";
-			}
-			else if (con.name == "OutputAttrs" && con.symbols.size() == 2)
-			{
-				auto owner = bctx.symtab.find(con.symbols.back());
-				if (owner != bctx.symtab.end() && owner->second->Esymkind() == EdslsymRank)
-					con.name = "RankAttrs";
-			}
-		}
-	}
 	// Metadata definitions and typed bindings form one dependency graph. Declare
 	// fixed-type outputs first; FBuildBindings later rejects cycles/free inputs.
 	// Other legacy expression decompositions keep their existing parsing path.

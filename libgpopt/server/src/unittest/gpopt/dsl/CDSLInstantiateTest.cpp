@@ -569,7 +569,7 @@ EresComputeAliasFusionVariant(ComputeAliasValue kind, BOOL multiple = false)
 		"Compute<Item(" + source_value + ",a2,Item()) a5 s1>("
 		"Compute<" + prefix + "Item()" + suffix + " a4 s0>(Input<t0>))|"
 		"Compute<" + prefix + "Item(" + target_value + ",a2,Item())" + suffix + " a6 s3>(Input<t1>)|"
-		"t1 := t0;AttrsUnion(a6,a0," + (multiple ? "a8" : "a0") + ");SchemaUnion(s3,s0,a2)").c_str());
+		"t1 := t0;AttrsUnion(a6,a0," + (multiple ? "a8" : "a0") + ");AttrsUnion(s3,s0,a2)").c_str());
 	if (nullptr == rule) return GPOS_FAILED;
 	auto value = [&](CColRef *left, CColRef *right) -> CExpression * {
 		if (junction) return GPOS_NEW(mp) CExpression(mp,

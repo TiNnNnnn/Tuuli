@@ -4,7 +4,6 @@
 
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 #include "DSLRuleParser.h"
@@ -46,7 +45,8 @@ enum class ECompilerInput { Tuuli, ProofRule, ProofTemplate };
 class CDSLRuleCompiler
 {
 private:
-	std::unordered_set<std::string> names;
+	// Reserved names have no type until they occur in an operator slot.
+	std::unordered_map<std::string, EDslSymbolKind> names;
 	std::unordered_map<std::string, std::string> captures;
 	// A predicate used at multiple source sites has no implicit scope.
 	std::unordered_map<std::string, std::pair<std::string, std::string>> predicate_scopes;

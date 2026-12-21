@@ -104,7 +104,7 @@ CDSLRuleCompiler::ReserveSymbols(antlr4::CommonTokenStream &tokens)
 {
 	for (auto *token : tokens.getTokens())
 		if (dsl::DSLRuleParser::SYMBOL == token->getType())
-			names.insert(token->getText());
+			names.try_emplace(token->getText(), EdslsymSentinel);
 }
 
 bool
@@ -115,7 +115,9 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 	const auto terms = symlist_ctx ? symlist_ctx->term() : std::vector<dsl::DSLRuleParser::TermContext *>{};
 	const std::uint32_t written = terms.size();
 	const bool setOp = EdslopUnion == edslop || EdslopIntersect == edslop || EdslopExcept == edslop;
-	const bool inferSchema = EdslsideTarget == eside && EDslSyntax::V1 != syntax &&
+	// Standalone validation also accepts targets. Full rules still need explicit source schemas.
+	const bool inferSchema = (EdslsideTarget == eside || mode == ECompilerInput::ProofTemplate) &&
+		EDslSyntax::V1 != syntax &&
 		((EdslopProj == edslop && 1 == written) || (setOp && 3 == written));
 	if (inferSchema)
 	{
@@ -184,6 +186,7 @@ CDSLRuleCompiler::CompileSlots(EDslOpKind edslop, EDslSortDir edslsort,
 			name = TargetSlot(name);
 		const EDslSymbolKind esymk = EdslopSentinel == edslop ? EdslsymSentinel :
 			CDSLOpSignature::EsymkindAt(edslop, ul, ul_given, edslsort);
+		names.at(name) = esymk;
 		if (EdslsideSource == eside && EdslsymPred == esymk && term->SYMBOL() &&
 			EDslSyntax::V1 != syntax)
 		{
@@ -216,7 +219,7 @@ CDSLRuleCompiler::Term(dsl::DSLRuleParser::TermContext *term, bool source)
 	do
 	{
 		output = "p" + std::to_string(next_expr++);
-	} while (!names.insert(output).second);
+	} while (!names.try_emplace(output, EdslsymSentinel).second);
 
 	// Captures precede their children. Constructors follow their operands.
 	const size_t slot = bindings.size();
@@ -247,7 +250,7 @@ CDSLRuleCompiler::TargetSlot(const std::string &name)
 		do
 		{
 			alias = name[0] + std::to_string(index++);
-		} while (!names.insert(alias).second);
+		} while (!names.try_emplace(alias, EdslsymSentinel).second);
 		bindings.push_back({false, alias, {}, {name}});
 	}
 	return alias;
@@ -263,7 +266,7 @@ CDSLRuleCompiler::SchemaFromAttrs(const std::string &attrs)
 	do
 	{
 		schema = "s" + std::to_string(index++);
-	} while (!names.insert(schema).second);
+	} while (!names.try_emplace(schema, EdslsymSchema).second);
 	auto pos = premises.begin();
 	while (pos != premises.end())
 	{
@@ -331,5 +334,16 @@ CDSLRuleCompiler::FinishTarget()
 	// Policy IDs include binding order. Keep implicit table references first.
 	std::stable_partition(bindings.begin() + target_start, bindings.end(),
 		[](const SBinding &b) { return b.output.front() == 't'; });
+	if (syntax == EDslSyntax::V1) return;
+	// Only operator slots disambiguate overloads. Local outputs are still untyped.
+	for (auto &con : premises)
+	{
+		if (con.name == "AttrsUnion" && con.symbols.size() == 3 &&
+			names.at(con.symbols.front()) == EdslsymSchema)
+			con.name = "SchemaUnion";
+		else if (con.name == "OutputAttrs" && con.symbols.size() == 2 &&
+				 names.at(con.symbols.back()) == EdslsymRank)
+			con.name = "RankAttrs";
+	}
 }
 }  // namespace gpopt::dslparser

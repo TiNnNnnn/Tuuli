@@ -24,5 +24,20 @@ main()
 		!S::PsigBinding("ScalarDeps", 1, {EdslsymAttrs, EdslsymFunc}))
 		return 3;
 	CDSLRuleCompiler invalid(EDslSyntax::V2);
-	return invalid.Compile("Filter<p0 a0>(Input<t0>)|Input<t0>|AttrsSub(p0,t0,t0)") ? 4 : 0;
+	if (invalid.Compile("Filter<p0 a0>(Input<t0>)|Input<t0>|AttrsSub(p0,t0,t0)")) return 4;
+
+	const std::string compact = "Proj<a0>(Union<a1 a2 a3>(Proj*<a4 s0>(Input<t0>),Input<t1>))";
+	CDSLRuleCompiler fragment(EDslSyntax::Compat, ECompilerInput::ProofTemplate);
+	if (!fragment.Compile(compact) || fragment.source.slots.at(1) != "s1" ||
+		fragment.source.children.at(0).slots != std::vector<std::string>{"a1", "s2", "a2", "a3"})
+		return 5;
+	CDSLRuleCompiler source(EDslSyntax::Compat, ECompilerInput::ProofRule);
+	if (source.Compile(compact + "|Input<t0>|")) return 6;
+
+	CDSLRuleCompiler typed(EDslSyntax::V2);
+	if (!typed.Compile("Proj<a0 s0>(Input<t0>)|Proj<a1 s1>(RowNumber<a0 o0 r0>(Input<t0>))|"
+					   "OutputAttrs(a2,r0);AttrsUnion(s1,s0,a2);AttrsUnion(a1,a0,a2);OutputAttrs(a3,t0)"))
+		return 7;
+	return typed.premises.at(0).name == "RankAttrs" && typed.premises.at(1).name == "SchemaUnion" &&
+		   typed.premises.at(2).name == "AttrsUnion" && typed.premises.at(3).name == "OutputAttrs" ? 0 : 8;
 }
