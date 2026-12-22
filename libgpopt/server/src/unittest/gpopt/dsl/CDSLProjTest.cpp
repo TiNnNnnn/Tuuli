@@ -134,15 +134,12 @@ using namespace gpopt;
 
 #define GPOPT_DSL_COMPUTE_FILTER_COMMUTE_RULE                              \
 	"Compute<e0 a0 s0>(Filter<p0 a1 a2>(Input<t0>))|"                      \
-	"Filter<p1 a3 a4>(Compute<e1 a5 s1>(Input<t1>))|"                      \
-	"TableEq(t1,t0);ExprListEq(e1,e0);AttrsEq(a5,a0);SchemaEq(s1,s0);"     \
-	"PredicateEq(p1,p0);AttrsEq(a3,a1);AttrsEq(a4,a2);"                    \
+	"Filter<p0 a1 a2>(Compute<e0 a0 s0>(Input<t0>))|"                       \
 	"DepsDisjoint(p0,s0);ErrorFree(e0);Deterministic(e0)"
 
 #define GPOPT_DSL_TYPED_NULL_COMPUTE_RULE                                  \
-	"Proj<a0 s0>(Input<t0>)|Compute<e0 a1 s1>(Input<t1>)|"                 \
-	"TableEq(t1,t0);ExprNulls(e0,a0,a2);AttrsEmpty(a1);"                  \
-	"SchemaFromAttrs(s1,a2)"
+	"Proj<a0 s0>(Input<t0>)|Compute<e0 a1 s1>(Input<t0>)|"                 \
+	"e0 := ExprNulls(a0);OutputAttrs(a2,e0);AttrsEmpty(a1);SchemaFromAttrs(s1,a2)"
 
 static CDSLRule *
 PdslruleParseLocal(CMemoryPool *mp, const CHAR *sz_dsl)

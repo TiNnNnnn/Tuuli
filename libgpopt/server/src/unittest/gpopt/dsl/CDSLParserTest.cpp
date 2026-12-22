@@ -441,6 +441,17 @@ EresExpressionBindings()
 	}
 	const std::string concat = "Compute<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|"
 		"Compute<e2 a2 s2>(Input<t1>)|t1 := t0;AttrsUnion(a2,a0,a1);SchemaUnion(s2,s0,s1);";
+	// A legacy list definition cannot supply an unrelated predicate or override a typed producer.
+	for (const char *target : {
+		"Filter<p0 a3>(Compute<e2 a2 s2>(Input<t1>))|t1 := t0;ExprConcat(e2,e0,e1)",
+		"Compute<e2 a2 s2>(Input<t1>)|t1 := t0;ExprConcat(e2,e0,e1);e2 := e1;"
+		"AttrsUnion(a2,a0,a1);AttrsUnion(s2,s0,s1)",
+		"Compute<e3 a3 s3>(Compute<e2 a2 s2>(Input<t1>))|t1 := t0;ExprSplit(e2,e3,e0,e1)"})
+	{
+		const auto text = std::string("Compute<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|") + target;
+		CAutoRef<CDSLRule> rule(Parse(mp, text.c_str()));
+		if (rule.Value()) return GPOS_FAILED;
+	}
 	const std::string nulls = "Proj<a0 s0>(Input<t0>)|Compute<e1 a1 s1>(Input<t1>)|t1 := t0;";
 	for (const CHAR *invalid : {"ExprNulls(a0) := e1", "e1 := ExprNulls(t0)",
 		"e1 := ExprNulls(a0,a1)", "e1 := ExprNulls(a1);OutputAttrs(a1,e1)",

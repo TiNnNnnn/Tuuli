@@ -3,7 +3,6 @@
 
 #include <unordered_set>
 
-#include "gpopt/dsl/ir/CDSLOpTraversal.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 
 namespace gpopt::dslparser
@@ -18,19 +17,6 @@ FFunctionDeps(const SBuildCtx &bctx, const SBinding &binding)
 		EdslsymFunc == bctx.symtab.at(binding.operands.front())->Esymkind();
 }
 
-BOOL
-FOpContainsSymbol(const CDSLOp *op, const CDSLSymbol *symbol)
-{
-	if (nullptr == symbol)
-		return false;
-	return dslir::FAnyOp(op, [symbol](const CDSLOp &node) {
-		const auto *ports = node.Pdrgpsym();
-		for (ULONG i = 0; i < ports->Size(); ++i)
-			if ((*ports)[i] == symbol) return true;
-		return false;
-	});
-}
-
 // These checks consume their operands after binding resolution.
 BOOL
 FBindingProperty(EDslConstraintKind kind)
@@ -40,21 +26,6 @@ FBindingProperty(EDslConstraintKind kind)
 		EdslconAttrsNonEmpty == kind || EdslconTableShared == kind ||
 		EdslconUnique == kind || EdslconCorrelationEquality == kind ||
 		EdslconDepsDisjoint == kind;
-}
-
-// Runtime semantic checks bind target observations from the matched expression;
-// they are not parser-side aliases or forward constructors.
-BOOL
-FDeferredSemanticConstraint(EDslConstraintKind kind)
-{
-	switch (kind)
-	{
-		case EdslconExprConcat:
-		case EdslconExprSplit:
-			return true;
-		default:
-			return false;
-	}
 }
 
 // Expression bindings match native Boolean trees, SELECT lists and ON slots.
@@ -172,7 +143,6 @@ FBuildBindings(SBuildCtx &bctx,
 	std::unordered_map<const CDSLSymbol *, const CDSLSymbol *> aliases;
 	std::unordered_map<const CDSLSymbol *, const CDSLConstraint *> columnDerivations;
 	std::vector<const CDSLConstraint *> columnChecks;
-	std::vector<const CDSLConstraint *> deferredChecks;
 	std::unordered_set<const CDSLSymbol *> constructed;
 	for (const auto &binding : bctx.compiler.bindings)
 		if (!binding.match)
@@ -196,14 +166,6 @@ FBuildBindings(SBuildCtx &bctx,
 		// one. The runtime checker must still establish the property.
 		if (FBindingProperty(kind))
 			continue;
-		if (FDeferredSemanticConstraint(kind))
-		{
-			deferredChecks.push_back(con);
-			for (ULONG slot = 0; slot < con->Pdrgpsym()->Size(); slot++)
-				if (EdslsideTarget == (*con->Pdrgpsym())[slot]->Eside())
-					available.insert((*con->Pdrgpsym())[slot]);
-			continue;
-		}
 		BOOL sourcePremise = true;
 		for (ULONG slot = 0; slot < con->Pdrgpsym()->Size(); slot++)
 		{
@@ -372,46 +334,6 @@ FBuildBindings(SBuildCtx &bctx,
 				available.insert(def->PsymOutput());
 		}
 	} while (previous != available.size());
-	if (!deferredChecks.empty())
-	{
-		// The checker sees the whole target tree for these legacy observations;
-		// target metadata is therefore not required to be an alias.
-		for (ULONG i = 0; i < target->Pdrgpsym()->Size(); i++)
-			available.insert((*target->Pdrgpsym())[i]);
-	}
-	// A constructive predicate must affect the target tree.  This keeps an
-	// intermediate PredicateAnd legal only when a target predicate consumes it;
-	// otherwise the rule contains a disconnected, non-semantic binding.
-	for (const CDSLConstraint *con : columnChecks)
-	{
-		if (EdslconPredicateAnd != con->Edslcon())
-		{
-			continue;
-		}
-		const CDSLSymbol *output = (*con->Pdrgpsym())[0];
-		BOOL reachable = FOpContainsSymbol(target->PopRoot(), output);
-		for (ULONG i = 0; !reachable &&
-				i < target->PopRoot()->Pdrgpsym()->Size(); i++)
-		{
-			reachable = definitions->FUses(
-				(*target->PopRoot()->Pdrgpsym())[i], output);
-		}
-		if (!reachable)
-		{
-			bctx.Fail("constructive predicate is disconnected from target tree");
-			return false;
-		}
-	}
-	for (const CDSLConstraint *con : deferredChecks)
-	{
-		for (ULONG slot = 0; slot < con->Pdrgpsym()->Size(); slot++)
-			if (EdslsideSource == (*con->Pdrgpsym())[slot]->Eside() &&
-				!available.count((*con->Pdrgpsym())[slot]))
-			{
-				bctx.Fail("semantic constraint depends on an unbound source capture");
-				return false;
-			}
-	}
 	for (ULONG i = 0; i < constraints->Size(); i++)
 	{
 		const auto *con = (*constraints)[i];

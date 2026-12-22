@@ -4645,8 +4645,7 @@ CDSLInstantiateTest::EresUnittest_DerivedFilterConjunction()
 	CDSLRule *prule = PdslruleParseLocal(
 		mp,
 		"Filter<p0 a0>(Filter<p1 a1>(Input<t0>))|"
-		"Filter<p2 a2>(Input<t1>)|TableEq(t1,t0);"
-		"PredicateAnd(p2,p0,p1);AttrsUnion(a2,a0,a1)");
+		"Filter<And(p0,p1) a2>(Input<t0>)|AttrsUnion(a2,a0,a1)");
 	if (nullptr == prule)
 	{
 		return GPOS_FAILED;

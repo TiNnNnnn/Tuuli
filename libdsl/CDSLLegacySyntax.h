@@ -7,6 +7,7 @@
 namespace gpopt::dsllegacy
 {
 bool FConstraint(const char *name, EDslConstraintKind kind);
+bool FExpressionDefinition(EDslConstraintKind kind);
 EDslOpKind EdslopAlias(const char *name);
 }
 

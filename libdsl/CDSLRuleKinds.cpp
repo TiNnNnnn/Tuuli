@@ -12,8 +12,7 @@ CDSLConstraintKindTable::FBindingMetadata(EDslConstraintKind kind)
 {
 	return FColumnDerivation(kind) || FScalarLiteral(kind) ||
 		EdslconOrderEmpty == kind || EdslconRankAttrs == kind ||
-		EdslconPredicateDomainSplit == kind ||
-		EdslconPredicateAnd == kind || EdslconSliceCompose == kind;
+		EdslconPredicateDomainSplit == kind || EdslconSliceCompose == kind;
 }
 
 bool

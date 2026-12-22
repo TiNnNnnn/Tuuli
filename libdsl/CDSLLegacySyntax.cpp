@@ -39,9 +39,14 @@ dsllegacy::EdslopAlias(const char *name)
 bool
 dsllegacy::FConstraint(const char *name, EDslConstraintKind kind)
 {
-	if (0 == std::strcmp(name, "Eq") || 0 == std::strncmp(name, "Pick", 4) ||
-		EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(kind))
-		return true;
+	return 0 == std::strcmp(name, "Eq") || 0 == std::strncmp(name, "Pick", 4) ||
+		EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(kind) ||
+		FExpressionDefinition(kind);
+}
+
+bool
+dsllegacy::FExpressionDefinition(EDslConstraintKind kind)
+{
 	switch (kind)
 	{
 		case EdslconExprConcat:

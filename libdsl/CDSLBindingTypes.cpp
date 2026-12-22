@@ -1,21 +1,24 @@
 // Resolve aliases and overloaded constructors before backend symbol allocation.
 #include "CDSLRuleCompiler.h"
+#include "CDSLLegacySyntax.h"
 
 namespace gpopt::dslparser
 {
 bool
 CDSLRuleCompiler::ResolveBindings()
 {
-	if (bindings.empty() || proof_only) return true;
-	// The legacy ExprList decompositions have no executable Tuuli signature.
-	if (mode != ECompilerInput::Tuuli)
-		for (const auto &b : bindings)
-			if (b.constructor.rfind("ExprList", 0) == 0) return true;
+	if (bindings.empty()) return true;
 
 	using Constraints = CDSLConstraintKindTable;
 	for (const auto &con : premises)
 	{
 		const auto kind = Constraints::Parse(con.name.c_str());
+		// Legacy list definitions can infer target slots that typed bindings must supply.
+		if (dsllegacy::FExpressionDefinition(kind))
+		{
+			Fail("cannot mix typed bindings with legacy expression definition " + con.name);
+			return false;
+		}
 		if (!Constraints::FBindingMetadata(kind) ||
 			con.symbols.size() != Constraints::UlArity(kind)) continue;
 		for (size_t i = 0; i < con.symbols.size(); ++i)
@@ -24,6 +27,12 @@ CDSLRuleCompiler::ResolveBindings()
 			if (type == EdslsymSentinel) type = Constraints::EsymkindDerivedOutput(kind, i);
 		}
 	}
+
+	// The legacy ExprList decompositions have no executable Tuuli signature.
+	if (proof_only) return true;
+	if (mode != ECompilerInput::Tuuli)
+		for (const auto &b : bindings)
+			if (b.constructor.rfind("ExprList", 0) == 0) return true;
 
 	std::vector<size_t> pending;
 	for (bool match : {true, false})
