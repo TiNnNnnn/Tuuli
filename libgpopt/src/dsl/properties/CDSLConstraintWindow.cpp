@@ -52,10 +52,13 @@ UllRankRowBound(CExpression *input)
 			return agg->Pdrgpcr()->Size() == 0 ? 1 : UllRankRowBound((*input)[0]);
 		}
 		case COperator::EopLogicalGet:
+			return dslproperties::UllScanRowBound(input);
 		case COperator::EopLogicalInnerJoin:
-			return dslproperties::FScanRowsFitInt8(input) &&
-				(input->Pop()->Eopid() == COperator::EopLogicalGet ||
-				 dslproperties::FQueryDemandInsensitive(input)) ? static_cast<ULLONG>(lint_max) : ullong_max;
+		{
+			const ULLONG rows = dslproperties::UllScanRowBound(input);
+			return rows != ullong_max && dslproperties::FQueryDemandInsensitive(input)
+				? rows : ullong_max;
+		}
 		case COperator::EopLogicalLimit:
 		{
 			const auto *limit = CLogicalLimit::PopConvert(input->Pop());

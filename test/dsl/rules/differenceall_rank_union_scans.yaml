@@ -1,0 +1,6 @@
+experiment: differenceall_rank_union_scans
+discover: false
+template_source_tree: CLogicalDifferenceAll/2 CLogicalConstTableGet/0 CLogicalUnionAll/2 CLogicalGet/0 CLogicalGet/0
+template_root: r
+template_bindings: true
+cardinalities:

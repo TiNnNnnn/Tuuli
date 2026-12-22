@@ -637,15 +637,15 @@ FInt4KeyBoundsRows(CExpression *input)
 	return false;
 }
 
-BOOL
-FScanRowsFitInt8(CExpression *input)
+ULLONG
+UllScanRowBound(CExpression *input)
 {
 	input = PexprRowBoundSource(input);
 	// Each visible tuple in one local heap has a distinct 32+16 bit item pointer.
 	// For joins retain the stronger key-preserving proof on the driving input.
 	if (input && input->Pop()->Eopid() == COperator::EopLogicalInnerJoin)
-		return FInt4KeyBoundsRows(input);
-	return FLocalHeap(input);
+		return FInt4KeyBoundsRows(input) ? (1ULL << 32) : ullong_max;
+	return FLocalHeap(input) ? (1ULL << 48) : ullong_max;
 }
 
 static BOOL
@@ -737,7 +737,7 @@ FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput, CExpression
 			const BOOL boundedCount = (popAgg->FCountStar() || popAgg->FCountAny()) &&
 				((aggregateInput.Ull() != GPOPT_MAX_CARD &&
 				  aggregateInput.Ull() <= static_cast<ULLONG>(gpos::lint_max)) ||
-				 FScanRowsFitInt8(groupInput));
+				 UllScanRowBound(groupInput) <= static_cast<ULLONG>(gpos::lint_max));
 			const BOOL selectingInteger = FAggFuncProvablyErrorFree(popAgg);
 			const BOOL distinctCount = popAgg->FCountAny() && popAgg->IsDistinct();
 			if (!popAgg->FGlobal() || popAgg->FSplit() ||

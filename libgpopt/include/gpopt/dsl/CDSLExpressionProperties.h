@@ -47,7 +47,7 @@ BOOL FSetInputsDemandInsensitive(gpos::CMemoryPool *mp, CExpression *setop);
 BOOL FCanNarrowDistinctUnion(gpos::CMemoryPool *mp, CExpression *setop,
 	const CColRefArray *output);
 // Bound a single local heap or a key-preserving lookup chain.
-BOOL FScanRowsFitInt8(CExpression *input);
+ULLONG UllScanRowBound(CExpression *input);
 // A fixed natural-number slice bound, allowing only audited total casts.
 BOOL FNonnegativeLimitBound(CExpression *expr, LINT *bound = nullptr);
 
