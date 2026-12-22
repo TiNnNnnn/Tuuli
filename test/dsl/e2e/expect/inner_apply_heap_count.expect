@@ -50,13 +50,8 @@
       ],
       "policy": "isolate_group_innerapply.policy",
       "stats_experiment": "inner_apply_heap_count.yaml",
-      "native_observation": "closed_apply_bag_outcomes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
-      "native_receipt_fields": {
-        "query_change_checked": true,
-        "rule_certified": false,
-        "observation": "closed_apply_bag_outcomes"
-      },
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"307e9b61f726a180\"",
