@@ -1,0 +1,118 @@
+{
+  "description": "EXISTS expands the grouping key above UNION ALL. COUNT must see both copies of each row.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_group_semiapply_expand.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApply2LeftSemiJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "policy": "isolate_group_semiapply_expand.policy",
+      "stats_experiment": "left_semiapply_grouped_union_count.yaml",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "TYPED_GROUP_OWNERS_V1",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformLeftSemiApply2LeftSemiJoin"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "3cd6f7d81019ac9b",
+          "operators": [
+            "CLogicalLeftSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalUnionAll",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalUnionAll",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiApply2LeftSemiJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiApply2LeftSemiJoin"
+    ],
+    "policy": "isolate_group_semiapply_expand.policy",
+    "output": [
+      "1",
+      "1"
+    ],
+    "postgres_output": [
+      "1",
+      "1"
+    ],
+    "off_output": [
+      "1",
+      "1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "1"
+      ],
+      "shadow": [
+        "1",
+        "1"
+      ],
+      "negative": [
+        "1",
+        "1"
+      ],
+      "replacement": [
+        "1",
+        "1"
+      ]
+    }
+  }
+}

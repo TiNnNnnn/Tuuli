@@ -18,6 +18,7 @@ CColRefArray *PdrgpcrMinimalGrouping(gpos::CMemoryPool *mp, CExpression *group,
 	const CColRefArray *keys);
 BOOL FCanDiscardGroupingKeys(gpos::CMemoryPool *mp, CExpression *group,
 	const CColRefArray *retained, CExpression *project = nullptr);
+BOOL FOperatorOid(gpmd::IMDId *mdid, OID oid);
 BOOL FMixedWidthIntegerComparison(gpmd::IMDId *comparison);
 OID GroupingComparisonDomain(const gpmd::IMDType *type);
 BOOL FBytewiseJsonbGrouping(const gpmd::IMDType *type);
@@ -46,8 +47,8 @@ BOOL FProjectSetCollapseSafe(CExpression *upper, CExpression *lower);
 BOOL FSetInputsDemandInsensitive(gpos::CMemoryPool *mp, CExpression *setop);
 BOOL FCanNarrowDistinctUnion(gpos::CMemoryPool *mp, CExpression *setop,
 	const CColRefArray *output);
-// Bound a single local heap or a key-preserving lookup chain.
-ULLONG UllScanRowBound(CExpression *input);
+// Structural upper bound for COUNT and ROW_NUMBER. Unknown or overflowing sums return ullong_max.
+ULLONG UllRowBound(CExpression *input);
 // A fixed natural-number slice bound, allowing only audited total casts.
 BOOL FNonnegativeLimitBound(CExpression *expr, LINT *bound = nullptr);
 

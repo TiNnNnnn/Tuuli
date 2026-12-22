@@ -5,7 +5,6 @@
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/CColRefSetIter.h"
-#include "gpopt/base/CColRefTable.h"
 #include "gpopt/base/CFunctionalDependency.h"
 #include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/CDistributionSpecHashed.h"
@@ -20,8 +19,6 @@
 #include "gpopt/operators/CLogicalSequenceProject.h"
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/operators/CScalarAggFunc.h"
-#include "gpopt/operators/CLogicalGet.h"
-#include "gpos/common/CBitSetIter.h"
 #include "gpopt/operators/CScalarArray.h"
 #include "gpopt/operators/CScalarArrayCmp.h"
 #include "gpopt/operators/CScalarCast.h"
@@ -57,6 +54,13 @@ namespace gpopt
 {
 namespace dslproperties
 {
+BOOL
+FOperatorOid(IMDId *mdid, OID oid)
+{
+	return IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
+		CMDIdGPDB::CastMdid(mdid)->Oid() == oid;
+}
+
 BOOL
 FMixedWidthIntegerComparison(IMDId *mdid)
 {
@@ -97,13 +101,6 @@ FKeyComparisonProvablyErrorFree(IMDId *mdid)
 }
 
 constexpr OID numeric_eq_op = 1752;
-
-BOOL
-FOperatorOid(IMDId *mdid, OID oid)
-{
-	return IMDId::IsValid(mdid) && IMDId::EmdidGeneral == mdid->MdidType() &&
-		CMDIdGPDB::CastMdid(mdid)->Oid() == oid;
-}
 
 // Catalog equality for stored grouping keys. Total comparisons and their
 // grouping support functions do not grant a contract to casts or arithmetic.
@@ -551,103 +548,6 @@ FCatalogKeyEquality(CExpression *expr, IMDId *op)
 		0 != GroupingComparisonDomain(left);
 }
 
-// Filters and scalar projections preserve a scan's row bound even when they drop its key.
-static CExpression *
-PexprRowBoundSource(CExpression *input)
-{
-	while (input && (input->Pop()->Eopid() == COperator::EopLogicalSelect ||
-					 input->Pop()->Eopid() == COperator::EopLogicalProject))
-	{
-		if (input->Arity() != 2 || (*input)[1]->DeriveHasNonScalarFunction()) return nullptr;
-		input = (*input)[0];
-	}
-	return input;
-}
-
-static BOOL
-FLocalHeap(CExpression *input)
-{
-	if (!input || input->Pop()->Eopid() != COperator::EopLogicalGet) return false;
-	const auto *table = CLogicalGet::PopConvert(input->Pop())->Ptabdesc();
-	return !table->IsPartitioned() &&
-		table->GetRelDistribution() == IMDRelation::EreldistrMasterOnly &&
-		table->RetrieveRelStorageType() == IMDRelation::ErelstorageHeap;
-}
-
-static BOOL
-FInt4ScanKey(CExpression *input, const CColRef *lookup = nullptr)
-{
-	if (!FLocalHeap(input)) return false;
-	if (lookup && (lookup->Ecrt() != CColRef::EcrtTable ||
-				   !input->DeriveOutputColumns()->FMember(lookup)))
-		return false;
-	const auto *table = CLogicalGet::PopConvert(input->Pop())->Ptabdesc();
-	const auto *keys = table->PdrgpbsKeys();
-	for (ULONG i = 0; i < keys->Size(); ++i)
-	{
-		const auto *key = (*keys)[i];
-		if (key->Size() != 1) continue;
-		CBitSetIter pos(*key);
-		if (!pos.Advance()) continue;
-		const auto *column = table->Pcoldesc(pos.Bit());
-		if (lookup && static_cast<const CColRefTable *>(lookup)->AttrNum() != column->AttrNum()) continue;
-		if (!column->IsNullable() && column->RetrieveType()->MDId()->Equals(&CMDIdGPDB::m_mdid_int4))
-			return true;
-	}
-	return false;
-}
-
-// A mandatory int4 equality against a single-column key allows at most
-// one match per incoming row. Extra conjuncts can only remove matches.
-static BOOL
-FInt4KeyLookup(CExpression *predicate, CExpression *scan, const CColRefSet *other)
-{
-	if (CPredicateUtils::FAnd(predicate))
-	{
-		for (ULONG i = 0; i < predicate->Arity(); ++i)
-			if (FInt4KeyLookup((*predicate)[i], scan, other)) return true;
-		return false;
-	}
-	if (predicate->Pop()->Eopid() != COperator::EopScalarCmp || predicate->Arity() != 2 ||
-		!FOperatorOid(CScalarCmp::PopConvert(predicate->Pop())->MdIdOp(), GPDB_INT4_EQ_OP) ||
-		(*predicate)[0]->Pop()->Eopid() != COperator::EopScalarIdent ||
-		(*predicate)[1]->Pop()->Eopid() != COperator::EopScalarIdent)
-		return false;
-	auto *left = CScalarIdent::PopConvert((*predicate)[0]->Pop())->Pcr();
-	auto *right = CScalarIdent::PopConvert((*predicate)[1]->Pop())->Pcr();
-	return (other->FMember(left) && FInt4ScanKey(scan, right)) ||
-		(other->FMember(right) && FInt4ScanKey(scan, left));
-}
-
-static BOOL
-FInt4KeyBoundsRows(CExpression *input)
-{
-	if (!input || input->Pop()->Eopid() != COperator::EopLogicalInnerJoin || input->Arity() != 3)
-		return FInt4ScanKey(input);
-	for (ULONG i = 0; i < 2; ++i)
-	{
-		auto *anchor = (*input)[i];
-		auto *scan = PexprRowBoundSource((*input)[1 - i]);
-		if (!scan || scan->Pop()->Eopid() != COperator::EopLogicalGet) continue;
-		auto *columns = anchor->DeriveOutputColumns();
-		if (!columns->FIntersects(scan->DeriveOutputColumns()) &&
-			FInt4KeyLookup((*input)[2], scan, columns) && FInt4KeyBoundsRows(PexprRowBoundSource(anchor)))
-			return true;
-	}
-	return false;
-}
-
-ULLONG
-UllScanRowBound(CExpression *input)
-{
-	input = PexprRowBoundSource(input);
-	// Each visible tuple in one local heap has a distinct 32+16 bit item pointer.
-	// For joins retain the stronger key-preserving proof on the driving input.
-	if (input && input->Pop()->Eopid() == COperator::EopLogicalInnerJoin)
-		return FInt4KeyBoundsRows(input) ? (1ULL << 32) : ullong_max;
-	return FLocalHeap(input) ? (1ULL << 48) : ullong_max;
-}
-
 static BOOL
 FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput, CExpression *groupInput)
 {
@@ -737,7 +637,7 @@ FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput, CExpression
 			const BOOL boundedCount = (popAgg->FCountStar() || popAgg->FCountAny()) &&
 				((aggregateInput.Ull() != GPOPT_MAX_CARD &&
 				  aggregateInput.Ull() <= static_cast<ULLONG>(gpos::lint_max)) ||
-				 UllScanRowBound(groupInput) <= static_cast<ULLONG>(gpos::lint_max));
+				 UllRowBound(groupInput) <= static_cast<ULLONG>(gpos::lint_max));
 			const BOOL selectingInteger = FAggFuncProvablyErrorFree(popAgg);
 			const BOOL distinctCount = popAgg->FCountAny() && popAgg->IsDistinct();
 			if (!popAgg->FGlobal() || popAgg->FSplit() ||
