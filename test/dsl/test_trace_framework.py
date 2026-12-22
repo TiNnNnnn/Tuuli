@@ -4279,8 +4279,8 @@ class TraceFrameworkTest(unittest.TestCase):
         )
         self.assertEqual(
             sorted(item.classification for item in identities),
-            ["DIRECT(expression-rewrite)", "DIRECT(expression-rewrite)", "DIRECT(expression-rewrite)",
-             "DIRECT(metadata-property)", "DIRECT(metadata-property)", "DIRECT(predicate-order)"],
+            ["DIRECT(expression-rewrite)"] * 4 + ["DIRECT(metadata-property)"] * 2
+            + ["DIRECT(predicate-order)"],
         )
 
     def test_replacement_rule_identity_requires_an_immediate_tag(self) -> None:
