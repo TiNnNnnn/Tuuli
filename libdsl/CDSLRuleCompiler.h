@@ -45,8 +45,9 @@ enum class ECompilerInput { Tuuli, ProofRule, ProofTemplate };
 class CDSLRuleCompiler
 {
 private:
-	// Reserved names have no type until they occur in an operator slot.
+	// Reserve names before assigning slot, metadata and expression types.
 	std::unordered_map<std::string, EDslSymbolKind> names;
+	bool proof_only = false;
 	std::unordered_map<std::string, std::string> captures;
 	// A predicate used at multiple source sites has no implicit scope.
 	std::unordered_map<std::string, std::pair<std::string, std::string>> predicate_scopes;
@@ -62,6 +63,7 @@ private:
 					  EDslSide side, std::vector<std::string> &slots);
 	void BeginTarget(dsl::DSLRuleParser::ConstraintsContext *clauses);
 	void FinishTarget();
+	bool ResolveBindings();
 	bool CompileOperator(dsl::DSLRuleParser::OpContext *node, EDslSide side, SOperator &op);
 
 public:
@@ -71,6 +73,9 @@ public:
 	const EDslSyntax syntax;
 	const ECompilerInput mode;
 	std::vector<SBinding> bindings;
+	// Declaration order preserves Tuuli symbol IDs. The program retains rule order.
+	std::vector<size_t> declaration_order;
+	EDslSymbolKind TypeOf(const std::string &name) const { return names.at(name); }
 	std::vector<SPremise> premises;
 	bool requires_typed_list = false;
 	std::string err;

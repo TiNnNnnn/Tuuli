@@ -153,7 +153,7 @@ add_custom_target(dsl_codegen DEPENDS ${DSL_GENERATED_SRC})
 set_source_files_properties(${DSL_GENERATED_SRC} PROPERTIES GENERATED TRUE)
 
 add_library(tuuli_dsl_compiler STATIC
-    CDSLRuleCompiler.cpp CDSLRuleKinds.cpp CDSLBindingSignatures.cpp CDSLLegacySyntax.cpp
+    CDSLRuleCompiler.cpp CDSLRuleKinds.cpp CDSLBindingSignatures.cpp CDSLBindingTypes.cpp CDSLLegacySyntax.cpp
     ${DSL_GENERATED_SRC})
 add_dependencies(tuuli_dsl_compiler dsl_codegen)
 target_compile_features(tuuli_dsl_compiler PUBLIC cxx_std_17)

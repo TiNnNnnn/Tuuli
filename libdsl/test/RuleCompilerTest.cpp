@@ -38,6 +38,19 @@ main()
 	if (!typed.Compile("Proj<a0 s0>(Input<t0>)|Proj<a1 s1>(RowNumber<a0 o0 r0>(Input<t0>))|"
 					   "OutputAttrs(a2,r0);AttrsUnion(s1,s0,a2);AttrsUnion(a1,a0,a2);OutputAttrs(a3,t0)"))
 		return 7;
-	return typed.premises.at(0).name == "RankAttrs" && typed.premises.at(1).name == "SchemaUnion" &&
-		   typed.premises.at(2).name == "AttrsUnion" && typed.premises.at(3).name == "OutputAttrs" ? 0 : 8;
+	if (typed.premises.at(0).name != "RankAttrs" || typed.premises.at(1).name != "SchemaUnion" ||
+		typed.premises.at(2).name != "AttrsUnion" || typed.premises.at(3).name != "OutputAttrs") return 8;
+
+	CDSLRuleCompiler forward(EDslSyntax::V2);
+	if (!forward.Compile("Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Input<t0>)|"
+						 "a1 := ScalarDeps(p2);p2 := p1;p1 := Not(p0);a2 := a3;OutputAttrs(a3,t0)") ||
+		forward.TypeOf("p2") != EdslsymPred || forward.TypeOf("a2") != EdslsymAttrs ||
+		forward.bindings.front().kind != EdslexprScalarDeps ||
+		forward.declaration_order != std::vector<size_t>{1, 2, 3, 4, 0}) return 9;
+	for (const auto *clause : {"a0 := ScalarDeps(p0)", "a0 := t0", "n0 := Column(n0)"})
+	{
+		CDSLRuleCompiler bad(EDslSyntax::V2);
+		if (bad.Compile(std::string("Proj<a0 s0>(Input<t0>)|Input<t0>|") + clause)) return 10;
+	}
+	return 0;
 }

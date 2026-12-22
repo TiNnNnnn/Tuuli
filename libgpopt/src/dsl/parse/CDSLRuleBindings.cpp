@@ -123,29 +123,6 @@ FDeclareBindings(SBuildCtx &bctx,
 			"expression bindings support Input/Empty/Filter/Proj/Proj*/Compute/Agg/Sort/Limit/Window/WindowRows/RowNumber, source-only MaxOneRow/CTEConsumer/CTEAnchor/AntiApplyNotIn, target-only AssertMaxOneRow/Bind, single-/five-slot InSubFilter, zero-slot Exists/NotExists, predicate-form Exists, quantified Any/All, complete-predicate Join/InnerApply/LeftApply/SemiApply/AntiApply, keyed InnerJoin/LeftJoin with optional residual slots, comparison/qualifier AntiJoinNotIn and Set templates");
 		return false;
 	}
-	// Constructor signatures declare types, not symbol-name prefixes. Source
-	// captures precede target terms; references and overloads share inference.
-	std::vector<SBinding *> pending;
-	// Metadata outputs participate in type inference before aliases are declared.
-	std::unordered_map<std::string, EDslSymbolKind> metadataTypes;
-	for (const auto &con : bctx.compiler.premises)
-	{
-		const auto kind = CDSLConstraintKindTable::Parse(con.name.c_str());
-		const auto &symbols = con.symbols;
-		if (!CDSLConstraintKindTable::FBindingMetadata(kind) ||
-			symbols.size() != CDSLConstraintKindTable::UlArity(kind)) continue;
-		for (ULONG slot = 0; slot < symbols.size(); slot++)
-		{
-			const auto type = CDSLConstraintKindTable::EsymkindDerivedOutput(kind, slot);
-			if (EdslsymSentinel != type) metadataTypes.emplace(symbols[slot], type);
-		}
-	}
-	auto knownType = [&](const std::string &name) {
-		const auto known = bctx.symtab.find(name);
-		if (bctx.symtab.end() != known) return known->second->Esymkind();
-		const auto metadata = metadataTypes.find(name);
-		return metadataTypes.end() == metadata ? EdslsymSentinel : metadata->second;
-	};
 	auto declare = [&](const std::string &name, EDslSymbolKind kind, BOOL match) {
 		auto it = bctx.symtab.find(name);
 		if (bctx.symtab.end() == it)
@@ -164,61 +141,14 @@ FDeclareBindings(SBuildCtx &bctx,
 		}
 		return true;
 	};
-	for (BOOL match : {true, false})
-		for (auto &binding : bctx.compiler.bindings)
-			if (binding.match == match)
-				pending.push_back(&binding);
-	// ponytail: O(n^2) dependency passes; index only if rule sizes warrant it.
-	// A constructor may
-	// publish types only after exactly one complete signature remains possible.
-	while (!pending.empty())
+	for (auto index : bctx.compiler.declaration_order)
 	{
-		const auto before = pending.size();
-		for (auto it = pending.begin(); it != pending.end();)
-		{
-			auto *binding = *it;
-			const BOOL match = binding->match;
-			const auto &output = binding->output;
-			const auto &operands = binding->operands;
-			if (binding->constructor.empty())
-			{
-				const auto &input = operands.front();
-				auto kind = knownType(output);
-				if (EdslsymSentinel == kind) kind = knownType(input);
-				if (EdslsymSentinel == kind) { ++it; continue; }
-				if (kind >= EdslsymSentinel || !declare(output, kind, false) ||
-					!declare(input, kind, false)) return false;
-				it = pending.erase(it);
-				continue;
-			}
-			std::vector<EDslSymbolKind> types;
-
-			types.push_back(knownType(output));
-			for (const auto &operand : operands) types.push_back(knownType(operand));
-			const auto *signature = CDSLExpressionDefinitions::PsigBinding(
-				binding->constructor.c_str(), operands.size(), types);
-			if (nullptr == signature)
-			{
-				++it;
-				continue;
-			}
-			binding->kind = signature->kind;
-			if (!declare(output, signature->types[0], match))
-				return false;
-			for (ULONG i = 0; i < operands.size(); ++i)
-			{
-				if (!declare(operands[i], signature->types[i + 1], match))
-				{
-					return false;
-				}
-			}
-			it = pending.erase(it);
-		}
-		if (before == pending.size())
-		{
-			bctx.Fail("unsupported, conflicting or ambiguous expression binding types");
+		const auto &binding = bctx.compiler.bindings[index];
+		if (!declare(binding.output, bctx.compiler.TypeOf(binding.output), binding.match))
 			return false;
-		}
+		for (const auto &operand : binding.operands)
+			if (!declare(operand, bctx.compiler.TypeOf(operand), binding.match))
+				return false;
 	}
 	// Use declaration order, not the order in which overloads were resolved.
 	for (const auto &binding : bctx.compiler.bindings)

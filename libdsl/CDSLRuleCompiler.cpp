@@ -53,7 +53,7 @@ CDSLRuleCompiler::Compile(const std::string &rule)
 			return false;
 		}
 		ReserveSymbols(tokens);
-		return CompileOperator(fragment->op(), EdslsideSource, source);
+		return CompileOperator(fragment->op(), EdslsideSource, source) && ResolveBindings();
 	}
 	auto *tree = parser.rule_();
 	if (errors.m_had_error)
@@ -68,7 +68,7 @@ CDSLRuleCompiler::Compile(const std::string &rule)
 	BeginTarget(tree->constraints());
 	if (!err.empty() || !CompileOperator(tree->frag(1)->op(), EdslsideTarget, target)) return false;
 	FinishTarget();
-	return true;
+	return ResolveBindings();
 }
 
 bool
@@ -81,6 +81,8 @@ CDSLRuleCompiler::CompileOperator(dsl::DSLRuleParser::OpContext *node, EDslSide 
 	// the receiver. They must never acquire an executable ORCA operator ID.
 	if (EdslopSentinel == op.kind && mode == ECompilerInput::Tuuli)
 		Fail("unknown operator: " + op.token);
+	else if (EdslopSentinel == op.kind)
+		proof_only = true;
 	else if (EdslopBind == op.kind && EdslsideSource == side && mode != ECompilerInput::ProofTemplate)
 		Fail("Bind is a target-only deferred value constructor");
 	if (!err.empty() || !CompileSlots(op.kind, op.sort, node->symlist(), side, op.slots))

@@ -36,7 +36,7 @@ Java_wtune_superopt_substitution_NativeRuleCompiler_signaturesV1(
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
-Java_wtune_superopt_substitution_NativeRuleCompiler_lowerV1(
+Java_wtune_superopt_substitution_NativeRuleCompiler_lowerV2(
 	JNIEnv *env, jobject receiver, jstring text, jboolean single)
 {
 	auto error = env->FindClass("java/lang/IllegalArgumentException");
@@ -61,7 +61,7 @@ Java_wtune_superopt_substitution_NativeRuleCompiler_lowerV1(
 		if (!cls) return false;
 		auto op = env->GetMethodID(cls, "operator", "(ZI[Ljava/lang/String;)V");
 		if (!op) return false;
-		auto clause = env->GetMethodID(cls, "binding", "(Z[Ljava/lang/String;)V");
+		auto clause = env->GetMethodID(cls, "binding", "(Z[C[Ljava/lang/String;)V");
 		if (!clause) return false;
 		auto premise = env->GetMethodID(cls, "premise", "([Ljava/lang/String;)V");
 		if (!premise) return false;
@@ -87,7 +87,27 @@ Java_wtune_superopt_substitution_NativeRuleCompiler_lowerV1(
 			else if (method == premise)
 				env->CallVoidMethod(receiver, method, fields);
 			else
-				env->CallVoidMethod(receiver, method, static_cast<jboolean>(flag), fields);
+			{
+				jcharArray types = nullptr;
+				if (!compiler.declaration_order.empty())
+				{
+					jchar kinds[std::size(gpopt::CDSLBindingSignatures::SBindingSignature{}.types)];
+					if (args.size() >= std::size(kinds))
+					{
+						env->ThrowNew(error, "oversized binding signature");
+						return false;
+					}
+					kinds[0] = gpopt::CDSLOpSignature::WcSymPrefix(compiler.TypeOf(name));
+					for (size_t j = 0; j < args.size(); ++j)
+						kinds[j + 1] = gpopt::CDSLOpSignature::WcSymPrefix(compiler.TypeOf(args[j]));
+					types = env->NewCharArray(args.size() + 1);
+					if (!types) return false;
+					env->SetCharArrayRegion(types, 0, args.size() + 1, kinds);
+					if (env->ExceptionCheck()) return false;
+				}
+				env->CallVoidMethod(receiver, method, static_cast<jboolean>(flag), types, fields);
+				env->DeleteLocalRef(types);
+			}
 			env->DeleteLocalRef(fields);
 			return !env->ExceptionCheck();
 		};
