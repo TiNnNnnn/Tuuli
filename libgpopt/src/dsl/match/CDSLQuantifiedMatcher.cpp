@@ -49,6 +49,8 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		if (!quantified.Value() || 2 != quantified->Arity()) return false;
 
 		auto *op = CScalarSubqueryQuantified::PopConvert(quantified->Pop());
+		if (!CDSLMatchView::FQuantifiedScope((*quantified)[0], op->Pcr(), (*quantified)[1]))
+			return false;
 		CAutoRef<CColRefArray> inner(GPOS_NEW(m_mp) CColRefArray(m_mp));
 		inner->Append(const_cast<CColRef *>(op->Pcr()));
 		CAutoRef<CColRefArray> attrs((*quantified)[1]->DeriveUsedColumns()->Pdrgpcr(m_mp));
@@ -100,7 +102,9 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		commuted = GPOS_NEW(m_mp) CExpression(m_mp, op, (*comparison)[1], (*comparison)[0]);
 		comparison = commuted.Value();
 	}
-	if (!CUtils::FScalarIdent((*comparison)[1], (*pdrgpcrInner)[0])) return false;
+	if (!CUtils::FScalarIdent((*comparison)[1], (*pdrgpcrInner)[0]) ||
+		!CDSLMatchView::FQuantifiedScope((*pexpr)[1], (*pdrgpcrInner)[0], (*comparison)[0]))
+		return false;
 
 	const BOOL fCorrelatedCarrier =
 		eopidCorrelatedApply == pexpr->Pop()->Eopid();

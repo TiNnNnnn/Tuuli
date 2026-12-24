@@ -105,7 +105,7 @@ CDSLInstantiator::PexprBuildBind(const CDSLOp *pop, const CDSLModel *model) cons
 		const CColRef *selected = CScalarSubqueryQuantified::PopConvert(value->Pop())->Pcr();
 		CExpression *query = (*value)[0];
 		// An independent RHS may be cached in the source and rescanned by the SubPlan.
-		if (!query->DeriveOutputColumns()->FMember(selected) ||
+		if (!CDSLMatchView::FQuantifiedScope(query, selected, (*value)[1]) ||
 			(query->DeriveOuterReferences()->IsDisjoint(input->DeriveOutputColumns()) &&
 			 !dslproperties::FQueryDemandInsensitive(query)))
 		{
@@ -373,12 +373,9 @@ CDSLInstantiator::PexprBuildApply(const CDSLOp *pop, const CDSLModel *model,
 	if (EdslopAntiApplyNotIn == kind)
 	{
 		// ALL evaluates the left argument outside the RHS and reads one output.
-		if (!on || COperator::EopScalarCmp != on->Pop()->Eopid() || 2 != on->Arity() ||
-			!(*on)[0]->DeriveUsedColumns()->IsDisjoint(right->DeriveOutputColumns()) ||
-			!dslproperties::FQueryDemandInsensitive(on) ||
+		auto *column = dslinstantiator::PcrQuantifiedColumn(on, right);
+		if (!column || !dslproperties::FQueryDemandInsensitive(on) ||
 			!dslproperties::FQueryDemandInsensitive(right)) return nullptr;
-		auto *column = dslinstantiator::PcrSingleInnerColumn(on, right);
-		if (!column || !CUtils::FScalarIdent((*on)[1], column)) return nullptr;
 		BOOL correlated = right->HasOuterRefs();
 		if (carrier)
 		{

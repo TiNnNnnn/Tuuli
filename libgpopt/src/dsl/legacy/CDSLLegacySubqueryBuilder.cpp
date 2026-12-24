@@ -3,6 +3,7 @@
 #include "../instantiate/CDSLInstantiatorUtils.h"
 
 #include "gpos/common/CAutoRef.h"
+#include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
@@ -16,6 +17,22 @@
 
 using namespace gpopt;
 using namespace gpopt::dslinstantiator;
+
+// Historical membership predicates can refer to the selected column on either side.
+static CColRef *
+PcrSingleInnerColumn(CExpression *predicate, CExpression *inner)
+{
+	const auto *outputs = inner->DeriveOutputColumns();
+	CColRef *selected = nullptr;
+	CColRefSetIter used(*predicate->DeriveUsedColumns());
+	while (used.Advance())
+	{
+		if (!outputs->FMember(used.Pcr())) continue;
+		if (selected) return nullptr;
+		selected = used.Pcr();
+	}
+	return selected;
+}
 
 CExpression *
 CDSLInstantiator::PexprBuildLegacyExists(const CDSLOp *pop, const CDSLModel *model) const

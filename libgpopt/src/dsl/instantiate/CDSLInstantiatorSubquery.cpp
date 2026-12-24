@@ -3,7 +3,6 @@
 #include "CDSLInstantiatorUtils.h"
 
 #include "gpos/common/CAutoRef.h"
-#include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
@@ -15,6 +14,7 @@
 #include "gpopt/operators/CLogicalLeftSemiCorrelatedApplyIn.h"
 #include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/CPredicateUtils.h"
+#include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarSubqueryAny.h"
 #include "gpopt/operators/CScalarSubqueryExists.h"
 #include "gpopt/operators/CScalarSubqueryNotExists.h"
@@ -46,18 +46,13 @@ PopOnlyBoundInSub(const CDSLOp *root, const CDSLModel *model)
 }
 
 CColRef *
-PcrSingleInnerColumn(CExpression *predicate, CExpression *inner)
+PcrQuantifiedColumn(CExpression *predicate, CExpression *inner)
 {
-	const auto *outputs = inner->DeriveOutputColumns();
-	CColRef *selected = nullptr;
-	CColRefSetIter used(*predicate->DeriveUsedColumns());
-	while (used.Advance())
-	{
-		if (!outputs->FMember(used.Pcr())) continue;
-		if (selected) return nullptr;
-		selected = used.Pcr();
-	}
-	return selected;
+	if (!predicate || COperator::EopScalarCmp != predicate->Pop()->Eopid() ||
+		2 != predicate->Arity() || !CUtils::FScalarIdent((*predicate)[1])) return nullptr;
+	const auto *column = CScalarIdent::PopConvert((*predicate)[1]->Pop())->Pcr();
+	return CDSLMatchView::FQuantifiedScope(inner, column, (*predicate)[0])
+		? const_cast<CColRef *>(column) : nullptr;
 }
 
 CExpression *
@@ -239,7 +234,7 @@ CDSLInstantiator::PexprBuildQuantified(const CDSLOp *pop, const CDSLModel *model
 	if (!outer.Value() || !FColSetContainsArray(outer->DeriveOutputColumns(), target)) return nullptr;
 	CAutoRef<CExpression> inner(PexprBuild((*pop)[1], model));
 	if (!inner.Value()) return nullptr;
-	auto *column = PcrSingleInnerColumn(predicate.Value(), inner.Value());
+	auto *column = PcrQuantifiedColumn(predicate.Value(), inner.Value());
 	if (!column) return nullptr;
 
 	auto *carrier = owner ? model->PexprInSubCarrier(owner) : nullptr;

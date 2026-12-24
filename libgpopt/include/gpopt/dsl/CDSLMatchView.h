@@ -56,6 +56,8 @@ public:
 	// type; both row production and the repeated left operand must be total.
 	static BOOL FQuantifiedInputs(const CExpression *source, CExpression *query,
 		const CExpressionArray *arguments, const CColRef *output);
+	// Flattening a quantified comparison into Apply must not shadow its outer argument.
+	static BOOL FQuantifiedScope(CExpression *query, const CColRef *output, CExpression *argument);
 	static BOOL FSelectedSubqueryInput(CExpression *query, const CColRef *output);
 	// Exact captured-tree equality, including native call metadata omitted by
 	// CExpression::Matches. Shared by repeated bindings and explicit Eq.

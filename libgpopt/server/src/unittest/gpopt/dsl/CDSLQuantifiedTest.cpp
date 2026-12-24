@@ -1762,11 +1762,20 @@ CDSLQuantifiedTest::EresUnittest_TypedQuantifiedBindings()
 			"(c1,Args(n0,Args()),a8,t3) a1>(Input<t2>)|t2 := t0;t3 := t1;a1 := a0;c1 := c0";
 		CDSLRule *rule = PruleParse(mp, (source_pattern + target_pattern).c_str());
 		GPOS_UNITTEST_ASSERT(nullptr != rule);
-		for (ULONG trial = 0; trial < 5; ++trial)
+		for (ULONG trial = 0; trial < 6; ++trial)
 		{
 			CColRefArray *outer_cols = nullptr, *inner_cols = nullptr;
 			CExpression *outer = fix.PexprLogicalGet("typed_quant_outer", 1, &outer_cols);
-			CExpression *query = fix.PexprLogicalGet("typed_quant_inner", trial == 2 ? 2 : 1, &inner_cols);
+			CExpression *query = nullptr;
+			if (trial == 5)
+			{
+				// The scalar has two scopes. A flattened Apply would compare the RHS to itself.
+				outer->AddRef();
+				query = outer;
+				inner_cols = outer_cols;
+			}
+			else
+				query = fix.PexprLogicalGet("typed_quant_inner", trial == 2 ? 2 : 1, &inner_cols);
 			if (trial == 1)
 				query = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp), query,
 					fix.PexprEqPred((*outer_cols)[0], (*inner_cols)[0]));
@@ -1805,8 +1814,9 @@ CDSLQuantifiedTest::EresUnittest_TypedQuantifiedBindings()
 				(*quantified)[1]->AddRef();
 				arguments->Append((*quantified)[1]);
 				CExpression *head = CDSLMatchView::PexprQuantifiedComparison(mp, quantified);
-				GPOS_UNITTEST_ASSERT(!CDSLMatchView::FQuantifiedInputs(quantified, outer, arguments, CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr()));
-				GPOS_UNITTEST_ASSERT(!CDSLMatchView::FQuantifiedInputs(head, outer, arguments, CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr()));
+				const auto *selected = CScalarSubqueryQuantified::PopConvert(quantified->Pop())->Pcr();
+				for (auto *input : {quantified, head})
+					GPOS_UNITTEST_ASSERT(CDSLMatchView::FQuantifiedInputs(input, outer, arguments, selected) == (query == outer));
 				// Even an available output cannot be substituted at another type
 				// or typmod into the source-resolved comparison signature.
 				for (ULONG different = 0; different < 2; ++different)
@@ -1828,10 +1838,9 @@ CDSLQuantifiedTest::EresUnittest_TypedQuantifiedBindings()
 				std::string text, error;
 				GPOS_UNITTEST_ASSERT(CDSLPlanTemplate::FSlice(mp, source, "r", {"r/0"}, &text, &error));
 				GPOS_UNITTEST_ASSERT(trial == 4 || text.find(quant + "(c0,Args(Column(a2),Args()),a3,t1)") != std::string::npos);
-				if (trial == 4)
+				if (trial >= 4)
 				{
-					// Capture/rebuilding a safe nested operand is valid, but an
-					// Apply ON subplan is not supported by physical translation.
+					// Neither a nested subplan nor a shadowed operand can become Apply ON.
 					const std::string lowering = source_pattern + quant +
 						"<p1 a3>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;"
 						"a3 := ScalarDeps(n0);n1 := Column(a8);v0 := Args();"

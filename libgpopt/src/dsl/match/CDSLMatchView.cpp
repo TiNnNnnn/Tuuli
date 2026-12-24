@@ -52,6 +52,13 @@ CDSLMatchView::PexprQuantifiedComparison(CMemoryPool *mp,
 }
 
 BOOL
+CDSLMatchView::FQuantifiedScope(CExpression *query, const CColRef *output, CExpression *argument)
+{
+	return FSelectedSubqueryInput(query, output) && FScalarValue(argument) &&
+		argument->DeriveUsedColumns()->IsDisjoint(query->DeriveOutputColumns());
+}
+
+BOOL
 CDSLMatchView::FQuantifiedInputs(const CExpression *source, CExpression *query,
 	const CExpressionArray *arguments, const CColRef *output)
 {
@@ -742,6 +749,7 @@ CDSLMatchView::FPlainEqAny(CExpression *pexpr)
 	return nullptr != pexpr &&
 		   COperator::EopScalarSubqueryAny == pexpr->Pop()->Eopid() &&
 		   2 == pexpr->Arity() &&
+		   FQuantifiedScope((*pexpr)[0], CScalarSubqueryAny::PopConvert(pexpr->Pop())->Pcr(), (*pexpr)[1]) &&
 		   IMDType::EcmptEq == CUtils::ParseCmpType(
 				CScalarSubqueryAny::PopConvert(pexpr->Pop())->MdIdOp());
 }

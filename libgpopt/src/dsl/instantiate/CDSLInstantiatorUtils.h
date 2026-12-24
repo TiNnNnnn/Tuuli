@@ -66,7 +66,7 @@ const CDSLOp *
 PopOnlyBoundInSub(const CDSLOp *root, const CDSLModel *model);
 
 CColRef *
-PcrSingleInnerColumn(CExpression *predicate, CExpression *inner);
+PcrQuantifiedColumn(CExpression *predicate, CExpression *inner);
 
 // Consumes both inputs and the user-visible ALL comparison.
 CExpression *
