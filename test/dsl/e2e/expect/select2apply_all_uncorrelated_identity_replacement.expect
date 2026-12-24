@@ -60,6 +60,26 @@
       "alternative": [
         "CXformDSLRule_Select"
       ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2a403f8d75cfe226",
+          "route_sequence": 1,
+          "source_fingerprint": "74a77cce50629124",
+          "target_fingerprint": "18337a2a93028d46",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiApplyNotIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
       "provenance": {
         "required_sources": [
           "dsl"

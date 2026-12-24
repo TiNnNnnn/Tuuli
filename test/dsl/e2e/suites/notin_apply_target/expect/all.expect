@@ -25,6 +25,90 @@
       ],
       "alternative": [
         "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2e21edcc60eb5c21",
+          "route_sequence": 1,
+          "source_fingerprint": "57173e38a747b16d",
+          "target_fingerprint": "b33a53326684847b",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiApplyNotIn",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "nullable_rhs",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"rule_hash\":\"2e21edcc60eb5c21\",\"status\":\"memo_inserted\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2e21edcc60eb5c21",
+          "route_sequence": 2,
+          "source_fingerprint": "6d6057aac9291c54",
+          "target_fingerprint": "13e98037f8b03d8a",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiApplyNotIn",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "filtered_rhs",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"rule_hash\":\"2e21edcc60eb5c21\",\"status\":\"memo_inserted\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2e21edcc60eb5c21",
+          "route_sequence": 3,
+          "source_fingerprint": "5426d75fda66fb29",
+          "target_fingerprint": "73ae2cead53fb07b",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiApplyNotIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],
