@@ -1,0 +1,130 @@
+{
+  "description": "Count rows and non-NULL values alongside a scalar read of an empty group",
+  "replacement": {
+    "xforms": [
+      "CXformSequenceProject2Apply"
+    ],
+    "scope": "The two count items retain different argument lists when the third item is rewritten",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "c6b2138483b028a0"
+    ],
+    "excluded_native_domains": [
+      "Physical Apply row encoding and cross-frame reuse remain unverified"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformSequenceProject2Apply"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_sequence_project2apply_bounded.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "CXformDSLRule_Window",
+        "\"rule_hash\":\"c6b2138483b028a0\""
+      ],
+      "alternative": [
+        "CXformSequenceProject2Apply"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "disable_xforms": [
+        "CXformSequenceProject2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "not_contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSequenceProject2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_sequence_project2apply_bounded.policy",
+      "native_observation": "restored_function_program",
+      "native_receipt_fields": {
+        "rule_instance_checked": true,
+        "observation": "restored_function_program"
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "CXformDSLRule_Window",
+        "\"status\":\"applied\",\"rule_hash\":\"c6b2138483b028a0\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c6b2138483b028a0",
+          "route_sequence": 1,
+          "source_fingerprint": "059823d815388a6f",
+          "target_fingerprint": "8a3e62068a2ddefc",
+          "operators": [
+            "CLogicalSequenceProject",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSequenceProject",
+            "CLogicalLeftOuterApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSequenceProject2Apply",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSequenceProject2Apply",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_sequence_project2apply_bounded.policy",
+    "output": [
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,"
+    ],
+    "postgres_output": [
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,",
+      "8,7,"
+    ]
+  }
+}
