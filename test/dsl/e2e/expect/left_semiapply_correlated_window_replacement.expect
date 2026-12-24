@@ -69,8 +69,8 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "dst_candidate_sequence": 8,
-          "src_candidate_sequence": 4
+          "dst_candidate_sequence": 3,
+          "src_candidate_sequence": 1
         },
         {
           "src_rule": "397081c4258773d1",
@@ -80,8 +80,8 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "dst_candidate_sequence": 13,
-          "src_candidate_sequence": 8
+          "dst_candidate_sequence": 6,
+          "src_candidate_sequence": 3
         }
       ],
       "rule_source_routes": [
@@ -103,7 +103,7 @@
             "CLogicalSequenceProject",
             "CLogicalGet"
           ],
-          "candidate_sequence": 13
+          "candidate_sequence": 6
         }
       ],
       "provenance": {
@@ -138,7 +138,7 @@
             "CLogicalSequenceProject",
             "CLogicalGet"
           ],
-          "candidate_sequence": 4
+          "candidate_sequence": 1
         }
       ]
     },
@@ -165,7 +165,7 @@
             "CLogicalSequenceProject",
             "CLogicalGet"
           ],
-          "candidate_sequence": 8
+          "candidate_sequence": 3
         }
       ]
     }

@@ -80,7 +80,7 @@
             "CLogicalSelect",
             "CLogicalGet"
           ],
-          "candidate_sequence": 3
+          "candidate_sequence": 2
         }
       ],
       "provenance": {

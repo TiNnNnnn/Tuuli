@@ -69,7 +69,7 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "dst_candidate_sequence": 10
+          "dst_candidate_sequence": 3
         },
         {
           "src_rule": "397081c4258773d1",
@@ -79,7 +79,7 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "src_candidate_sequence": 10
+          "src_candidate_sequence": 3
         }
       ],
       "provenance": {

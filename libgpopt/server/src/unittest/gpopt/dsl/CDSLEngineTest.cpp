@@ -810,6 +810,35 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 			rules->Release();
 			select->Release();
 		}
+	// A typed Filter sees the whole predicate. HAVING can serve as either
+	// a nested Filter or an aggregate, while a direct GbAgg is only the latter.
+	auto *chain = PrulePrefix(mp, "Filter<p0 a0>(Filter<p1 a1>(Input<t0>))|Input<t1>|t1 := t0");
+	auto *group = PrulePrefix(mp, "Filter<p0 a0>(Agg<a1 a2 a3 f0 s0 p1>(Input<t0>))|Input<t1>|t1 := t0");
+	auto *both = PrulePrefix(mp, "Filter<And(p0,p1) a0>(Input<t0>)|Input<t1>|t1 := t0");
+	auto *either = PrulePrefix(mp, "Filter<Or(p0,p1) a0>(Input<t0>)|Input<t1>|t1 := t0");
+	GPOS_UNITTEST_ASSERT(chain && group && both && either);
+	CDSLRulePrefixIndex filters(mp);
+	for (auto *rule : {chain, group, both, either})
+		filters.Insert(rule, filters.UlRules(), COperator::EopLogicalSelect);
+	for (BOOL having : {false, true})
+		for (auto op : {CScalarBoolOp::EboolopAnd, CScalarBoolOp::EboolopOr})
+		{
+			auto *input = PexprPrefixGbAgg(mp, COperator::EgbaggtypeGlobal, PexprPrefixLeaf(mp));
+			if (having)
+				input = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp),
+					input, CUtils::PexprScalarConstBool(mp, true));
+			auto *predicate = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp, op),
+				CUtils::PexprScalarConstBool(mp, true), CUtils::PexprScalarConstBool(mp, false));
+			auto *select = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp), input, predicate);
+			auto *rules = filters.PdrgpruleCandidates(mp, select);
+			fValid = fValid && rules->Size() == 2 + ULONG(having) &&
+				(!having || (*rules)[0] == chain) && (*rules)[ULONG(having)] == group &&
+				(*rules)[1 + ULONG(having)] == (op == CScalarBoolOp::EboolopAnd ? both : either);
+			rules->Release();
+			select->Release();
+		}
+	for (auto *rule : {chain, group, both, either}) rule->Release();
+
 	capture->Release();
 	exists->Release();
 	opaque->Release();

@@ -19,7 +19,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"duplicate\",\"rule_hash\":\"c1c8853a2e98b368\"",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"4ac7f329480c4ad5\""
+        "\"rule_hash\":\"4ac7f329480c4ad5\",\"binding_attempts\":0,"
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"4ac7f329480c4ad5\""

@@ -149,8 +149,7 @@ CDSLFilterCarrier::FMatchSubqueryCarrier(
 	CDSLModel *pmodel) const
 {
 	const COperator::EOperatorId eopid = pexprCarrier->Pop()->Eopid();
-	if ((COperator::EopLogicalLeftSemiApplyIn != eopid &&
-		 COperator::EopLogicalLeftSemiJoin != eopid) ||
+	if (!FSubqueryCarrier(eopid) ||
 		3 != pexprCarrier->Arity() ||
 		CUtils::HasOuterRefs((*pexprCarrier)[1]))
 	{
@@ -228,8 +227,7 @@ CDSLFilterCarrier::FMatch(const CDSLOp *popFilterRoot,
 		}
 		return FMatchPushedDownInnerJoin(popFilterRoot, pexprSelect, pmodel);
 	}
-	if (COperator::EopLogicalLeftSemiApplyIn == pexprSelect->Pop()->Eopid() ||
-		COperator::EopLogicalLeftSemiJoin == pexprSelect->Pop()->Eopid())
+	if (FSubqueryCarrier(pexprSelect->Pop()->Eopid()))
 	{
 		return FMatchSubqueryCarrier(popFilterRoot, pexprSelect, pmodel);
 	}

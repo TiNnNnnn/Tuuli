@@ -13,7 +13,7 @@
       "name": "on",
       "trace": true,
       "contains": [
-        "\"status\":\"match_rejected\",\"rule_hash\":\"4ac7f329480c4ad5\"",
+        "\"rule_hash\":\"4ac7f329480c4ad5\",\"binding_attempts\":0,",
         "\"kind\":\"memo_summary\"",
         "\"kind\":\"rule_summary\"",
         "\"binding_attempts\":"

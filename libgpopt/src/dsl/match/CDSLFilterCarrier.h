@@ -7,6 +7,13 @@
 namespace gpopt::dslfilter
 {
 constexpr ULONG MaxFilterChain = 16;
+
+inline BOOL
+FSubqueryCarrier(COperator::EOperatorId op)
+{
+	return COperator::EopLogicalLeftSemiApplyIn == op || COperator::EopLogicalLeftSemiJoin == op;
+}
+
 const CDSLOp *PopCollectChain(const CDSLOp *root, const CDSLOp **filters, ULONG capacity, ULONG *count);
 BOOL FDirectEquality(const CDSLRule *rule, EDslConstraintKind kind, const CDSLSymbol *first, const CDSLSymbol *second);
 

@@ -9,11 +9,13 @@
 #include <algorithm>
 
 #include "CDSLAggMatcher.h"
+#include "CDSLFilterCarrier.h"
 #include "../ir/CDSLAggSymbols.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
+#include "gpopt/operators/CPredicateUtils.h"
 #include "gpos/common/CAutoRef.h"
 
 using namespace gpopt;
@@ -704,6 +706,38 @@ CDSLRulePrefixIndex::MatchOne(CMemoryPool *mp, const SNode *node,
 	}
 }
 
+// Only a concrete Select exposes both the complete predicate and its input.
+// Legacy filters may consume multiple conjuncts from a single Select.
+static BOOL
+FMayMatchFilter(const CDSLRule *rule, CExpression *select)
+{
+	if (!rule->FUsesTypedBindings()) return true;
+	const auto *root = rule->PfragSrc()->PopRoot();
+	const auto *predicate = rule->Pexprdefs()->Pdef((*root->Pdrgpsym())[0]);
+	if (predicate && CDSLExpressionDefinitions::EMatch == predicate->Binding())
+	{
+		if (EdslexprAnd == predicate->Edslexpr() && !CPredicateUtils::FAnd((*select)[1])) return false;
+		if (EdslexprOr == predicate->Edslexpr() && !CPredicateUtils::FOr((*select)[1])) return false;
+	}
+
+	auto *input = (*select)[0];
+	const auto op = input->Pop()->Eopid();
+	if (input->Pop()->FPattern()) return true;
+	switch ((*root)[0]->Edslop())
+	{
+		case EdslopFilter:
+			return COperator::EopLogicalSelect == op || COperator::EopLogicalInnerJoin == op ||
+				dslfilter::FSubqueryCarrier(op);
+		case EdslopAgg:
+		{
+			CDSLMatchView::SAggregate view;
+			return CDSLMatchView::FAggregate(input, true, &view);
+		}
+		default:
+			return true;
+	}
+}
+
 CDSLRuleArray *
 CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) const
 {
@@ -724,6 +758,7 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 		entries.erase(std::remove_if(entries.begin(), entries.end(), [&](const SRuleEntry *entry) {
 			const auto kind = entry->m_prule->PfragSrc()->PopRoot()->Edslop();
 			if (EdslopAgg == kind) return !having;
+			if (EdslopFilter == kind) return !FMayMatchFilter(entry->m_prule, pexpr);
 			return !subquery && (EdslopInnerApply == kind ||
 				CDSLOpKindTable::FHasPreUnnestRepresentation(kind));
 		}), entries.end());
