@@ -96,6 +96,8 @@ public:
 	BOOL FHasLegacyLists() const { return m_hasLegacyLists; }
 	// Only source-side structure restricts matching views; target builders do not.
 	BOOL FHasMatchBindings() const;
+	// Necessary condition only. Follow source captures through transparent wrappers.
+	BOOL FRequiresScalarSubquery(const CDSLSymbol *symbol) const;
 	void OsPrintBindings(IOstream &os, BOOL separator) const;
 
 	// Reject duplicate definitions and cycles before a rule is admitted.

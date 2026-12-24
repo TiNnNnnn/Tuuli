@@ -78,33 +78,6 @@ FMatchConjunctionPartition(CMemoryPool *mp, const CDSLRule *rule,
 	return false;
 }
 
-// A Context may skip the entire scalar tree when its hole requires a subquery.
-BOOL
-FRequiresScalarSubquery(const CDSLExpressionDefinitions *definitions,
-						const CDSLSymbol *hole)
-{
-	for (const auto *def = definitions->Pdef(hole);
-		 nullptr != def && CDSLExpressionDefinitions::EMatch == def->Binding();
-		 def = definitions->Pdef(def->PsymOperand(0)))
-	{
-		switch (def->Edslexpr())
-		{
-			case EdslexprAny:
-			case EdslexprAll:
-			case EdslexprExists:
-			case EdslexprScalarSubquery:
-				return true;
-			case EdslexprBoolValue:
-			case EdslexprValueBool:
-			case EdslexprNot:
-				break;
-			default:
-				return false;
-		}
-	}
-	return false;
-}
-
 // Match the singleton vector that FBindColumn would publish, without allocating it.
 BOOL
 FSameColumn(const CColRefArray *columns, const CColRef *column)
@@ -336,7 +309,7 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 	{
 		const CDSLSymbol *hole = def->PsymOperand(0);
 		if (!expression->Pop()->FScalar() ||
-			(FRequiresScalarSubquery(definitions, hole) && !expression->DeriveHasSubquery()))
+			(definitions->FRequiresScalarSubquery(hole) && !expression->DeriveHasSubquery()))
 			return false;
 		std::vector<ULONG> path;
 		return FMatchScalarContext(mp, rule, symbol, hole,

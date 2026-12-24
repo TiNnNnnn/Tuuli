@@ -42,9 +42,10 @@ private:
 	{
 		CDSLRule *m_prule;  // borrowed from m_rules
 		ULONG m_ulOrdinal;
+		BOOL m_requiresSubquery;
 
-		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal)
-			: m_prule(prule), m_ulOrdinal(ulOrdinal)
+		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal, BOOL requiresSubquery)
+			: m_prule(prule), m_ulOrdinal(ulOrdinal), m_requiresSubquery(requiresSubquery)
 		{
 		}
 	};

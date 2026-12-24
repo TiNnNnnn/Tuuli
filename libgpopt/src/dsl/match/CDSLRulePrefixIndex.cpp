@@ -9,6 +9,7 @@
 #include <algorithm>
 
 #include "CDSLAggMatcher.h"
+#include "../ir/CDSLAggSymbols.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -414,6 +415,42 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 	return pnodeCurrent;
 }
 
+// The last scalar child carries the complete predicate or project list in
+// these buckets. In particular, a Select over GbAgg carries HAVING, not the
+// aggregate list, so a routed aggregate cannot use that predicate as evidence.
+static BOOL
+FRequiresSubquery(const CDSLRule *rule, COperator::EOperatorId bucket)
+{
+	if (!rule->FUsesTypedBindings()) return false;
+	const auto *root = rule->PfragSrc()->PopRoot();
+	const auto *symbols = root->Pdrgpsym();
+	if (!symbols || !symbols->Size()) return false;
+	const auto *defs = rule->Pexprdefs();
+	switch (root->Edslop())
+	{
+		case EdslopInnerJoin:
+			return 3 == symbols->Size() && bucket == COperator::EopLogicalInnerJoin &&
+				defs->FRequiresScalarSubquery((*symbols)[0]);
+		case EdslopFilter:
+			return (bucket == COperator::EopLogicalSelect || bucket == COperator::EopLogicalInnerJoin) &&
+				defs->FRequiresScalarSubquery((*symbols)[0]);
+		case EdslopAgg:
+		{
+			dslir::SAggSymbols agg;
+			return bucket == COperator::EopLogicalGbAgg && dslir::SAggSymbols::FRead(root, &agg) &&
+				defs->FRequiresScalarSubquery(agg.functions);
+		}
+		case EdslopCompute:
+			return bucket == COperator::EopLogicalProject && defs->FRequiresScalarSubquery((*symbols)[0]);
+		case EdslopWindowRows:
+		case EdslopWindowFrame:
+			return bucket == COperator::EopLogicalSequenceProject &&
+				defs->FRequiresScalarSubquery((*symbols)[symbols->Size() - 1]);
+		default:
+			return false;
+	}
+}
+
 void
 CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 							 COperator::EOperatorId eopidBucket)
@@ -423,6 +460,7 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 	m_rules->Append(prule);
 
 	const CDSLOp *popRoot = prule->PfragSrc()->PopRoot();
+	const BOOL requiresSubquery = FRequiresSubquery(prule, eopidBucket);
 	SNode *pnodeTerminal = m_pnodeRoot;
 	BOOL fComplete = false;
 
@@ -481,11 +519,11 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 		if (nullptr != directAggregate)
 		{
 			directAggregate->m_pdrgpentry->Append(
-				GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal));
+				GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, requiresSubquery));
 			SNode *inspected = PnodeInsertOp(start, prefix, false, &fComplete, 0,
 				true, !prule->Pexprdefs()->FHasMatchBindings(), nullptr, true);
 			if (inspected != directAggregate && inspected != pnodeTerminal)
-				inspected->m_pdrgpentry->Append(GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal));
+				inspected->m_pdrgpentry->Append(GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, requiresSubquery));
 		}
 	}
 	else if (popRoot->Eopid() == eopidBucket || fDedupAggView ||
@@ -499,7 +537,7 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 		m_ulFallbackRules++;
 	}
 	pnodeTerminal->m_pdrgpentry->Append(
-		GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal));
+		GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, requiresSubquery));
 }
 
 BOOL
@@ -699,13 +737,16 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 	const ULONG capacity = std::min<size_t>(entries.size(), UlRules());
 	auto *rules = GPOS_NEW(mp) CDSLRuleArray(mp, capacity);
 	CDSLRule *previous = nullptr;
+	CExpression *scalar = pexpr->Arity() ? (*pexpr)[pexpr->Arity() - 1] : nullptr;
 	for (const auto *entry : entries)
 	{
 		CDSLRule *rule = entry->m_prule;
 		if (rule == previous) continue;
+		previous = rule;
+		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&
+			!scalar->DeriveHasSubquery()) continue;
 		rule->AddRef();
 		rules->Append(rule);
-		previous = rule;
 	}
 	return rules;
 }

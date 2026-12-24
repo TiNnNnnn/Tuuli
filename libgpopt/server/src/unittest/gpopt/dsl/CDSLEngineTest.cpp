@@ -785,10 +785,15 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 
 	// Plain Select, HAVING and a scalar subquery share the Select bucket.
 	CDSLRule *exists = PrulePrefix(mp, "Exists(Input<t0>,Input<t1>)|Input<t2>|t2 := t0");
-	GPOS_UNITTEST_ASSERT(nullptr != exists);
+	CDSLRule *capture = PrulePrefix(mp,
+		"Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n2 a3>(Input<t1>))|"
+		"t1 := t0;Context(n0) := p0;Subquery(a2,t2) := n0;"
+		"n2 := n0;a3 := a2;n1 := Column(a2);p1 := Context(p0,n1);a1 := ScalarDeps(p1)");
+	GPOS_UNITTEST_ASSERT(nullptr != exists && nullptr != capture);
 	CDSLRulePrefixIndex selectIndex(mp);
 	selectIndex.Insert(opaque, 0, COperator::EopLogicalSelect);
 	selectIndex.Insert(exists, 1, COperator::EopLogicalSelect);
+	selectIndex.Insert(capture, 2, COperator::EopLogicalSelect);
 	for (BOOL having : {false, true})
 		for (BOOL subquery : {false, true})
 		{
@@ -799,11 +804,13 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 				: CUtils::PexprScalarConstBool(mp, true);
 			auto *select = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp), child, predicate);
 			auto *rules = selectIndex.PdrgpruleCandidates(mp, select);
-			fValid = fValid && rules->Size() == ULONG(having) + ULONG(subquery) &&
-				(!having || (*rules)[0] == opaque) && (!subquery || (*rules)[ULONG(having)] == exists);
+			fValid = fValid && rules->Size() == ULONG(having) + 2 * ULONG(subquery) &&
+				(!having || (*rules)[0] == opaque) &&
+				(!subquery || ((*rules)[ULONG(having)] == exists && (*rules)[ULONG(having) + 1] == capture));
 			rules->Release();
 			select->Release();
 		}
+	capture->Release();
 	exists->Release();
 	opaque->Release();
 	aggGroup->Release();

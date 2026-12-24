@@ -142,6 +142,32 @@ CDSLExpressionDefinitions::FHasBindings() const
 }
 
 BOOL
+CDSLExpressionDefinitions::FRequiresScalarSubquery(const CDSLSymbol *symbol) const
+{
+	for (const auto *def = Pdef(symbol);
+		 nullptr != def && CDSLExpressionDefinitions::EMatch == def->Binding();
+		 def = Pdef(def->PsymOperand(0)))
+	{
+		switch (def->Edslexpr())
+		{
+			case EdslexprAny:
+			case EdslexprAll:
+			case EdslexprExists:
+			case EdslexprScalarSubquery:
+				return true;
+			case EdslexprContext:
+			case EdslexprBoolValue:
+			case EdslexprValueBool:
+			case EdslexprNot:
+				break;
+			default:
+				return false;
+		}
+	}
+	return false;
+}
+
+BOOL
 CDSLExpressionDefinitions::FHasMatchBindings() const
 {
 	for (ULONG i = 0; i < UlDefinitions(); ++i)
