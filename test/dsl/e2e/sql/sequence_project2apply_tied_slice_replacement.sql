@@ -1,0 +1,5 @@
+SELECT o.id,
+       sum((SELECT b FROM dsl_bag_pair_left ORDER BY b DESC NULLS LAST LIMIT 1 OFFSET 1)) OVER (
+           ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING) AS total
+FROM dsl_insub_outer AS o
+ORDER BY o.id;

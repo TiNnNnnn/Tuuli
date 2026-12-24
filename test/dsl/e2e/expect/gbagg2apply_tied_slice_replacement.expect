@@ -1,0 +1,113 @@
+{
+  "description": "The selected key stays 2 across ties with different first columns",
+  "replacement": {
+    "xforms": [
+      "CXformGbAgg2Apply"
+    ],
+    "scope": "A scalar read of the second column, ordered by that column alone with ties",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "de56dc10243c9158"
+    ],
+    "excluded_native_domains": [
+      "Physical Apply row encoding and cross-frame reuse remain unverified"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformGbAgg2Apply"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_gbagg2apply_scalar_direct.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "CXformDSLRule_Agg"
+      ],
+      "alternative": [
+        "CXformGbAgg2Apply"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "disable_xforms": [
+        "CXformGbAgg2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "not_contains": [
+        "Optimizer: pg_orca"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformGbAgg2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_gbagg2apply_scalar_direct.policy",
+      "native_observation": "restored_function_program",
+      "native_receipt_fields": {
+        "rule_instance_checked": true,
+        "observation": "restored_function_program"
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "CXformDSLRule_Agg",
+        "\"status\":\"applied\",\"rule_hash\":\"de56dc10243c9158\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "de56dc10243c9158",
+          "route_sequence": 1,
+          "source_fingerprint": "59c46567db3cd57d",
+          "target_fingerprint": "a73415d35bf48d2d",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftOuterApply",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformGbAgg2Apply",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformGbAgg2Apply",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_gbagg2apply_scalar_direct.policy",
+    "output": [
+      "6"
+    ],
+    "postgres_output": [
+      "6"
+    ]
+  }
+}
