@@ -105,6 +105,13 @@ FRequiresScalarSubquery(const CDSLExpressionDefinitions *definitions,
 	return false;
 }
 
+// Match the singleton vector that FBindColumn would publish, without allocating it.
+BOOL
+FSameColumn(const CColRefArray *columns, const CColRef *column)
+{
+	return columns->Size() == 1 && *(*columns)[0] == *column;
+}
+
 BOOL
 FMatchScalarContext(CMemoryPool *mp, const CDSLRule *rule,
 	const CDSLSymbol *root_symbol, const CDSLSymbol *hole, CExpression *root,
@@ -112,8 +119,17 @@ FMatchScalarContext(CMemoryPool *mp, const CDSLRule *rule,
 {
 	GPOS_CHECK_STACK_SIZE;
 	if (!candidate->Pop()->FScalar()) return false;
-	if (CDSLMatchView::FScalarValue(candidate))
+	const auto *pattern = rule->Pexprdefs()->Pdef(hole);
+	const BOOL column = pattern && pattern->Edslexpr() == EdslexprColumn;
+	if ((!column || candidate->Pop()->Eopid() == COperator::EopScalarIdent) &&
+		CDSLMatchView::FScalarValue(candidate))
 	{
+		if (column)
+		{
+			const auto *bound = model->PdrgpcrAttrs(pattern->PsymOperand(0));
+			if (bound && !FSameColumn(bound, CScalarIdent::PopConvert(candidate->Pop())->Pcr()))
+				return false;  // A scalar identifier has no children.
+		}
 		// A failed structural candidate must not bind symbols used by its next
 		// sibling. Only scalar bindings participate, never Cascades search state.
 		CDSLModel *trial = GPOS_NEW(mp) CDSLModel(mp);
@@ -182,6 +198,7 @@ BOOL
 FBindColumn(CMemoryPool *mp, CDSLModel *model, const CDSLSymbol *symbol, const CColRef *column)
 {
 	GPOS_ASSERT(EdslsymAttrs == symbol->Esymkind());
+	if (const auto *bound = model->PdrgpcrAttrs(symbol)) return FSameColumn(bound, column);
 	CAutoRef<CColRefArray> columns(GPOS_NEW(mp) CColRefArray(mp));
 	columns.Value()->Append(const_cast<CColRef *>(column));
 	return model->FBind(symbol, columns.Value());
@@ -223,8 +240,15 @@ FMatchProjectList(CMemoryPool *mp, const CDSLRule *rule, const CDSLExpressionDef
 {
 	if (EdslexprConcat == def->Edslexpr())
 	{
+		// Reject impossible Item suffixes before copying the model and both lists.
+		const auto *suffixDef = rule->Pexprdefs()->Pdef(def->PsymOperand(1));
+		const BOOL item = suffixDef && suffixDef->Edslexpr() == EdslexprItem;
+		const auto *output = item && suffixDef->Arity() ? model->PdrgpcrAttrs(suffixDef->PsymOperand(1)) : nullptr;
 		for (ULONG cut = 0; cut <= expression->Arity(); ++cut)
 		{
+			if (item && (suffixDef->Arity() == 0) != (cut == expression->Arity())) continue;
+			if (output && !FSameColumn(output, CScalarProjectElement::PopConvert((*expression)[cut]->Pop())->Pcr()))
+				continue;
 			CAutoRef<CExpression> prefix(PexprProjectSlice(mp, expression, 0, cut));
 			CAutoRef<CExpression> suffix(PexprProjectSlice(mp, expression, cut, expression->Arity()));
 			CAutoRef<CDSLModel> trial(GPOS_NEW(mp) CDSLModel(mp));

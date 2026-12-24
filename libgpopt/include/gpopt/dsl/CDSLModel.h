@@ -75,10 +75,10 @@ private:
 	CExpression *m_pexprMatchedSource;
 	friend class CDSLMatcher;
 	void SetMatchedSource(CExpression *source);
-	// Four entries cover a typical Filter or Project match. Larger bindings
+	// Keep scalar and projection bindings inline. Larger matches
 	// continue in the pool-backed map without moving existing references.
-	CDSLSymbolMap<CRefCount, 4> m_bindings;
-	CDSLSymbolMap<CRefCount> m_scalar_contexts;
+	CDSLSymbolMap<CRefCount, 16> m_bindings;
+	CDSLSymbolMap<CRefCount, 1> m_scalar_contexts;
 	// Symbols synthesized by constructive constraints during checking. Keeping
 	// provenance makes repeated checks idempotent without treating arbitrary
 	// target bindings as trusted matcher evidence.

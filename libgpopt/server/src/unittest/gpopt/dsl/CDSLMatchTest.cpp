@@ -269,18 +269,19 @@ CDSLMatchTest::EresUnittest_ModelOptionalBindings()
 	// Cross the inline storage boundary. Symbol identity is its address,
 	// including when two symbols were assigned the same local ID.
 	CAutoRef<CDSLModel> copy(GPOS_NEW(mp) CDSLModel(mp));
-	for (ULONG i = 0; i < 7; ++i)
+	constexpr ULONG count = 20;
+	for (ULONG i = 0; i < count; ++i)
 	{
 		auto *pred = GPOS_NEW(mp) CDSLSymbol(mp, EdslsymPred, "p", 0, EdslsideSource);
 		symbols->Append(pred);
 		GPOS_UNITTEST_ASSERT(model->FBind(pred, value));
-		if (i == 6) GPOS_UNITTEST_ASSERT(copy->FBind(pred, different));
+		if (i + 1 == count) GPOS_UNITTEST_ASSERT(copy->FBind(pred, different));
 	}
-	GPOS_UNITTEST_ASSERT(model->Size() == 7 && !model->FCopyExpressionBindingsTo(copy.Value()));
+	GPOS_UNITTEST_ASSERT(model->Size() == count && !model->FCopyExpressionBindingsTo(copy.Value()));
 	GPOS_UNITTEST_ASSERT(copy->Size() == 1);
 	CAutoRef<CDSLModel> all(GPOS_NEW(mp) CDSLModel(mp));
-	GPOS_UNITTEST_ASSERT(model->FCopyExpressionBindingsTo(all.Value()) && all->Size() == 7);
-	for (ULONG i = symbols->Size() - 7; i < symbols->Size(); ++i)
+	GPOS_UNITTEST_ASSERT(model->FCopyExpressionBindingsTo(all.Value()) && all->Size() == count);
+	for (ULONG i = symbols->Size() - count; i < symbols->Size(); ++i)
 		GPOS_UNITTEST_ASSERT(all->PexprPred((*symbols)[i]) == value);
 	different->Release();
 	value->Release();
