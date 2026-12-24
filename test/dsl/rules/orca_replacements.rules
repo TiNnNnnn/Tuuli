@@ -168,14 +168,14 @@ Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s1>(Bind<n2 a3>(Input<t1>))|OutputAtt
 
 # Scalar subquery extraction uses the shared deferred Bind context. Preserve
 # partition/order/frame metadata and evaluate the value at its consumer.
-# SYNTAX_ONLY: complete native Window phase proof remains UNKNOWN. Runtime
-# native-off evidence covers Window; WindowRows has C++ no-frame coverage only.
+# Window: Rocq checks restored function programs on captured bindings.
+# The physical phase is unproved. WindowRows has C++ no-frame coverage only.
 WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a1 o1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);t1 := t0;a1 := a0;o1 := o0;Context(n0) := w0;Subquery(a2,t2) := n0;n2 := n0;a3 := a2;n1 := Column(a2);w1 := Context(w0,n1)
 Window<a0 o0 m0 w0>(Input<t0>)|Window<a1 o1 m1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);t1 := t0;a1 := a0;o1 := o0;m1 := m0;Context(n0) := w0;Subquery(a2,t2) := n0;n2 := n0;a3 := a2;n1 := Column(a2);w1 := Context(w0,n1)
 
 # Deferred existential value: retain the complete consumer context and its metadata.
-# SYNTAX_ONLY: complete native phase and fresh-column proofs remain UNKNOWN;
-# native-off E2E checks runtime extraction; WindowRows has no PostgreSQL frame-free witness.
+# Window: conditional Rocq checks cover restored EXISTS and NOT EXISTS arguments.
+# Physical allocation is unproved. WindowRows has no frame-free PostgreSQL witness.
 WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a1 o1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);t1 := t0;a1 := a0;o1 := o0;Context(n0) := w0;BoolValue(p2) := n0;Exists(t2) := p2;n2 := n0;n1 := Column(a3);w1 := Context(w0,n1)
 Window<a0 o0 m0 w0>(Input<t0>)|Window<a1 o1 m1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);t1 := t0;a1 := a0;o1 := o0;m1 := m0;Context(n0) := w0;BoolValue(p2) := n0;Exists(t2) := p2;n2 := n0;n1 := Column(a3);w1 := Context(w0,n1)
 WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a1 o1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);t1 := t0;a1 := a0;o1 := o0;Context(n0) := w0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n2 := n0;n1 := Column(a3);w1 := Context(w0,n1)
@@ -184,13 +184,13 @@ Window<a0 o0 m0 w0>(Input<t0>)|Window<a1 o1 m1 w1>(Bind<n2 a3>(Input<t1>))|Outpu
 # SYNTAX_ONLY: complete phase proof UNKNOWN; C++ shape checks only, no frame-free PostgreSQL witness.
 WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a1 o1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);t1 := t0;a1 := a0;o1 := o0;Context(n0) := w0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n2 := n0;n1 := Column(a3);w1 := Context(w0,n1)
 # DIRECT(expression-rewrite): bind one ANY value in the Window context.
-# SYNTAX_ONLY: standalone allocation and full phase proof remain UNKNOWN; native-off E2E checks runtime.
+# Rocq checks restored argument instances. Physical allocation and execution remain unproved.
 Window<a0 o0 m0 w0>(Input<t0>)|Window<a1 o1 m1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);t1 := t0;a1 := a0;o1 := o0;m1 := m0;Context(n0) := w0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n2 := n0;n1 := Column(a3);w1 := Context(w0,n1)
 # DIRECT(expression-rewrite): bind one ALL value in the WindowRows context.
 # SYNTAX_ONLY: complete phase proof UNKNOWN; C++ shape checks only, no frame-free PostgreSQL witness.
 WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a1 o1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);t1 := t0;a1 := a0;o1 := o0;Context(n0) := w0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n2 := n0;n1 := Column(a3);w1 := Context(w0,n1)
 # DIRECT(expression-rewrite): bind one ALL value in the Window context.
-# SYNTAX_ONLY: standalone allocation and full phase proof remain UNKNOWN; native-off E2E checks runtime.
+# Rocq checks restored argument instances. Physical allocation and execution remain unproved.
 Window<a0 o0 m0 w0>(Input<t0>)|Window<a1 o1 m1 w1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);t1 := t0;a1 := a0;o1 := o0;m1 := m0;Context(n0) := w0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n2 := n0;n1 := Column(a3);w1 := Context(w0,n1)
 # DIRECT(expression-rewrite): bind one EXISTS value in a Compute context.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule instances are kernel checked.
@@ -229,22 +229,22 @@ Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0
 
 # Extract an aggregate argument with the same deferred Bind context; ScalarDeps
 # derives the target inputs. Freshness protects other arguments and grouping keys.
-# SYNTAX_ONLY: complete native aggregate phase proof remains UNKNOWN;
-# native-off E2E covers runtime extraction, including lazy/cardinality behavior.
+# Rocq checks restored aggregate arguments, including a selected column on
+# a nullable multi-column Apply. Physical demand and reuse remain unproved.
 Agg<a0 a1 a9 f0 s0 p0>(Input<t0>)|Agg<a2 a8 a10 f1 s1 p1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a5);DepsDisjoint(a4,a5);t1 := t0;a2 := a0;s1 := s0;p1 := p0;a10 := a9;Context(n0) := f0;Subquery(a5,t2) := n0;n2 := n0;a3 := a5;n1 := Column(a5);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
 
 # Deferred existential values preserve the complete aggregate context and grouping metadata.
-# SYNTAX_ONLY: full native phase and fresh-column proofs remain UNKNOWN; native-off E2E covers runtime.
+# Rocq checks restored EXISTS and NOT EXISTS instances. Physical allocation is unproved.
 Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a2 a8 a10 f1 s1 p1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);t1 := t0;a2 := a0;a10 := a12;s1 := s0;p1 := p0;Context(n0) := f0;BoolValue(p2) := n0;Exists(t2) := p2;n2 := n0;n1 := Column(a3);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
 
 Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a2 a8 a10 f1 s1 p1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);t1 := t0;a2 := a0;a10 := a12;s1 := s0;p1 := p0;Context(n0) := f0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n2 := n0;n1 := Column(a3);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
 
 # DIRECT(expression-rewrite): bind one ANY value in the Agg context.
-# SYNTAX_ONLY: standalone allocation and full phase proof remain UNKNOWN; native-off E2E checks runtime.
+# Rocq checks restored argument instances. Physical allocation and execution remain unproved.
 Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a2 a8 a10 f1 s1 p1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);t1 := t0;a2 := a0;a10 := a12;s1 := s0;p1 := p0;Context(n0) := f0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n2 := n0;n1 := Column(a3);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
 
 # DIRECT(expression-rewrite): bind one ALL value in the Agg context.
-# SYNTAX_ONLY: standalone allocation and full phase proof remain UNKNOWN; native-off E2E checks runtime.
+# Rocq checks restored argument instances. Physical allocation and execution remain unproved.
 Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a2 a8 a10 f1 s1 p1>(Bind<n2 a3>(Input<t1>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);t1 := t0;a2 := a0;a10 := a12;s1 := s0;p1 := p0;Context(n0) := f0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n2 := n0;n1 := Column(a3);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
 
 # Retired legacy_hash=c602af3fe55f92f7: the generic Unique(input, attrs) dedup rule
