@@ -507,24 +507,50 @@ FNonnegativeLimitBound(CExpression *expr, LINT *bound)
 }
 
 static BOOL
-FIntegerDivisionOrRemainderSafe(CExpression *expr)
+FInt4Domain(CExpression *arg, OID type)
 {
-	if (2 != expr->Arity()) return false;
-	LINT divisor;
-	if (!FIntegerConstant((*expr)[1], &divisor) || divisor == 0)
+	if (!FOperatorOid(CScalar::PopConvert(arg->Pop())->MdidType(), type)) return false;
+	if (GPDB_INT4 == type) return true;
+	LINT value;
+	if (FIntegerConstant(arg, &value)) return gpos::int_min <= value && value <= gpos::int_max;
+	// Only value-preserving integer widening, never a binary relabel.
+	return COperator::EopScalarCast == arg->Pop()->Eopid() && 1 == arg->Arity() &&
+		!CScalarCast::PopConvert(arg->Pop())->IsBinaryCoercible() &&
+		FScalarCastProvablyErrorFree(arg);
+}
+
+static BOOL
+FIntegerArithmeticSafe(CExpression *expr)
+{
+	if (2 != expr->Arity() || !(*expr)[0]->Pop()->FScalar() || !(*expr)[1]->Pop()->FScalar())
 		return false;
-	// PostgreSQL returns zero for min % -1, while min / -1 overflows.
 	const BOOL is_operator = COperator::EopScalarOp == expr->Pop()->Eopid();
 	IMDId *head = is_operator ? CScalarOp::PopConvert(expr->Pop())->MdIdOp()
 							  : CScalarFunc::PopConvert(expr->Pop())->FuncMdId();
+	if (!IMDId::IsValid(head) || IMDId::EmdidGeneral != head->MdidType()) return false;
+	const OID id = CMDIdGPDB::CastMdid(head)->Oid();
+	// Sums, differences and products of two signed int4 values fit in int8.
+	// pg_operator and pg_proc list +, -, * consecutively for int8, int84, int48.
+	if (FOperatorOid(CScalar::PopConvert(expr->Pop())->MdidType(), GPDB_INT8))
+	{
+		const OID same = is_operator ? 684 : 463;
+		const OID wideLeft = is_operator ? 688 : 1274;
+		const OID wideRight = is_operator ? 692 : 1278;
+		if (same <= id && id <= same + 2)
+			return FInt4Domain((*expr)[0], GPDB_INT8) && FInt4Domain((*expr)[1], GPDB_INT8);
+		if (wideLeft <= id && id <= wideLeft + 2)
+			return FInt4Domain((*expr)[0], GPDB_INT8) && FInt4Domain((*expr)[1], GPDB_INT4);
+		if (wideRight <= id && id <= wideRight + 2)
+			return FInt4Domain((*expr)[0], GPDB_INT4) && FInt4Domain((*expr)[1], GPDB_INT8);
+	}
+	// PostgreSQL returns zero for min % -1, while min / -1 overflows.
+	LINT divisor;
+	if (!FIntegerConstant((*expr)[1], &divisor) || divisor == 0) return false;
 	IMDId *type = CScalar::PopConvert((*expr)[1]->Pop())->MdidType();
-	if (!IMDId::IsValid(head) || IMDId::EmdidGeneral != head->MdidType() ||
-		!IMDId::IsValid(type) || IMDId::EmdidGeneral != type->MdidType() ||
-		!(*expr)[0]->Pop()->FScalar() ||
+	if (!IMDId::IsValid(type) || IMDId::EmdidGeneral != type->MdidType() ||
 		!type->Equals(CScalar::PopConvert((*expr)[0]->Pop())->MdidType()) ||
 		!type->Equals(CScalar::PopConvert(expr->Pop())->MdidType()))
 		return false;
-	const OID id = CMDIdGPDB::CastMdid(head)->Oid();
 	switch (CMDIdGPDB::CastMdid(type)->Oid())
 	{
 		case GPDB_INT2:
@@ -628,7 +654,7 @@ FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput, CExpression
 			if (FStringLengthCoercionProvablyErrorFree(pexpr)) break;
 			[[fallthrough]];
 		case COperator::EopScalarOp:
-			if (!FIntegerDivisionOrRemainderSafe(pexpr)) return false;
+			if (!FIntegerArithmeticSafe(pexpr)) return false;
 			break;
 		case COperator::EopScalarAggFunc:
 		{

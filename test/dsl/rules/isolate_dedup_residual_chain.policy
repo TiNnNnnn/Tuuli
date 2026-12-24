@@ -1,0 +1,13 @@
+# Split the filter, lower EXISTS and push deduplication below the join.
+- rule: '*'
+  enabled: false
+- rule: 0441c73731d28e98
+  enabled: true
+- rule: f7eadea871960968
+  enabled: true
+- rule: 91905ebab4da4402
+  enabled: true
+- rule: f4f88c66b44af0d7
+  enabled: true
+- rule: f1923d3fdd977bda
+  enabled: true
