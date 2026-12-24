@@ -2903,16 +2903,6 @@ CDSLInstantiateTest::EresUnittest_JoinExpressionBindings()
 		source->Release(); on->Release(); residual->Release(); key->Release();
 		left->Release(); right->Release();
 	}
-	// A NOT IN Apply target needs its correlated carrier metadata preserved.
-	for (const CHAR *text : {
-		"AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|"
-		"AntiApplyNotIn<p1 a2 a3 a4>(Input<t2>,Input<t3>)|"
-		"t2 := t0;t3 := t1;a2 := a0;a3 := a1;AttrsEmpty(a4);p1 := p0"})
-	{
-		CDSLRule *unsupported = PdslruleParseLocal(mp, text);
-		ok &= nullptr == unsupported;
-		CRefCount::SafeRelease(unsupported);
-	}
 	return ok ? GPOS_OK : GPOS_FAILED;
 }
 

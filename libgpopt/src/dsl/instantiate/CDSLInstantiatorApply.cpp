@@ -1,5 +1,6 @@
 // Bind and Apply construction, including native SubPlan metadata.
 #include "gpopt/dsl/CDSLInstantiator.h"
+#include "CDSLInstantiatorUtils.h"
 
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRefSetIter.h"
@@ -11,7 +12,6 @@
 #include "gpopt/operators/CLogicalInnerApply.h"
 #include "gpopt/operators/CLogicalInnerCorrelatedApply.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiApply.h"
-#include "gpopt/operators/CLogicalLeftAntiSemiApplyNotIn.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiCorrelatedApply.h"
 #include "gpopt/operators/CLogicalLeftOuterApply.h"
 #include "gpopt/operators/CLogicalLeftOuterCorrelatedApply.h"
@@ -367,8 +367,32 @@ CDSLInstantiator::PexprBuildApply(const CDSLOp *pop, const CDSLModel *model,
 	CExpression *carrier = nullptr;
 	if (!on)
 		predicate = CUtils::PexprScalarConstBool(m_mp, true);
-	else if ((existential || FRowApply(kind)) && !FApplyCarrier(pop, model, &carrier))
+	else if (!FApplyCarrier(pop, model, &carrier))
 		return nullptr;
+
+	if (EdslopAntiApplyNotIn == kind)
+	{
+		// ALL evaluates the left argument outside the RHS and reads one output.
+		if (!on || COperator::EopScalarCmp != on->Pop()->Eopid() || 2 != on->Arity() ||
+			!(*on)[0]->DeriveUsedColumns()->IsDisjoint(right->DeriveOutputColumns()) ||
+			!dslproperties::FQueryDemandInsensitive(on) ||
+			!dslproperties::FQueryDemandInsensitive(right)) return nullptr;
+		auto *column = dslinstantiator::PcrSingleInnerColumn(on, right);
+		if (!column || !CUtils::FScalarIdent((*on)[1], column)) return nullptr;
+		BOOL correlated = right->HasOuterRefs();
+		if (carrier)
+		{
+			auto *source = CLogicalApply::PopConvert(carrier->Pop());
+			auto *cols = source->PdrgPcrInner();
+			if (!cols || 1 != cols->Size() ||
+				COperator::EopScalarSubqueryAll != source->EopidOriginSubq()) return nullptr;
+			CAutoRef<CColRefArray> mapped(PdrgpcrMapToTarget((*pop)[1], right, cols, model));
+			if (!mapped.Value() || 1 != mapped->Size() || column != (*mapped)[0]) return nullptr;
+			correlated = correlated || source->FCorrelated();
+		}
+		return dslinstantiator::PexprAllApply(m_mp, lhs.Reset(), rhs.Reset(),
+			predicate.Reset(), column, correlated);
+	}
 
 	COperator *op = nullptr;
 	if (carrier)
@@ -381,8 +405,6 @@ CDSLInstantiator::PexprBuildApply(const CDSLOp *pop, const CDSLModel *model,
 		if (semi) op = GPOS_NEW(m_mp) CLogicalLeftSemiApply(m_mp);
 		else op = GPOS_NEW(m_mp) CLogicalLeftAntiSemiApply(m_mp);
 	}
-	else if (EdslopAntiApplyNotIn == kind)
-		op = GPOS_NEW(m_mp) CLogicalLeftAntiSemiApplyNotIn(m_mp);
 	else
 		op = PopFreshRowApply(m_mp, EdslopLeftOuterApply == kind, left, right, predicate.Value());
 	if (!op) return nullptr;

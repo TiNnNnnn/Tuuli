@@ -1398,6 +1398,33 @@ CDSLJoinTest::EresUnittest_UncorrelatedAntiApplyBuildsAntiJoin()
 	return eres;
 }
 
+// Exercise the target constructor without registering the reverse rewrite.
+static GPOS_RESULT
+CheckNotInApplyTarget(CMemoryPool *mp, CExpression *input, const CHAR *text,
+                      CExpression *expected, CColRef *selected)
+{
+	CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, text));
+	GPOS_UNITTEST_ASSERT(rule.Value());
+	CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+	GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(
+		rule->PfragSrc()->PopRoot(), input, model.Value()));
+	GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()));
+	CAutoRef<CExpression> rebuilt(
+		CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+	if (!expected) return rebuilt.Value() ? GPOS_FAILED : GPOS_OK;
+	GPOS_UNITTEST_ASSERT(rebuilt.Value() && rebuilt->Pop()->Eopid() == expected->Pop()->Eopid());
+	auto *apply = CLogicalApply::PopConvert(rebuilt->Pop());
+	GPOS_UNITTEST_ASSERT(apply->PdrgPcrInner() && 1 == apply->PdrgPcrInner()->Size() &&
+		(*apply->PdrgPcrInner())[0] == selected &&
+		COperator::EopScalarSubqueryAll == apply->EopidOriginSubq());
+	CAutoRef<UlongToColRefMap> map(GPOS_NEW(mp) UlongToColRefMap(mp));
+	CAutoRef<CExpression> copy(rebuilt->PexprCopyWithRemappedColumns(mp, map.Value(), false));
+	GPOS_UNITTEST_ASSERT(copy->Matches(rebuilt.Value()));
+	for (ULONG i = 0; i < 3; ++i)
+		GPOS_UNITTEST_ASSERT((*copy)[i]->Matches((*expected)[i]));
+	return GPOS_OK;
+}
+
 static GPOS_RESULT
 EresTestUncorrelatedNotInApply(const CHAR *rule, BOOL reject = false,
 							 BOOL unsafe_input = false)
@@ -1461,6 +1488,13 @@ EresTestUncorrelatedNotInApply(const CHAR *rule, BOOL reject = false,
 		{
 			eres = GPOS_FAILED;
 		}
+		else if (!reject && prule->FUsesTypedBindings())
+		{
+			eres = CheckNotInApplyTarget(mp, pexprTarget,
+				"AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|"
+				"AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Input<t1>)|AttrsEmpty(a2)",
+				pexprApply, (*pdrgpcrInner)[0]);
+		}
 	}
 
 	CRefCount::SafeRelease(pexprTarget);
@@ -1478,9 +1512,8 @@ CDSLJoinTest::EresUnittest_UncorrelatedNotInApplyBuildsNotInJoin()
 	const CHAR *rules[] = {
 		GPOPT_DSL_UNCORRELATED_NOT_IN_APPLY_RULE,
 		"AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Input<t1>)|"
-		"AntiJoinNotIn<p1 a3 a4>(Input<t2>,Input<t3>)|"
-		"t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;"
-		"AttrsEmpty(a2);AttrsSub(a0,t0);AttrsSub(a1,t1)"
+		"AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|AttrsEmpty(a2);"
+		"AttrsSub(p0,t0,t1);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0)"
 	};
 	for (const CHAR *rule : rules)
 	{
@@ -1700,7 +1733,8 @@ CDSLJoinTest::EresUnittest_IndependentNotInRoutesAndMatches()
 }
 
 static GPOS_RESULT
-EresTestCorrelatedNotInFilter(const CHAR *rule, BOOL reject = false)
+EresTestCorrelatedNotInFilter(const CHAR *rule, BOOL reject = false,
+                             BOOL ordinary = false)
 {
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
@@ -1725,11 +1759,35 @@ EresTestCorrelatedNotInFilter(const CHAR *rule, BOOL reject = false)
 		fix.PexprLogicalSelect(pexprInner, pexprQualifier);
 	pexprOuter->AddRef();
 	pexprFilteredInner->AddRef();
-	pexprComparison->AddRef();
-	CExpression *pexprApply =
-		CUtils::PexprLogicalApply<CLogicalLeftAntiSemiCorrelatedApplyNotIn>(
+	// Ordinary Apply stores the violation. Correlated Apply stores the ALL test.
+	(ordinary ? pexprViolation : pexprComparison)->AddRef();
+	CExpression *pexprApply = ordinary
+		? CUtils::PexprLogicalApply<CLogicalLeftAntiSemiApplyNotIn>(
+			mp, pexprOuter, pexprFilteredInner, (*pdrgpcrInner)[1],
+			COperator::EopScalarSubqueryAll, pexprViolation)
+		: CUtils::PexprLogicalApply<CLogicalLeftAntiSemiCorrelatedApplyNotIn>(
 			mp, pexprOuter, pexprFilteredInner, (*pdrgpcrInner)[1],
 			COperator::EopScalarSubqueryAll, pexprComparison);
+
+	if (ordinary)
+	{
+		// The SQL handler chooses correlated Apply for this filter. Exercise
+		// the native decorrelator on the same non-nullable input as the DSL.
+		auto *xform = CXformFactory::Pxff()->Pxf(
+			CXform::ExfLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn);
+		CExpressionHandle handle(mp);
+		handle.Attach(pexprApply);
+		GPOS_UNITTEST_ASSERT(CXform::ExfpNone != xform->Exfp(handle));
+		CAutoRef<CXformContext> context(GPOS_NEW(mp) CXformContext(mp));
+		CAutoRef<CXformResult> result(GPOS_NEW(mp) CXformResult(mp));
+		xform->Transform(context.Value(), result.Value(), pexprApply);
+		GPOS_UNITTEST_ASSERT(1 == result->Size());
+		auto *join = (*result->Pdrgpexpr())[0];
+		GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftAntiSemiJoinNotIn == join->Pop()->Eopid() &&
+			(*join)[0]->Matches(pexprOuter) && (*join)[1]->Matches(pexprInner));
+		CAutoRef<CExpression> on(CPredicateUtils::PexprConjunction(mp, pexprViolation, pexprQualifier));
+		GPOS_UNITTEST_ASSERT(CUtils::Equals(on.Value(), (*join)[2]));
+	}
 
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
@@ -1757,7 +1815,7 @@ EresTestCorrelatedNotInFilter(const CHAR *rule, BOOL reject = false)
 				pdrgpexprConjuncts =
 					CPredicateUtils::PdrgpexprConjuncts(mp, (*pexprTarget)[2]);
 			}
-			if (nullptr == pexprTarget ||
+			if (nullptr == pexprTarget || !(*pexprTarget)[0]->Matches(pexprOuter) ||
 				COperator::EopLogicalLeftAntiSemiJoinNotIn !=
 					pexprTarget->Pop()->Eopid() ||
 				nullptr == pdrgpexprConjuncts ||
@@ -1789,6 +1847,32 @@ EresTestCorrelatedNotInFilter(const CHAR *rule, BOOL reject = false)
 					eres = GPOS_FAILED;
 				}
 				pexprCopy->Release();
+			}
+
+			if (GPOS_OK == eres && !ordinary && prule->FUsesTypedBindings())
+			{
+				eres = CheckNotInApplyTarget(mp, pexprTarget,
+					"AntiJoinNotIn<p0 a0 a1 p1 a2 a3>(Input<t0>,Input<t1>)|"
+					"AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|"
+					"AttrsSub(p0,t0,t1);AttrsSub(p1,t0,t1)",
+					pexprApply, (*pdrgpcrInner)[1]);
+				// Round-trip the captured Apply, then vary only the selected column.
+				const CHAR *copy =
+					"AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Input<t1>)|"
+					"AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Input<t1>)|AttrsSub(p0,t0,t1)";
+				if (GPOS_OK == eres)
+					eres = CheckNotInApplyTarget(mp, pexprApply, copy, pexprApply, (*pdrgpcrInner)[1]);
+				if (GPOS_OK == eres)
+				{
+					pexprOuter->AddRef();
+					pexprFilteredInner->AddRef();
+					pexprComparison->AddRef();
+					CAutoRef<CExpression> wrong(
+						CUtils::PexprLogicalApply<CLogicalLeftAntiSemiCorrelatedApplyNotIn>(
+							mp, pexprOuter, pexprFilteredInner, (*pdrgpcrInner)[0],
+							COperator::EopScalarSubqueryAll, pexprComparison));
+					eres = CheckNotInApplyTarget(mp, wrong.Value(), copy, nullptr, nullptr);
+				}
 			}
 
 			// A subsequent DSL rule must recover comparison and qualifier after the
@@ -1907,15 +1991,18 @@ CDSLJoinTest::EresUnittest_CorrelatedNotInFilterBuildsQualifiedJoin()
 {
 	const CHAR *rules[] = {
 		GPOPT_DSL_CORRELATED_NOT_IN_FILTER_RULE,
-		"AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a4>(Input<t1>))|"
+		"AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|"
 		"AntiJoinNotIn<p2 a5 a6 p3 a7 a8>(Input<t2>,Input<t3>)|"
 		"t2 := t0;t3 := t1;p2 := p0;a5 := a0;a6 := a1;p3 := p1;"
-		"a7 := a4;a8 := a3;AttrsEq(a2,a4);AttrsSub(a0,t0);"
-		"AttrsSub(a1,t1);AttrsSub(a3,t1);AttrsSub(a4,t0)"
+		"a7 := a2;a8 := a3;AttrsSub(p0,t0,t1);AttrsSub(p1,t1,t0);"
+		"ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0);"
+		"ErrorFree(p1);Deterministic(p1);OutputAttrs(a9,t0);DepsDisjoint(t1,a9)"
 	};
 	for (const CHAR *rule : rules)
 		if (GPOS_OK != EresTestCorrelatedNotInFilter(rule))
 			return GPOS_FAILED;
+	if (GPOS_OK != EresTestCorrelatedNotInFilter(rules[1], false, true))
+		return GPOS_FAILED;
 	// The qualifier's union of dependencies is unchanged, but its partitions
 	// are wrong. Reject it just as we reject wrong comparison partitions.
 	for (const CHAR *partitions : {

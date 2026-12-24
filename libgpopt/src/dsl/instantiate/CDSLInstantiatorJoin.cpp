@@ -202,7 +202,7 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) cons
 		!FJoinScopes(pop, model, left.Value(), right.Value(), base.Value(), 0)))
 		return nullptr;
 
-	const BOOL negate = EdslopAntiJoinNotIn == kind || EdslopAntiApplyNotIn == kind;
+	const BOOL negate = EdslopAntiJoinNotIn == kind;
 	CAutoRef<CExpression> predicate(negate ?
 		CDSLMatchView::PexprInverseComparison(m_mp, base.Value()) : base.Reset());
 	if (!predicate.Value()) return nullptr;

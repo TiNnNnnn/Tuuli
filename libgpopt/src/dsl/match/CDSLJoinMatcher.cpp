@@ -216,7 +216,7 @@ CDSLJoinMatcher::FMatchOn(const CDSLOp *pattern, CExpression *join, CDSLModel *m
 
 	// Preserve native inner-column and origin metadata for target construction.
 	if (EdslopInnerApply == kind || EdslopLeftOuterApply == kind ||
-		((EdslopSemiApply == kind || EdslopAntiApply == kind) &&
+		((EdslopSemiApply == kind || EdslopAntiApply == kind || EdslopAntiApplyNotIn == kind) &&
 		 m_prule && m_prule->FUsesTypedBindings()))
 	{
 		join->AddRef();

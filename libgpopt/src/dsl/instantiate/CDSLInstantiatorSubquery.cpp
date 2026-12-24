@@ -61,6 +61,22 @@ PcrSingleInnerColumn(CExpression *predicate, CExpression *inner)
 }
 
 CExpression *
+PexprAllApply(CMemoryPool *mp, CExpression *left, CExpression *right,
+              CExpression *comparison, CColRef *column, BOOL correlated)
+{
+	if (correlated)
+		return CUtils::PexprLogicalApply<CLogicalLeftAntiSemiCorrelatedApplyNotIn>(
+			mp, left, right, column, COperator::EopScalarSubqueryAll, comparison);
+
+	// Only a regular NOT IN Apply stores the violating comparison.
+	CAutoRef<CExpression> outer(left), inner(right), predicate(comparison);
+	auto *violation = CDSLMatchView::PexprInverseComparison(mp, comparison);
+	if (!violation) return nullptr;
+	return CUtils::PexprLogicalApply<CLogicalLeftAntiSemiApplyNotIn>(
+		mp, outer.Reset(), inner.Reset(), column, COperator::EopScalarSubqueryAll, violation);
+}
+
+CExpression *
 PexprWithResiduals(CMemoryPool *mp, CExpression *result, const CDSLModel *model)
 {
 	auto *terms = model->PdrgpexprResidual();
@@ -239,16 +255,10 @@ CDSLInstantiator::PexprBuildQuantified(const CDSLOp *pop, const CDSLModel *model
 			: CUtils::PexprLogicalApply<CLogicalLeftSemiApplyIn>(m_mp,
 				outer.Reset(), inner.Reset(), column, COperator::EopScalarSubqueryAny, predicate.Reset());
 	}
-	else if (correlated)
-		result = CUtils::PexprLogicalApply<CLogicalLeftAntiSemiCorrelatedApplyNotIn>(m_mp,
-			outer.Reset(), inner.Reset(), column, COperator::EopScalarSubqueryAll, predicate.Reset());
 	else
 	{
-		// Only a regular NOT IN Apply stores the violating comparison.
-		auto *violation = CDSLMatchView::PexprInverseComparison(m_mp, predicate.Value());
-		if (!violation) return nullptr;
-		result = CUtils::PexprLogicalApply<CLogicalLeftAntiSemiApplyNotIn>(m_mp,
-			outer.Reset(), inner.Reset(), column, COperator::EopScalarSubqueryAll, violation);
+		result = PexprAllApply(m_mp, outer.Reset(), inner.Reset(), predicate.Reset(), column, correlated);
+		if (!result) return nullptr;
 	}
 	return PexprWithResiduals(m_mp, result, model);
 }

@@ -1,0 +1,67 @@
+{
+  "description": "Correlated ALL keeps its selected right column and left dependency",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"cc2a4d73761fab5a\"",
+        "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+        "\"memo_inserted_alternatives\":1"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformSelect2Apply",
+        "Xform: CXformSubquery2CorrelatedApply",
+        "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
+        "\"status\":\"applied\",\"rule_hash\":\"2e21edcc60eb5c21\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "cc2a4d73761fab5a",
+          "route_sequence": 1,
+          "source_fingerprint": "c21529e42d978a42",
+          "target_fingerprint": "541daa4fdae787d6",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+    ],
+    "output": [
+      "1",
+      "2"
+    ],
+    "postgres_output": [
+      "1",
+      "2"
+    ]
+  }
+}

@@ -43,7 +43,7 @@ FBindingTree(const CDSLOp *op, BOOL source)
 	if (!CDSLOpKindTable::FValidSymbolCount(kind, count)) return false;
 
 	// Typed lowering needs a complete full-join predicate, an ordered sort,
-	// and explicit target set outputs. NOT IN Apply is source-only here.
+	// and explicit target set outputs.
 	switch (kind)
 	{
 		case EdslopFullJoin:
@@ -57,9 +57,6 @@ FBindingTree(const CDSLOp *op, BOOL source)
 		case EdslopIntersect:
 		case EdslopExcept:
 			if (!source && 0 == count) return false;
-			break;
-		case EdslopAntiApplyNotIn:
-			if (!source) return false;
 			break;
 		default:
 			break;
@@ -91,7 +88,7 @@ FDeclareBindings(SBuildCtx &bctx,
 		!FBindingTree(target->PopRoot(), false))
 	{
 		bctx.Fail(
-			"expression bindings support Input/Empty/Filter/Proj/Proj*/Compute/Agg/Sort/Limit/Window/WindowRows/RowNumber, source-only MaxOneRow/CTEConsumer/CTEAnchor/AntiApplyNotIn, target-only AssertMaxOneRow/Bind, single-/five-slot InSubFilter, zero-slot Exists/NotExists, predicate-form Exists, quantified Any/All, complete-predicate Join/InnerApply/LeftApply/SemiApply/AntiApply, keyed InnerJoin/LeftJoin with optional residual slots, comparison/qualifier AntiJoinNotIn and Set templates");
+			"expression bindings support Input/Empty/Filter/Proj/Proj*/Compute/Agg/Sort/Limit/Window/WindowRows/RowNumber, source-only MaxOneRow/CTEConsumer/CTEAnchor, target-only AssertMaxOneRow/Bind, single-/five-slot InSubFilter, zero-slot Exists/NotExists, predicate-form Exists, quantified Any/All, complete-predicate Join/InnerApply/LeftApply/SemiApply/AntiApply/AntiApplyNotIn, keyed InnerJoin/LeftJoin with optional residual slots, comparison/qualifier AntiJoinNotIn and Set templates");
 		return false;
 	}
 	auto declare = [&](const std::string &name, EDslSymbolKind kind, BOOL match) {

@@ -68,6 +68,11 @@ PopOnlyBoundInSub(const CDSLOp *root, const CDSLModel *model);
 CColRef *
 PcrSingleInnerColumn(CExpression *predicate, CExpression *inner);
 
+// Consumes both inputs and the user-visible ALL comparison.
+CExpression *
+PexprAllApply(CMemoryPool *mp, CExpression *left, CExpression *right,
+              CExpression *comparison, CColRef *column, BOOL correlated);
+
 // Consumes result. Residuals stay owned by the match.
 CExpression *
 PexprWithResiduals(CMemoryPool *mp, CExpression *result, const CDSLModel *model);

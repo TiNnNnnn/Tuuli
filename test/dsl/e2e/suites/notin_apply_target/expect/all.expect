@@ -1,0 +1,51 @@
+{
+  "description": "Build a NULL-aware Apply directly from ALL with native unnesting and Apply-to-join disabled",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2e21edcc60eb5c21\"",
+        "CLogicalLeftAntiSemiApplyNotIn",
+        "\"memo_inserted_alternatives\":3"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformSelect2Apply",
+        "Xform: CXformSubquery2CorrelatedApply",
+        "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
+        "\"status\":\"applied\",\"rule_hash\":\"cc2a4d73761fab5a\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Select"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+    ],
+    "output": [
+      "empty,1",
+      "empty,2",
+      "empty,3",
+      "equal,2"
+    ],
+    "postgres_output": [
+      "empty,1",
+      "empty,2",
+      "empty,3",
+      "equal,2"
+    ]
+  }
+}

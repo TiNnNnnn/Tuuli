@@ -1,0 +1,12 @@
+CREATE EXTENSION pg_orca;
+CREATE TABLE quant_outer(i int, v int);
+CREATE TABLE quant_inner(v int);
+CREATE TABLE quant_empty(v int);
+INSERT INTO quant_outer VALUES (1, NULL), (2, 1), (3, 2);
+INSERT INTO quant_inner VALUES (1), (1), (NULL);
+ANALYZE quant_outer;
+ANALYZE quant_inner;
+ANALYZE quant_empty;
+CREATE TABLE quant_keys(k int, v int);
+INSERT INTO quant_keys VALUES (1, 1), (1, 1), (2, NULL);
+ANALYZE quant_keys;

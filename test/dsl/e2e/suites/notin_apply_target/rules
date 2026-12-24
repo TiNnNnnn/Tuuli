@@ -1,0 +1,6 @@
+# syntax: v2
+# Constructor tests only. Both rules require the exact RHS correlation set.
+# The ordinary path has a conditional template proof and SQL result checks.
+# The correlated path also checks a captured native instance.
+Filter<All(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|AntiApplyNotIn<p1 a3 a2 a5>(Input<t0>,Input<t1>)|a3 := ScalarDeps(n0);n1 := Column(a2);v3 := Args();v2 := Args(n1,v3);v1 := Args(n0,v2);p1 := Compare(c0,v1);AttrsEmpty(a5)
+Filter<All(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|AntiApplyNotIn<p1 a3 a2 a3>(Input<t0>,Input<t1>)|a3 := ScalarDeps(n0);n1 := Column(a2);v3 := Args();v2 := Args(n1,v3);v1 := Args(n0,v2);p1 := Compare(c0,v1)
