@@ -135,16 +135,8 @@ private:
 	BOOL FCheckPredicateFalse(const CDSLConstraint *pcon,
 							  const CDSLModel *pmodel) const;
 
-	// Legacy PredicateAnd publishes its result only after validating both captures.
-	BOOL FBindPredicateAnd(const CDSLRule *rule, const CDSLConstraint *constraint,
-						   CDSLModel *model, CDSLInstantiator &materializer) const;
-	BOOL FCheckPredicateNegation(const CDSLConstraint *pcon,
-								const CDSLModel *pmodel) const;
 	BOOL FCheckPredicateNullRejecting(const CDSLConstraint *pcon,
 								   const CDSLModel *pmodel) const;
-	BOOL FCheckPredicateNullSafeEq(const CDSLConstraint *pcon,
-								 const CDSLModel *pmodel) const;
-
 	BOOL FCheckWindowFrame(const CDSLConstraint *constraint, CDSLModel *model) const;
 
 	// ScalarOne/ScalarZero: validate an already-bound scalar constant. A target
@@ -169,19 +161,9 @@ private:
 	BOOL FCheckEmptyInputCompensation(const CDSLConstraint *pcon,
 								 const CDSLModel *pmodel) const;
 
-	// Expression-list algebra used by Compute/LET rewrites. ExprConcat(out,l,r)
-	// checks that flattening l above r is SRF-safe; an unbound target out is
-	// materialized lazily by the instantiator. DepsDisjoint(l,r) compares the
-	// used-column domains of scalar/window metadata or explicit column vectors.
-	BOOL FCheckExprConcat(const CDSLConstraint *pcon,
-						const CDSLModel *pmodel) const;
-	BOOL FCheckExprNulls(const CDSLConstraint *pcon,
-					  const CDSLModel *pmodel) const;
 	BOOL FCheckTableShared(const CDSLRule *prule,
 					   const CDSLConstraint *pcon) const;
 	BOOL FCheckDepsDisjoint(const CDSLConstraint *pcon,
-						 const CDSLModel *pmodel) const;
-	BOOL FCheckExprSplit(const CDSLConstraint *pcon,
 						 const CDSLModel *pmodel) const;
 
 public:

@@ -4,6 +4,7 @@
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
+#include "../legacy/CDSLLegacyExpressions.h"
 
 using namespace gpopt;
 
@@ -60,15 +61,8 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 			return FCheckNotNull(pcon, pmodel);
 		case EdslconPredicateFalse:
 			return FCheckPredicateFalse(pcon, pmodel);
-		case EdslconPredicateAnd:
-			return FBindPredicateAnd(prule, pcon, pmodel, materializer);
-		case EdslconPredicateNotTrue:
-		case EdslconPredicateNot:
-			return FCheckPredicateNegation(pcon, pmodel);
 		case EdslconPredicateNullRejecting:
 			return FCheckPredicateNullRejecting(pcon, pmodel);
-		case EdslconPredicateNullSafeEq:
-			return FCheckPredicateNullSafeEq(pcon, pmodel);
 		case EdslconCumulativeFrame:
 		case EdslconFullPartitionFrame:
 		case EdslconBoundedRowsFrame:
@@ -87,20 +81,16 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 		case EdslconErrorFree:
 		case EdslconDeterministic:
 			return FCheckScalarProperty(prule, pcon, pmodel, materializer);
-		case EdslconExprConcat:
-			return FCheckExprConcat(pcon, pmodel);
-		case EdslconExprNulls:
-			return FCheckExprNulls(pcon, pmodel);
 		case EdslconTableShared:
 			return FCheckTableShared(prule, pcon);
 		case EdslconDepsDisjoint:
 			return FCheckDepsDisjoint(pcon, pmodel);
-		case EdslconExprSplit:
-			return FCheckExprSplit(pcon, pmodel);
 
 		default:
-			return EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(pcon->Edslcon()) &&
-				FCheckEquality(prule, pcon, pmodel);
+			if (EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(pcon->Edslcon()))
+				return FCheckEquality(prule, pcon, pmodel);
+			return !prule->FUsesTypedBindings() &&
+				dsllegacy::FCheckExpression(m_mp, prule, pcon, pmodel, materializer);
 	}
 }
 

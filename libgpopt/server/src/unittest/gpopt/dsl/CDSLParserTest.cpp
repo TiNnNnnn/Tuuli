@@ -14,6 +14,7 @@
 #include "unittest/gpopt/dsl/CDSLParserTest.h"
 
 #include <string>
+#include <utility>
 
 #include "gpos/common/CAutoRef.h"
 
@@ -107,6 +108,18 @@ EresVersionedLibrary()
 		{
 			CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, text, nullptr, &errors, syntax));
 			if (rule.Value() || !errors.Length()) return GPOS_FAILED;
+		}
+		// Never defer malformed list constructors to a match on a live plan.
+		const std::string lists = "Compute<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|"
+			"Compute<e3 a3 s3>(Compute<e2 a2 s2>(Input<t1>))|";
+		for (const auto &[definition, wellTyped] : {
+			std::pair{"ExprSplit(e2,e3,e0,e1)", true}, {"ExprConcat(e2,e0,e1)", true},
+			{"ExprSplit(e2,a3,e0,e1)", false}, {"ExprConcat(e2,e0,a1)", false}})
+		{
+			const bool valid = syntax != EDslSyntax::V2 && wellTyped;
+			CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(
+				mp, (lists + definition).c_str(), nullptr, &errors, syntax));
+			if (valid != (rule.Value() != nullptr) || (!valid && !errors.Length())) return GPOS_FAILED;
 		}
 		const char *expansion = "ProjectSet<e0 a0 s0>(Input<t0>)|Input<t1>|t1 := t0";
 		CAutoRef<CDSLRule> expanded(CDSLRuleParser::PdslruleParse(mp, expansion, nullptr, &errors, syntax));

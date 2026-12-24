@@ -241,8 +241,20 @@ def check_policy_snapshot(binary, directory):
 def check_e2e_policies(binary, directory):
     dsl = Path(__file__).resolve().parents[2] / 'test/dsl'
     library = directory / 'e2e.rules'
-    library.write_text('\n'.join((dsl / 'rules' / name).read_text()
-                                for name in ('framework.rules', 'orca_replacements.rules')))
+    sources = []
+    for name in ('framework.rules', 'orca_replacements.rules'):
+        # A preceding library's syntax directive must not hide a fallback to compat.
+        path = dsl / 'rules' / name
+        text = path.read_text()
+        lines = [line.strip() for line in text.splitlines()]
+        assert lines[0] == '# syntax: v2' and all(
+            line == '# syntax: v2' for line in lines if line.startswith('# syntax:')), path
+        expected = [i for i, line in enumerate(lines, 1) if line and not line.startswith('#')]
+        snapshot = json.loads(subprocess.check_output([binary, '--policy-snapshot', str(path)]))
+        assert expected and [r['source_line'] for r in snapshot['rules']] == expected, (
+            path, snapshot['load'], snapshot['load_errors'])
+        sources.append(text)
+    library.write_text('\n'.join(sources))
     check_library_policies(binary, library, dsl / 'e2e/expect', dsl / 'rules')
     for rules in sorted((dsl / 'e2e/suites').glob('*/rules')):
         # An unversioned library silently falls back to the compatibility parser.

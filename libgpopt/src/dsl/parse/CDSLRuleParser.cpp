@@ -26,6 +26,7 @@
 
 #include "CDSLRuleBindings.h"
 #include "../legacy/CDSLLegacyParser.h"
+#include "../legacy/CDSLLegacyExpressions.h"
 #include "libdsl/CDSLLegacySyntax.h"
 
 using namespace gpopt;
@@ -261,30 +262,14 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 			pdrgpcon->Release();
 			return nullptr;
 		}
-		if (EdslconPredicateAnd == edslcon)
+		if (EDslSyntax::V2 != bctx.compiler.syntax && dsllegacy::FExpressionDefinition(edslcon))
 		{
-			for (ULONG ul = 0; ul < pdrgpsym->Size(); ul++)
+			if (const char *error = dsllegacy::SzExpressionError(edslcon, pdrgpsym))
 			{
-				if (EdslsymPred != (*pdrgpsym)[ul]->Esymkind())
-				{
-					bctx.Fail("PredicateAnd expects predicate symbols");
-					pdrgpsym->Release();
-					pdrgpcon->Release();
-					return nullptr;
-				}
-			}
-		}
-		if (EdslconPredicateNotTrue == edslcon || EdslconPredicateNot == edslcon)
-		{
-			for (ULONG ul = 0; ul < pdrgpsym->Size(); ul++)
-			{
-				if (EdslsymPred != (*pdrgpsym)[ul]->Esymkind())
-				{
-					bctx.Fail("predicate negation expects predicate symbols");
-					pdrgpsym->Release();
-					pdrgpcon->Release();
-					return nullptr;
-				}
+				bctx.Fail(error);
+				pdrgpsym->Release();
+				pdrgpcon->Release();
+				return nullptr;
 			}
 		}
 		if (EdslconPredicateNullRejecting == edslcon &&
@@ -421,16 +406,6 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 			pdrgpcon->Release();
 			return nullptr;
 		}
-		if (EdslconPredicateNullSafeEq == edslcon &&
-			(EdslsymPred != (*pdrgpsym)[0]->Esymkind() ||
-			 EdslsymAttrs != (*pdrgpsym)[1]->Esymkind() ||
-			 EdslsymAttrs != (*pdrgpsym)[2]->Esymkind()))
-		{
-			bctx.Fail("PredicateNullSafeEq expects a predicate and two attrs symbols");
-			pdrgpsym->Release();
-			pdrgpcon->Release();
-			return nullptr;
-		}
 		if (EdslconOrderEmpty == edslcon &&
 			EdslsymOrder != (*pdrgpsym)[0]->Esymkind())
 		{
@@ -444,16 +419,6 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 			 EdslsymRank != (*pdrgpsym)[1]->Esymkind()))
 		{
 			bctx.Fail("RankAttrs expects attrs and rank symbols");
-			pdrgpsym->Release();
-			pdrgpcon->Release();
-			return nullptr;
-		}
-		if (EdslconExprNulls == edslcon &&
-			(EdslsymExpr != (*pdrgpsym)[0]->Esymkind() ||
-			 EdslsymAttrs != (*pdrgpsym)[1]->Esymkind() ||
-			 EdslsymAttrs != (*pdrgpsym)[2]->Esymkind()))
-		{
-			bctx.Fail("ExprNulls expects an expression list and two attrs symbols");
 			pdrgpsym->Release();
 			pdrgpcon->Release();
 			return nullptr;
