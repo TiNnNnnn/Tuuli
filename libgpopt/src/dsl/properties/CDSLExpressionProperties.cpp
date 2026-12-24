@@ -316,24 +316,30 @@ FSelectionChainRejectsNull(CMemoryPool *mp, CExpression *pexpr,
 
 }  // namespace
 
-BOOL
-FExistenceInputProvablySafe(CExpression *expr, BOOL deterministic)
+// A global fixed slice can change row identities without changing row count.
+// Its input still needs the full demand and repeatability checks.
+static BOOL
+FCardinalityInputProvablySafe(CExpression *expr, BOOL deterministic)
 {
-	// Only the leading SELECT values are unobserved. A projection below
-	// Filter/Limit or an SRF must retain its own demand and safety check.
-	expr = CDSLExprListUtils::PexprExistentialInput(expr);
-	// Fixed nonnegative slicing can change which rows survive, but not their
-	// count. Only existential demand may ignore that row nondeterminism.
 	while (COperator::EopLogicalLimit == expr->Pop()->Eopid())
 	{
 		CDSLMatchView::SOrderLimit view{};
-		if (!CDSLMatchView::FOrderLimit(expr, &view) || !view.m_pos->IsEmpty() ||
-			!FNonnegativeLimitBound(view.m_pexprOffset) ||
+		if (!CDSLMatchView::FOrderLimit(expr, &view)) return false;
+		if (!view.m_pos->IsEmpty()) break;
+		LINT bound;
+		if (!FNonnegativeLimitBound(view.m_pexprOffset, &bound) ||
 			(CLogicalLimit::PopConvert(expr->Pop())->FHasCount() &&
-			 !FNonnegativeLimitBound(view.m_pexprCount))) return false;
+			 !FNonnegativeLimitBound(view.m_pexprCount, &bound))) return false;
 		expr = view.m_pexprChild;
 	}
 	return FRelationalTreeProvablyErrorFree(expr, deterministic);
+}
+
+BOOL
+FExistenceInputProvablySafe(CExpression *expr, BOOL deterministic)
+{
+	// Only EXISTS can ignore leading unused SELECT items.
+	return FCardinalityInputProvablySafe(CDSLExprListUtils::PexprExistentialInput(expr), deterministic);
 }
 
 BOOL
@@ -793,9 +799,23 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 				return FScalarTreeProvablyErrorFree((*pexpr)[1]) &&
 					FRelationalTreeProvablyErrorFree(
 						CDSLMatchView::PexprDedupInput(pexpr), deterministic);
-			return FRelationalTreeProvablyErrorFree((*pexpr)[0], deterministic) &&
-				FAggregateTreeProvablyErrorFree((*pexpr)[1], (*pexpr)[0]) &&
-				(!deterministic || FScalarTreeProvablyDeterministic((*pexpr)[1]));
+			CExpression *input = (*pexpr)[0], *items = (*pexpr)[1];
+			if (!FAggregateTreeProvablyErrorFree(items, input) ||
+				(deterministic && !FScalarTreeProvablyDeterministic(items))) return false;
+			// Grouping keys and COUNT(expr) can observe which rows survived.
+			if (deterministic && 0 == agg->Pdrgpcr()->Size() &&
+				COperator::EopLogicalLimit == input->Pop()->Eopid())
+			{
+				for (ULONG i = 0; i < items->Arity(); ++i)
+				{
+					CExpression *item = (*items)[i];
+					if (1 != item->Arity() || COperator::EopScalarAggFunc != (*item)[0]->Pop()->Eopid() ||
+						!CScalarAggFunc::PopConvert((*item)[0]->Pop())->FCountStar())
+						return FRelationalTreeProvablyErrorFree(input, true);
+				}
+				return FCardinalityInputProvablySafe(input, true);
+			}
+			return FRelationalTreeProvablyErrorFree(input, deterministic);
 		}
 		case COperator::EopLogicalLeftOuterApply:
 		{

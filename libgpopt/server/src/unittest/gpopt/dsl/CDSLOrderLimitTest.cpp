@@ -1243,6 +1243,21 @@ CDSLOrderLimitTest::EresUnittest_SliceObservationContracts()
 			valid &= dslproperties::FScalarTreeProvablyErrorFree(exists) &&
 				dslproperties::FScalarTreeProvablyDeterministic(exists);
 			exists->Release();
+			if (counted)
+			{
+				slice->AddRef();
+				CExpression *count = CUtils::PexprCountStar(mp, slice);
+				valid &= dslproperties::FQueryDemandInsensitive(count);
+				slice->AddRef();
+				auto *item = CUtils::PexprScalarProjectElement(mp, count->DeriveOutputColumns()->PcrFirst(),
+					CUtils::PexprCount(mp, (*columns)[0], false, false));
+				auto *columnCount = CUtils::PexprLogicalGbAggGlobal(mp, GPOS_NEW(mp) CColRefArray(mp),
+					slice, GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp), item));
+				valid &= dslproperties::FRelationalTreeProvablyErrorFree(columnCount) &&
+					!dslproperties::FQueryDemandInsensitive(columnCount);
+				columnCount->Release();
+				count->Release();
+			}
 		}
 		slice->Release();
 	}
@@ -1268,7 +1283,9 @@ CDSLOrderLimitTest::EresUnittest_SliceObservationContracts()
 		CExpression *invalid = PexprLimit(mp, input, GPOS_NEW(mp) COrderSpec(mp),
 			true, negativeOffset ? -1 : 0, negativeOffset ? 1 : -1);
 		valid &= !dslproperties::FRelationalTreeProvablyErrorFree(invalid);
-		invalid->Release();
+		CExpression *count = CUtils::PexprCountStar(mp, invalid);
+		valid &= !dslproperties::FQueryDemandInsensitive(count);
+		count->Release();
 	}
 	// NULL and counts beyond the representable bound inherit the scan's bound.
 	for (BOOL hasCount : {false, true})

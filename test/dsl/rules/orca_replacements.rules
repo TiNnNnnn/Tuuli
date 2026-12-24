@@ -843,3 +843,7 @@ Filter<p0 a0>(InnerApply<p1 a1 a2 a3>(Input<t0>,Input<t1>))|InnerApply<And(p1,p0
 # ALL accepts a row only if there is no FALSE or UNKNOWN comparison.
 # Keep the same dependent RHS and require safe, repeatable evaluation.
 AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Input<t1>)|AntiApply<NotTrue(p0) a0 a1 a2>(Input<t0>,Input<t1>)|ErrorFree(t1,p0);Deterministic(t1,p0)
+
+# Remove only the padded rows rejected by the filter. Both Apply inputs,
+# the original ON predicate and the filter evaluation order stay in place.
+Filter<p0 a0>(LeftApply<p1 a1 a2 a3>(Input<t0>,Input<t1>))|Filter<p0 a0>(InnerApply<p1 a1 a2 a3>(Input<t0>,Input<t1>))|OutputAttrs(a4,t1);PredicateNullRejecting(p0,a4);ErrorFree(p0);Deterministic(p0)

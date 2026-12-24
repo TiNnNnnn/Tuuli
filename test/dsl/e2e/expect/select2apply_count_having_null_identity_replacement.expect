@@ -70,6 +70,24 @@
           "CXformSubquery2CorrelatedApply"
         ]
       }
+    },
+    {
+      "name": "keep_padded",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_filtered_apply.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"24b3fadb6375b83f\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"d0e5ef999644b79e\"",
+        "\"failed_constraint\":\"PredicateNullRejecting\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"d0e5ef999644b79e\""
+      ]
     }
   ],
   "rows": {
@@ -85,6 +103,12 @@
     "postgres_output": [
       "2",
       "3"
-    ]
+    ],
+    "plan_outputs": {
+      "keep_padded": [
+        "2",
+        "3"
+      ]
+    }
   }
 }

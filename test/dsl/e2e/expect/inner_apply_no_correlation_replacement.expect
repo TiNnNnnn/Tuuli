@@ -59,6 +59,36 @@
           "CXformInnerApply2InnerJoinNoCorrelations"
         ]
       }
+    },
+    {
+      "name": "filtered_apply",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifySelectWithSubquery",
+        "CXformSelect2Apply",
+        "CXformInnerApply2InnerJoinNoCorrelations"
+      ],
+      "policy": "isolate_filtered_apply.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f40e83e7bf4c2bec\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d0e5ef999644b79e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"89f3e67ef03908c5\""
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "f40e83e7bf4c2bec",
+          "dst_rule": "d0e5ef999644b79e",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        },
+        {
+          "src_rule": "d0e5ef999644b79e",
+          "dst_rule": "89f3e67ef03908c5",
+          "relation": "memo_consumes",
+          "src_target_path": "r/0"
+        }
+      ]
     }
   ],
   "rows": {
@@ -76,6 +106,14 @@
       "1",
       "2",
       "3"
-    ]
+    ],
+    "plan_outputs": {
+      "filtered_apply": [
+        "1",
+        "1",
+        "2",
+        "3"
+      ]
+    }
   }
 }

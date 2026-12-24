@@ -1,0 +1,11 @@
+# Bind a subquery, remove null extension, then decorrelate the inner Apply.
+- rule: '*'
+  enabled: false
+- rule: f40e83e7bf4c2bec
+  enabled: true
+- rule: 24b3fadb6375b83f
+  enabled: true
+- rule: d0e5ef999644b79e
+  enabled: true
+- rule: 89f3e67ef03908c5
+  enabled: true

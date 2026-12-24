@@ -3060,6 +3060,18 @@ CDSLInstantiateTest::EresUnittest_ApplyExpressionBindings()
 		source->Release(); right->Release(); predNN->Release(); pred->Release();
 		onNN->Release(); on->Release(); l->Release(); r->Release(); rule->Release();
 	}
+	// An inner correlated carrier with TRUE returns existence, not the scalar column.
+	{
+		auto *right = CUtils::PexprCountStar(mp, input());
+		CAutoRef<CExpression> source(CUtils::PexprLogicalApply<CLogicalLeftOuterCorrelatedApply>(
+			mp, input(), right, right->DeriveOutputColumns()->PcrFirst(), COperator::EopScalarSubquery));
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp,
+			"LeftApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|InnerApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|"));
+		GPOS_UNITTEST_ASSERT(rule.Value());
+		auto *decision = CDSLRuleEngine::Instance()->PdecisionEvaluate(mp, rule.Value(), source.Value());
+		ok &= EdsldecisionInstantiateRejected == decision->Status();
+		GPOS_DELETE(decision);
+	}
 	// Two inner rows still belong to one native scalar SubPlan. Changing its
 	// closed condition is safe only when the truth value stays the same.
 	{

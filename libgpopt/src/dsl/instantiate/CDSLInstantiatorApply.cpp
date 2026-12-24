@@ -301,6 +301,11 @@ CDSLInstantiator::PopRemapApply(const CDSLOp *pop, const CDSLModel *model,
 		PdrgpcrMapToTarget((*pop)[1], right, columns, model) : nullptr);
 	if (!ordinary && (!mapped.Value() || (row && 0 == mapped->Size()))) return nullptr;
 
+	// Inner correlated Apply with TRUE is translated as an existence test.
+	// It cannot expose the scalar output of a left outer SubPlan.
+	if (inner && COperator::EopLogicalLeftOuterCorrelatedApply == source->Eopid() &&
+		CUtils::FScalarConstTrue(predicate)) return nullptr;
+
 	// A local rewrite cannot replace the executor's scalar cardinality check.
 	if (row && source->FCorrelated() &&
 		dslproperties::FScalarSubplanMayReturnMany(m_mp, (*carrier)[1]) &&
