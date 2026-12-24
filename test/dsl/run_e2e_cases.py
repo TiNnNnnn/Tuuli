@@ -279,10 +279,18 @@ def memo_provenance(output: str) -> list[dict[str, object]]:
     return records
 
 
-def actual_plan(expected: dict[str, object], output: str) -> dict[str, object]:
-    if expected.keys() & {"rule_edges", "plan_slice", "source_binding_matches", "rule_source_routes",
+def actual_plan(expected: dict[str, object], output: str, *, required_hashes=()) -> dict[str, object]:
+    if required_hashes or expected.keys() & {"rule_edges", "plan_slice", "source_binding_matches", "rule_source_routes",
                           "rule_binding_matches", "memo_frame_columns", "memo_root_frame"}:
         records = read_records(output)
+    if required_hashes:
+        if "Falling back to Postgres" in output or "Optimizer: pg_orca" not in output:
+            raise ValueError("replacement must produce an ORCA plan")
+        applied = {r.get("rule_hash") for r in records
+                   if r.get("kind") == "application" and r.get("status") == "applied"}
+        missing = set(required_hashes) - applied
+        if missing:
+            raise ValueError(f"replacement did not apply declared rules: {', '.join(sorted(missing))}")
     matched, captures = [], []
     if "rule_source_routes" in expected:
         matched, captures = match_routes(records, expected["rule_source_routes"])
@@ -665,7 +673,9 @@ def main() -> int:
                     case_captures[artifact.stem] = native_batch.capture(plan, output + "\n")
                 if args.disable_semantic_xforms:
                     validate_execution_trace(output, args.disable_xform)
-                actual["plans"].append(actual_plan(plan, output))
+                required = (expectation.get("replacement", {}).get("dsl_rule_hashes", ())
+                            if plan["name"] == "replacement" else ())
+                actual["plans"].append(actual_plan(plan, output, required_hashes=required))
             if "rows" in expectation:
                 actual["rows"] = actual_rows(args, query, expectation["rows"], expectation.get("plans"))
             if "rule_subset_check" in expectation:

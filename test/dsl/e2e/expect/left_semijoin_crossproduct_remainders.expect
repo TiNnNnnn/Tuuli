@@ -1,5 +1,19 @@
 {
   "description": "Signed integer remainders with a literal nonzero divisor preserve the semi-join predicate.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiJoin2CrossProduct"
+    ],
+    "scope": "A left-only comparison of integer remainders with nonzero literal divisors",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "be07607876138dbc"
+    ],
+    "excluded_native_domains": [
+      "Inputs or predicates with observable errors or side effects",
+      "Inputs whose repeatability cannot be established"
+    ]
+  },
   "plans": [
     {
       "name": "native",

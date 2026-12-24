@@ -1,5 +1,19 @@
 {
   "description": "The native and isolated DSL rules both produce an alternative for the left-only ON reading a scalar aggregate.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiJoin2CrossProduct"
+    ],
+    "scope": "A scalar MIN on the left with a repeatable comparison independent of the right input",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "be07607876138dbc"
+    ],
+    "excluded_native_domains": [
+      "Inputs or predicates with observable errors or side effects",
+      "Inputs whose repeatability cannot be established"
+    ]
+  },
   "plans": [
     {
       "name": "native",

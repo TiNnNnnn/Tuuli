@@ -4438,6 +4438,19 @@ class TraceFrameworkTest(unittest.TestCase):
             "RESET pg_orca.enable_dphyper;",
         )
 
+    def test_replacement_requires_every_declared_application_in_an_orca_plan(self) -> None:
+        plan = {"name": "replacement"}
+        hashes = ["0123456789abcdef", "fedcba9876543210"]
+        trace = "Optimizer: pg_orca\n"
+        for rule in hashes:
+            trace += "DSL_TRACE " + json.dumps(
+                {"kind": "application", "status": "applied", "rule_hash": rule}) + "\n"
+        self.assertEqual(actual_plan(plan, trace, required_hashes=hashes), plan)
+        with self.assertRaisesRegex(ValueError, hashes[0]):
+            actual_plan(plan, trace.replace("applied", "match_rejected", 1), required_hashes=hashes)
+        with self.assertRaisesRegex(ValueError, "ORCA plan"):
+            actual_plan(plan, trace + "Falling back to Postgres", required_hashes=hashes)
+
     def test_e2e_alternative_matching_rejects_xform_name_prefixes(self) -> None:
         output = (
             'TRACE,"Xform: CXformPushGbBelowUnionAll\n'
