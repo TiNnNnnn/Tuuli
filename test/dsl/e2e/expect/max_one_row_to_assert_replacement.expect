@@ -85,6 +85,61 @@
           "CXformMaxOneRow2Assert"
         ]
       }
+    },
+    {
+      "name": "bound_scalar",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformMaxOneRow2Assert"
+      ],
+      "policy": "isolate_scalar_cardinality.policy",
+      "assert_maxonerow": true,
+      "native_observation": "deferred_rule",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1",
+        "CLogicalLeftOuterCorrelatedApply",
+        "CLogicalMaxOneRow",
+        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\"",
+        "\"status\":\"applied\",\"rule_hash\":\"dda6affc7d996bbc\""
+      ],
+      "not_contains": [
+        "Custom Scan (Assert)",
+        "Xform: CXformMaxOneRow2Assert"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "e45925375193782a",
+          "dst_rule": "dda6affc7d996bbc",
+          "relation": "memo_consumes",
+          "src_target_path": "r/0/1"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "e45925375193782a",
+          "route_sequence": 1,
+          "source_fingerprint": "17b5a30f34c76d39",
+          "target_fingerprint": "11ba2d7e2bf958d4",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalMaxOneRow",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
     }
   ],
   "rows": {
@@ -108,6 +163,16 @@
       "4,2",
       "5,2",
       "6,2"
-    ]
+    ],
+    "plan_outputs": {
+      "bound_scalar": [
+        "1,2",
+        "2,2",
+        "3,2",
+        "4,2",
+        "5,2",
+        "6,2"
+      ]
+    }
   }
 }

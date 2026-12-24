@@ -4,10 +4,13 @@
 
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRefSetIter.h"
+#include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
+#include "gpopt/cost/ICostModel.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
+#include "gpopt/dsl/CDSLRuleEngine.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalInnerApply.h"
 #include "gpopt/operators/CLogicalInnerCorrelatedApply.h"
@@ -18,9 +21,11 @@
 #include "gpopt/operators/CLogicalLeftSemiApply.h"
 #include "gpopt/operators/CLogicalLeftSemiCorrelatedApply.h"
 #include "gpopt/operators/CLogicalLimit.h"
+#include "gpopt/operators/CLogicalMaxOneRow.h"
 #include "gpopt/operators/CScalarProjectList.h"
 #include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarSubqueryQuantified.h"
+#include "gpopt/xforms/CXform.h"
 #include "naucrates/traceflags/traceflags.h"
 
 using namespace gpopt;
@@ -169,8 +174,21 @@ CDSLInstantiator::PexprBuildBind(const CDSLOp *pop, const CDSLModel *model) cons
 	CExpression *query = (*value)[0];
 	query->AddRef();
 	value->Release();
-	COperator *carrier = 0 == query->DeriveOuterReferences()->Size() &&
-		query->DeriveMaxCard().Ull() <= 1 &&
+	const BOOL independent = 0 == query->DeriveOuterReferences()->Size();
+	const BOOL single = independent && query->DeriveMaxCard().Ull() <= 1;
+	// Keep a fallible cardinality check inside the demanded scalar SubPlan.
+	// Require a direct implementation even if no DSL candidate survives.
+	if (independent && !single && GPOS_FTRACE(EopttracePreserveOpsForDSL) &&
+		GPOPT_FENABLED_XFORM(CXform::ExfImplementMaxOneRow) &&
+		GPOPT_FENABLED_XFORM(CXform::ExfDSLRuleMaxOneRow) &&
+		COptCtxt::PoctxtFromTLS()->GetCostModel()->Ecmt() == ICostModel::EcmtPG)
+	{
+		auto *engine = CDSLRuleEngine::Instance();
+		if (engine && engine->FHasEnabledCBORuleForRoot(COperator::EopLogicalMaxOneRow) &&
+			dslproperties::FQueryDemandInsensitive(query))
+			query = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CLogicalMaxOneRow(m_mp), query);
+	}
+	COperator *carrier = single &&
 		dslproperties::FQueryDemandInsensitive(query) &&
 		dslproperties::FDeferredColumnsProvablySafe(input, input->DeriveOutputColumns(), true)
 		? static_cast<COperator *>(GPOS_NEW(m_mp) CLogicalLeftOuterApply(

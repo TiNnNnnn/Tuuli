@@ -17,7 +17,8 @@
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "Custom Scan (Assert)"
+        "Custom Scan (Assert)",
+        "CLogicalMaxOneRow"
       ],
       "provenance": {
         "required_sources": [
@@ -29,6 +30,37 @@
           "CXformSubquery2CorrelatedApply"
         ]
       }
+    },
+    {
+      "name": "bound_scalar",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformMaxOneRow2Assert"
+      ],
+      "policy": "isolate_scalar_cardinality.policy",
+      "assert_maxonerow": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1",
+        "CLogicalLeftOuterCorrelatedApply",
+        "CLogicalMaxOneRow",
+        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\"",
+        "\"status\":\"applied\",\"rule_hash\":\"dda6affc7d996bbc\""
+      ],
+      "not_contains": [
+        "Custom Scan (Assert)",
+        "Xform: CXformMaxOneRow2Assert"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "e45925375193782a",
+          "dst_rule": "dda6affc7d996bbc",
+          "relation": "memo_consumes",
+          "src_target_path": "r/0/1"
+        }
+      ]
     }
   ],
   "rows": {
@@ -44,6 +76,11 @@
     ],
     "postgres_output": [
       "SQLSTATE 21000"
-    ]
+    ],
+    "plan_outputs": {
+      "bound_scalar": [
+        "SQLSTATE 21000"
+      ]
+    }
   }
 }

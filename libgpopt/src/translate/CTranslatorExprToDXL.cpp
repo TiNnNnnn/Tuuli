@@ -4195,6 +4195,14 @@ CTranslatorExprToDXL::BuildScalarSubplans(
 {
 	const ULONG size = pdrgpcrInner->Size();
 
+	// PostgreSQL scalar SubPlans already raise 21000 on the second row.
+	// Only the direct unary check has no other predicate or projected columns.
+	if (1 == size && COperator::EopPhysicalAssert == pexprInner->Pop()->Eopid() &&
+		1 == pexprInner->Arity() &&
+		CPhysicalAssert::PopConvert(pexprInner->Pop())->FMaxOneRow() &&
+		COptCtxt::PoctxtFromTLS()->GetCostModel()->Ecmt() == ICostModel::EcmtPG)
+		pexprInner = (*pexprInner)[0];
+
 	CDXLNodeArray *pdrgpdxlnInner = GPOS_NEW(m_mp) CDXLNodeArray(m_mp);
 	CAutoRef<CDXLNode> translatedInner;
 	for (ULONG ul = 0; ul < size; ul++)
