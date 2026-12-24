@@ -21,6 +21,7 @@
 #include "gpos/base.h"
 #include "gpos/common/CAutoP.h"
 #include "gpos/error/CAutoTrace.h"
+#include "gpos/error/ILogger.h"
 
 #include "gpopt/base/CDefaultComparator.h"
 #include "gpopt/base/CCostContext.h"
@@ -1255,6 +1256,13 @@ COptCtxt::TraceDSLCBOEdge(const CDSLRule *prule,
 				if (!full && producer.m_outcome != "memo_inserted")
 					continue;
 				std::ostringstream &row = m_dsl_pending_binding_edges;
+				// Paths vary with tree depth. Reserve space for the JSON envelope
+				// and fixed fields before the logger can truncate a whole batch.
+				const size_t overhead = 512;
+				if (m_ulDSLPendingBindingEdges &&
+					static_cast<size_t>(row.tellp()) + producer.m_target_path.size() +
+						path.size() + overhead >= GPOS_LOG_MESSAGE_BUFFER_SIZE)
+					FlushDSLCBOEdges(full ? 4 : 2);
 				if (0 != m_ulDSLPendingBindingEdges)
 					row << ",";
 				if (full)
