@@ -77,6 +77,28 @@
           "CXformInnerApply2InnerJoin"
         ]
       }
+    },
+    {
+      "name": "filtered_apply",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformInnerApplyWithOuterKey2InnerJoin",
+        "CXformInnerApply2InnerJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2d04c80f6ad774a4\"",
+        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\""
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "2d04c80f6ad774a4",
+          "dst_rule": "05523da2f729757e",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        }
+      ]
     }
   ],
   "rows": {
@@ -103,6 +125,10 @@
         "3"
       ],
       "shadow": [
+        "1",
+        "3"
+      ],
+      "filtered_apply": [
         "1",
         "3"
       ]

@@ -238,10 +238,11 @@ FRowApply(EDslOpKind kind)
 }
 }  // namespace
 
-// A rewritten ON need not alias its old root. The other three slots identify
-// the captured Apply. Ambiguous or incompatible metadata cannot be dropped.
+// A new ON can read more columns of the same inputs. In that case the
+// unchanged children and correlation binding identify the original row Apply.
 BOOL
 CDSLInstantiator::FApplyCarrier(const CDSLOp *pop, const CDSLModel *model,
+								const CExpression *left, const CExpression *right,
 								CExpression **carrier) const
 {
 	const auto &symbols = *pop->Pdrgpsym();
@@ -264,7 +265,10 @@ CDSLInstantiator::FApplyCarrier(const CDSLOp *pop, const CDSLModel *model,
 			if (candidate)
 			{
 				found = true;
-				if ((*slots)[1] == ports[0] && (*slots)[2] == ports[1] && (*slots)[3] == ports[2])
+				const BOOL sameScopes = (*slots)[1] == ports[0] && (*slots)[2] == ports[1];
+				const BOOL sameInputs = FRowApply(kind) && kind == source->Edslop() &&
+					(*candidate)[0] == left && (*candidate)[1] == right;
+				if ((*slots)[3] == ports[2] && (sameScopes || sameInputs))
 				{
 					if (*carrier && (!(*carrier)->Pop()->Matches(candidate->Pop()) ||
 						CLogicalApply::PopConvert((*carrier)->Pop())->EopidOriginSubq() !=
@@ -367,7 +371,7 @@ CDSLInstantiator::PexprBuildApply(const CDSLOp *pop, const CDSLModel *model,
 	CExpression *carrier = nullptr;
 	if (!on)
 		predicate = CUtils::PexprScalarConstBool(m_mp, true);
-	else if (!FApplyCarrier(pop, model, &carrier))
+	else if (!FApplyCarrier(pop, model, left, right, &carrier))
 		return nullptr;
 
 	if (EdslopAntiApplyNotIn == kind)

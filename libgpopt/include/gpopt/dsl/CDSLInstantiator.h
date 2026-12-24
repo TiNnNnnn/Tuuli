@@ -242,7 +242,8 @@ private:
 	// A missing predicate denotes a zero-slot Apply. Consumes both inputs and ON.
 	CExpression *PexprBuildApply(const CDSLOp *pop, const CDSLModel *model,
 								  CExpression *left, CExpression *right, CExpression *on) const;
-	BOOL FApplyCarrier(const CDSLOp *pop, const CDSLModel *model, CExpression **carrier) const;
+	BOOL FApplyCarrier(const CDSLOp *pop, const CDSLModel *model, const CExpression *left,
+					  const CExpression *right, CExpression **carrier) const;
 	COperator *PopRemapApply(const CDSLOp *pop, const CDSLModel *model, CExpression *carrier,
 							  CExpression *left, CExpression *right, CExpression *predicate) const;
 
