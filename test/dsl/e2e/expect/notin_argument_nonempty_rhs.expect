@@ -15,6 +15,22 @@
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\""
       ]
+    },
+    {
+      "name": "all_witness",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations",
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
+      ],
+      "policy": "isolate_all_witness.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"74b8a37790ab11fc\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"74b8a37790ab11fc\""
+      ]
     }
   ],
   "rows": {
@@ -31,6 +47,11 @@
     ],
     "off_output": [
       "SQLSTATE 22012"
-    ]
+    ],
+    "plan_outputs": {
+      "all_witness": [
+        "SQLSTATE 22012"
+      ]
+    }
   }
 }

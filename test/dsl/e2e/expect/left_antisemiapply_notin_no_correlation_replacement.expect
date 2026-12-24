@@ -133,6 +133,36 @@
           "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
         ]
       }
+    },
+    {
+      "name": "all_witness",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations",
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations",
+        "CXformSelect2Apply"
+      ],
+      "policy": "isolate_all_witness.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"74b8a37790ab11fc\"",
+        "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\"",
+        "CScalarBooleanTest (Is Not True)"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "2a403f8d75cfe226",
+          "dst_rule": "74b8a37790ab11fc",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        },
+        {
+          "src_rule": "74b8a37790ab11fc",
+          "dst_rule": "65a5256ee2c9513c",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        }
+      ]
     }
   ],
   "rows": {
@@ -154,6 +184,13 @@
       "empty:1",
       "empty:2",
       "nonnull:5"
-    ]
+    ],
+    "plan_outputs": {
+      "all_witness": [
+        "empty:1",
+        "empty:2",
+        "nonnull:5"
+      ]
+    }
   }
 }
