@@ -83,6 +83,20 @@
           "CXformSubquery2CorrelatedApply"
         ]
       }
+    },
+    {
+      "name": "correlated_execution",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformSubquery2CorrelatedApply",
+        "SubPlan"
+      ]
     }
   ],
   "rows": {
@@ -99,6 +113,11 @@
     ],
     "postgres_output": [
       "3"
-    ]
+    ],
+    "plan_outputs": {
+      "correlated_execution": [
+        "3"
+      ]
+    }
   }
 }

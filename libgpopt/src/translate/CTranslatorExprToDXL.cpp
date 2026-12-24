@@ -3897,6 +3897,31 @@ CTranslatorExprToDXL::PdxlnQuantifiedSubplan(
 				"Outer references in the project list of a correlated subquery"));
 	}
 
+	// PostgreSQL assigns both EXEC parameters in comparison operand order.
+	// RestrictResult retains the child's projection order, which can be reversed.
+	if (outerParam)
+	{
+		CDXLNode *project = (*inner_dxlnode)[0];
+		if (2 != project->Arity() || COperator::EopScalarCmp != pexprScalar->Pop()->Eopid() ||
+			1 != (*pexprScalar)[0]->DeriveUsedColumns()->Size() ||
+			1 != (*pexprScalar)[1]->DeriveUsedColumns()->Size())
+		{
+			inner_dxlnode->Release();
+			GPOS_RAISE(gpopt::ExmaDXL, gpopt::ExmiExpr2DXLUnsupportedFeature,
+					   GPOS_WSZ_LIT("Ambiguous quantified subplan output columns"));
+		}
+		CDXLNode *first = (*project)[0];
+		CDXLNode *second = (*project)[1];
+		if (CDXLScalarProjElem::Cast(first->GetOperator())->Id() !=
+			(*pexprScalar)[0]->DeriveUsedColumns()->PcrFirst()->Id())
+		{
+			first->AddRef();
+			second->AddRef();
+			project->ReplaceChild(0, second);
+			project->ReplaceChild(1, first);
+		}
+	}
+
 	// SubPlan's test-expression contract puts the inner output on the right.
 	// Comparison normalization may have commuted it during optimization. Restore
 	// that boundary contract using the metadata commutator, not the same operator
@@ -4540,7 +4565,6 @@ CTranslatorExprToDXL::PdxlnResultFromNLJoinOuter(
 	CDXLNode *pdxlnRelationalNew = PdxlnFromFilter(
 		pexprOuterChildRelational, colref_array, pdrgpdsBaseTables,
 		pulNonGatherMotions, pfDML, dxl_properties);
-	dxl_properties->Release();
 
 	Edxlopid edxlopid = pdxlnRelationalNew->GetOperator()->GetDXLOperator();
 	switch (edxlopid)
@@ -4590,10 +4614,9 @@ CTranslatorExprToDXL::PdxlnResultFromNLJoinOuter(
 											 new_filter_dxlnode);
 		}
 		break;
-		// In case the OuterChild is a physical sequence, it will already have the filter in the partition selector and
-		// dynamic scan, thus we should not replace the filter.
-		case EdxlopPhysicalSequence:
-		case EdxlopPhysicalAppend:
+		// A TRUE outer filter can disappear and expose any relational child.
+		// Keep the correlated predicate above nodes without a scan filter slot.
+		default:
 		{
 			dxl_properties->AddRef();
 			GPOS_ASSERT(nullptr != pexprOuterChildRelational->Prpp());
@@ -4604,11 +4627,9 @@ CTranslatorExprToDXL::PdxlnResultFromNLJoinOuter(
 				colref_array);
 		}
 		break;
-		default:
-			pdxlnJoinCond->Release();
-			GPOS_RTL_ASSERT(false && "Unexpected node here");
 	}
 
+	dxl_properties->Release();
 	return pdxlnRelationalNew;
 }
 

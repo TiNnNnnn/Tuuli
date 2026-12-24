@@ -1,0 +1,14 @@
+- rule: '*'
+  enabled: false
+- rule: 0441c73731d28e98
+  enabled: true
+- rule: 91905ebab4da4402
+  enabled: true
+- rule: 397081c4258773d1
+  enabled: true
+- rule: c3335dfd6865eb60
+  enabled: true
+- rule: 7174d8d6080cfdb8
+  enabled: true
+- rule: f4f88c66b44af0d7
+  enabled: true
