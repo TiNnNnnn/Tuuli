@@ -10,6 +10,8 @@
         "CXformLeftSemiJoin2InnerJoin"
       ],
       "policy": "isolate_typed_membership.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\"",
@@ -28,6 +30,26 @@
           "dst_rule": "a261a04c12ff6cb5",
           "relation": "memo_consumes",
           "src_target_path": "r"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c83cc9b54086d16c",
+          "route_sequence": 3,
+          "source_fingerprint": "e0534ac08fe9a8c4",
+          "target_fingerprint": "0392c15497feb14c",
+          "operators": [
+            "CLogicalLeftSemiApplyIn",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
         }
       ]
     }

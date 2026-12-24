@@ -44,6 +44,29 @@
           "relation": "memo_consumes",
           "src_target_path": "r"
         }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "0441c73731d28e98",
+          "route_sequence": 1,
+          "source_fingerprint": "7ae93d98e4a4582b",
+          "target_fingerprint": "fed812f9b3ee1e65",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],
