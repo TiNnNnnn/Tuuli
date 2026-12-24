@@ -95,6 +95,23 @@
           "CXformIntersect2Join"
         ]
       }
+    },
+    {
+      "name": "dedup_chain",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_empty_distinct.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0b18c35ac61e866c\"",
+        "\"status\":\"duplicate\",\"rule_hash\":\"f4f88c66b44af0d7\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
+      ]
     }
   ],
   "rows": {
@@ -123,6 +140,12 @@
         "right_empty,0"
       ],
       "replacement": [
+        "both_empty,0",
+        "both_present,1",
+        "left_empty,0",
+        "right_empty,0"
+      ],
+      "dedup_chain": [
         "both_empty,0",
         "both_present,1",
         "left_empty,0",

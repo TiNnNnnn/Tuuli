@@ -16,6 +16,7 @@
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/CUtils.h"
+#include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalGbAggDeduplicate.h"
 #include "gpopt/operators/CLogicalProject.h"
@@ -430,8 +431,26 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 
 	// LIMIT 1 implements zero-column DISTINCT only when early termination is safe.
 	if (distinct && !schema->Size())
-		return dslproperties::FQueryDemandInsensitive(input)
-			? CExpressionUtils::PexprDistinctEmptyTuple(m_mp, child.Reset()) : nullptr;
+	{
+		if (!dslproperties::FQueryDemandInsensitive(input)) return nullptr;
+		// Empty-tuple DISTINCT may itself emit SemiJoin(unit, input, TRUE).
+		// Strip the identity factor before lowering to avoid nesting it on every rewrite.
+		if (COperator::EopLogicalInnerJoin == input->Pop()->Eopid() &&
+			CUtils::FScalarConstTrue((*input)[2]))
+		{
+			for (ULONG i = 0; i < 2; ++i)
+			{
+				auto *op = (*input)[i]->Pop();
+				if (COperator::EopLogicalConstTableGet != op->Eopid()) continue;
+				auto *table = CLogicalConstTableGet::PopConvert(op);
+				if (0 != table->PdrgpcrOutput()->Size() || 1 != table->Pdrgpdrgpdatum()->Size()) continue;
+				CExpression *other = (*input)[1 - i];
+				other->AddRef();
+				return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, other);
+			}
+		}
+		return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, child.Reset());
+	}
 	auto *project = PexprProjectWithoutSelfAliases(m_mp, child.Reset(), list.Reset());
 	if (!project || (!distinct && !p.carrier)) return project;
 	if (!(*project)[1]->Arity())

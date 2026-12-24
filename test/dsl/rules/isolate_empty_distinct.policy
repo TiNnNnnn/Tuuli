@@ -1,0 +1,9 @@
+# Exercise zero-column DISTINCT lowering together with semi-join expansion.
+- rule: '*'
+  enabled: false
+- rule: 0b18c35ac61e866c
+  enabled: true
+- rule: 4f1106349f31fd0e
+  enabled: true
+- rule: f4f88c66b44af0d7
+  enabled: true

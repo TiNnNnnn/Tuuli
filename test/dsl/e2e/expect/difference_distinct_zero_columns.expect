@@ -95,6 +95,23 @@
           "CXformDifference2LeftAntiSemiJoin"
         ]
       }
+    },
+    {
+      "name": "dedup_chain",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_empty_distinct.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\"",
+        "\"status\":\"duplicate\",\"rule_hash\":\"f4f88c66b44af0d7\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
+      ]
     }
   ],
   "rows": {
@@ -123,6 +140,12 @@
         "right_empty,1"
       ],
       "replacement": [
+        "both_empty,0",
+        "both_present,0",
+        "left_empty,0",
+        "right_empty,1"
+      ],
+      "dedup_chain": [
         "both_empty,0",
         "both_present,0",
         "left_empty,0",

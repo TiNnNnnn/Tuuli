@@ -1266,6 +1266,28 @@ EresEmptyProjectIdempotence()
 			target->Matches(computed ? inner.Value() : input) &&
 			target->DeriveOutputColumns()->Equals(source->DeriveOutputColumns()));
 	}
+	// Only the one-row, zero-column table is a multiplicative identity.
+	for (BOOL swap : {false, true})
+	for (ULONG size : {0U, 1U, 2U})
+	for (BOOL truth : {false, true})
+	{
+		auto *rows = GPOS_NEW(mp) IDatum2dArray(mp);
+		for (ULONG i = 0; i < size; ++i) rows->Append(GPOS_NEW(mp) IDatumArray(mp));
+		auto *left = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalConstTableGet(
+			mp, GPOS_NEW(mp) CColRefArray(mp), rows));
+		CAutoRef<CExpression> source(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalLeftSemiJoin(mp),
+			left, fix.PexprLogicalGet("right", 1), CUtils::PexprScalarConstBool(mp, truth)));
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, swap
+			? "SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj*<a2>(InnerJoin<p0 a1 a0>(Input<t1>,Input<t0>))|OutputAttrs(a2,t0)"
+			: "SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj*<a2>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|OutputAttrs(a2,t0)"));
+		GPOS_UNITTEST_ASSERT(rule.Value());
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(
+			rule->PfragSrc()->PopRoot(), source.Value(), model.Value()));
+		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()));
+		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+		GPOS_UNITTEST_ASSERT(target.Value() && target->Matches(source.Value()) == (1 == size && truth));
+	}
 	return GPOS_OK;
 }
 
