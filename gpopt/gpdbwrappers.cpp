@@ -3187,13 +3187,13 @@ gpdb::MDCacheNeedsReset(void)
 	return true;
 }
 
-// returns true if a query cancel is requested in GPDB
+// A failed trace write sets ClientConnectionLost while interrupts are held.
 bool
 gpdb::IsAbortRequested(void)
 {
 	// No GP_WRAP_START/END needed here. We just check these global flags,
 	// it cannot throw an ereport().
-	return (QueryCancelPending || ProcDiePending);
+	return (QueryCancelPending || ProcDiePending || ClientConnectionLost);
 }
 
 // Given the type OID, get the typelem (InvalidOid if not an array type).
