@@ -1,0 +1,32 @@
+{
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ]
+    },
+    {
+      "name": "guarded",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations"
+      ],
+      "policy": "isolate_independent_semiapply.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"c83cc9b54086d16c\"",
+        "\"failed_constraint\":\"Deterministic\""
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "no_alternative": [
+        "CXformDSLRule_InSub"
+      ]
+    }
+  ]
+}

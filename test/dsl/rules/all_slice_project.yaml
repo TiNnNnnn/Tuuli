@@ -1,0 +1,6 @@
+experiment: all_slice_project
+discover: false
+template_source_tree: CLogicalLeftAntiSemiCorrelatedApplyNotIn/3 CLogicalGet/0 CLogicalProject/2 CLogicalLimit/3 CLogicalGet/0 CScalarConst/0 CScalarConst/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarOp/2 CScalarIdent/0 CScalarConst/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0
+template_root: r
+template_bindings: true
+cardinalities:

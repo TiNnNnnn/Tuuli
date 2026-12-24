@@ -1,0 +1,190 @@
+{
+  "replacement": {
+    "xforms": [
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+    ],
+    "scope": "A partial slice reads a scalar computed entirely from the non-unique sort column",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "2341400db5967a6f"
+    ],
+    "excluded_native_domains": [
+      "Tied rows with distinct observable values"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "policy": "isolate_uncorrelated_notin_join.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\""
+      ],
+      "alternative": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations",
+        "CXformDSLRule_All"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "policy": "isolate_uncorrelated_notin_join.policy",
+      "stats_experiment": "all_slice_project.yaml",
+      "native_observation": "source_row_stream",
+      "native_receipt_fields": {
+        "execution_model": "ROW_STREAM"
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\""
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+      ],
+      "alternative": [
+        "CXformDSLRule_All"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2341400db5967a6f",
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+        ]
+      }
+    },
+    {
+      "name": "without_select2apply",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations",
+        "CXformSelect2Apply"
+      ],
+      "policy": "isolate_uncorrelated_notin_join.policy",
+      "native_observation": "source_row_stream",
+      "native_receipt_fields": {
+        "execution_model": "ROW_STREAM"
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\""
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations",
+        "Xform: CXformSelect2Apply"
+      ],
+      "alternative": [
+        "CXformDSLRule_All"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2341400db5967a6f",
+          "operators": [
+            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "route_sequence": 5,
+          "source_fingerprint": "bda9b7a8f1c9ae1d"
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations",
+          "CXformSelect2Apply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"
+    ],
+    "policy": "isolate_uncorrelated_notin_join.policy",
+    "output": [
+      "1",
+      "2"
+    ],
+    "postgres_output": [
+      "1",
+      "2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "2"
+      ],
+      "shadow": [
+        "1",
+        "2"
+      ],
+      "negative": [
+        "1",
+        "2"
+      ],
+      "replacement": [
+        "1",
+        "2"
+      ],
+      "without_select2apply": [
+        "1",
+        "2"
+      ]
+    }
+  }
+}

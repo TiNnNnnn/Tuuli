@@ -884,12 +884,21 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 				{
 					if (view.m_pos->IsEmpty()) return false;
 					CAutoRef<CColRefSet> ordered(view.m_pos->PcrsUsed(COptCtxt::PoctxtFromTLS()->Pmp()));
+					// A computation on equal sort keys has equal values. The
+					// recursive check below still certifies the whole projection.
+					CExpression *child = view.m_pexprChild;
+					const CColRefSet *computed = nullptr;
+					if (COperator::EopLogicalProject == child->Pop()->Eopid() &&
+						2 == child->Arity() && CDSLExprListUtils::FComputeList((*child)[1], (*child)[0]) &&
+						!(*child)[1]->DeriveHasSubquery() &&
+						ordered->ContainsAll((*child)[1]->DeriveUsedColumns()))
+						computed = (*child)[1]->DeriveDefinedColumns();
 					// Implicit system columns are outside the DSL row. Explicit
 					// reads, including system columns, must still be determined.
 					CColRefSetIter output(*view.m_pexprChild->DeriveOutputColumns());
 					while (output.Advance())
 					{
-						if (ordered->FMember(output.Pcr()) ||
+						if (ordered->FMember(output.Pcr()) || (computed && computed->FMember(output.Pcr())) ||
 							(observableOnly && !CDSLColumnDomain::FObservable(output.Pcr()))) continue;
 						const CKeyCollection *keys = view.m_pexprChild->DeriveKeyCollection();
 						if (nullptr == keys || !keys->FKey(ordered.Value(), false /* exact match */))
@@ -1071,6 +1080,21 @@ FScalarTreeProvablyDeterministic(CExpression *pexpr)
 BOOL
 FQueryDemandInsensitive(CExpression *pexpr)
 {
+	// A filter or row projection preserves the visible row contract of
+	// its input only if its expressions cannot observe hidden tie breakers.
+	while (pexpr && 2 == pexpr->Arity() && (*pexpr)[0]->Pop()->FLogical() &&
+		   (COperator::EopLogicalProject == pexpr->Pop()->Eopid() ||
+			COperator::EopLogicalSelect == pexpr->Pop()->Eopid()))
+	{
+		CExpression *scalar = (*pexpr)[1];
+		if (!CDSLExprListUtils::FRowScalar(scalar) || scalar->DeriveHasSubquery()) break;
+		CColRefSetIter used(*scalar->DeriveUsedColumns());
+		while (used.Advance())
+			if (!CDSLColumnDomain::FObservable(used.Pcr()))
+				return FRelationalTreeProvablyErrorFree(pexpr, true);
+		if (!FRelationalTreeProvablyErrorFree(scalar, true)) return false;
+		pexpr = (*pexpr)[0];
+	}
 	return FRelationalTreeProvablyErrorFree(pexpr, true, true /* observableOnly */);
 }
 

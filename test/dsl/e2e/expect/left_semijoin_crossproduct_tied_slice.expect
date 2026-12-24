@@ -1,20 +1,57 @@
 {
   "plans": [
     {
-      "name": "guarded",
+      "name": "replacement",
       "trace": true,
       "disable_xforms": [
         "CXformLeftSemiJoin2CrossProduct"
       ],
       "policy": "isolate_left_semijoin_crossproduct.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"be07607876138dbc\"",
-        "\"failed_constraint\":\"Deterministic\""
+        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
-      ]
+        "Xform: CXformLeftSemiJoin2CrossProduct"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "be07607876138dbc",
+          "route_sequence": 13,
+          "source_fingerprint": "b7ea65304198327f",
+          "target_fingerprint": "54137d0a19364da4",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalLimit",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalLimit",
+            "CLogicalGet",
+            "CLogicalLimit",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiJoin2CrossProduct"
+        ]
+      }
     }
   ],
   "rows": {
@@ -31,6 +68,13 @@
       "1",
       "1",
       "2"
-    ]
+    ],
+    "plan_outputs": {
+      "replacement": [
+        "1",
+        "1",
+        "2"
+      ]
+    }
   }
 }

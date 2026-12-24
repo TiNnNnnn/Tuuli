@@ -307,7 +307,9 @@ CDSLConstraintChecker::FCheckScalarProperty(const CDSLRule *prule,
 		{
 			CExpression *table = pmodel->PexprTable(psymBound);
 			if (deterministic && prule->FUsesTypedBindings() && table &&
-				COperator::EopLogicalLimit == table->Pop()->Eopid())
+				(COperator::EopLogicalLimit == table->Pop()->Eopid() ||
+				 COperator::EopLogicalProject == table->Pop()->Eopid() ||
+				 COperator::EopLogicalSelect == table->Pop()->Eopid()))
 			{
 				// KeyAttrs and the input vector of AttrsIntersect can expose a
 				// physical row identity that OutputAttrs deliberately omits.
