@@ -1,0 +1,69 @@
+{
+  "description": "Discarding a set expression requires total comparisons and bounded row numbers on both sides.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSimplifyLeftOuterJoin"
+      ],
+      "policy": "isolate_false_leftjoin_filter.policy",
+      "stats_experiment": "stats_false_leftjoin_sets.yaml",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"998a6cfd4a3940ce\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformSimplifyLeftOuterJoin"
+      ],
+      "alternative": [
+        "CXformDSLRule_LeftJoin"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "998a6cfd4a3940ce",
+          "operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalLimit",
+            "CLogicalIntersectAll",
+            "CLogicalUnion",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalDifferenceAll",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSimplifyLeftOuterJoin"
+    ],
+    "policy": "isolate_false_leftjoin_filter.policy",
+    "output": [
+      "1,",
+      "2,",
+      "3,"
+    ],
+    "postgres_output": [
+      "1,",
+      "2,",
+      "3,"
+    ],
+    "off_output": [
+      "1,",
+      "2,",
+      "3,"
+    ]
+  }
+}

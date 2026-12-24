@@ -905,6 +905,36 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 			else if (CDistributionSpec::EdtSingleton != partition->Edt()) return false;
 			break;
 		}
+		case COperator::EopLogicalUnion:
+		case COperator::EopLogicalIntersect:
+		case COperator::EopLogicalDifference:
+		case COperator::EopLogicalIntersectAll:
+		case COperator::EopLogicalDifferenceAll:
+		{
+			// Total comparisons do not prove that repeated executions choose
+			// the same representative from each SQL equality class.
+			if (deterministic) return false;
+			const auto id = pexpr->Pop()->Eopid();
+			const BOOL ranked = id == COperator::EopLogicalIntersectAll ||
+				id == COperator::EopLogicalDifferenceAll;
+			const auto *set = CLogicalSetOp::PopConvert(pexpr->Pop());
+			const auto *keys = set->PdrgpcrOutput();
+			const auto *arms = set->PdrgpdrgpcrInput();
+			if (pexpr->Arity() < 2 || arms->Size() != pexpr->Arity()) return false;
+			for (ULONG i = 0; i < keys->Size(); ++i)
+				if (!FStoredGroupingComparisonProvablyErrorFree((*keys)[i]->RetrieveType())) return false;
+			for (ULONG i = 0; i < arms->Size(); ++i)
+			{
+				const auto *cols = (*arms)[i];
+				if (cols->Size() != keys->Size() || !(*pexpr)[i]->Pop()->FLogical()) return false;
+				for (ULONG j = 0; j < keys->Size(); ++j)
+					if (!(*cols)[j]->RetrieveType()->MDId()->Equals((*keys)[j]->RetrieveType()->MDId()))
+						return false;
+				// ALL variants pair duplicates using ROW_NUMBER on each input.
+				if (ranked && UllRowBound((*pexpr)[i]) > static_cast<ULLONG>(gpos::lint_max)) return false;
+			}
+			break;
+		}
 		case COperator::EopLogicalGet:
 		case COperator::EopLogicalConstTableGet:
 			return 0 == pexpr->Arity();

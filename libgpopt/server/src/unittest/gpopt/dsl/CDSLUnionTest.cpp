@@ -1078,6 +1078,12 @@ CDSLUnionTest::EresUnittest_SetOpKindsMatchAndInstantiate()
 		CExpression *pexprSource = PexprSetOpById(
 			mp, cases[ul].eopid, pexprLeft, pdrgpcrLeft, pexprRight,
 			right_map.Value());
+		// These distributed fixture scans have no structural ROW_NUMBER bound.
+		const BOOL ranks = cases[ul].eopid == COperator::EopLogicalIntersectAll ||
+			cases[ul].eopid == COperator::EopLogicalDifferenceAll;
+		GPOS_UNITTEST_ASSERT(dslproperties::FRelationalTreeProvablyErrorFree(pexprSource) == !ranks);
+		GPOS_UNITTEST_ASSERT(dslproperties::FQueryDemandInsensitive(pexprSource) ==
+			(cases[ul].eopid == COperator::EopLogicalUnionAll));
 		CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 		CDSLMatcher matcher(mp, prule);
 		CDSLConstraintChecker checker(mp);

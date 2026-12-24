@@ -1,0 +1,6 @@
+experiment: false-leftjoin-sets
+discover: false
+template_source_tree: CLogicalLeftOuterJoin/3 CLogicalGet/0 CLogicalSelect/2 CLogicalLimit/3 CLogicalIntersectAll/2 CLogicalUnion/2 CLogicalGet/0 CLogicalGet/0 CLogicalDifferenceAll/2 CLogicalGet/0 CLogicalGet/0 CScalarConst/0 CScalarConst/0 CScalarConst/0 CScalarConst/0
+template_root: r
+template_bindings: true
+cardinalities:
