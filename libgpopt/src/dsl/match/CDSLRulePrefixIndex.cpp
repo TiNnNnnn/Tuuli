@@ -675,6 +675,22 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 	AppendAvailableEntries(m_pnodeRoot, entries);
 	MatchOne(mp, m_pnodeRoot, pexpr, entries, nullptr);
 
+	// Select is also the pre-unnesting and HAVING carrier. Only test these
+	// necessary conditions on a concrete binding, never on a Memo pattern.
+	if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid() && 2 == pexpr->Arity() &&
+		(*pexpr)[1]->Pop()->FScalar())
+	{
+		const BOOL subquery = (*pexpr)[1]->DeriveHasSubquery();
+		CDSLMatchView::SAggregate view;
+		const BOOL having = CDSLMatchView::FAggregate(pexpr, true, &view);
+		entries.erase(std::remove_if(entries.begin(), entries.end(), [&](const SRuleEntry *entry) {
+			const auto kind = entry->m_prule->PfragSrc()->PopRoot()->Edslop();
+			if (EdslopAgg == kind) return !having;
+			return !subquery && (EdslopInnerApply == kind ||
+				CDSLOpKindTable::FHasPreUnnestRepresentation(kind));
+		}), entries.end());
+	}
+
 	// Different adapter paths can reach the same rule. Restore file order
 	// before emitting one owning reference for each candidate.
 	std::sort(entries.begin(), entries.end(), [](const auto *left, const auto *right) {

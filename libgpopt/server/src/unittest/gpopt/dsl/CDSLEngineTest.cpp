@@ -16,6 +16,7 @@
 
 #include "gpopt/base/CDrvdPropRelational.h"
 #include "gpopt/base/CDrvdPropScalar.h"
+#include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLModel.h"
@@ -45,6 +46,7 @@
 #include "gpopt/operators/CPatternNode.h"
 #include "gpopt/operators/CPatternTree.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/operators/CScalarSubqueryExists.h"
 #include "gpopt/search/CGroup.h"
 #include "gpopt/search/CGroupExpression.h"
 #include "gpopt/search/CGroupProxy.h"
@@ -780,6 +782,29 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	bindings = opaqueIndex.PdrgpexprBindings(mp, agg);
 	fValid = fValid && 1 == bindings->Size();
 	bindings->Release();
+
+	// Plain Select, HAVING and a scalar subquery share the Select bucket.
+	CDSLRule *exists = PrulePrefix(mp, "Exists(Input<t0>,Input<t1>)|Input<t2>|t2 := t0");
+	GPOS_UNITTEST_ASSERT(nullptr != exists);
+	CDSLRulePrefixIndex selectIndex(mp);
+	selectIndex.Insert(opaque, 0, COperator::EopLogicalSelect);
+	selectIndex.Insert(exists, 1, COperator::EopLogicalSelect);
+	for (BOOL having : {false, true})
+		for (BOOL subquery : {false, true})
+		{
+			auto *child = having ? PexprPrefixGbAgg(mp, COperator::EgbaggtypeGlobal,
+												   PexprPrefixLeaf(mp)) : PexprPrefixLeaf(mp);
+			auto *predicate = subquery
+				? GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubqueryExists(mp), PexprPrefixLeaf(mp))
+				: CUtils::PexprScalarConstBool(mp, true);
+			auto *select = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp), child, predicate);
+			auto *rules = selectIndex.PdrgpruleCandidates(mp, select);
+			fValid = fValid && rules->Size() == ULONG(having) + ULONG(subquery) &&
+				(!having || (*rules)[0] == opaque) && (!subquery || (*rules)[ULONG(having)] == exists);
+			rules->Release();
+			select->Release();
+		}
+	exists->Release();
 	opaque->Release();
 	aggGroup->Release();
 	aggFilter->Release();

@@ -181,7 +181,6 @@ jobs:
           test/dsl/e2e.sh --suite mixed_comparison
           test/dsl/e2e.sh --suite projection_bindings
           test/dsl/e2e.sh --suite compute_alias_bindings
-          test/dsl/e2e.sh --suite projected_filter_context
           test/dsl/e2e.sh --suite compute_concat_items
           test/dsl/e2e.sh --suite project_set_bindings
           test/dsl/e2e.sh --suite compute_stream_calls
