@@ -1,0 +1,69 @@
+{
+  "description": "Split the outer null checks and keep the correlated int4 sum in place even when the observed values fit",
+  "plans": [
+    {
+      "name": "chain",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformPushGbDedupBelowJoin"
+      ],
+      "policy": "isolate_dedup_residual_chain.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "DSL_CONSTRAINT_TRACE rule_hash=0441c73731d28e98 status=rejected constraint=ErrorFree",
+        "DSL_CONSTRAINT_TRACE rule_hash=91905ebab4da4402 status=rejected constraint=ErrorFree"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "0441c73731d28e98",
+          "route_sequence": 5,
+          "source_fingerprint": "7fb4426726986b47",
+          "target_fingerprint": "1f1024c6e511ad48",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalLeftSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalLeftSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformLeftSemiApply2LeftSemiJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformPushGbDedupBelowJoin"
+    ],
+    "policy": "isolate_dedup_residual_chain.policy",
+    "output": [
+      "1,10,100",
+      "2,10,100",
+      "3,20,200"
+    ],
+    "postgres_output": [
+      "1,10,100",
+      "2,10,100",
+      "3,20,200"
+    ]
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "description": "Split the outer null checks and keep the correlated int4 sum in place when only the final addition overflows",
+  "plans": [
+    {
+      "name": "chain",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformPushGbDedupBelowJoin"
+      ],
+      "policy": "isolate_dedup_residual_chain.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "DSL_CONSTRAINT_TRACE rule_hash=0441c73731d28e98 status=rejected constraint=ErrorFree",
+        "DSL_CONSTRAINT_TRACE rule_hash=91905ebab4da4402 status=rejected constraint=ErrorFree"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "0441c73731d28e98",
+          "route_sequence": 5,
+          "source_fingerprint": "f999edbc9c036120",
+          "target_fingerprint": "0b70a68c46131c13",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalLeftSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalLeftSemiCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformLeftSemiApply2LeftSemiJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformPushGbDedupBelowJoin"
+    ],
+    "policy": "isolate_dedup_residual_chain.policy",
+    "error_sqlstate": "22003",
+    "output": [
+      "SQLSTATE 22003"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22003"
+    ]
+  }
+}
