@@ -1026,7 +1026,7 @@ CDSLInstantiator::PexprBuildRowNumber(const CDSLOp *pop,
 	}
 	CExpression *pexprChild = PexprBuild((*pop)[0], pmodel);
 	if (nullptr == pexprChild || !CDSLConstraintChecker(m_mp).FRankInputAllowed(
-			m_prule, (*pdrgpsym)[2], pexprChild))
+			m_prule, (*pdrgpsym)[2], pexprChild, pdrgpcrPartition))
 	{
 		CRefCount::SafeRelease(pexprChild);
 		return nullptr;

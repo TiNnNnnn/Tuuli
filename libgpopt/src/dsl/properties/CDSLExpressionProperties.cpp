@@ -442,6 +442,27 @@ FGroupingKeysSafeForRewrite(CMemoryPool *mp, CExpression *group)
 }
 
 BOOL
+FRankBounded(CExpression *input, const CColRefArray *partition)
+{
+	if (UllRowBound(input) <= static_cast<ULLONG>(lint_max)) return true;
+
+	// ROW_NUMBER restarts at one when the partition includes the full DISTINCT key.
+	if (!input || !partition || COperator::EopLogicalGbAgg != input->Pop()->Eopid() ||
+		input->Arity() != 2 || COperator::EopScalarProjectList != (*input)[1]->Pop()->Eopid() ||
+		(*input)[1]->Arity()) return false;
+	const auto *agg = CLogicalGbAgg::PopConvert(input->Pop());
+	if (!agg->FGlobal() || agg->FGeneratesDuplicates()) return false;
+	for (ULONG i = 0; i < agg->Pdrgpcr()->Size(); ++i)
+	{
+		auto *key = (*agg->Pdrgpcr())[i];
+		if (partition->IndexOf(key) == gpos::ulong_max ||
+			!FKeyComparisonProvablyErrorFree(key->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq)))
+			return false;
+	}
+	return FQueryDemandInsensitive(input);
+}
+
+BOOL
 FAtMostOneDistinctGroup(CMemoryPool *mp, CExpression *right)
 {
 	if (COperator::EopLogicalGbAgg != right->Pop()->Eopid() || right->Arity() != 2)
@@ -1001,7 +1022,7 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 					if (!(*cols)[j]->RetrieveType()->MDId()->Equals((*keys)[j]->RetrieveType()->MDId()))
 						return false;
 				// ALL variants pair duplicates using ROW_NUMBER on each input.
-				if (ranked && UllRowBound((*pexpr)[i]) > static_cast<ULLONG>(gpos::lint_max)) return false;
+				if (ranked && !FRankBounded((*pexpr)[i], cols)) return false;
 			}
 			break;
 		}

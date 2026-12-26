@@ -169,7 +169,8 @@ public:
 	// SequenceProject represents no ordering by one empty order specification.
 	static BOOL FEmptyOrder(const COrderSpecArray *orders);
 
-	BOOL FRankInputAllowed(const CDSLRule *rule, const CDSLSymbol *rank, CExpression *input) const;
+	BOOL FRankInputAllowed(const CDSLRule *rule, const CDSLSymbol *rank, CExpression *input,
+		const CColRefArray *partition = nullptr) const;
 
 	explicit CDSLConstraintChecker(CMemoryPool *mp) : m_mp(mp)
 	{

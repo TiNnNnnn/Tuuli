@@ -49,6 +49,7 @@ BOOL FCanNarrowDistinctUnion(gpos::CMemoryPool *mp, CExpression *setop,
 	const CColRefArray *output);
 // Structural upper bound for COUNT and ROW_NUMBER. Unknown or overflowing sums return ullong_max.
 ULLONG UllRowBound(CExpression *input);
+BOOL FRankBounded(CExpression *input, const CColRefArray *partition);
 // A fixed natural-number slice bound, allowing only audited total casts.
 BOOL FNonnegativeLimitBound(CExpression *expr, LINT *bound = nullptr);
 

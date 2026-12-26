@@ -1,0 +1,6 @@
+experiment: intersectall_unique_partition
+discover: false
+template_source_tree: CLogicalIntersectAll/2 CLogicalGbAgg/2 CLogicalInnerJoin/3 CLogicalGet/0 CLogicalGet/0 CScalarConst/0 CScalarProjectList/0 CLogicalConstTableGet/0
+template_root: r
+template_bindings: true
+cardinalities:

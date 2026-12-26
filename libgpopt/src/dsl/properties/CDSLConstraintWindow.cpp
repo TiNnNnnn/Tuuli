@@ -44,7 +44,7 @@ CDSLConstraintChecker::FCheckOrderEmpty(const CDSLConstraint *pcon,
 
 BOOL
 CDSLConstraintChecker::FRankInputAllowed(const CDSLRule *rule, const CDSLSymbol *rank,
-										 CExpression *input) const
+										 CExpression *input, const CColRefArray *partition) const
 {
 	if (nullptr == rule) return true;
 	for (ULONG i = 0; i < rule->Pdrgpcon()->Size(); ++i)
@@ -54,7 +54,7 @@ CDSLConstraintChecker::FRankInputAllowed(const CDSLRule *rule, const CDSLSymbol 
 		const auto *operand = (*guard->Pdrgpsym())[0];
 		if (EdslsymRank != operand->Esymkind()) continue;
 		if (rule->PsymBindingOrigin(operand) == rule->PsymBindingOrigin(rank))
-			return dslproperties::UllRowBound(input) <= static_cast<ULLONG>(lint_max);
+			return dslproperties::FRankBounded(input, partition);
 	}
 	return true;
 }
