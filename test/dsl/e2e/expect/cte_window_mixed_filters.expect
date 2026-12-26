@@ -1,0 +1,237 @@
+{
+  "description": "Two partition conditions cross the window separately or as a conjunction. The MAX predicate stays above it.",
+  "replacement": {
+    "xforms": [
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "scope": "A mixed conjunction over an integer MAX and two bounds on a single partition key",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0fab0293bf556f94",
+      "0441c73731d28e98",
+      "c3335dfd6865eb60",
+      "397081c4258773d1",
+      "afa1ad23b764c058"
+    ],
+    "excluded_native_domains": [
+      "Other producer operators, partial partitions and unaudited window functions or frames"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "WindowAgg"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "not_contains": [
+        "Xform: CXformInlineCTEConsumer\n",
+        "Xform: CXformInlineCTEConsumerUnderSelect\n"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_window_mixed.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"afa1ad23b764c058\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c3335dfd6865eb60\"",
+        "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\""
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "afa1ad23b764c058",
+          "relation": "input_exposes",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        },
+        {
+          "scheduler": "cbo",
+          "src_rule": "397081c4258773d1",
+          "dst_rule": "afa1ad23b764c058",
+          "relation": "memo_consumes",
+          "dst_binding_path": "r",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "afa1ad23b764c058",
+          "route_sequence": 38,
+          "source_fingerprint": "363ad44c52fef740",
+          "target_fingerprint": "c4454996502a17c2",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSequenceProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    },
+    {
+      "name": "successive",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_window_mixed.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"afa1ad23b764c058\""
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "afa1ad23b764c058",
+          "dst_rule": "afa1ad23b764c058",
+          "relation": "memo_consumes",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        },
+        {
+          "scheduler": "cbo",
+          "src_rule": "c3335dfd6865eb60",
+          "dst_rule": "afa1ad23b764c058",
+          "relation": "memo_consumes",
+          "dst_binding_path": "r",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "afa1ad23b764c058",
+          "route_sequence": 33,
+          "source_fingerprint": "203ae0f164e10a50",
+          "target_fingerprint": "d018d47a7a90b47c",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSequenceProject",
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_window_mixed.policy",
+    "output": [
+      "1,8",
+      "2,8",
+      "3,8"
+    ],
+    "postgres_output": [
+      "1,8",
+      "2,8",
+      "3,8"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,8",
+        "2,8",
+        "3,8"
+      ],
+      "shadow": [
+        "1,8",
+        "2,8",
+        "3,8"
+      ],
+      "negative": [
+        "1,8",
+        "2,8",
+        "3,8"
+      ],
+      "replacement": [
+        "1,8",
+        "2,8",
+        "3,8"
+      ]
+    }
+  }
+}
