@@ -500,6 +500,23 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 	// prefix. Do not build their conservative witness after all such rules have
 	// exhausted their configured alternative budget.
 	const auto op = pgexprRoot->Pop()->Eopid();
+	// A whole bucket can be impossible before constructing any input trees.
+	if (pgexprRoot->Arity() && (m_requiresSubquery ||
+		(m_distinctOnly && COperator::EopLogicalGbAgg == op)))
+	{
+		auto *last = (*pgexprRoot)[pgexprRoot->Arity() - 1];
+		auto *scalar = last->FScalar() ? last->PexprScalarRep() : nullptr;
+		if (scalar && last->FScalarRepIsExact())
+		{
+			if (m_requiresSubquery && !scalar->DeriveHasSubquery())
+				return pdrgpexpr;
+			// Proj* can also represent the input of a DISTINCT aggregate.
+			if (m_distinctOnly && COperator::EopLogicalGbAgg == op &&
+				COperator::EopScalarProjectList == scalar->Pop()->Eopid() &&
+				scalar->Arity() && !scalar->DeriveTotalDistinctAggs())
+				return pdrgpexpr;
+		}
+	}
 	const BOOL emptyDistinct = (COperator::EopLogicalUnion == op ||
 		COperator::EopLogicalIntersect == op || COperator::EopLogicalDifference == op) &&
 		0 == CLogicalSetOp::PopConvert(pgexprRoot->Pop())->PdrgpcrOutput()->Size();

@@ -34,6 +34,8 @@
 #include "gpopt/dsl/CDSLRule.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
+#include "gpopt/engine/CEngine.h"
+#include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalProject.h"
 #include "gpopt/operators/CLogicalSelect.h"
@@ -302,6 +304,41 @@ EresAggregateExpressionBindings()
 //	@function:
 //		CDSLAggTest::EresUnittest
 //---------------------------------------------------------------------------
+static GPOS_RESULT
+EresDistinctBucketBindings()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CAutoRef<CDSLRule> dedup(PdslruleParseLocal(mp, GPOPT_DSL_DISTINCT_ELIM_RULE));
+	CAutoRef<CDSLRule> agg(PdslruleParseLocal(mp, GPOPT_DSL_AGG_IDENTITY_RULE));
+	GPOS_UNITTEST_ASSERT(dedup.Value() && agg.Value());
+	CDSLRulePrefixIndex index(mp);
+	index.Insert(dedup.Value(), 0, COperator::EopLogicalGbAgg);
+	CEngine engine(mp);
+	for (BOOL distinct : {true, false})
+	{
+		auto *columns = GPOS_NEW(mp) CColRefArray(mp);
+		columns->Append(fix.PcrCreateInt4("value"));
+		CAutoRef<CExpression> input(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp)
+			CLogicalConstTableGet(mp, columns, GPOS_NEW(mp) IDatum2dArray(mp))));
+		CAutoRef<CExpression> group(fix.PexprLogicalGbAgg(
+			input.Value(), columns, fix.PcrCreateInt4("max_value")));
+		CScalarAggFunc::PopConvert((*(*(*group.Value())[1])[0])[0]->Pop())->SetIsDistinct(distinct);
+		auto *root = CEngine::PgexprFirst(engine.PgroupInsert(
+			nullptr, group.Value(), CXform::ExfInvalid, nullptr, false));
+		CAutoRef<CExpressionArray> bindings(index.PdrgpexprBindings(mp, root));
+		GPOS_UNITTEST_ASSERT(distinct == (0 < bindings->Size()));
+		if (!distinct)
+		{
+			index.Insert(agg.Value(), 1, COperator::EopLogicalGbAgg);
+			CAutoRef<CExpressionArray> mixed(index.PdrgpexprBindings(mp, root));
+			GPOS_UNITTEST_ASSERT(mixed->Size());
+		}
+	}
+	return GPOS_OK;
+}
+
 static GPOS_RESULT
 EresAggregatePlanMetadata()
 {
@@ -588,6 +625,7 @@ CDSLAggTest::EresUnittest()
 	CUnittest rgut[] = {
 		GPOS_UNITTEST_FUNC(EresAggregateContexts),
 		GPOS_UNITTEST_FUNC(EresNamedAggregateStage),
+		GPOS_UNITTEST_FUNC(EresDistinctBucketBindings),
 		GPOS_UNITTEST_FUNC(EresAggregatePlanMetadata),
 		GPOS_UNITTEST_FUNC(EresAggregateIdentityMetadata),
 		GPOS_UNITTEST_FUNC(EresAggregateCopiedInput),

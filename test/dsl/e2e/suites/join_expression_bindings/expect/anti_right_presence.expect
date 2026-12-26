@@ -39,7 +39,7 @@
       "rule_source_routes": [
         {
           "rule_hash": "0a16cb77c9f6cff8",
-          "route_sequence": 4,
+          "route_sequence": 2,
           "operators": [
             "CLogicalLeftAntiSemiJoin",
             "CLogicalGet",

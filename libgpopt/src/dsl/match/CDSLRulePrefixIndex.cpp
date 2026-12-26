@@ -423,8 +423,12 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 static BOOL
 FRequiresSubquery(const CDSLRule *rule, COperator::EOperatorId bucket)
 {
-	if (!rule->FUsesTypedBindings()) return false;
 	const auto *root = rule->PfragSrc()->PopRoot();
+	if (bucket == COperator::EopLogicalSelect &&
+		(EdslopInnerApply == root->Edslop() ||
+		 CDSLOpKindTable::FHasPreUnnestRepresentation(root->Edslop())))
+		return true;
+	if (!rule->FUsesTypedBindings()) return false;
 	const auto *symbols = root->Pdrgpsym();
 	if (!symbols || !symbols->Size()) return false;
 	const auto *defs = rule->Pexprdefs();
@@ -463,6 +467,9 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 
 	const CDSLOp *popRoot = prule->PfragSrc()->PopRoot();
 	const BOOL requiresSubquery = FRequiresSubquery(prule, eopidBucket);
+	m_requiresSubquery &= requiresSubquery;
+	m_distinctOnly &= popRoot->FDistinct() &&
+		(EdslopProj == popRoot->Edslop() || EdslopUnion == popRoot->Edslop());
 	SNode *pnodeTerminal = m_pnodeRoot;
 	BOOL fComplete = false;
 
@@ -752,15 +759,12 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 	if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid() && 2 == pexpr->Arity() &&
 		(*pexpr)[1]->Pop()->FScalar())
 	{
-		const BOOL subquery = (*pexpr)[1]->DeriveHasSubquery();
 		CDSLMatchView::SAggregate view;
 		const BOOL having = CDSLMatchView::FAggregate(pexpr, true, &view);
 		entries.erase(std::remove_if(entries.begin(), entries.end(), [&](const SRuleEntry *entry) {
 			const auto kind = entry->m_prule->PfragSrc()->PopRoot()->Edslop();
 			if (EdslopAgg == kind) return !having;
-			if (EdslopFilter == kind) return !FMayMatchFilter(entry->m_prule, pexpr);
-			return !subquery && (EdslopInnerApply == kind ||
-				CDSLOpKindTable::FHasPreUnnestRepresentation(kind));
+			return EdslopFilter == kind && !FMayMatchFilter(entry->m_prule, pexpr);
 		}), entries.end());
 	}
 
@@ -778,6 +782,12 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 		CDSLRule *rule = entry->m_prule;
 		if (rule == previous) continue;
 		previous = rule;
+		// The only GbAgg carrier of Union* is a dedup over UNION ALL.
+		if (COperator::EopLogicalGbAgg == pexpr->Pop()->Eopid() &&
+			EdslopUnion == rule->PfragSrc()->PopRoot()->Edslop() &&
+			(2 != pexpr->Arity() || scalar->Arity() ||
+			 COperator::EopLogicalUnionAll != (*pexpr)[0]->Pop()->Eopid()))
+			continue;
 		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&
 			!scalar->DeriveHasSubquery()) continue;
 		rule->AddRef();

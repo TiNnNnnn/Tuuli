@@ -1,6 +1,6 @@
 experiment: bind-chain-second
 discover: false
-template_route: 3
+template_route: 2
 template_fingerprint: 4f05b92fa9422dff
 template_root: r
 template_bindings: true

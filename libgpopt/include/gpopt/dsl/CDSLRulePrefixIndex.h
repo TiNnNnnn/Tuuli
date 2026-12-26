@@ -116,6 +116,8 @@ private:
 	CDSLRuleArray *m_rules;  // one owning reference per insertion
 	ULONG m_ulFallbackRules;
 	BOOL m_fFollowDSLSelectAlternatives;
+	BOOL m_requiresSubquery = true;
+	BOOL m_distinctOnly = true;
 
 	SNode *PnodeNew();
 	SNode *PnodeInput(SNode *pnode);

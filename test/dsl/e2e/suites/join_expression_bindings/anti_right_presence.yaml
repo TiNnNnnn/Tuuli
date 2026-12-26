@@ -1,6 +1,6 @@
 experiment: anti-right-presence
 discover: false
-template_route: 4
+template_route: 2
 template_fingerprint: 6609d1e65528600c
 template_root: r
 template_bindings: true
