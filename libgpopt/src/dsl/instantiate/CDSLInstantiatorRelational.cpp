@@ -840,6 +840,25 @@ CDSLInstantiator::PexprBuildLimit(const CDSLOp *pop,
 		return nullptr;
 	}
 
+	// Reapplying a rule must not grow a chain of identical unordered fetches.
+	// Keep OFFSET, order, DML and non-constant bounds observable.
+	LINT count, offset;
+	if (!popSort && COperator::EopLogicalLimit == pexprChild->Pop()->Eopid() &&
+		3 == pexprChild->Arity() &&
+		dslproperties::FNonnegativeLimitBound(pexprCount, &count) && count > 0 &&
+		dslproperties::FNonnegativeLimitBound(pexprOffset, &offset) && offset == 0 &&
+		pexprCount->Matches((*pexprChild)[2]) && pexprOffset->Matches((*pexprChild)[1]))
+	{
+		const auto *inner = CLogicalLimit::PopConvert(pexprChild->Pop());
+		if (inner->FGlobal() && inner->FHasCount() && inner->Pos()->IsEmpty() &&
+			!inner->IsTopLimitUnderDMLorCTAS())
+		{
+			pexprCount->Release();
+			pexprOffset->Release();
+			return pexprChild;
+		}
+	}
+
 	COrderSpec *pos = nullptr;
 	if (nullptr != popSort)
 	{

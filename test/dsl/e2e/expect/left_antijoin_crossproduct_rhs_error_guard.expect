@@ -1,5 +1,5 @@
 {
-  "description": "An empty left input must not start a failing shared RHS; the generic ErrorFree input premise rejects AntiJoin expansion",
+  "description": "An empty left input must not start a failing RHS; the generic ErrorFree input premise rejects the bounded AntiJoin",
   "plans": [
     {
       "name": "negative",
@@ -24,12 +24,12 @@
       ],
       "policy": "isolate_left_antijoin_crossproduct.policy",
       "contains": [
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"b0e9528419b83660\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"8d0373c197cd1d7a\"",
         "\"failed_constraint\":\"ErrorFree\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\"",
+        "\"status\":\"applied\",\"rule_hash\":\"8d0373c197cd1d7a\"",
         "Xform: CXformLeftAntiSemiJoin2CrossProduct",
         "Falling back to Postgres"
       ]

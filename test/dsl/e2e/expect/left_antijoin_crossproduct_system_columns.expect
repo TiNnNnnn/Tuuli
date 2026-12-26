@@ -1,5 +1,5 @@
 {
-  "description": "Shared-input AntiJoin migration retains explicitly requested system columns",
+  "description": "An AntiJoin with a bounded right input retains explicitly requested system columns",
   "plans": [
     {
       "name": "replacement",
@@ -9,13 +9,11 @@
       ],
       "policy": "isolate_left_antijoin_crossproduct.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\"",
-        "DSL_CTE_BINDING",
-        "DSL_CTE_PRODUCER_PORT",
-        "DSL_CTE_CONSUMER_PORT"
+        "\"status\":\"applied\",\"rule_hash\":\"8d0373c197cd1d7a\""
       ],
       "not_contains": [
-        "Xform: CXformLeftAntiSemiJoin2CrossProduct"
+        "Xform: CXformLeftAntiSemiJoin2CrossProduct",
+        "DSL_CTE_BINDING"
       ],
       "provenance": {
         "required_sources": [

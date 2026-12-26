@@ -10,7 +10,7 @@
       ],
       "policy": "isolate_left_antijoin_crossproduct.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\""
+        "\"status\":\"applied\",\"rule_hash\":\"8d0373c197cd1d7a\""
       ],
       "provenance": {
         "required_sources": [

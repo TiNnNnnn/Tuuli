@@ -1,5 +1,5 @@
 {
-  "description": "Guarded inner-independent AntiJoin expansion retains safe RHS behavior; complete captured-query proof remains pending",
+  "description": "A single right row suffices for a left-only AntiJoin, including empty inputs and UNKNOWN",
   "replacement": {
     "xforms": [
       "CXformLeftAntiSemiJoin2CrossProduct"
@@ -7,11 +7,11 @@
     "scope": "Provably error-free inputs and deterministic, error-free AntiJoin predicate with non-empty dependencies only on the left input",
     "status": "verified_partial_replacement",
     "excluded_native_domains": [
-      "Either shared producer may evaluate an otherwise undemanded expression",
-      "Complete captured-query shared input and demand proof remains pending"
+      "No left dependency or dependency on right columns",
+      "Potential errors in either input or predicate, or a nondeterministic predicate"
     ],
     "dsl_rule_hashes": [
-      "b0e9528419b83660"
+      "8d0373c197cd1d7a"
     ]
   },
   "plans": [
@@ -28,7 +28,7 @@
       "trace": true,
       "policy": "isolate_left_antijoin_crossproduct.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\""
+        "\"status\":\"applied\",\"rule_hash\":\"8d0373c197cd1d7a\""
       ]
     },
     {
@@ -50,27 +50,29 @@
         "CXformLeftAntiSemiJoin2CrossProduct"
       ],
       "policy": "isolate_left_antijoin_crossproduct.policy",
-      "stats_experiment": "anti_crossproduct_shared_inputs.yaml",
-      "native_observation": "shared_input_prefixes",
+      "stats_experiment": "anti_crossproduct_probe.yaml",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
-      "execution_observation": {
-        "append_output_source": "t0",
-        "reader_startup": true,
-        "first_row_readers": [
-          "r/0/1/0",
-          "r/1/1/0"
-        ]
-      },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\""
+        "\"status\":\"applied\",\"rule_hash\":\"8d0373c197cd1d7a\"",
+        "\"status\":\"duplicate\",\"rule_hash\":\"8d0373c197cd1d7a\""
+      ],
+      "not_contains": [
+        "DSL_CTE_BINDING"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b0e9528419b83660",
+          "rule_hash": "8d0373c197cd1d7a",
           "route_sequence": 6,
           "operators": [
             "CLogicalLeftAntiSemiJoin",
             "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalLimit",
             "CLogicalSelect",
             "CLogicalGet"
           ]

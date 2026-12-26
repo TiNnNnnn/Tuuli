@@ -1,4 +1,4 @@
-experiment: anti-or-shared-inputs
+experiment: anti-or-probe
 discover: false
 template_route: 6
 template_fingerprint: 85742058b35ca7c7

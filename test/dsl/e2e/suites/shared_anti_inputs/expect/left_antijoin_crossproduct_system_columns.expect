@@ -1,0 +1,47 @@
+{
+  "description": "Shared-input AntiJoin migration retains explicitly requested system columns",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftAntiSemiJoin2CrossProduct"
+      ],
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\"",
+        "DSL_CTE_BINDING",
+        "DSL_CTE_PRODUCER_PORT",
+        "DSL_CTE_CONSUMER_PORT"
+      ],
+      "not_contains": [
+        "Xform: CXformLeftAntiSemiJoin2CrossProduct"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftAntiSemiJoin2CrossProduct"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftAntiSemiJoin2CrossProduct"
+    ],
+    "output": [
+      "1,1,t,t",
+      "1,1,t,t",
+      "1,2,t,t",
+      ",3,t,t"
+    ],
+    "postgres_output": [
+      "1,1,t,t",
+      "1,1,t,t",
+      "1,2,t,t",
+      ",3,t,t"
+    ]
+  }
+}

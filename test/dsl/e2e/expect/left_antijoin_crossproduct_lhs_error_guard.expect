@@ -1,5 +1,5 @@
 {
-  "description": "AntiJoin expansion rejects a potentially failing shared left input",
+  "description": "The bounded AntiJoin rejects a potentially failing left input",
   "plans": [
     {
       "name": "guarded",
@@ -10,12 +10,12 @@
       "policy": "isolate_left_antijoin_crossproduct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"b0e9528419b83660\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"8d0373c197cd1d7a\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\""
+        "\"status\":\"applied\",\"rule_hash\":\"8d0373c197cd1d7a\""
       ]
     }
   ],

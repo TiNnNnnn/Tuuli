@@ -319,21 +319,12 @@ LeftJoin<p0 a0 a1>(Input<t0>,Filter<p1 a2>(Input<t1>))|LeftJoin<p0 a0 a1>(Input<
 # FormalSQL/Rocq BAG_OUTCOME_EQ: kernel-checked 2026-12-05.
 SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4>(InnerJoin<p1 a2 a3>(Input<t2>,Limit<n0 n1>(Input<t3>)))|t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;AttrsSub(a0,t0);AttrsEmpty(a1);Deterministic(p0);ScalarOne(n0);ScalarZero(n1);ErrorFree(p0,p1);OutputAttrs(a4,t0);Deterministic(t1);ErrorFree(t1,t0);Deterministic(t0)
 
-# Replaces CXformLeftAntiSemiJoin2CrossProduct without its empty-input and
-# nullable-predicate defects. For a predicate independent of the inner input,
-# the two UNION ALL branches cover non-empty and empty inner relations;
-# PredicateNotTrue preserves both FALSE and UNKNOWN. Shared inputs avoid
-# separate runtime copies. The legacy OUTCOME_EQ certificate (2026-09-05)
-# interprets Inputs as base tables, not arbitrary query/error outcomes.
-# Before bounding both probes, the legacy spelling had hash 02fa8d41fd179f73.
-# STRENGTHENED legacy_hash=41e34b58be88145e; native expression proof: UNKNOWN; added: ErrorFree(t0)
-# Shared CTE evaluation is not yet lowered; the base-table certificate cannot
-# authorize the complete captured-query rewrite.
-# Sharing both inputs can evaluate an otherwise unused column of either producer.
-# Full captured-query migration remains pending: empty-left RHS demand and
-# repeated input observations must be justified independently of TableShared.
-# LIMIT 1 bounds each existence probe even when its physical implementation counts rows.
-AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(Exists(Filter<p1 a5>(Input<t2>),Limit<n0 n1>(Input<t3>)),NotExists(Input<t4>,Limit<n0 n1>(Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := NotTrue(p0);a5 := a0;AttrsSub(a0,t0);AttrsNonEmpty(a0);AttrsEmpty(a1);OutputAttrs(a2,t0);a3 := a2;a4 := a2;Deterministic(p0);ErrorFree(p0,t1,t0);ScalarOne(n0);ScalarZero(n1)
+# PARTIAL_BINDING CXformLeftAntiSemiJoin2CrossProduct
+# A left-only predicate has the same truth value for every right row.
+# One row distinguishes presence from absence. Keeping AntiJoin preserves
+# UNKNOWN and left multiplicity without a UNION or shared CTEs.
+# Rocq checked BAG_OUTCOME_EQ on captured instances under the stated guards.
+AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|AntiJoin<p0 a0 a1>(Input<t0>,Limit<n0 n1>(Input<t1>))|AttrsSub(a0,t0);AttrsNonEmpty(a0);AttrsEmpty(a1);Deterministic(p0);ErrorFree(p0,t1,t0);ScalarOne(n0);ScalarZero(n1)
 
 # Replace CXformLeftAntiSemiJoinNotIn2CrossProduct for an ALL comparison that
 # does not depend on the inner input. A non-empty inner keeps TRUE outer rows;

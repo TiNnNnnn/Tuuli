@@ -1,5 +1,5 @@
 {
-  "description": "A left-only disjunction preserves duplicates and UNKNOWN after AntiJoin expansion",
+  "description": "A left-only disjunction preserves duplicates and UNKNOWN after the bounded AntiJoin",
   "plans": [
     {
       "name": "replacement",
@@ -10,26 +10,24 @@
       ],
       "policy": "isolate_left_antijoin_crossproduct.policy",
       "stats_experiment": "anti_crossproduct_or.yaml",
-      "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
-      "execution_observation": {
-        "append_output_source": "t0",
-        "reader_startup": true,
-        "first_row_readers": [
-          "r/0/1/0",
-          "r/1/1/0"
-        ]
-      },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b0e9528419b83660\""
+        "\"status\":\"applied\",\"rule_hash\":\"8d0373c197cd1d7a\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b0e9528419b83660",
+          "rule_hash": "8d0373c197cd1d7a",
           "route_sequence": 6,
           "operators": [
             "CLogicalLeftAntiSemiJoin",
             "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalLimit",
             "CLogicalSelect",
             "CLogicalGet"
           ]

@@ -1,0 +1,2 @@
+# syntax: v2
+AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(Exists(Filter<p1 a5>(Input<t2>),Limit<n0 n1>(Input<t3>)),NotExists(Input<t4>,Limit<n0 n1>(Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := NotTrue(p0);a5 := a0;AttrsSub(a0,t0);AttrsNonEmpty(a0);AttrsEmpty(a1);OutputAttrs(a2,t0);a3 := a2;a4 := a2;Deterministic(p0);ErrorFree(p0,t1,t0);ScalarOne(n0);ScalarZero(n1)
