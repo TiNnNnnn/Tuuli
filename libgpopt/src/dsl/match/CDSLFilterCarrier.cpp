@@ -39,6 +39,21 @@ dslfilter::PopCollectChain(const CDSLOp *popFilterRoot,
 	return popCur;
 }
 
+// A semi-join exposes one Filter. A pushed chain needs a keyed inner join.
+const CDSLOp *
+dslfilter::PopCarrierBase(const CDSLOp *filter, COperator::EOperatorId carrier)
+{
+	const CDSLOp *filters[MaxFilterChain];
+	ULONG count = 0;
+	const auto *base = PopCollectChain(filter, filters, MaxFilterChain, &count);
+	if (!base || !count) return nullptr;
+	for (ULONG i = 0; i < count; ++i)
+		if (!filters[i]->Pdrgpsym() || filters[i]->Pdrgpsym()->Size() != 2) return nullptr;
+	if (FSubqueryCarrier(carrier)) return count == 1 ? base : nullptr;
+	return carrier == COperator::EopLogicalInnerJoin && EdslopInnerJoin == base->Edslop() &&
+		base->UlChildren() == 2 && base->Pdrgpsym() && base->Pdrgpsym()->Size() == 2 ? base : nullptr;
+}
+
 BOOL
 dslfilter::FDirectEquality(const CDSLRule *prule, EDslConstraintKind edslcon,
 				const CDSLSymbol *psymFirst, const CDSLSymbol *psymSecond)
@@ -82,27 +97,15 @@ CDSLFilterCarrier::FMatchPushedDownInnerJoin(
 		return false;
 	}
 
-	const CDSLOp *rgpopFilters[MaxFilterChain];
-	ULONG ulFilters = 0;
-	const CDSLOp *popBase = PopCollectChain(
-		popFilterRoot, rgpopFilters, MaxFilterChain, &ulFilters);
-	if (nullptr == popBase || EdslopInnerJoin != popBase->Edslop() ||
-		2 != popBase->UlChildren() || nullptr == popBase->Pdrgpsym() ||
-		2 != popBase->Pdrgpsym()->Size())
-	{
-		return false;
-	}
+	const auto *popBase = PopCarrierBase(popFilterRoot, pexprJoin->Pop()->Eopid());
+	if (!popBase) return false;
 
 	// Link the filter chain to join keys once, before walking the input tree.
 	const auto linked = [&](ULONG side) {
 		const CDSLSymbol *key = (*popBase->Pdrgpsym())[side];
-		for (ULONG i = 0; i < ulFilters; ++i)
-		{
-			const auto *symbols = rgpopFilters[i]->Pdrgpsym();
-			if (!symbols || 2 != symbols->Size() ||
-				!FDirectEquality(m_prule, EdslconAttrsEq, (*symbols)[1], key))
+		for (auto *filter = popFilterRoot; filter != popBase; filter = (*filter)[0])
+			if (!FDirectEquality(m_prule, EdslconAttrsEq, (*filter->Pdrgpsym())[1], key))
 				return false;
-		}
 		return true;
 	};
 	const BOOL left = linked(0), right = linked(1);
@@ -156,16 +159,8 @@ CDSLFilterCarrier::FMatchSubqueryCarrier(
 		return false;
 	}
 
-	const CDSLOp *rgpopFilters[MaxFilterChain];
-	ULONG ulFilters = 0;
-	const CDSLOp *popBase = PopCollectChain(
-		popFilterRoot, rgpopFilters, MaxFilterChain, &ulFilters);
-	if (1 != ulFilters || nullptr == popBase ||
-		nullptr == rgpopFilters[0]->Pdrgpsym() ||
-		2 != rgpopFilters[0]->Pdrgpsym()->Size())
-	{
-		return false;
-	}
+	const auto *popBase = PopCarrierBase(popFilterRoot, eopid);
+	if (!popBase) return false;
 
 	CExpression *pexprPred = (*pexprCarrier)[2];
 	CColRefSet *pcrsOuterUsed =
@@ -179,7 +174,7 @@ CDSLFilterCarrier::FMatchSubqueryCarrier(
 		return false;
 	}
 
-	CDSLSymbolArray *pdrgpsym = rgpopFilters[0]->Pdrgpsym();
+	CDSLSymbolArray *pdrgpsym = popFilterRoot->Pdrgpsym();
 	const CDSLSymbol *psymPred = (*pdrgpsym)[0];
 	BOOL fMatched = pmodel->FBind(psymPred, pexprPred) &&
 		pmodel->FBind((*pdrgpsym)[1], pdrgpcrOuter) &&

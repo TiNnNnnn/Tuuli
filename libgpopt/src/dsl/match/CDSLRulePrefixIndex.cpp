@@ -838,6 +838,17 @@ FMayMatchPredicate(const CDSLRule *rule, const CDSLOp *root, CExpression *expr)
 	return true;
 }
 
+// A local ON can only expose a pushed chain of two-slot Filters over a keyed join.
+static BOOL
+FMayMatchJoinFilter(const CDSLOp *filter, CExpression *join, BOOL complete,
+					std::optional<BOOL> &localOn)
+{
+	if (!complete && dslfilter::PopCarrierBase(filter, join->Pop()->Eopid())) return true;
+	if (!localOn)
+		localOn = !(*join)[2]->DeriveHasSubquery() && CDSLMatchView::FLocalJoinPredicate(join);
+	return !*localOn;
+}
+
 // Test only a direct relational input. Adapters which replace a child
 // (e.g. lifting an IN predicate) must run their own matcher.
 static BOOL
@@ -859,8 +870,15 @@ FMayMatchInput(const CDSLOp *pattern, CExpression *input)
 		case EdslopFullJoin:
 			return pattern->Eopid() == op;
 		case EdslopFilter:
-			return COperator::EopLogicalSelect == op || COperator::EopLogicalInnerJoin == op ||
-				dslfilter::FSubqueryCarrier(op);
+		{
+			if (dslfilter::FSubqueryCarrier(op))
+				return nullptr != dslfilter::PopCarrierBase(pattern, op);
+			if (COperator::EopLogicalInnerJoin != op) return COperator::EopLogicalSelect == op;
+			std::optional<BOOL> localOn;
+			return input->Arity() != 3 || !(*input)[2]->Pop()->FScalar() ||
+				!(*input)[0]->Pop()->FLogical() || !(*input)[1]->Pop()->FLogical() ||
+				FMayMatchJoinFilter(pattern, input, false, localOn);
+		}
 		case EdslopAgg:
 		{
 			CDSLMatchView::SAggregate view;
@@ -993,12 +1011,7 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 			// Only two-port filters without source patterns can recover a pushed-down predicate.
 			const BOOL complete = rule->Pexprdefs()->FHasMatchBindings();
 			if (complete && !FMayMatchPredicate(rule, source, scalar)) continue;
-			if (complete || source->Pdrgpsym()->Size() == 3 || (*source)[0]->Edslop() == EdslopInput)
-			{
-				if (!localOn)
-					localOn = !scalar->DeriveHasSubquery() && CDSLMatchView::FLocalJoinPredicate(pexpr);
-				if (*localOn) continue;
-			}
+			if (!FMayMatchJoinFilter(source, pexpr, complete, localOn)) continue;
 		}
 		if (!entry->FMayMatchShape(pexpr)) continue;
 		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&

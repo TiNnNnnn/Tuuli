@@ -11,6 +11,7 @@
 #include "unittest/gpopt/dsl/CDSLTestFixture.h"
 
 #include "gpos/base.h"
+#include "gpos/common/CAutoRef.h"
 #include "gpos/memory/CAutoMemoryPool.h"
 #include "gpos/test/CUnittest.h"
 
@@ -1054,6 +1055,33 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 			1 == rules->Size() && (*rules)[0] == (*onIndex.Rules())[1 - side]);
 		rules->Release();
 		join->Release();
+	}
+
+	// A nested Filter can still see a correlated or subquery ON predicate.
+	CDSLRulePrefixIndex projectedFilter(mp);
+	auto *filter = PrulePrefix(mp,
+		"Compute<e0 a0 s0>(Filter<p0 a1 a2>(Input<t0>))|Input<t1>|t1 := t0");
+	GPOS_UNITTEST_ASSERT(filter);
+	projectedFilter.Insert(filter, 0, COperator::EopLogicalProject);
+	filter->Release();
+	auto *pushed = PrulePrefix(mp,
+		"Compute<e0 a0 s0>(Filter<p0 a1>(InnerJoin<a1 a2>(Input<t0>,Input<t1>)))|Input<t2>|t2 := t0");
+	GPOS_UNITTEST_ASSERT(pushed);
+	projectedFilter.Insert(pushed, 1, COperator::EopLogicalProject);
+	pushed->Release();
+	CAutoRef<CExpression> outer(CUtils::PexprLogicalCTGDummy(mp));
+	for (auto *pred : {CUtils::PexprScalarConstBool(mp, true),
+			fix.PexprPredAtom(outer->DeriveOutputColumns()->PcrAny()),
+			GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubqueryExists(mp),
+				CUtils::PexprLogicalCTGDummy(mp))})
+	{
+		auto *join = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalInnerJoin(mp),
+			CUtils::PexprLogicalCTGDummy(mp), CUtils::PexprLogicalCTGDummy(mp), pred);
+		CAutoRef<CExpression> project(GPOS_NEW(mp) CExpression(mp,
+			GPOS_NEW(mp) CLogicalProject(mp), join, PexprPrefixLeaf(mp)));
+		CAutoRef<CDSLRuleArray> rules(projectedFilter.PdrgpruleCandidates(mp, project.Value()));
+		GPOS_UNITTEST_ASSERT(rules->Size() == (CUtils::FScalarConstTrue(pred) ? 1UL : 2UL));
+		GPOS_UNITTEST_ASSERT((*rules.Value())[rules->Size() - 1] == pushed);
 	}
 
 	// The required right child can arrive after the first binding attempt.
