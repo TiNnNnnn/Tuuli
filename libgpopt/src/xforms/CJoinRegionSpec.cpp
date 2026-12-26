@@ -146,6 +146,9 @@ static BOOL
 FExactBinding(CExpression *expr)
 {
 	auto *bound = expr->Pgexpr();
+	// A later alternative can expose columns absent from the group's cached properties.
+	if (0 != bound->Id() || bound->Pgroup()->PgroupNextDuplicate() != bound->Pgroup())
+		return false;
 	if (bound->Pop() != expr->Pop() || bound->Arity() != expr->Arity() ||
 		bound->PgexprDuplicate() || bound->Pgroup()->FDuplicateGroup())
 		return false;
@@ -187,8 +190,12 @@ CJoinRegionSpec::PexprMarkDPHyperRegions(CMemoryPool *mp, CExpression *expr,
 	const BOOL is_join =
 		is_join_op &&
 		!(3 == expr->Arity() && (*expr)[2]->DeriveHasSubquery());
+	auto *join = is_join ? CLogicalJoin::PopConvert(expr->Pop()) : nullptr;
+	const BOOL region_root = !parent_is_join;
+	const BOOL retag = join && (!join->FDPHyperRegionMember() ||
+								 join->FDPHyperRegionRoot() != region_root);
 	CAutoRef<CExpressionArray> children;
-	if (is_join || (expr->Pgexpr() && !FExactBinding(expr)))
+	if (retag || (expr->Pgexpr() && !FExactBinding(expr)))
 		children = GPOS_NEW(mp) CExpressionArray(mp, expr->Arity());
 	for (ULONG child = 0; child < expr->Arity(); ++child)
 	{
@@ -215,10 +222,8 @@ CJoinRegionSpec::PexprMarkDPHyperRegions(CMemoryPool *mp, CExpression *expr,
 	}
 
 	COperator *op = nullptr;
-	if (is_join)
+	if (retag)
 	{
-		CLogicalJoin *join = CLogicalJoin::PopConvert(expr->Pop());
-		const BOOL region_root = !parent_is_join;
 		switch (op_id)
 		{
 			case COperator::EopLogicalInnerJoin:

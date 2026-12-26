@@ -1500,6 +1500,15 @@ CDPHyperGraphTest::EresUnittest_BinaryJoinRegionSpec()
 	GPOS_UNITTEST_ASSERT(!marked_child->FDPHyperRegionRoot());
 	GPOS_UNITTEST_ASSERT(marked_outer != outer_root && (*marked_outer)[0] != loj01);
 	GPOS_UNITTEST_ASSERT((*marked_outer)[1] == get2 && (*marked_outer)[2] == pred12);
+	auto *unchanged = CJoinRegionSpec::PexprMarkDPHyperRegions(mp, marked_outer, true);
+	GPOS_UNITTEST_ASSERT(unchanged == marked_outer);
+	unchanged->Release();
+	// Moving the same child outside its parent starts a new region.
+	auto *promoted = CJoinRegionSpec::PexprMarkDPHyperRegions(mp, (*marked_outer)[0], true);
+	GPOS_UNITTEST_ASSERT(promoted != (*marked_outer)[0]);
+	GPOS_UNITTEST_ASSERT(CLogicalJoin::PopConvert(promoted->Pop())->FDPHyperRegionRoot());
+	GPOS_UNITTEST_ASSERT(!marked_child->FDPHyperRegionRoot());
+	promoted->Release();
 	marked_outer->Release();
 
 	// A join in a later child changes the wrapper but leaves its prefix intact.
@@ -1999,20 +2008,29 @@ CDPHyperGraphTest::EresUnittest_EnumerationProvenance()
 		proxy.InitProperties(GPOS_NEW(mp) CDrvdPropRelational(mp));
 		proxy.Insert(parent);
 	}
-	for (auto *child : {derived, base})
-	{
+	auto checkBinding = [&](CGroupExpression *binding, CGroupExpression *child,
+							CGroupExpression *expected) {
 		child->Pop()->AddRef();
 		auto *inputs = GPOS_NEW(mp) CExpressionArray(mp);
 		inputs->Append(GPOS_NEW(mp) CExpression(mp, child->Pop(), child));
-		parent->Pop()->AddRef();
+		binding->Pop()->AddRef();
 		auto *expanded = GPOS_NEW(mp) CExpression(
-			mp, parent->Pop(), parent, inputs, nullptr, nullptr);
+			mp, binding->Pop(), binding, inputs, nullptr, nullptr);
 		auto *marked = CJoinRegionSpec::PexprMarkDPHyperRegions(mp, expanded, true);
-		GPOS_UNITTEST_ASSERT(marked->Pgexpr() == (child == derived ? parent : nullptr));
+		GPOS_UNITTEST_ASSERT(marked->Pgexpr() == expected);
 		GPOS_UNITTEST_ASSERT((*marked)[0]->Pgexpr() == child);
 		marked->Release();
 		expanded->Release();
-	}
+	};
+	checkBinding(parent, derived, parent);
+	checkBinding(parent, base, nullptr);
+
+	auto *other = GPOS_NEW(mp) CGroupArray(mp);
+	other->Append(base_group);
+	auto *alternative = GPOS_NEW(mp) CGroupExpression(
+		mp, GPOS_NEW(mp) CLogicalMaxOneRow(mp), other, CXform::ExfInvalid, nullptr, false);
+	CGroupProxy(parent_group).Insert(alternative);
+	checkBinding(alternative, base, nullptr);
 	parent_group->Release();
 
 	const BOOL valid = !base->FHasDPHyperProvenance() &&
