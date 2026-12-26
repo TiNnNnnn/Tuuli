@@ -1937,6 +1937,7 @@ CDPHyperGraphTest::EresUnittest_EnumerationProvenance()
 	{
 		CGroupProxy proxy(derived_group);
 		proxy.SetId(2);
+		proxy.InitProperties(GPOS_NEW(mp) CDrvdPropRelational(mp));
 	}
 
 	CGroupExpression *base = GPOS_NEW(mp) CGroupExpression(
@@ -1990,7 +1991,29 @@ CDPHyperGraphTest::EresUnittest_EnumerationProvenance()
 		CXform::ExfInvalid, nullptr, false);
 	GPOS_UNITTEST_ASSERT(nullptr == before_enumeration.PexprExtract(
 		mp, parent, pattern, nullptr));
-	parent->Release();
+
+	auto *parent_group = GPOS_NEW(mp) CGroup(mp);
+	{
+		CGroupProxy proxy(parent_group);
+		proxy.SetId(3);
+		proxy.InitProperties(GPOS_NEW(mp) CDrvdPropRelational(mp));
+		proxy.Insert(parent);
+	}
+	for (auto *child : {derived, base})
+	{
+		child->Pop()->AddRef();
+		auto *inputs = GPOS_NEW(mp) CExpressionArray(mp);
+		inputs->Append(GPOS_NEW(mp) CExpression(mp, child->Pop(), child));
+		parent->Pop()->AddRef();
+		auto *expanded = GPOS_NEW(mp) CExpression(
+			mp, parent->Pop(), parent, inputs, nullptr, nullptr);
+		auto *marked = CJoinRegionSpec::PexprMarkDPHyperRegions(mp, expanded, true);
+		GPOS_UNITTEST_ASSERT(marked->Pgexpr() == (child == derived ? parent : nullptr));
+		GPOS_UNITTEST_ASSERT((*marked)[0]->Pgexpr() == child);
+		marked->Release();
+		expanded->Release();
+	}
+	parent_group->Release();
 
 	const BOOL valid = !base->FHasDPHyperProvenance() &&
 					   enumerated->FHasDPHyperProvenance() &&

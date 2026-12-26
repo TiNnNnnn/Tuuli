@@ -8,6 +8,7 @@
 #include "gpos/common/CBitSetIter.h"
 
 #include "gpopt/base/CColRefSet.h"
+#include "gpopt/base/COptCtxt.h"
 #include "gpopt/operators/CLogicalFullOuterJoin.h"
 #include "gpopt/operators/CLogicalInnerJoin.h"
 #include "gpopt/operators/CLogicalLeftAntiSemiJoin.h"
@@ -15,6 +16,7 @@
 #include "gpopt/operators/CLogicalLeftOuterJoin.h"
 #include "gpopt/operators/CLogicalLeftSemiJoin.h"
 #include "gpopt/operators/CPredicateUtils.h"
+#include "gpopt/search/CGroupExpression.h"
 
 using namespace gpopt;
 
@@ -138,6 +140,31 @@ CJoinRegionSpec::~CJoinRegionSpec()
 	m_atoms->Release();
 }
 
+// A DSL binding can expose synthetic children. Only reuse the original
+// Memo entry when every edge still names the exact stored group.
+static BOOL
+FExactBinding(CExpression *expr)
+{
+	auto *bound = expr->Pgexpr();
+	if (bound->Pop() != expr->Pop() || bound->Arity() != expr->Arity() ||
+		bound->PgexprDuplicate() || bound->Pgroup()->FDuplicateGroup())
+		return false;
+
+	// Experiments record duplicate intermediate insertions as dependencies.
+	auto *context = COptCtxt::PoctxtFromTLS();
+	if (context && context->FHasDSLStatsExperiment())
+		return false;
+
+	for (ULONG i = 0; i < expr->Arity(); ++i)
+	{
+		auto *child = (*expr)[i]->Pgexpr();
+		if (!child || child->Pgroup() != (*bound->Pdrgpgroup())[i] ||
+			child->Pgroup()->FDuplicateGroup())
+			return false;
+	}
+	return true;
+}
+
 CExpression *
 CJoinRegionSpec::PexprMarkDPHyperRegions(CMemoryPool *mp, CExpression *expr,
 										BOOL include_complex,
@@ -160,9 +187,8 @@ CJoinRegionSpec::PexprMarkDPHyperRegions(CMemoryPool *mp, CExpression *expr,
 	const BOOL is_join =
 		is_join_op &&
 		!(3 == expr->Arity() && (*expr)[2]->DeriveHasSubquery());
-	// Rebuild expanded bindings even without joins so insertion sees their children.
 	CAutoRef<CExpressionArray> children;
-	if (is_join || nullptr != expr->Pgexpr())
+	if (is_join || (expr->Pgexpr() && !FExactBinding(expr)))
 		children = GPOS_NEW(mp) CExpressionArray(mp, expr->Arity());
 	for (ULONG child = 0; child < expr->Arity(); ++child)
 	{
