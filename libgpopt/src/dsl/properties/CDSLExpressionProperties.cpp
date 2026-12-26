@@ -68,10 +68,14 @@ FMixedWidthIntegerComparison(IMDId *mdid)
 {
 	if (!IMDId::IsValid(mdid) || IMDId::EmdidGeneral != mdid->MdidType())
 		return false;
-	// PG int48/int84 compare signed integers after exact widening. These
+	// PostgreSQL compares mixed-width integers after exact widening. These
 	// scalar contracts say nothing about grouping or custom key operators.
 	switch (CMDIdGPDB::CastMdid(mdid)->Oid())
 	{
+		case 532: case 534: case 536: case 538: case 540: case 542: // int2, int4
+		case 533: case 535: case 537: case 539: case 541: case 543: // int4, int2
+		case 1862: case 1863: case 1864: case 1865: case 1866: case 1867: // int2, int8
+		case 1868: case 1869: case 1870: case 1871: case 1872: case 1873: // int8, int2
 		case 15: case 36: case 37: case 76: case 80: case 82:       // int4, int8
 		case 416: case 417: case 418: case 419: case 420: case 430: // int8, int4
 			return true;
@@ -553,6 +557,10 @@ FIntegerArithmeticSafe(CExpression *expr, const CMaxCard &aggregateInput,
 		{GPDB_INT2, GPDB_INT2, GPDB_INT2, {550,554,526,527,529}, {176,180,152,153,155,940}},
 		{GPDB_INT4, GPDB_INT4, GPDB_INT4, {551,555,514,528,530}, {177,181,141,154,156,941}},
 		{GPDB_INT8, GPDB_INT8, GPDB_INT8, {684,685,686,687,439}, {463,464,465,466,945,947}},
+		{GPDB_INT2, GPDB_INT4, GPDB_INT4, {552,556,544,546}, {178,182,170,172}},
+		{GPDB_INT4, GPDB_INT2, GPDB_INT4, {553,557,545,547}, {179,183,171,173}},
+		{GPDB_INT2, GPDB_INT8, GPDB_INT8, {822,823,824,825}, {841,942,943,948}},
+		{GPDB_INT8, GPDB_INT2, GPDB_INT8, {818,819,820,821}, {837,838,839,840}},
 		{GPDB_INT8, GPDB_INT4, GPDB_INT8, {688,689,690,691}, {1274,1275,1276,1277}},
 		{GPDB_INT4, GPDB_INT8, GPDB_INT8, {692,693,694,695}, {1278,1279,1280,1281}},
 	};
@@ -785,14 +793,29 @@ FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput,
 				return false;
 			}
 			break;
+		case COperator::EopScalarIf:
+		case COperator::EopScalarCoalesce:
+		{
+			if (!range) break;
+			const BOOL conditional = pexpr->Pop()->Eopid() == COperator::EopScalarIf;
+			if (!pexpr->Arity() || (conditional && (pexpr->Arity() != 3 ||
+				!FScalarErrorFree((*pexpr)[0], aggregateInput, groupInput)))) return false;
+
+			// Check every alternative against the original domain before merging bounds.
+			SIntegerRange result{gpos::lint_max, gpos::lint_min};
+			for (ULONG i = conditional ? 1 : 0; i < pexpr->Arity(); ++i)
+			{
+				auto branch = *range;
+				if (!FScalarErrorFree((*pexpr)[i], aggregateInput, groupInput, &branch)) return false;
+				result.lo = std::min(result.lo, branch.lo);
+				result.hi = std::max(result.hi, branch.hi);
+			}
+			*range = result;
+			return true;
+		}
 		case COperator::EopScalarNullTest:
 		case COperator::EopScalarBooleanTest:
-		case COperator::EopScalarIf:
-			// Boolean tests and searched CASE add no errors of their own.
-			// Check every child below, including both CASE branches: moving
-			// this expression may expose rows its original Filter excluded.
 		case COperator::EopScalarBoolOp:
-		case COperator::EopScalarCoalesce:
 		case COperator::EopScalarValuesList:
 		case COperator::EopScalarProjectElement:
 		case COperator::EopScalarProjectList:

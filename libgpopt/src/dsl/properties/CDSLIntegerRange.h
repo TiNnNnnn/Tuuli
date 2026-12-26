@@ -23,27 +23,19 @@ struct SIntegerRange
 		return {gpos::lint_min, gpos::lint_max};
 	}
 
-	// Addition, subtraction and multiplication attain extrema at corners.
+	// Operands include every possible non-NULL value, even on unobserved rows.
 	bool
 	Apply(char op, SIntegerRange left, SIntegerRange right)
 	{
 		using gpos::LINT;
-		if (op == '%' || op == '/')
+		if ((op == '%' || op == '/') && right.lo <= 0 && right.hi >= 0)
+			return false;
+		if (op == '%')
 		{
-			if (right.lo != right.hi || right.lo == 0) return false;
-			const LINT d = right.lo;
-			if (op == '%')
-			{
-				// PG defines min % -1 as zero. Avoid taking abs(min).
-				const LINT bound = d < 0 ? -(d + 1) : d - 1;
-				lo = std::max(-bound, std::min<LINT>(0, left.lo));
-				hi = std::min(bound, std::max<LINT>(0, left.hi));
-				return true;
-			}
-			if (d == -1 && left.lo == gpos::lint_min) return false;
-			lo = left.lo / d;
-			hi = left.hi / d;
-			if (d < 0) std::swap(lo, hi);
+			// PG defines min % -1 as zero. Avoid taking abs(min).
+			const LINT bound = right.lo < 0 ? -(right.lo + 1) : right.hi - 1;
+			lo = std::max(-bound, std::min<LINT>(0, left.lo));
+			hi = std::min(bound, std::max<LINT>(0, left.hi));
 			return true;
 		}
 		if (op == '+')
@@ -52,14 +44,17 @@ struct SIntegerRange
 		if (op == '-')
 			return !__builtin_sub_overflow(left.lo, right.hi, &lo) &&
 				   !__builtin_sub_overflow(left.hi, right.lo, &hi);
-		if (op != '*') return false;
+		// On either side of zero, truncating a quotient preserves the corner bounds.
+		if (op != '*' && op != '/') return false;
+		if (op == '/' && left.lo == gpos::lint_min && right.hi == -1) return false;
 		lo = gpos::lint_max;
 		hi = gpos::lint_min;
 		for (LINT a : {left.lo, left.hi})
 			for (LINT b : {right.lo, right.hi})
 			{
 				LINT value;
-				if (__builtin_mul_overflow(a, b, &value)) return false;
+				if (op == '/') value = a / b;
+				else if (__builtin_mul_overflow(a, b, &value)) return false;
 				lo = std::min(lo, value);
 				hi = std::max(hi, value);
 			}
