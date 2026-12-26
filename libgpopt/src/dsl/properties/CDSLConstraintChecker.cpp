@@ -126,7 +126,7 @@ CDSLConstraintChecker::FCheck(const CDSLRule *prule,
 	}
 
 	const ULONG ulCon = pdrgpcon->Size();
-	CDSLInstantiator materializer(m_mp);
+	CDSLInstantiator materializer(m_mp, *pmodel);
 	for (ULONG ul = 0; ul < ulCon; ul++)
 	{
 		const CDSLConstraint *constraint = (*pdrgpcon)[ul];

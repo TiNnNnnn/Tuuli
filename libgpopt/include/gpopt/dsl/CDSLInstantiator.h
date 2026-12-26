@@ -70,6 +70,10 @@ private:
 	mutable CDSLSymbolMap<CColRefArray, 4> m_derived_columns;
 	mutable CDSLSymbolMap<CExpression, 2> m_derived_expressions;
 
+	// Only a full constraint pass binds a single model for its entire lifetime.
+	const CDSLModel *m_constraint_model = nullptr;
+	ULONG m_published_columns = 0;
+
 	// Rule currently being instantiated (not owned). Used to associate a target
 	// Filter's predicate template with the attrs vector of its source Filter.
 	const CDSLRule *m_prule;
@@ -322,6 +326,11 @@ public:
 	CDSLInstantiator(const CDSLInstantiator &) = delete;
 
 	explicit CDSLInstantiator(CMemoryPool *mp, const CGroupExpression *origin = nullptr);
+
+	CDSLInstantiator(CMemoryPool *mp, const CDSLModel &model) : CDSLInstantiator(mp)
+	{
+		m_constraint_model = &model;
+	}
 
 	~CDSLInstantiator();
 

@@ -199,9 +199,14 @@ CDSLInstantiator::FBindPorts(const CDSLConstraint *constraint, CDSLModel *model,
 			return false;
 		if (!model->FBindDerived(symbol, value)) return false;
 	}
-	// Dependent metadata may have allocated a Bind result indirectly. Preserve
-	// that identity across the separate checker and target instantiator.
-	return m_derived_columns.FAll([model](const CDSLSymbol *key, CColRefArray *columns) {
+	// Indirect Bind outputs need publishing once. Speculative checks use fresh
+	// models, so each must receive the complete set of cached identities.
+	const ULONG first = model == m_constraint_model ? m_published_columns : 0;
+	const ULONG end = m_derived_columns.Size();
+	if (first == end) return true;
+	const BOOL valid = m_derived_columns.FAll([model](const CDSLSymbol *key, CColRefArray *columns) {
 		return EdslsideTarget != key->Eside() || model->FBindDerived(key, columns);
-	});
+	}, first);
+	if (valid && model == m_constraint_model) m_published_columns = end;
+	return valid;
 }

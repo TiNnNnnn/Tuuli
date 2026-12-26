@@ -63,14 +63,16 @@ public:
 		return true;
 	}
 
+	// Inserts append to local storage, then to the hash map's key list.
 	template <class Check>
-	BOOL FAll(Check check) const
+	BOOL FAll(Check check, ULONG first = 0) const
 	{
-		for (ULONG i = 0; i < m_used; ++i)
+		GPOS_ASSERT(first <= Size());
+		for (ULONG i = first; i < m_used; ++i)
 			if (!check(m_local[i].key, m_local[i].value)) return false;
 		if (!m_map) return true;
 		const auto *keys = m_map->GetKeys();
-		for (ULONG i = 0; i < keys->Size(); ++i)
+		for (ULONG i = first > m_used ? first - m_used : 0; i < keys->Size(); ++i)
 		{
 			const auto *key = (*keys)[i];
 			if (!check(key, m_map->Find(key))) return false;

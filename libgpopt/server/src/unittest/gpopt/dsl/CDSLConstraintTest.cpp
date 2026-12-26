@@ -120,6 +120,60 @@ BindTableAndAttr(CDSLModel *pmodel, const CDSLSymbol *psymTable,
 }
 
 static GPOS_RESULT
+EresColumnPublicationOrder()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CDSLRule *rule = PdslruleParseLocal(mp,
+		"Input<t0>|Union<a0 s0>(Input<t1>,Input<t2>)|"
+		"t1 := t0;t2 := t0;OutputAttrs(a0,t0);SchemaFromAttrs(s0,a0)");
+	GPOS_UNITTEST_ASSERT(rule);
+	// Resume before, at and after the transition from inline storage to the map.
+	const auto *keys = rule->PfragTgt()->Pdrgpsym();
+	CDSLSymbolMap<CColRefArray, 1> columns;
+	GPOS_UNITTEST_ASSERT(keys->Size() >= 3);
+	for (ULONG i = 0; i < keys->Size(); ++i)
+		GPOS_UNITTEST_ASSERT(columns.Insert(mp, (*keys)[i], GPOS_NEW(mp) CColRefArray(mp)));
+	for (ULONG first = 0; first <= columns.Size(); ++first)
+	{
+		ULONG pos = first;
+		const BOOL ok = columns.FAll([&](const CDSLSymbol *key, CColRefArray *) {
+			return pos < keys->Size() && (*keys)[pos++] == key;
+		}, first);
+		GPOS_UNITTEST_ASSERT(ok && pos == keys->Size());
+	}
+
+	// A different model must still check a conflicting, already cached output.
+	auto *input = fix.PexprLogicalGet("publish_columns", 2, nullptr);
+	auto *model = GPOS_NEW(mp) CDSLModel(mp);
+	auto *trial = GPOS_NEW(mp) CDSLModel(mp);
+	const auto *table = PsymByName(rule, "t0");
+	GPOS_UNITTEST_ASSERT(model->FBind(table, input) && trial->FBind(table, input));
+	CDSLInstantiator binder(mp, *model);
+	const auto *output = (*rule->PfragTgt()->PopRoot()->Pdrgpsym())[0];
+	auto *empty = GPOS_NEW(mp) CColRefArray(mp);
+	GPOS_UNITTEST_ASSERT(trial->FBind(output, empty));
+	empty->Release();
+	for (ULONG i = 0; i < rule->Pdrgpcon()->Size(); ++i)
+	{
+		auto *constraint = (*rule->Pdrgpcon())[i];
+		if (constraint->Edslcon() != EdslconOutputAttrs) continue;
+		const auto bind = [&](CDSLModel *target) {
+			return binder.FResolveConstraintInputs(rule, constraint, target) &&
+				binder.FPublishConstraintOutputs(constraint, target);
+		};
+		GPOS_UNITTEST_ASSERT(bind(model) && !bind(trial) && bind(model));
+	}
+	GPOS_UNITTEST_ASSERT(model->FDerivedBinding(output));
+	trial->Release();
+	model->Release();
+	input->Release();
+	rule->Release();
+	return GPOS_OK;
+}
+
+static GPOS_RESULT
 EresRepeatedFrameBounds()
 {
 	CAutoMemoryPool amp;
@@ -956,6 +1010,7 @@ CDSLConstraintTest::EresUnittest()
 	CUnittest rgut[] = {
 		GPOS_UNITTEST_FUNC(EresAggregateTotalityScope),
 		GPOS_UNITTEST_FUNC(EresScalarSubqueryTotality),
+		GPOS_UNITTEST_FUNC(EresColumnPublicationOrder),
 		GPOS_UNITTEST_FUNC(EresRepeatedFrameBounds),
 		GPOS_UNITTEST_FUNC(EresDeterministicOperatorHeads),
 		GPOS_UNITTEST_FUNC(EresArrayComparisonTotality),
