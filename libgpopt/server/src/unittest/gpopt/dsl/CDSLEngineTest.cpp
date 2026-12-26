@@ -764,6 +764,34 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	GPOS_DELETE(pindex);
 	pruleAdapter->Release();
 
+	// Shared correlated carriers have different row and Boolean semantics.
+	auto *applyRule = PrulePrefix(mp,
+		"LeftApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|Input<t2>|t2 := t0");
+	GPOS_UNITTEST_ASSERT(applyRule && applyRule->FUsesTypedBindings());
+	CDSLRulePrefixIndex applies(mp);
+	applies.Insert(applyRule, 0, COperator::EopLogicalLeftOuterCorrelatedApply);
+	applyRule->Release();
+	for (auto origin : {COperator::EopScalarSubquery, COperator::EopScalarSubqueryExists,
+						COperator::EopScalarSubqueryAny})
+	{
+		CColRefArray *columns = nullptr;
+		auto *inner = fix.PexprLogicalGet("rhs", 1, &columns);
+		columns->AddRef();
+		auto *children = GPOS_NEW(mp) CGroupArray(mp);
+		for (auto *child : {pgroupLeft, pgroupRight, pgroupScalar}) children->Append(child);
+		auto *apply = GPOS_NEW(mp) CGroupExpression(mp,
+			GPOS_NEW(mp) CLogicalLeftOuterCorrelatedApply(mp, columns, origin),
+			children, CXform::ExfInvalid, nullptr, false);
+		{
+			CGroupProxy gp(pgroupRoot);
+			gp.Insert(apply);
+		}
+		auto *matches = applies.PdrgpexprBindings(mp, apply);
+		GPOS_UNITTEST_ASSERT(matches->Size() == (origin == COperator::EopScalarSubquery ? 4 : 0));
+		matches->Release();
+		inner->Release();
+	}
+
 	// A typed Agg(Filter) inspects the aggregate input, even if the group's
 	// representative is a Project and the Select was inserted later.
 	CDSLRule *aggFilter = PrulePrefix(mp,

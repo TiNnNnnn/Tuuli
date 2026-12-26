@@ -9,6 +9,7 @@
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CExpressionHandle.h"
+#include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CPatternTree.h"
@@ -492,6 +493,18 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 BOOL
 CDSLRulePrefixIndex::SExactEdge::FMayBindChildren(CGroupExpression *root) const
 {
+	// A row Apply cannot consume an EXISTS or quantified SubPlan. Only
+	// reject at the root: nested bindings may also feed a wildcard rule.
+	const auto id = root->Pop()->Eopid();
+	if ((COperator::EopLogicalInnerApply == m_eopid &&
+		 COperator::EopLogicalInnerCorrelatedApply == id) ||
+		(COperator::EopLogicalLeftOuterApply == m_eopid &&
+		 COperator::EopLogicalLeftOuterCorrelatedApply == id))
+	{
+		auto *apply = CLogicalApply::PopConvert(root->Pop());
+		if (apply->PdrgPcrInner() && COperator::EopScalarSubquery != apply->EopidOriginSubq())
+			return false;
+	}
 	const SNode *state = m_pnodeChild;
 	for (ULONG i = 0; i < m_ulChildren; ++i)
 	{
