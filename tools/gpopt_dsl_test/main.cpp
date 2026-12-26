@@ -252,6 +252,11 @@ PvExec(void *arg)
 	{
 		eres = CUnittest::EresExecute(rgut, GPOS_ARRAY_SIZE(rgut));
 	}
+	else if (0 == std::strcmp(suite, "WindowBindings"))
+	{
+		CUnittest test = GPOS_UNITTEST_FUNC(CDSLOrderLimitTest::EresUnittest_WindowDeferredBinding);
+		eres = CUnittest::EresExecute(&test, 1);
+	}
 	else if (0 == std::strcmp(suite, "IndependentNotInMemo"))
 	{
 		CUnittest test = GPOS_UNITTEST_FUNC(CDSLJoinTest::EresIndependentNotInMemo);

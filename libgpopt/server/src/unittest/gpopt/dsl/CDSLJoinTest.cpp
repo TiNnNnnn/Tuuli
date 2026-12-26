@@ -1550,7 +1550,7 @@ CheckIndependentSemiJoinMemo(CXform::EXformId native, BOOL enable_dsl, BOOL read
 	const CDSLRule *rule = nullptr;
 	for (ULONG i = 0; i < candidates->Size(); ++i)
 	{
-		if (0 == std::strcmp((*candidates)[i]->SzIdentity(), not_in ? "32e7c1e66aa23b61" : "be07607876138dbc"))
+		if (0 == std::strcmp((*candidates)[i]->SzIdentity(), not_in ? "5baee5ce239087a1" : "be07607876138dbc"))
 		{
 			rule = (*candidates)[i];
 			break;

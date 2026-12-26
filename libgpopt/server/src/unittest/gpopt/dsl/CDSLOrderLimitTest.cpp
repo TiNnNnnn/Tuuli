@@ -1,6 +1,8 @@
 #include "unittest/gpopt/dsl/CDSLOrderLimitTest.h"
 
+#include "gpos/common/CAutoRef.h"
 #include "gpos/memory/CAutoMemoryPool.h"
+#include "gpos/task/CAutoTraceFlag.h"
 #include "gpos/string/CWStringConst.h"
 #include "gpos/test/CUnittest.h"
 
@@ -8,24 +10,32 @@
 #include "gpopt/base/CDistributionSpecHashed.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
+#include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/dsl/CDSLPlanTemplate.h"
+#include "gpopt/dsl/CDSLRuleEngine.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CLogicalLimit.h"
+#include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalAssert.h"
 #include "gpopt/operators/CLogicalMaxOneRow.h"
 #include "gpopt/operators/CLogicalProject.h"
 #include "gpopt/operators/CLogicalSequenceProject.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/operators/CScalarIf.h"
+#include "gpopt/operators/CScalarSubqueryAll.h"
+#include "gpopt/operators/CScalarSubqueryAny.h"
 #include "gpopt/operators/CScalarSubqueryExists.h"
+#include "gpopt/operators/CScalarSubqueryNotExists.h"
 #include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarWindowFunc.h"
 #include "gpopt/xforms/CDecorrelator.h"
+#include "gpopt/xforms/CXformFactory.h"
 #include "gpopt/xforms/CXformUtils.h"
 #include "naucrates/base/IDatumInt4.h"
 #include "naucrates/md/CMDIdGPDB.h"
@@ -105,6 +115,38 @@ PexprWindowRows(CMemoryPool *mp, CDSLTestFixture &fix,
 		pexprChild, pexprList);
 }
 
+CExpression *
+PexprWindowArgument(CMemoryPool *mp, COperator::EOperatorId origin,
+					CExpression *filtered, CColRef *selected, CColRef *col)
+{
+	if (origin == COperator::EopScalarSubquery)
+		return GPOS_NEW(mp) CExpression(mp,
+			GPOS_NEW(mp) CScalarSubquery(mp, selected, false, false), filtered);
+
+	CExpression *test = nullptr;
+	if (origin == COperator::EopScalarSubqueryExists || origin == COperator::EopScalarSubqueryNotExists)
+	{
+		COperator *op = origin == COperator::EopScalarSubqueryExists
+			? static_cast<COperator *>(GPOS_NEW(mp) CScalarSubqueryExists(mp))
+			: GPOS_NEW(mp) CScalarSubqueryNotExists(mp);
+		test = GPOS_NEW(mp) CExpression(mp, op, filtered);
+	}
+	else
+	{
+		auto *eq = col->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq);
+		eq->AddRef();
+		auto *name = GPOS_NEW(mp) CWStringConst(mp, GPOS_WSZ_LIT("="));
+		COperator *op = origin == COperator::EopScalarSubqueryAny
+			? static_cast<COperator *>(GPOS_NEW(mp) CScalarSubqueryAny(mp, eq, name, selected))
+			: GPOS_NEW(mp) CScalarSubqueryAll(mp, eq, name, selected);
+		test = GPOS_NEW(mp) CExpression(mp, op, filtered, CUtils::PexprScalarIdent(mp, col));
+	}
+	// MAX takes int4. Keep the boolean subquery inside its scalar context.
+	return GPOS_NEW(mp) CExpression(mp,
+		GPOS_NEW(mp) CScalarIf(mp, GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, GPDB_INT4_OID)),
+		test, CUtils::PexprScalarConstInt4(mp, 1), CUtils::PexprScalarConstInt4(mp, 0));
+}
+
 BOOL
 FBindingRoundTrip(CMemoryPool *mp, const CHAR *text, CExpression *source,
 				  BOOL reject = false)
@@ -162,7 +204,6 @@ CDSLOrderLimitTest::EresUnittest()
 			CDSLOrderLimitTest::EresUnittest_WindowRowsRoundTrip),
 		GPOS_UNITTEST_FUNC(CDSLOrderLimitTest::EresUnittest_WindowFilterBindings),
 		GPOS_UNITTEST_FUNC(CDSLOrderLimitTest::EresUnittest_WindowContextBindings),
-		GPOS_UNITTEST_FUNC(CDSLOrderLimitTest::EresUnittest_WindowDeferredBinding),
 		GPOS_UNITTEST_FUNC(
 			CDSLOrderLimitTest::EresUnittest_RowNumberConstructiveTarget),
 		GPOS_UNITTEST_FUNC(
@@ -687,60 +728,83 @@ CDSLOrderLimitTest::EresUnittest_WindowDeferredBinding()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
+	CAutoTraceFlag preserve(EopttracePreserveOpsForDSL, true);
+	CAutoTraceFlag trace(EopttracePrintDSLRule, true);
+	CAutoTraceFlag disable(GPOPT_DISABLE_XFORM_TF(CXform::ExfSequenceProject2Apply), true);
+	CXform *window = CXformFactory::Pxff()->Pxf(CXform::ExfDSLRuleWindow);
+	CAutoRef<CXformContext> context(GPOS_NEW(mp) CXformContext(mp));
+
+	// PostgreSQL supplies a frame even for OVER (). Exercise both ORCA forms.
 	for (BOOL framed : {false, true})
+	for (auto origin : {COperator::EopScalarSubquery, COperator::EopScalarSubqueryExists,
+						COperator::EopScalarSubqueryNotExists, COperator::EopScalarSubqueryAny,
+						COperator::EopScalarSubqueryAll, COperator::EopLogicalSelect})
 	{
 		CColRefArray *outer = nullptr, *inner = nullptr;
-		CExpression *input = fix.PexprLogicalGet("bind_window", 2, &outer);
-		CExpression *query = fix.PexprLogicalGet("bind_query", 1, &inner);
+		CAutoRef<CExpression> input(fix.PexprLogicalGet("bind_window", 2, &outer));
+		CAutoRef<CExpression> query(fix.PexprLogicalGet("bind_query", 1, &inner));
+		CAutoRef<CExpression> predicate(CUtils::PexprScalarEqCmp(mp, (*outer)[0], (*inner)[0]));
+		const BOOL motion = origin == COperator::EopLogicalSelect;
+		CAutoRef<CExpression> filtered(fix.PexprLogicalSelect(
+			motion ? input.Value() : query.Value(), predicate.Value()));
 		CWindowFrame *frame = framed ? GPOS_NEW(mp) CWindowFrame(mp,
 			CWindowFrame::EfsRows, CWindowFrame::EfbUnboundedPreceding,
 			CWindowFrame::EfbCurrentRow, nullptr, nullptr,
-			CWindowFrame::EfesNone, 0, 0, 0, true, false) : nullptr;
-		CExpression *source = PexprWindowRows(mp, fix, input, (*outer)[0], (*outer)[1],
-			framed ? PosOne(mp, (*outer)[1], EdslsortDesc) : nullptr, frame);
-		CExpression *function = (*(*(*source)[1])[0])[0];
-		function->PdrgPexpr()->Replace(0, GPOS_NEW(mp) CExpression(mp,
-			GPOS_NEW(mp) CScalarSubquery(mp, (*inner)[0], false, false), query));
-		const std::string pair = framed
-			? "Window<a0 o0 m0 w0>(Input<t0>)|Window<a1 o1 m1 w1>(Bind<n2 a3>(Input<t1>))|m1 := m0;"
-			: "WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a1 o1 w1>(Bind<n2 a3>(Input<t1>))|";
-		CDSLRule *rule = Prule(mp, (pair + "OutputAttrs(a4,t0);DepsDisjoint(w0,a2);"
-			"DepsDisjoint(a4,a2);t1 := t0;a1 := a0;o1 := o0;Context(n0) := w0;"
-			"Subquery(a2,t2) := n0;n2 := n0;a3 := a2;n1 := Column(a2);w1 := Context(w0,n1)").c_str());
-		GPOS_UNITTEST_ASSERT(nullptr != rule);
-		CDSLRulePrefixIndex index(mp);
-		index.Insert(rule, 0, source->Pop()->Eopid());
-		const char *window = "Window<a0 o0 m0 w0>(Input<t0>)|Input<t1>|t1 := t0";
-		const char *rows = "WindowRows<a0 o0 w0>(Input<t0>)|Input<t1>|t1 := t0";
-		auto *otherFrame = Prule(mp, framed ? rows : window);
-		auto *exists = Prule(mp, (std::string(framed ? window : rows) +
-			";Context(n0) := w0;BoolValue(p0) := n0;Exists(t2) := p0").c_str());
-		GPOS_UNITTEST_ASSERT(otherFrame && exists);
-		index.Insert(otherFrame, 1, source->Pop()->Eopid());
-		index.Insert(exists, 2, source->Pop()->Eopid());
-		otherFrame->Release();
-		exists->Release();
-		auto *candidates = index.PdrgpruleCandidates(mp, source);
-		GPOS_UNITTEST_ASSERT(candidates->Size() == 1 && (*candidates)[0] == rule);
-		candidates->Release();
+			CWindowFrame::EfesNone, 0, 0, 0, false, false) : nullptr;
+		CAutoRef<CExpression> source(PexprWindowRows(mp, fix, motion ? filtered.Value() : input.Value(),
+			(*outer)[0], (*outer)[1], framed ? PosOne(mp, (*outer)[1], EdslsortDesc) : nullptr, frame));
+		CExpression *function = (*(*(*source.Value())[1])[0])[0];
+		if (!motion)
+			function->PdrgPexpr()->Replace(0, PexprWindowArgument(
+				mp, origin, filtered.Reset(), (*inner)[0], (*outer)[1]));
 
-		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
-		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule).FMatch(rule->PfragSrc()->PopRoot(), source, model));
-		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model));
-		CExpression *target = CDSLInstantiator(mp).PexprInstantiate(rule, model);
-		GPOS_UNITTEST_ASSERT(nullptr != target);
+		CAutoRef<CXformResult> result(GPOS_NEW(mp) CXformResult(mp));
+		CAutoRef<CDSLRuleArray> candidates(CDSLRuleEngine::Instance()->PdrgpruleCandidates(
+			mp, source->Pop()->Eopid(), source.Value()));
+		for (ULONG i = 0; i < candidates->Size(); ++i)
+		{
+			const auto *rule = (*candidates.Value())[i];
+			const auto *root = rule->PfragSrc()->PopRoot();
+			GPOS_UNITTEST_ASSERT(root->Edslop() == (framed ? EdslopWindowFrame : EdslopWindowRows));
+			if (origin == COperator::EopScalarSubquery)
+			{
+				const auto *symbols = root->Pdrgpsym();
+				const auto mask = rule->Pexprdefs()->RequiredSubquery((*symbols)[symbols->Size() - 1]);
+				GPOS_UNITTEST_ASSERT(!mask || (mask & CDSLExpressionDefinitions::EsqScalar));
+			}
+		}
+		window->Transform(context.Value(), result.Value(), source.Value());
+		if (result->Size() != 1)
+			GPOS_TRACE_FORMAT("Window framed=%d source=%d alternatives=%lu", framed, origin, result->Size());
+		GPOS_UNITTEST_ASSERT(result->Size() == 1);
+		CExpression *target = (*result->Pdrgpexpr())[0];
+		if (motion)
+		{
+			GPOS_UNITTEST_ASSERT(target->Pop()->Eopid() == origin && (*target)[1]->Matches(predicate.Value()));
+			target = (*target)[0];
+			GPOS_UNITTEST_ASSERT((*target)[0] == input.Value() && (*target)[1]->Matches((*source.Value())[1]));
+		}
 		GPOS_UNITTEST_ASSERT(source->Pop()->Matches(target->Pop()));
-		GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftOuterCorrelatedApply == (*target)[0]->Pop()->Eopid());
-		GPOS_UNITTEST_ASSERT(query == (*(*target)[0])[1]);
-		CExpression *target_item = (*(*target)[1])[0];
-		GPOS_UNITTEST_ASSERT((*(*source)[1])[0]->Pop()->Matches(target_item->Pop()));
-		GPOS_UNITTEST_ASSERT(function->Pop()->Matches((*target_item)[0]->Pop()));
-		GPOS_UNITTEST_ASSERT(CScalarIdent::PopConvert((*(*target_item)[0])[0]->Pop())->Pcr() == (*inner)[0]);
-		target->Release();
-		model->Release();
-		rule->Release();
-		source->Release();
-		input->Release();
+		if (motion) continue;
+		CExpression *apply = (*target)[0];
+		GPOS_UNITTEST_ASSERT(apply->Pop()->Eopid() == COperator::EopLogicalLeftOuterCorrelatedApply);
+		auto *op = CLogicalApply::PopConvert(apply->Pop());
+		GPOS_UNITTEST_ASSERT(op->EopidOriginSubq() == origin && (*apply)[0] == input.Value());
+		CExpression *item = (*(*target)[1])[0];
+		GPOS_UNITTEST_ASSERT((*(*source.Value())[1])[0]->Pop()->Matches(item->Pop()));
+		GPOS_UNITTEST_ASSERT(function->Pop()->Matches((*item)[0]->Pop()));
+		CExpression *arg = (*(*item)[0])[0];
+		if (origin == COperator::EopScalarSubquery)
+		{
+			GPOS_UNITTEST_ASSERT((*apply)[1] == (*(*function)[0])[0]);
+			GPOS_UNITTEST_ASSERT((*op->PdrgPcrInner())[0] == (*inner)[0]);
+		}
+		else
+		{
+			GPOS_UNITTEST_ASSERT(arg->Pop()->Eopid() == COperator::EopScalarIf);
+			arg = (*arg)[0];
+		}
+		GPOS_UNITTEST_ASSERT(CScalarIdent::PopConvert(arg->Pop())->Pcr() == (*op->PdrgPcrInner())[0]);
 	}
 	return GPOS_OK;
 }
