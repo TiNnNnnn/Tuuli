@@ -31,6 +31,16 @@ FMatchConjunctionPartition(CMemoryPool *mp, const CDSLRule *rule,
 	CExpression *expression, CDSLModel *model, ULONG depth)
 {
 	CDSLConstraintChecker checker(mp);
+	auto tryPartition = [&](CExpression *first, CExpression *second) {
+		CDSLModel *trial = GPOS_NEW(mp) CDSLModel(mp);
+		const BOOL matched = model->FCopyExpressionBindingsTo(trial) &&
+			FMatchExpressionBinding(mp, rule, definition->PsymOperand(0), first, trial, depth + 1) &&
+			FMatchExpressionBinding(mp, rule, definition->PsymOperand(1), second, trial, depth + 1) &&
+			checker.FCheckCapturedScalarProperties(rule, trial, model) &&
+			trial->FCopyExpressionBindingsTo(model);
+		trial->Release();
+		return matched;
+	};
 	// Equality guards classify each leaf; complete coverage is checked after grouping.
 	for (ULONG c = 0; c < rule->Pdrgpcon()->Size(); ++c)
 	{
@@ -39,6 +49,27 @@ FMatchConjunctionPartition(CMemoryPool *mp, const CDSLRule *rule,
 		const auto *key = rule->Pexprdefs()->PsymRefRoot((*constraint->Pdrgpsym())[0]);
 		ULONG side = key == definition->PsymOperand(0) ? 0 : 1;
 		if (key != definition->PsymOperand(side)) continue;
+		// For two opaque captures only a swap adds to the ordered match below.
+		// Keep trial order when another guard can propose a different partition.
+		if (2 == expression->Arity() && !CPredicateUtils::FAnd((*expression)[0]) &&
+			!CPredicateUtils::FAnd((*expression)[1]) &&
+			!rule->Pexprdefs()->Pdef(definition->PsymOperand(0)) &&
+			!rule->Pexprdefs()->Pdef(definition->PsymOperand(1)))
+		{
+			ULONG next = c + 1;
+			while (next < rule->Pdrgpcon()->Size() &&
+				   EdslconCorrelationEquality != (*rule->Pdrgpcon())[next]->Edslcon())
+				++next;
+			if (next == rule->Pdrgpcon()->Size())
+			{
+				auto isKey = [&](ULONG i) {
+					return checker.FCorrelationEqualityConjunct(
+						rule, constraint, key, (*expression)[i], model);
+				};
+				return isKey(1 - side) && !isKey(side) &&
+					tryPartition((*expression)[1], (*expression)[0]);
+			}
+		}
 		CExpressionArray *conjuncts = CPredicateUtils::PdrgpexprConjuncts(mp, expression);
 		CExpressionArray *parts[2] = {GPOS_NEW(mp) CExpressionArray(mp),
 			GPOS_NEW(mp) CExpressionArray(mp)};
@@ -66,13 +97,9 @@ FMatchConjunctionPartition(CMemoryPool *mp, const CDSLRule *rule,
 			}
 			else captures[i] = CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopAnd, parts[i]);
 		}
-		CDSLModel *trial = GPOS_NEW(mp) CDSLModel(mp);
-		const BOOL matched = model->FCopyExpressionBindingsTo(trial) &&
-			FMatchExpressionBinding(mp, rule, definition->PsymOperand(0), captures[0], trial, depth + 1) &&
-			FMatchExpressionBinding(mp, rule, definition->PsymOperand(1), captures[1], trial, depth + 1) &&
-			checker.FCheckCapturedScalarProperties(rule, trial, model) &&
-			trial->FCopyExpressionBindingsTo(model);
-		trial->Release(); captures[0]->Release(); captures[1]->Release();
+		const BOOL matched = tryPartition(captures[0], captures[1]);
+		captures[0]->Release();
+		captures[1]->Release();
 		if (matched) return true;
 	}
 	return false;

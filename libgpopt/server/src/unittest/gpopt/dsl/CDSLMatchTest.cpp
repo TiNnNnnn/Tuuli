@@ -98,8 +98,9 @@ CDSLMatchTest::EresUnittest_ConjunctionKeyPartition()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
-	for (ULONG mode = 0; mode < 9; ++mode)
+	for (ULONG mode = 0; mode < 11; ++mode)
 	{
+		const BOOL binary = mode >= 9;
 		const std::string text =
 			"InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|"
 			"InnerJoin<p3 a5 a6>(Input<t2>,Input<t3>)|"
@@ -116,7 +117,7 @@ CDSLMatchTest::EresUnittest_ConjunctionKeyPartition()
 		CExpression *left = fix.PexprLogicalGet("left", 2, &left_columns);
 		CExpression *right = fix.PexprLogicalGet("right", 2, &right_columns);
 		CExpression *residual = fix.PexprEqPred((*left_columns)[0], (*left_columns)[1]);
-		if (mode == 5 || mode >= 7)
+		if (mode == 5 || (mode >= 7 && !binary))
 		{
 			residual->Release();
 			CColRefArray *query_columns = nullptr;
@@ -127,21 +128,25 @@ CDSLMatchTest::EresUnittest_ConjunctionKeyPartition()
 				CUtils::PexprScalarConstInt4(mp, 0));
 		}
 		CExpressionArray *children = GPOS_NEW(mp) CExpressionArray(mp);
-		children->Append(fix.PexprEqPred((*left_columns)[0], (*right_columns)[0]));
-		children->Append(residual);
-		CExpressionArray *tail = GPOS_NEW(mp) CExpressionArray(mp);
-		if (mode != 4) tail->Append(fix.PexprEqPred((*right_columns)[1], (*left_columns)[1]));
-		tail->Append(fix.PexprEqPred((*left_columns)[0], (*right_columns)[0]));
-		if (mode == 6)
-			for (ULONG i = 0; i < 64; ++i)
-				tail->Append(fix.PexprEqPred((*left_columns)[i % 2], (*right_columns)[i % 2]));
-		if (mode == 2)
-			children->Append(CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopAnd, tail));
-		else
+		auto *key = fix.PexprEqPred((*left_columns)[0], (*right_columns)[0]);
+		children->Append(mode == 10 ? residual : key);
+		children->Append(mode == 10 ? key : residual);
+		if (!binary)
 		{
-			for (ULONG i = 0; i < tail->Size(); ++i)
-			{ (*tail)[i]->AddRef(); children->Append((*tail)[i]); }
-			tail->Release();
+			CExpressionArray *tail = GPOS_NEW(mp) CExpressionArray(mp);
+			if (mode != 4) tail->Append(fix.PexprEqPred((*right_columns)[1], (*left_columns)[1]));
+			tail->Append(fix.PexprEqPred((*left_columns)[0], (*right_columns)[0]));
+			if (mode == 6)
+				for (ULONG i = 0; i < 64; ++i)
+					tail->Append(fix.PexprEqPred((*left_columns)[i % 2], (*right_columns)[i % 2]));
+			if (mode == 2)
+				children->Append(CUtils::PexprScalarBoolOp(mp, CScalarBoolOp::EboolopAnd, tail));
+			else
+			{
+				for (ULONG i = 0; i < tail->Size(); ++i)
+				{ (*tail)[i]->AddRef(); children->Append((*tail)[i]); }
+				tail->Release();
+			}
 		}
 		CExpression *predicate = CUtils::PexprScalarBoolOp(mp,
 			mode == 3 ? CScalarBoolOp::EboolopOr : CScalarBoolOp::EboolopAnd, children);
@@ -151,13 +156,15 @@ CDSLMatchTest::EresUnittest_ConjunctionKeyPartition()
 		const auto *definition = rule->Pexprdefs()->Pdef(root);
 		const BOOL matched = CDSLMatcher(mp, rule).FMatch(rule->PfragSrc()->PopRoot(), join, model) &&
 			CDSLConstraintChecker(mp).FCheck(rule, model);
-		BOOL valid = mode == 3 || mode == 4 || mode >= 7 ? !matched : matched;
+		const BOOL reject = mode == 3 || mode == 4 || mode == 7 || mode == 8;
+		BOOL valid = matched != reject;
 		if (matched)
 		{
 			const auto *keys = definition->PsymOperand(mode == 1 ? 1 : 0);
 			valid = valid && model->PexprPred(root) == predicate &&
 				model->PexprPred(definition->PsymOperand(mode == 1 ? 0 : 1)) == residual &&
-				model->PexprPred(keys)->Arity() == (mode == 6 ? 67 : 3);
+				(binary ? model->PexprPred(keys) == key
+						: model->PexprPred(keys)->Arity() == (mode == 6 ? 67 : 3));
 		}
 		model->Release(); join->Release(); predicate->Release();
 		left->Release(); right->Release(); rule->Release();

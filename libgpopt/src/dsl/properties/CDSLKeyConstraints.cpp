@@ -127,6 +127,15 @@ PcrEqualityOperand(CExpression *pexpr)
 }
 
 BOOL
+FEqualityColumns(CExpression *expr, const CColRef *&left, const CColRef *&right)
+{
+	if (2 != expr->Arity() || !CPredicateUtils::IsEqualityOp(expr)) return false;
+	left = PcrEqualityOperand((*expr)[0]);
+	right = PcrEqualityOperand((*expr)[1]);
+	return left && right;
+}
+
+BOOL
 FCollectCrossEqualityColumns(CExpression *pexprPred,
 							 const CColRefSet *pcrsLocal,
 							 const CColRefSet *pcrsOuter,
@@ -150,17 +159,8 @@ FCollectCrossEqualityColumns(CExpression *pexprPred,
 		}
 		return true;
 	}
-	if (!CPredicateUtils::IsEqualityOp(pexprPred) || 2 != pexprPred->Arity())
-	{
-		return false;
-	}
-
-	const CColRef *pcrLeft = PcrEqualityOperand((*pexprPred)[0]);
-	const CColRef *pcrRight = PcrEqualityOperand((*pexprPred)[1]);
-	if (nullptr == pcrLeft || nullptr == pcrRight)
-	{
-		return false;
-	}
+	const CColRef *pcrLeft, *pcrRight;
+	if (!FEqualityColumns(pexprPred, pcrLeft, pcrRight)) return false;
 	if (pcrsLocal->FMember(pcrLeft) && pcrsOuter->FMember(pcrRight))
 	{
 		pcrsSeenLocal->Include(const_cast<CColRef *>(pcrLeft));
@@ -186,6 +186,18 @@ FCorrelationEqualityHolds(CMemoryPool *mp, CExpression *pexprPred,
 		0 == pdrgpcrOuter->Size())
 	{
 		return false;
+	}
+
+	// One column per side makes disjointness and complete coverage direct id tests.
+	if (1 == pdrgpcrLocal->Size() && 1 == pdrgpcrOuter->Size() &&
+		!CPredicateUtils::FAnd(pexprPred))
+	{
+		const CColRef *left, *right;
+		const auto local = (*pdrgpcrLocal)[0]->Id();
+		const auto outer = (*pdrgpcrOuter)[0]->Id();
+		return local != outer && FEqualityColumns(pexprPred, left, right) &&
+			((left->Id() == local && right->Id() == outer) ||
+			 (left->Id() == outer && right->Id() == local));
 	}
 
 	CColRefSet *pcrsLocal = GPOS_NEW(mp) CColRefSet(mp);
@@ -224,17 +236,8 @@ CollectConnectedColumns(CExpression *pexprPred,
 		}
 		return;
 	}
-	if (!CPredicateUtils::IsEqualityOp(pexprPred))
-	{
-		return;
-	}
-
-	const CColRef *pcrLeft = PcrEqualityOperand((*pexprPred)[0]);
-	const CColRef *pcrRight = PcrEqualityOperand((*pexprPred)[1]);
-	if (nullptr == pcrLeft || nullptr == pcrRight)
-	{
-		return;
-	}
+	const CColRef *pcrLeft, *pcrRight;
+	if (!FEqualityColumns(pexprPred, pcrLeft, pcrRight)) return;
 	if (pcrsCandidate->FMember(pcrLeft) && pcrsJoined->FMember(pcrRight))
 	{
 		pcrsConnected->Include(const_cast<CColRef *>(pcrLeft));
@@ -451,6 +454,8 @@ CDSLConstraintChecker::FCorrelationEqualityConjunct(const CDSLRule *rule,
 	CExpression *expression, const CDSLModel *model) const
 {
 	if (!rule->FUsesTypedBindings()) return false;
+	const CColRef *left, *right;
+	if (!FEqualityColumns(expression, left, right)) return false;
 	CDSLModel *trial = GPOS_NEW(m_mp) CDSLModel(m_mp);
 	CDSLInstantiator materializer(m_mp);
 	const auto *symbols = constraint->Pdrgpsym();
