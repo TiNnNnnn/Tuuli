@@ -4,10 +4,19 @@ import json
 import unittest
 from unittest.mock import patch
 
-from check_planning_time import measure
+from check_planning_time import inventory, measure
 
 
 class PlanningTimeTest(unittest.TestCase):
+    @patch("check_planning_time.run_plan")
+    def test_inventory_counts_only_enabled_cbo_rules(self, run):
+        run.return_value = "\n".join("DSL_TRACE " + json.dumps({
+            "kind": "rule_summary", "rule_hash": str(i), "rule_id": i,
+            "policy_enabled": enabled, "placement": placement,
+        }) for i, (enabled, placement) in enumerate([(True, "cbo"), (False, "cbo"), (True, "rbo")]))
+        self.assertEqual(inventory(None, "join_search.policy"), {"0": 0})
+        self.assertEqual(run.call_args.args[2]["policy"], "join_search.policy")
+
     @patch("check_planning_time.run_sql")
     def test_warmup_order_median_and_fallback(self, run):
         def check(dsl, optimizer="pg_orca"):

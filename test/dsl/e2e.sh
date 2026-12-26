@@ -29,6 +29,7 @@ Usage: $0 [-t CASE]...
   --check-planning-time
                    Compare native and equal-count replacement libraries per SQL
                    (main replacement cases, DPHyper on, no execution or golden checks)
+                   DSL_E2E_PLANNING_POLICY selects a policy file in the policy directory
   --suite NAME    Run an isolated fixture library under e2e/suites/NAME
   -x, --disable-xform XFORM
                    Disable one native xform in every state; may be repeated

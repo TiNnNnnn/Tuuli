@@ -272,6 +272,24 @@ FApplyField(SDSLRulePolicy *entry, const std::string &key,
 			return false;
 		}
 	}
+	else if ("simple_inner_equality" == key)
+	{
+		BOOL simple;
+		if (!FParseBool(value, &simple))
+		{
+			AppendError(pstrErrors, ulLine, "simple_inner_equality must be true or false");
+			return false;
+		}
+		entry->m_simpleInnerEquality = simple;
+	}
+	else if ("min_inner_outer_ratio" == key)
+	{
+		if (!FParseUnsigned(value, &entry->m_minInnerOuterRatio) || !entry->m_minInnerOuterRatio)
+		{
+			AppendError(pstrErrors, ulLine, "min_inner_outer_ratio must be a positive integer");
+			return false;
+		}
+	}
 	else if ("priority" == key)
 	{
 		if (!FParseSigned(value, &entry->m_iPriority))
@@ -369,6 +387,13 @@ CDSLPolicyLoader::PpolicyLoadBuffer(CMemoryPool *mp, const CHAR *szContent,
 			if (nullptr != pstrErrors)
 				pstrErrors->AppendCharArray(
 					"a CBO rule must use the explore phase\n");
+			return;
+		}
+		if (current.FHasJoinGuard() &&
+			(EdslplacementCBO != current.m_edslplacement || "*" == identity))
+		{
+			fValid = false;
+			if (pstrErrors) pstrErrors->AppendCharArray("join guards require an explicit CBO rule\n");
 			return;
 		}
 		policy->Append(current);
@@ -554,6 +579,13 @@ CDSLPolicySnapshot::PsnapshotCompile(CMemoryPool *mp,
 			}
 			if (EdsleffectJoinReordering == resolved.m_edsleffect)
 				resolved.m_edslplacement = EdslplacementRejected;
+		}
+		if (resolved.FHasJoinGuard() &&
+			!CDSLOpKindTable::FJoin(rule->PfragSrc()->PopRoot()->Edslop()))
+		{
+			if (pstrErrors) pstrErrors->AppendCharArray("join guards require a join source\n");
+			GPOS_DELETE(snapshot);
+			return nullptr;
 		}
 		const ULONG policyIndex = (ULONG) snapshot->m_policies.size();
 		snapshot->m_policies.push_back(resolved);

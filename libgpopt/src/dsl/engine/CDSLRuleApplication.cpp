@@ -3,12 +3,14 @@
 
 #include "CDSLRuleTrace.h"
 #include "gpos/common/CAutoRef.h"
+#include "gpos/error/CAutoTrace.h"
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLPolicy.h"
 #include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/operators/CLogical.h"
+#include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/search/CGroup.h"
 #include "gpopt/search/CGroupExpression.h"
 #include "naucrates/traceflags/traceflags.h"
@@ -17,6 +19,52 @@ using namespace gpopt;
 
 namespace
 {
+// Ask for child statistics only after the predicate test. Never derive stats
+// on a completed group or assume a missing estimate means zero rows.
+std::optional<DOUBLE>
+InputRows(CMemoryPool *mp, CExpression *input)
+{
+	const auto *stats = input->Pstats();
+	if (!stats && input->Pgexpr())
+	{
+		auto *group = input->Pgexpr()->Pgroup();
+		if (!group->Pstats() && !group->FImplemented() && !group->FDuplicateGroup() &&
+			group->FStatsDerivable(mp))
+		{
+			CExpressionHandle handle(mp);
+			handle.Attach(input->Pgexpr());
+			handle.DeriveStats(mp, mp, nullptr, nullptr);
+		}
+		stats = group->Pstats();
+	}
+	if (!stats) return std::nullopt;
+	return stats->Rows().Get();
+}
+
+const CHAR *
+JoinSkipReason(CMemoryPool *mp, const SDSLRulePolicy &policy, CExpression *expr)
+{
+	if (expr->Arity() != 3 || !(*expr)[2]->Pop()->FScalar()) return nullptr;
+	auto *outer = (*expr)[0];
+	auto *inner = (*expr)[1];
+	if (policy.m_simpleInnerEquality)
+	{
+		auto *cols = inner->DeriveOutputColumns();
+		const BOOL simple = cols->Size() &&
+			CPredicateUtils::FSimpleEqualityUsingCols(mp, (*expr)[2], cols);
+		if (simple != *policy.m_simpleInnerEquality) return "simple_inner_equality";
+	}
+	if (policy.m_minInnerOuterRatio)
+	{
+		const auto left = InputRows(mp, outer);
+		if (!left || *left <= 0) return nullptr;
+		const auto right = InputRows(mp, inner);
+		if (right && *right / *left < policy.m_minInnerOuterRatio)
+			return "min_inner_outer_ratio";
+	}
+	return nullptr;
+}
+
 // A DSL target is inserted into the source expression's Memo group. Reused
 // target subtrees may already belong to the Memo; none may depend on that
 // source group, otherwise insertion would add a relational back-edge and
@@ -120,6 +168,21 @@ CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
 		// budget_exhausted, which follows a complete source match and target build.
 		TraceDSLRule(mp, ulRuleId, EdsltraceBudgetSkipped, prule, pexpr);
 		return nullptr;
+	}
+
+	if (policy && policy->FHasJoinGuard())
+	{
+		if (const CHAR *reason = JoinSkipReason(mp, *policy, pexpr))
+		{
+			if (GPOS_FTRACE(EopttracePrintDSLRule))
+			{
+				CAutoTrace trace(mp);
+				trace.Os() << "DSL_TRACE {\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\""
+						   << prule->SzIdentity() << "\",\"reason\":\"" << reason
+						   << "\",\"route_sequence\":" << poctxt->UlDSLRouteSequence(pexpr) << "}" << std::endl;
+			}
+			return nullptr;
+		}
 	}
 
 	auto decision = Evaluate(mp, prule, pexpr);

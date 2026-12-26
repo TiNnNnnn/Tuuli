@@ -7,17 +7,18 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
-from run_e2e_cases import XFORM_RE, parse_args, read_records, run_plan, run_sql, selected
+from run_e2e_cases import XFORM_RE, parse_args, policy_setting, read_records, run_plan, run_sql, selected
 
 
-def inventory(args):
+def inventory(args, policy=None):
     # Each probe opens a fresh backend. Only e2e.sh's disposable bundle changes.
-    output = run_plan(args, "SELECT k FROM dsl_eq_right", {"trace": True, "xform_trace": False})
+    output = run_plan(args, "SELECT k FROM dsl_eq_right",
+                      {"trace": True, "xform_trace": False, "policy": policy})
     return {r["rule_hash"]: r["rule_id"] for r in read_records(output)
-            if r["kind"] == "rule_summary"}
+            if r["kind"] == "rule_summary" and r["policy_enabled"] and r["placement"] == "cbo"}
 
 
-def configure(args, cases):
+def configure(args, cases, policy=None):
     # Freeze the roster before applying -t. A one-to-one fixture association
     # controls rule count, not semantic equivalence or complete branch coverage.
     by_xform = defaultdict(set)
@@ -38,14 +39,15 @@ def configure(args, cases):
     ids = {rules[h] for h in hashes}
     bundle.write_text("".join(line for n, line in enumerate(lines, 1)
                               if n in ids or line.lstrip().startswith("#")))
-    if set(inventory(args)) != hashes:
-        raise ValueError("loaded DSL identities do not match the replacement roster")
+    if set(inventory(args, policy)) != hashes:
+        raise ValueError("enabled CBO rules do not match the replacement roster")
     return roster
 
 
-def measure(args, query, roster):
+def measure(args, query, roster, policy=None):
     # The same backend sees both states. Drop a warm-up pair and alternate order.
     xforms = ",".join(sorted(roster))
+    settings = policy_setting(args, {"policy": policy})
     steps = ["LOAD 'pg_orca'; SET pg_orca.enable_orca=on; SET pg_orca.enable_dphyper=on;"
              " SET pg_orca.dphyper_shadow=off; SET pg_orca.trace_dsl_rule=off;"
              " SET optimizer_print_xform=off; SET optimizer_print_xform_results=off;"]
@@ -54,6 +56,7 @@ def measure(args, query, roster):
         dsl = mode == "dsl"
         steps.append(f"SET pg_orca.enable_dsl_rule={'on' if dsl else 'off'};"
                      f" SET pg_orca.dsl_only_xforms='{xforms if dsl else ''}';"
+                     f" {settings if dsl else 'RESET pg_orca.dsl_rule_policy_path;'}"
                      f" EXPLAIN (FORMAT JSON, SUMMARY ON) {query.rstrip().removesuffix(';')}\n;")
     output = run_sql(args, "\n".join(steps), tuples_only=True).strip()
     samples = {"native": [], "dsl": []}
@@ -85,14 +88,15 @@ def main():
         raise ValueError("no replacement cases selected")
     path = args.artifact_dir / "planning-time.json"
     path.unlink(missing_ok=True)
-    roster = configure(args, cases)
+    policy = os.environ.get("DSL_E2E_PLANNING_POLICY")
+    roster = configure(args, cases, policy)
     results = {}
     for name in names:
         try:
-            results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster)
+            results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster, policy)
         except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
             results[name] = {"status": "error", "reason": str(exc)[:500]}
-    path.write_text(json.dumps({"replacements": roster, "cases": results}, indent=2) + "\n")
+    path.write_text(json.dumps({"replacements": roster, "policy": policy, "cases": results}, indent=2) + "\n")
     passed = sum(r["status"] == "pass" for r in results.values())
     print(f"{len(roster)} replacements, {passed}/{len(results)} passed. Report at {path}")
     return int(passed != len(results))

@@ -12,6 +12,24 @@
   },
   "plans": [
     {
+      "name": "join_search",
+      "xform_trace": false,
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "join_search.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"f4f88c66b44af0d7\",\"reason\":\"simple_inner_equality\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
+      ]
+    },
+    {
       "name": "typed-membership",
       "trace": true,
       "disable_xforms": [

@@ -12,6 +12,7 @@
 #ifndef GPOPT_CDSLPolicy_H
 #define GPOPT_CDSLPolicy_H
 
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -67,6 +68,11 @@ struct SDSLRulePolicy
 	ULONG m_ulBudgetPerNode;
 	ULONG m_ulBudgetPerRule;
 	ULONG m_ulBudgetPerQuery;
+	// Optional search preferences for binary joins, never equivalence premises.
+	std::optional<BOOL> m_simpleInnerEquality;
+	ULONG m_minInnerOuterRatio = 0;
+
+	BOOL FHasJoinGuard() const { return m_simpleInnerEquality.has_value() || m_minInnerOuterRatio; }
 
 	SDSLRulePolicy();
 };

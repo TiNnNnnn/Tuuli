@@ -6,6 +6,7 @@
 #include <cstring>
 #include <string>
 
+#include "gpos/common/CAutoRef.h"
 #include "gpos/memory/CAutoMemoryPool.h"
 #include "gpos/string/CWStringDynamic.h"
 #include "gpos/test/CUnittest.h"
@@ -380,6 +381,17 @@ CDSLPolicyTest::EresUnittest_StrictLoader()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CWStringDynamic errors(mp);
+	for (const auto *text : {
+			 "- rule: '*'\n  simple_inner_equality: false\n",
+			 "- rule: 0123456789abcdef\n  simple_inner_equality: unknown\n",
+			 "- rule: 0123456789abcdef\n  min_inner_outer_ratio: 0\n",
+			 "- rule: 0123456789abcdef\n  min_inner_outer_ratio: -2\n",
+			 "- rule: 0123456789abcdef\n  placement: rbo\n  phase: normalize\n  min_inner_outer_ratio: 2\n"})
+	{
+		CAutoRef<CDSLPolicy> rejected(CDSLPolicyLoader::PpolicyLoadBuffer(mp, text, &errors));
+		GPOS_UNITTEST_ASSERT(!rejected.Value());
+		errors.Reset();
+	}
 	const CHAR *invalidUnknown =
 		"rule: 0123456789abcdef\nplacement: cbo\nunknown: value\n";
 	CDSLPolicy *policy = CDSLPolicyLoader::PpolicyLoadBuffer(

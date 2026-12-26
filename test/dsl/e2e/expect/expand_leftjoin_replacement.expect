@@ -17,6 +17,23 @@
   },
   "plans": [
     {
+      "name": "join_search",
+      "xform_trace": false,
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftOuter2InnerUnionAllLeftAntiSemiJoin"
+      ],
+      "policy": "join_search.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"927b06cd533ddd48\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
+    },
+    {
       "name": "native",
       "dsl": false,
       "trace": true,

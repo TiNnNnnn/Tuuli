@@ -2,6 +2,24 @@
   "description": "DSL 外连接展开保留异构列类型、varchar/numeric typmod、NULL 键及重复行；关闭原生展开和对应物理外连接以强制使用 DSL 替代",
   "plans": [
     {
+      "name": "join_search",
+      "xform_trace": false,
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftOuter2InnerUnionAllLeftAntiSemiJoin"
+      ],
+      "policy": "join_search.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"927b06cd533ddd48\",\"reason\":\"min_inner_outer_ratio\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"927b06cd533ddd48\""
+      ]
+    },
+    {
       "name": "replacement",
       "trace": true,
       "disable_xforms": [
