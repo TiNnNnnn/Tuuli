@@ -318,7 +318,7 @@ FSelectionChainRejectsNull(CMemoryPool *mp, CExpression *pexpr,
 
 // A global fixed slice can change row identities without changing row count.
 // Its input still needs the full demand and repeatability checks.
-static BOOL
+BOOL
 FCardinalityInputProvablySafe(CExpression *expr, BOOL deterministic)
 {
 	while (COperator::EopLogicalLimit == expr->Pop()->Eopid())

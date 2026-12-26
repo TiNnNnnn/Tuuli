@@ -101,16 +101,41 @@
       "trace": true,
       "disable_xforms": [
         "CXformIntersect2Join",
-        "CXformImplementSetOp"
+        "CXformImplementSetOp",
+        "CXformLeftSemiJoin2CrossProduct"
       ],
       "policy": "isolate_empty_distinct.policy",
+      "stats_experiment": "intersect_zero_product.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0b18c35ac61e866c\"",
-        "\"status\":\"duplicate\",\"rule_hash\":\"f4f88c66b44af0d7\""
+        "\"status\":\"duplicate\",\"rule_hash\":\"f4f88c66b44af0d7\"",
+        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "be07607876138dbc",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalConstTableGet",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLimit",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],

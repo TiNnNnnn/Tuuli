@@ -42,6 +42,8 @@ BOOL FDeferredColumnsProvablySafe(CExpression *source, const CColRefSet *used,
 // Sufficient evidence that early termination and full evaluation agree.
 // Also accepts scalar operands using the same totality/repeatability checks.
 BOOL FQueryDemandInsensitive(CExpression *pexpr);
+// Only row counts are observed. Keep all expressions, including projected items.
+BOOL FCardinalityInputProvablySafe(CExpression *expr, BOOL deterministic);
 BOOL FExistenceInputProvablySafe(CExpression *expr, BOOL deterministic = false);
 BOOL FProjectSetCollapseSafe(CExpression *upper, CExpression *lower);
 BOOL FSetInputsDemandInsensitive(gpos::CMemoryPool *mp, CExpression *setop);

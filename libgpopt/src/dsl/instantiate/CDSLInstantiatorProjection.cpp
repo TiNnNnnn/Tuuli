@@ -467,12 +467,12 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 	}
 
 	// LIMIT 1 implements zero-column DISTINCT only when early termination is safe.
-	if (distinct && !schema->Size())
+	if (!schema->Size() && (distinct || (identity && !input->Pgexpr())))
 	{
-		if (!dslproperties::FQueryDemandInsensitive(input)) return nullptr;
-		// Empty-tuple DISTINCT may itself emit SemiJoin(unit, input, TRUE).
-		// Strip the identity factor before lowering to avoid nesting it on every rewrite.
-		if (COperator::EopLogicalInnerJoin == input->Pop()->Eopid() &&
+		if (distinct && !dslproperties::FQueryDemandInsensitive(input)) return nullptr;
+		// The one-row, zero-column relation is the identity of a Cartesian
+		// product. A plain projection must retain every occurrence.
+		if (COperator::EopLogicalInnerJoin == input->Pop()->Eopid() && input->Arity() == 3 &&
 			CUtils::FScalarConstTrue((*input)[2]))
 		{
 			for (ULONG i = 0; i < 2; ++i)
@@ -482,11 +482,15 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 				auto *table = CLogicalConstTableGet::PopConvert(op);
 				if (0 != table->PdrgpcrOutput()->Size() || 1 != table->Pdrgpdrgpdatum()->Size()) continue;
 				CExpression *other = (*input)[1 - i];
+				if (!distinct && !dslproperties::FCardinalityInputProvablySafe(other, true)) break;
 				other->AddRef();
-				return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, other);
+				if (distinct) return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, other);
+				child.Reset()->Release();
+				child = other;
+				break;
 			}
 		}
-		return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, child.Reset());
+		if (distinct) return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, child.Reset());
 	}
 	auto *project = PexprProjectWithoutSelfAliases(m_mp, child.Reset(), list.Reset());
 	if (!project || (!distinct && !p.carrier)) return project;

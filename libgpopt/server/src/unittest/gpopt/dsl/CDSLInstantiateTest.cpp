@@ -1267,6 +1267,7 @@ EresEmptyProjectIdempotence()
 			target->DeriveOutputColumns()->Equals(source->DeriveOutputColumns()));
 	}
 	// Only the one-row, zero-column table is a multiplicative identity.
+	for (BOOL distinct : {false, true})
 	for (BOOL swap : {false, true})
 	for (ULONG size : {0U, 1U, 2U})
 	for (BOOL truth : {false, true})
@@ -1277,16 +1278,25 @@ EresEmptyProjectIdempotence()
 			mp, GPOS_NEW(mp) CColRefArray(mp), rows));
 		CAutoRef<CExpression> source(GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalLeftSemiJoin(mp),
 			left, fix.PexprLogicalGet("right", 1), CUtils::PexprScalarConstBool(mp, truth)));
-		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, swap
-			? "SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj*<a2>(InnerJoin<p0 a1 a0>(Input<t1>,Input<t0>))|OutputAttrs(a2,t0)"
-			: "SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj*<a2>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|OutputAttrs(a2,t0)"));
+		const std::string project = distinct ? "Proj*" : "Proj";
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp,
+			("SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|" + project + "<a2>(" +
+			 (swap ? "InnerJoin<p0 a1 a0>(Input<t1>,Input<t0>)" :
+					 "InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)") + ")|OutputAttrs(a2,t0)").c_str()));
 		GPOS_UNITTEST_ASSERT(rule.Value());
 		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
 		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(
 			rule->PfragSrc()->PopRoot(), source.Value(), model.Value()));
 		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()));
 		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
-		GPOS_UNITTEST_ASSERT(target.Value() && target->Matches(source.Value()) == (1 == size && truth));
+		GPOS_UNITTEST_ASSERT(target.Value());
+		if (distinct)
+			GPOS_UNITTEST_ASSERT(target->Matches(source.Value()) == (1 == size && truth));
+		else
+		{
+			GPOS_UNITTEST_ASSERT(COperator::EopLogicalProject == target->Pop()->Eopid());
+			GPOS_UNITTEST_ASSERT(((*target)[0] == (*source)[1]) == (1 == size && truth));
+		}
 	}
 	return GPOS_OK;
 }
