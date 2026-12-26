@@ -8,6 +8,7 @@
 
 #include "gpopt/base/CDrvdPropRelational.h"
 #include "gpopt/base/CUtils.h"
+#include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/operators/CLogicalApply.h"
@@ -18,6 +19,7 @@
 #include "gpopt/search/CGroupExpression.h"
 #include "gpopt/search/CGroupProxy.h"
 #include "gpos/common/CAutoRef.h"
+#include "naucrates/traceflags/traceflags.h"
 
 #include <memory>
 #include <unordered_set>
@@ -542,6 +544,16 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 	// prefix. Do not build their conservative witness after all such rules have
 	// exhausted their configured alternative budget.
 	const auto op = pgexprRoot->Pop()->Eopid();
+	// Detailed traces retain the rejected bindings and their input trees.
+	if (COperator::EopLogicalCTEAnchor == op && !m_ulFallbackRules &&
+		!GPOS_FTRACE(EopttracePrintDSLRule) && pgexprRoot->Pgroup() &&
+		pgexprRoot->Pgroup()->Pdp() && pgexprRoot->Pgroup()->Pdp()->IsComplete())
+	{
+		CExpressionHandle handle(mp);
+		handle.Attach(pgexprRoot);
+		if (!CDSLMatcher::FCanInlineCTEAnchor(handle))
+			return pdrgpexpr;
+	}
 	// FMatchOn binds the intersection of these two sets as the correlation slot.
 	if (m_requiresUncorrelatedApply && pgexprRoot->Arity() == 3 &&
 		CUtils::FApply(pgexprRoot->Pop()))

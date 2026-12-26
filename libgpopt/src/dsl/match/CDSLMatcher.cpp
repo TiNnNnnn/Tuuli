@@ -20,6 +20,7 @@
 
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/dsl/CDSLMatchView.h"
+#include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/operators/CLogicalCTEAnchor.h"
 #include "gpopt/operators/CLogicalCTEConsumer.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
@@ -172,6 +173,20 @@ CDSLMatcher::FMatchSource(CExpression *source, CDSLModel **model)
 }
 
 BOOL
+CDSLMatcher::FCanInlineCTEAnchor(CExpressionHandle &handle)
+{
+	const ULONG id = CLogicalCTEAnchor::PopConvert(handle.Pop())->Id();
+	auto *ctes = COptCtxt::PoctxtFromTLS()->Pcteinfo();
+	const ULONG consumers = ctes->UlConsumers(id);
+	auto *origin = handle.Pexpr() ? handle.Pexpr()->Pgexpr() : handle.Pgexpr();
+	return consumers &&
+		(ctes->FEnableInlining() || 1 == consumers || handle.DeriveOuterReferences()->Size()) &&
+		CXformUtils::FInlinableCTE(id) &&
+		(GPOS_FTRACE(EopttraceExpandFullJoin) || !origin ||
+		 CXform::ExfExpandFullOuterJoin != origin->ExfidOrigin());
+}
+
+BOOL
 CDSLMatcher::FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 							CDSLModel *pmodel) const
 {
@@ -215,21 +230,10 @@ CDSLMatcher::FMatchInternal(const CDSLOp *pop, CExpression *pexpr,
 		{
 			return false;
 		}
-		CLogicalCTEAnchor *popAnchor =
-			CLogicalCTEAnchor::PopConvert(pexpr->Pop());
-		CCTEInfo *pcteinfo = COptCtxt::PoctxtFromTLS()->Pcteinfo();
-		const ULONG ulConsumers = pcteinfo->UlConsumers(popAnchor->Id());
-		CGroupExpression *pgexprOrigin = pexpr->Pgexpr();
-		if (0 == ulConsumers ||
-			(!pcteinfo->FEnableInlining() && 1 != ulConsumers &&
-			 0 == pexpr->DeriveOuterReferences()->Size()) ||
-			!CXformUtils::FInlinableCTE(popAnchor->Id()) ||
-			(!GPOS_FTRACE(EopttraceExpandFullJoin) &&
-			 nullptr != pgexprOrigin &&
-			 CXform::ExfExpandFullOuterJoin == pgexprOrigin->ExfidOrigin()))
-		{
+		CExpressionHandle handle(m_mp);
+		handle.Attach(pexpr);
+		if (!FCanInlineCTEAnchor(handle))
 			return false;
-		}
 	}
 
 	if (EdslopFilter == pop->Edslop())

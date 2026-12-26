@@ -110,6 +110,8 @@ private:
 public:
 	CDSLMatcher(const CDSLMatcher &) = delete;
 
+	static BOOL FCanInlineCTEAnchor(CExpressionHandle &handle);
+
 	explicit CDSLMatcher(CMemoryPool *mp, const CDSLRule *prule = nullptr)
 		: m_mp(mp),
 		  m_prule(prule),

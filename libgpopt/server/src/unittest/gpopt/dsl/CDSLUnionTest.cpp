@@ -2177,9 +2177,12 @@ EresSharedBranchesUseCTE(const CHAR *text)
 		CRefCount::SafeRelease(prule);
 		return GPOS_FAILED;
 	}
-	CExpression *input = CUtils::PexprLogicalCTGDummy(mp);
-	CExpression *pexprSource = fix.PexprLogicalGbAgg(input,
-		CLogicalConstTableGet::PopConvert(input->Pop())->PdrgpcrOutput());
+	// Memo property derivation needs comparison metadata available for int4.
+	auto *columns = GPOS_NEW(mp) CColRefArray(mp);
+	columns->Append(fix.PcrCreateInt4("shared"));
+	auto *input = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp)
+		CLogicalConstTableGet(mp, columns, GPOS_NEW(mp) IDatum2dArray(mp)));
+	CExpression *pexprSource = fix.PexprLogicalGbAgg(input, columns);
 	input->Release();
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcher(mp, prule);
@@ -2298,6 +2301,17 @@ EresSharedBranchesUseCTE(const CHAR *text)
 				: GPOS_FAILED;
 			CRefCount::SafeRelease(pexprUnwrapped);
 			pmodelAnchor->Release();
+
+			CEngine engine(mp);
+			auto *root = CEngine::PgexprFirst(engine.PgroupInsert(
+				nullptr, pexprTarget, CXform::ExfInvalid, nullptr, false));
+			CDSLRulePrefixIndex index(mp);
+			index.Insert(pruleAnchor, 0, COperator::EopLogicalCTEAnchor);
+			CAutoRef<CExpressionArray> enabled(index.PdrgpexprBindings(mp, root));
+			GPOS_UNITTEST_ASSERT(enabled->Size());
+			COptCtxt::PoctxtFromTLS()->Pcteinfo()->DisableInlining();
+			CAutoRef<CExpressionArray> disabled(index.PdrgpexprBindings(mp, root));
+			GPOS_UNITTEST_ASSERT(!disabled->Size());
 		}
 	}
 
