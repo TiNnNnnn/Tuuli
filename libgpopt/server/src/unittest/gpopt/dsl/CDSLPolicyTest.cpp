@@ -106,6 +106,7 @@ CDSLPolicyTest::EresUnittest_CBOPriority()
 		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		rules->Append(rule);
 	}
+	(*rules)[1]->SetSourceLine(42);
 	BOOL valid = true;
 	for (ULONG mode = 0; mode < 3; ++mode)
 	{
@@ -123,6 +124,9 @@ CDSLPolicyTest::EresUnittest_CBOPriority()
 		}
 		CDSLPolicySnapshot *snapshot = CDSLPolicySnapshot::PsnapshotCompile(mp, rules, policy, &errors);
 		GPOS_UNITTEST_ASSERT(nullptr != snapshot);
+		GPOS_UNITTEST_ASSERT(snapshot->Policy((*rules)[0]).m_ulRuleId == 1);
+		GPOS_UNITTEST_ASSERT(snapshot->Policy((*rules)[1]).m_ulRuleId == 42);
+		GPOS_UNITTEST_ASSERT(snapshot->Policy((*rules)[2]).m_ulRuleId == 3);
 		// A candidate absent from this snapshot must not disturb surviving ties.
 		CDSLRuleArray *ordered = GPOS_NEW(mp) CDSLRuleArray(mp);
 		CDSLRule *other = Parse(mp, "Filter<p1 a1>(Input<t1>)|Input<t2>|TableEq(t2,t1)");

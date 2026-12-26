@@ -59,6 +59,7 @@ enum EDslRuleOrder
 struct SDSLRulePolicy
 {
 	CHAR m_szRuleIdentity[17];
+	ULONG m_ulRuleId = 0;  // Assigned at snapshot compilation, before scheduling.
 	BOOL m_fEnabled;
 	EDslRulePlacement m_edslplacement;
 	EDslRulePhase m_edslphase;

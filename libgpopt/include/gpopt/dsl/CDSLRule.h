@@ -269,6 +269,8 @@ public:
 	const CDSLExpressionDefinitions *Pexprdefs() const { return m_pexprdefs; }
 	const CWStringConst *PstrVerdict() const { return m_pstr_verdict; }
 	ULONG UlSourceLine() const { return m_ul_source_line; }
+	// In-memory rules use their one-based library position.
+	ULONG UlRuleId(ULONG ordinal) const { return m_ul_source_line ? m_ul_source_line : ordinal + 1; }
 	void SetSourceLine(ULONG ul_source_line) { m_ul_source_line = ul_source_line; }
 	const CHAR *SzIdentity() const { return m_sz_identity; }
 

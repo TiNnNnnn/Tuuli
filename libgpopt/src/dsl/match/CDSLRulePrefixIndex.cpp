@@ -663,9 +663,7 @@ CDSLRulePrefixIndex::FRuleAvailable(const SRuleEntry *pentry)
 		return true;
 	}
 
-	const ULONG ulSourceLine = pentry->m_prule->UlSourceLine();
-	const ULONG ulRuleId =
-		0 == ulSourceLine ? pentry->m_ulOrdinal + 1 : ulSourceLine;
+	const ULONG ulRuleId = pentry->m_prule->UlRuleId(pentry->m_ulOrdinal);
 	if (!poctxt->FDSLAlternativeBudgetExhausted(ulRuleId))
 	{
 		return true;

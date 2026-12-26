@@ -606,9 +606,12 @@ CDSLPolicySnapshot::PsnapshotCompile(CMemoryPool *mp,
 			GPOS_DELETE(snapshot);
 			return nullptr;
 		}
+		resolved.m_ulRuleId = rule->UlRuleId(index);
 		const ULONG policyIndex = (ULONG) snapshot->m_policies.size();
 		snapshot->m_policies.push_back(resolved);
-		snapshot->m_rule_to_policy.emplace(rule, policyIndex);
+		const BOOL inserted = snapshot->m_rule_to_policy.emplace(rule, policyIndex).second;
+		GPOS_ASSERT(inserted);
+		(void) inserted;
 	}
 
 	BOOL fValid = true;

@@ -58,18 +58,10 @@ CDSLRuleEngine::CDSLRuleEngine(CMemoryPool *mp, CDSLRuleArray *rules)
 	: m_mp(mp),
 	  m_pdrgprule(nullptr == rules ? GPOS_NEW(mp) CDSLRuleArray(mp) : rules),
 	  m_defaultPolicy(CDSLPolicySnapshot::PsnapshotCompile(mp, m_pdrgprule, nullptr, nullptr)),
-	  m_phmRuleToId(GPOS_NEW(mp) CDSLRuleToIdMap(mp)),
 	  m_pdrgpruleEmpty(GPOS_NEW(mp) CDSLRuleArray(mp))
 {
 	for (ULONG i = 0; i < m_pdrgprule->Size(); ++i)
-	{
-		CDSLRule *rule = (*m_pdrgprule)[i];
-		const ULONG id = 0 == rule->UlSourceLine() ? i + 1 : rule->UlSourceLine();
-		const BOOL inserted = m_phmRuleToId->Insert(rule, GPOS_NEW(mp) ULONG(id));
-		GPOS_ASSERT(inserted);
-		(void) inserted;
-		IndexRule(rule, i);
-	}
+		IndexRule((*m_pdrgprule)[i], i);
 }
 
 CDSLRuleEngine::~CDSLRuleEngine()
@@ -77,7 +69,6 @@ CDSLRuleEngine::~CDSLRuleEngine()
 	for (auto *index : m_indexes)
 		GPOS_DELETE(index);
 	GPOS_DELETE(m_defaultPolicy);
-	m_phmRuleToId->Release();
 	m_pdrgprule->Release();
 	m_pdrgpruleEmpty->Release();
 }
@@ -318,6 +309,6 @@ ULONG
 CDSLRuleEngine::UlRuleId(const CDSLRule *prule) const
 {
 	GPOS_ASSERT(nullptr != prule);
-	ULONG *pulId = m_phmRuleToId->Find(const_cast<CDSLRule *>(prule));
-	return nullptr == pulId ? 0 : *pulId;
+	const auto *policy = m_defaultPolicy->Ppolicy(prule);
+	return policy ? policy->m_ulRuleId : 0;
 }

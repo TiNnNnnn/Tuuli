@@ -174,7 +174,7 @@ CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
 	{
 		return nullptr;
 	}
-	const ULONG ulRuleId = UlRuleId(prule);
+	const ULONG ulRuleId = policy ? policy->m_ulRuleId : UlRuleId(prule);
 	const ULONG ulNodeId = nullptr == pexpr->Pgexpr()
 		? gpos::ulong_max
 		: pexpr->Pgexpr()->Pgroup()->Id();

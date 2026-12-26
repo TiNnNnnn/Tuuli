@@ -28,7 +28,6 @@
 #include <string>
 
 #include "gpos/base.h"
-#include "gpos/common/CHashMap.h"
 
 #include "gpopt/dsl/CDSLModel.h"
 #include "gpopt/dsl/CDSLRewriteDecision.h"
@@ -43,14 +42,6 @@ using namespace gpos;
 
 struct SDSLRulePolicy;
 class CDSLPolicySnapshot;
-
-// Rule pointer -> physical one-based line in the source rule file. Keys are
-// owned by m_pdrgprule; values are owned by this map. Rules not loaded from a
-// file fall back to their stable admitted-library ordinal.
-using CDSLRuleToIdMap =
-	CHashMap<CDSLRule, ULONG, gpos::HashPtr<CDSLRule>,
-			 gpos::EqualPtr<CDSLRule>, CleanupNULL<CDSLRule>,
-			 CleanupDelete<ULONG> >;
 
 //---------------------------------------------------------------------------
 //	@class:
@@ -78,9 +69,6 @@ private:
 	// Dense operator ids, including EopSentinel for non-logical DSL roots.
 	CDSLRulePrefixIndex *m_indexes[COperator::EopSentinel + 1]{};
 	BOOL m_hasOrdinaryProj = false;
-
-	// admitted rule pointer -> physical source line (or fallback ordinal)
-	CDSLRuleToIdMap *m_phmRuleToId;
 
 	// empty bucket returned for roots with no rules (avoids NULL checks in
 	// shells); owned, allocated once.
