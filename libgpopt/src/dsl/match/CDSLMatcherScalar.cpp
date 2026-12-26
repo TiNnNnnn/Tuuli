@@ -399,7 +399,7 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 		// Do not require total arguments: their errors remain in the model.
 		if (!CDSLMatchView::FScalarCall(expression) ||
 			(EdslexprCompare == def->Edslexpr() &&
-			 !CPredicateUtils::FBuiltInComparisonIsVeryStrict(
+			 !CDSLMatchView::FCompareOperator(
 				 CScalarCmp::PopConvert(expression->Pop())->MdIdOp()))) return false;
 		if (!FBindCallHead(model, def->PsymOperand(0), expression)) return false;
 		CAutoRef<CExpressionArray> arguments(PdrgpexprSlice(mp, expression->PdrgPexpr(), 0, expression->Arity()));

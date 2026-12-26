@@ -42,6 +42,8 @@ public:
 	// Native eager scalar calls only; no lazy, set-returning or volatile heads.
 	// Typed subquery operands are checked separately. Reuse the resolved operator.
 	static BOOL FScalarCall(const CExpression *expression);
+	// Compare and quantified forms preserve the same typed comparison head.
+	static BOOL FCompareOperator(gpmd::IMDId *comparison);
 	// SQL value carrier, not a scalar structural node (lists, CASE arms, etc.).
 	// This is a kind check, not recursive type/phase/scope admission.
 	static BOOL FScalarValue(const CExpression *expression);
