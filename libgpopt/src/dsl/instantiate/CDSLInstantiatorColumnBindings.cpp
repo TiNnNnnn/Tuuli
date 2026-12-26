@@ -72,7 +72,7 @@ CDSLInstantiator::PdrgpcrResolveCols(const CDSLSymbol *psym,
 		return nullptr;
 	}
 
-	const auto source = m_prule->ColumnSource(psym);
+	const auto source = m_prule->BindingSource(psym);
 	if (source.invalid) return nullptr;
 	if (source.definition)
 		return PdrgpcrFromColumnConstraint(source.definition, psym, pmodel, ulDepth);

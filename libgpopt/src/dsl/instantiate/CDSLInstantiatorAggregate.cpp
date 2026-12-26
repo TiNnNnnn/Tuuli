@@ -237,7 +237,7 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 	}
 	else
 	{
-		pdrgpcrAggOutputs = PdrgpcrResolveCols(PsymResolve(symbols.outputs), pmodel);
+		pdrgpcrAggOutputs = PdrgpcrResolveCols(symbols.outputs, pmodel);
 	}
 	if (nullptr == pdrgpcrAggOutputs ||
 		pdrgpcrAggOutputs->Size() != pdrgpexprFuncs->Size())
@@ -340,21 +340,12 @@ CDSLInstantiator::PexprBuildAgg(const CDSLOp *pop,
 
 	// Moving a predicate can enlarge a group. Recheck the output guard on
 	// the constructed input, including any remapped aggregate arguments.
-	if (symbols.outputs && m_prule->FUsesTypedBindings())
+	if (symbols.outputs && m_prule->FUsesTypedBindings() &&
+		m_prule->BindingSource(PsymResolve(symbols.outputs)).requiresErrorFree &&
+		!dslproperties::FAggregateTreeProvablyErrorFree(pexprAggList, pexprChild))
 	{
-		const auto *outputs = PsymResolve(symbols.outputs);
-		for (ULONG i = 0; i < m_prule->Pdrgpcon()->Size(); ++i)
-		{
-			const auto *guard = (*m_prule->Pdrgpcon())[i];
-			if (EdslconErrorFree != guard->Edslcon() ||
-				PsymResolve((*guard->Pdrgpsym())[0]) != outputs) continue;
-			if (!dslproperties::FAggregateTreeProvablyErrorFree(pexprAggList, pexprChild))
-			{
-				pexprAggList->Release();
-				return nullptr;
-			}
-			break;
-		}
+		pexprAggList->Release();
+		return nullptr;
 	}
 
 	auto *op = PopTargetAggregate(m_mp, pexprSourceAgg, pdrgpcrGroup, pexprChild, pexprAggList);

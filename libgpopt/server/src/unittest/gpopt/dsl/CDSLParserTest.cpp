@@ -441,9 +441,25 @@ EresExpressionBindings()
 		CAutoRef<CDSLRule> rule(Parse(mp, text.c_str()));
 		GPOS_UNITTEST_ASSERT(rule.Value());
 		const auto *split = (*rule->Pdrgpcon())[0];
-		for (ULONG i = 3; i <= 6; ++i)
-			GPOS_UNITTEST_ASSERT(rule->ColumnSource((*split->Pdrgpsym())[i]).definition == split);
-		GPOS_UNITTEST_ASSERT(!rule->ColumnSource((*split->Pdrgpsym())[7]).definition);
+		for (ULONG i = 1; i <= 6; ++i)
+			GPOS_UNITTEST_ASSERT(rule->BindingSource((*split->Pdrgpsym())[i]).definition == split);
+		GPOS_UNITTEST_ASSERT(!rule->BindingSource((*split->Pdrgpsym())[7]).definition);
+	}
+	{
+		CAutoRef<CDSLRule> rule(Parse(mp,
+			"Filter<p0 a0>(Input<t0>)|Limit<n0 n1>(Filter<p1 a1>(Input<t1>))|"
+			"t1 := t0;p1 := p0;a1 := a0;ScalarOne(n0);ScalarZero(n1);ErrorFree(p1)"));
+		GPOS_UNITTEST_ASSERT(rule.Value());
+		const auto *limit = rule->PfragTgt()->PopRoot();
+		for (ULONG i = 0; i < 2; ++i)
+		{
+			const auto source = rule->BindingSource((*limit->Pdrgpsym())[i]);
+			GPOS_UNITTEST_ASSERT(!source.invalid && source.definition &&
+				source.definition->Edslcon() == (i == 0 ? EdslconScalarOne : EdslconScalarZero));
+		}
+		const auto *filter = rule->PfragSrc()->PopRoot()->Pdrgpsym();
+		GPOS_UNITTEST_ASSERT(rule->BindingSource((*filter)[0]).requiresErrorFree);
+		GPOS_UNITTEST_ASSERT(!rule->BindingSource((*filter)[1]).requiresErrorFree);
 	}
 	for (const CHAR *invalid : {
 		"p4 := And(p2,p1);PredicateDomainSplit(p4,p2,p3,a4,a5,a6,a7,t0,t1)",
@@ -823,7 +839,7 @@ EresExpressionListBindings()
 				auto *rule = Parse(mp, text.c_str());
 				if (nullptr == rule) return GPOS_FAILED;
 				const auto *bind = (*rule->PfragTgt()->PopRoot())[0];
-				GPOS_UNITTEST_ASSERT(rule->ColumnSource((*bind->Pdrgpsym())[1]).bind == bind);
+				GPOS_UNITTEST_ASSERT(rule->BindingSource((*bind->Pdrgpsym())[1]).bind == bind);
 				CWStringDynamic canonical(mp);
 				COstreamString os(&canonical);
 				rule->OsPrint(os);

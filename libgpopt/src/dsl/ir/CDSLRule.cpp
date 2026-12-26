@@ -248,12 +248,12 @@ CDSLRule::FRecordOrigin(const CDSLSymbol *target, const CDSLSymbol *origin)
 }
 
 void
-CDSLRule::IndexColumnSources()
+CDSLRule::IndexBindingSources()
 {
-	const auto slot = [this](const CDSLSymbol *symbol) -> SColumnSource & {
-		if (symbol->Id() >= m_column_sources.size())
-			m_column_sources.resize(symbol->Id() + 1);
-		return m_column_sources[symbol->Id()];
+	const auto slot = [this](const CDSLSymbol *symbol) -> SBindingSource & {
+		if (symbol->Id() >= m_binding_sources.size())
+			m_binding_sources.resize(symbol->Id() + 1);
+		return m_binding_sources[symbol->Id()];
 	};
 	for (ULONG i = 0; i < m_pdrgpcon->Size(); ++i)
 	{
@@ -261,10 +261,24 @@ CDSLRule::IndexColumnSources()
 		const auto kind = con->Edslcon();
 		const auto *symbols = con->Pdrgpsym();
 		if (symbols->Size() != CDSLConstraintKindTable::UlArity(kind)) continue;
+		if (kind == EdslconErrorFree)
+		{
+			slot(PsymBindingOrigin((*symbols)[0])).requiresErrorFree = true;
+			continue;
+		}
+		if (CDSLConstraintKindTable::FScalarLiteral(kind))
+		{
+			// Legacy literals use the first constructor. Every guard still checks its value.
+			auto &source = slot((*symbols)[0]);
+			if (!source.definition) source.definition = con;
+			continue;
+		}
 		for (ULONG j = 0; j < symbols->Size(); ++j)
 		{
 			const auto role = CDSLConstraintKindTable::EsymkindDerivedOutput(kind, j);
-			if (role != EdslsymAttrs && role != EdslsymSchema) continue;
+			if (role != EdslsymAttrs && role != EdslsymSchema &&
+				!(role == EdslsymPred && kind == EdslconPredicateDomainSplit))
+				continue;
 			const auto *symbol = (*symbols)[j];
 			auto &source = slot(symbol);
 			if (kind == EdslconRankAttrs)
@@ -357,7 +371,7 @@ CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 	}
 
 	IndexSharedInputs();
-	IndexColumnSources();
+	IndexBindingSources();
 
 	if (nullptr != sz_verdict)
 	{

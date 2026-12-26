@@ -130,21 +130,13 @@ CDSLInstantiator::PexprResolvePredicate(const CDSLSymbol *psym,
 	}
 	else
 	{
-		const CDSLConstraint *split = nullptr;
-		const auto *constraints = m_prule->Pdrgpcon();
-		for (ULONG i = 0; i < constraints->Size(); ++i)
-		{
-			const auto *con = (*constraints)[i];
-			const auto *ports = con->Pdrgpsym();
-			if (con->Edslcon() != EdslconPredicateDomainSplit || ports->Size() != 9 ||
-				((*ports)[1] != psym && (*ports)[2] != psym))
-				continue;
-			if (nullptr != split || nullptr != pdef) return nullptr;
-			split = con;
-		}
+		const auto source = m_prule->BindingSource(psym);
+		if (source.invalid) return nullptr;
+		const auto *split = source.definition;
 		if (nullptr != split)
 		{
-			if (!FMaterializePredicateDomainSplit(split, pmodel, ulDepth))
+			if (pdef || split->Edslcon() != EdslconPredicateDomainSplit ||
+				!FMaterializePredicateDomainSplit(split, pmodel, ulDepth))
 				return nullptr;
 			CExpression *value = m_derived_expressions.Find(psym);
 			if (nullptr != value) value->AddRef();

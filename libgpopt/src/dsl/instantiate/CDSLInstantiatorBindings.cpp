@@ -183,15 +183,10 @@ CDSLInstantiator::PexprResolveScalar(const CDSLSymbol *psym,
 		return value;
 	}
 
-	for (ULONG i = 0; i < m_prule->Pdrgpcon()->Size(); i++)
-	{
-		const auto *constraint = (*m_prule->Pdrgpcon())[i];
-		if (CDSLConstraintKindTable::FScalarLiteral(constraint->Edslcon()) &&
-			(*constraint->Pdrgpsym())[0] == psymResolved)
-			return CUtils::PexprScalarConstInt8(m_mp,
-				EdslconScalarOne == constraint->Edslcon() ? 1 : 0);
-	}
-	return nullptr;
+	const auto source = m_prule->BindingSource(psymResolved);
+	if (source.invalid || !source.definition ||
+		!CDSLConstraintKindTable::FScalarLiteral(source.definition->Edslcon())) return nullptr;
+	return CUtils::PexprScalarConstInt8(m_mp, source.definition->Edslcon() == EdslconScalarOne ? 1 : 0);
 }
 
 CExpression *
