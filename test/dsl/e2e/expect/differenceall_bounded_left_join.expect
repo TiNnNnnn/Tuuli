@@ -1,0 +1,80 @@
+{
+  "description": "Duplicate numbering after a left join includes each unmatched row exactly once.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifferenceAll2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_differenceall2antijoin.policy",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "WindowAgg",
+        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_DifferenceAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "17e736c7eac2c540",
+          "route_sequence": 2,
+          "source_fingerprint": "3d081c187d20cc5a",
+          "target_fingerprint": "a33c3dae60509e45",
+          "operators": [
+            "CLogicalDifferenceAll",
+            "CLogicalConstTableGet",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalSequenceProject",
+            "CLogicalConstTableGet",
+            "CLogicalSequenceProject",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifferenceAll2LeftAntiSemiJoin",
+          "CXformImplementSetOp"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifferenceAll2LeftAntiSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_differenceall2antijoin.policy",
+    "output": [
+      "3",
+      "<null>",
+      "<null>"
+    ],
+    "postgres_output": [
+      "3",
+      "<null>",
+      "<null>"
+    ]
+  }
+}

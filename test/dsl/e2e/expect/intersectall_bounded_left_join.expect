@@ -1,0 +1,82 @@
+{
+  "description": "Duplicate numbering after a left join includes each unmatched row exactly once.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersectAll2LeftSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersectall2semijoin.policy",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "WindowAgg",
+        "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_IntersectAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "1c97c09c804a110c",
+          "route_sequence": 2,
+          "source_fingerprint": "397b7096a7fac516",
+          "target_fingerprint": "4db72087c9627b7c",
+          "operators": [
+            "CLogicalIntersectAll",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftSemiJoin",
+            "CLogicalSequenceProject",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet",
+            "CLogicalSequenceProject",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersectAll2LeftSemiJoin",
+          "CXformImplementSetOp"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersectAll2LeftSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersectall2semijoin.policy",
+    "output": [
+      "1",
+      "1",
+      "2",
+      "<null>"
+    ],
+    "postgres_output": [
+      "1",
+      "1",
+      "2",
+      "<null>"
+    ]
+  }
+}

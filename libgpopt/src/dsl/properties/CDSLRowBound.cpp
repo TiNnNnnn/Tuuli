@@ -148,17 +148,20 @@ UllRowBound(CExpression *input)
 			// Visible rows in one local heap have distinct 32+16 bit item pointers.
 			return FLocalHeap(input) ? (1ULL << 48) : ullong_max;
 		case COperator::EopLogicalInnerJoin:
+		case COperator::EopLogicalLeftOuterJoin:
 		{
 			if (input->Arity() != 3) return ullong_max;
 			ULLONG bound = 1ULL << 32;
-			if (!FInt4KeyBoundsRows(input))
+			const BOOL outer = input->Pop()->Eopid() == COperator::EopLogicalLeftOuterJoin;
+			if (outer || !FInt4KeyBoundsRows(input))
 			{
 				// A lateral input is evaluated separately for each outer row.
 				if (!(*input)[1]->DeriveOuterReferences()->IsDisjoint((*input)[0]->DeriveOutputColumns()))
 					return ullong_max;
-				// Each pair contributes at most one row. Check before multiplying.
+				// An unmatched left row survives even when the right input is empty.
 				const ULLONG left = UllRowBound((*input)[0]);
-				const ULLONG right = UllRowBound((*input)[1]);
+				ULLONG right = UllRowBound((*input)[1]);
+				if (outer && !right) right = 1;
 				if (left > lint_max || right > lint_max || (right && left > lint_max / right))
 					return ullong_max;
 				bound = left * right;
