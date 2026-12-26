@@ -1338,6 +1338,8 @@ COptCtxt::FDSLAlternativeBudgetExhausted(ULONG ulRuleId,
 
 	const ULONG ulMaxPerRule =
 		m_optimizer_config->GetHint()->UlDSLRuleMaxAlternativesPerRule();
+	if (!ulMaxPerRule && (!policy || (!policy->m_ulBudgetPerRule && !policy->m_ulBudgetPerNode)))
+		return false;
 	ULONG *pulGenerated =
 		m_dsl_generated_alternatives_by_rule->Find(&ulRuleId);
 	if (nullptr != pulGenerated &&

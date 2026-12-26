@@ -331,6 +331,16 @@ EresDistinctBucketBindings()
 		GPOS_UNITTEST_ASSERT(distinct == (0 < bindings->Size()));
 		if (!distinct)
 		{
+			columns->AddRef();
+			input->AddRef();
+			CAutoRef<CExpression> local(GPOS_NEW(mp) CExpression(mp,
+				GPOS_NEW(mp) CLogicalGbAgg(mp, columns, COperator::EgbaggtypeLocal),
+				input.Value(), GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp))));
+			auto *partial = CEngine::PgexprFirst(engine.PgroupInsert(
+				nullptr, local.Value(), CXform::ExfInvalid, nullptr, false));
+			CAutoRef<CExpressionArray> skipped(index.PdrgpexprBindings(mp, partial));
+			GPOS_UNITTEST_ASSERT(0 == skipped->Size());
+
 			index.Insert(agg.Value(), 1, COperator::EopLogicalGbAgg);
 			CAutoRef<CExpressionArray> mixed(index.PdrgpexprBindings(mp, root));
 			GPOS_UNITTEST_ASSERT(mixed->Size());

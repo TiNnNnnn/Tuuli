@@ -13,6 +13,7 @@
 #include <limits>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -326,13 +327,6 @@ FApplyField(SDSLRulePolicy *entry, const std::string &key,
 	return true;
 }
 
-SDSLRulePolicy
-DefaultPolicy(const CDSLRule *prule)
-{
-	SDSLRulePolicy policy;
-	std::memcpy(policy.m_szRuleIdentity, prule->SzIdentity(), 17);
-	return policy;
-}
 }  // namespace
 
 CDSLPolicy *
@@ -532,7 +526,7 @@ CDSLPolicySnapshot::PsnapshotCompile(CMemoryPool *mp,
 	GPOS_ASSERT(nullptr != pdrgRules);
 	CDSLPolicySnapshot *snapshot = GPOS_NEW(mp) CDSLPolicySnapshot();
 	snapshot->m_fExplicitPolicy = nullptr != ppolicy;
-	std::unordered_map<std::string, const SDSLRulePolicy *> configured;
+	std::unordered_map<std::string_view, const SDSLRulePolicy *> configured;
 	const SDSLRulePolicy *defaultEntry = nullptr;
 	if (nullptr != ppolicy)
 	{
@@ -545,19 +539,21 @@ CDSLPolicySnapshot::PsnapshotCompile(CMemoryPool *mp,
 		}
 	}
 
-	std::unordered_set<std::string> loaded;
+	snapshot->m_policies.reserve(pdrgRules->Size());
+	snapshot->m_rule_to_policy.reserve(pdrgRules->Size());
+	std::unordered_set<std::string_view> loaded;
 	for (ULONG index = 0; index < pdrgRules->Size(); ++index)
 	{
 		const CDSLRule *rule = (*pdrgRules)[index];
-		const std::string identity(rule->SzIdentity());
-		loaded.insert(identity);
+		const std::string_view identity(rule->SzIdentity());
 		SDSLRulePolicy resolved = nullptr == defaultEntry
-			? DefaultPolicy(rule)
+			? SDSLRulePolicy()
 			: *defaultEntry;
 		std::memcpy(resolved.m_szRuleIdentity, rule->SzIdentity(), 17);
 		auto configuredIt = configured.find(identity);
 		if (configured.end() != configuredIt)
 		{
+			loaded.insert(identity);
 			resolved = *configuredIt->second;
 			if (EdslplacementAuto == resolved.m_edslplacement)
 			{
@@ -601,7 +597,7 @@ CDSLPolicySnapshot::PsnapshotCompile(CMemoryPool *mp,
 			if (nullptr != pstrErrors)
 			{
 				pstrErrors->AppendCharArray("policy references unknown rule identity: ");
-				pstrErrors->AppendCharArray(configuredEntry.first.c_str());
+				pstrErrors->AppendCharArray(configuredEntry.second->m_szRuleIdentity);
 				pstrErrors->AppendCharArray("\n");
 			}
 		}

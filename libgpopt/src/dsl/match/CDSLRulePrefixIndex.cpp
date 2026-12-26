@@ -291,9 +291,7 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 		ULONG ulAdapterFlags = SExactEdge::EafNone;
 		if (pop->FDistinct())
 		{
-			// Minimal grouping only blocks rules which eliminate the dedup root.
-			// The trie cannot decide that from the source prefix; let the full
-			// matcher inspect the target while retaining the stable Global gate.
+			// Only the terminal knows whether the target drops DISTINCT.
 			ulAdapterFlags |= SExactEdge::EafGbAggGlobal;
 		}
 		else
@@ -777,15 +775,22 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 	auto *rules = GPOS_NEW(mp) CDSLRuleArray(mp, capacity);
 	CDSLRule *previous = nullptr;
 	CExpression *scalar = pexpr->Arity() ? (*pexpr)[pexpr->Arity() - 1] : nullptr;
+	const auto op = pexpr->Pop()->Eopid();
+	const BOOL minimal = (COperator::EopLogicalGbAgg == op ||
+						  COperator::EopLogicalGbAggDeduplicate == op) &&
+		!pexpr->Pop()->FPattern() && CLogicalGbAgg::PopConvert(pexpr->Pop())->PdrgpcrMinimal();
 	for (const auto *entry : entries)
 	{
 		CDSLRule *rule = entry->m_prule;
 		if (rule == previous) continue;
 		previous = rule;
+		const auto *source = rule->PfragSrc()->PopRoot();
+		if (minimal && EdslopProj == source->Edslop() && source->FDistinct() &&
+			!rule->PfragTgt()->PopRoot()->FDistinct())
+			continue;
 		// The only GbAgg carrier of Union* is a dedup over UNION ALL.
-		if (COperator::EopLogicalGbAgg == pexpr->Pop()->Eopid() &&
-			EdslopUnion == rule->PfragSrc()->PopRoot()->Edslop() &&
-			(2 != pexpr->Arity() || scalar->Arity() ||
+		if (COperator::EopLogicalGbAgg == op && EdslopUnion == source->Edslop() &&
+			(minimal || 2 != pexpr->Arity() || scalar->Arity() ||
 			 COperator::EopLogicalUnionAll != (*pexpr)[0]->Pop()->Eopid()))
 			continue;
 		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&

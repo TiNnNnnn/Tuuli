@@ -354,8 +354,15 @@ CDSLProjMatcher::FMatchDistinctProgram(const CDSLOp *popProj, CExpression *pexpr
 	// deduplication. Use the shared view so typed and legacy rules do not
 	// reconstruct different Global(Local(...)) chains for the same source.
 	CExpression *input = CDSLMatchView::PexprDedupInput(pexprAgg);
+	const auto &slots = *popProj->Pdrgpsym();
+	// A column-only DISTINCT reads and emits the same ordered, unique keys.
+	// Match the input before materializing its identity list for the target.
+	if (2 == slots.Size() &&
+		(1 != popProj->UlChildren() || !pmodel->FBind(slots[0], keys) ||
+		 !pmodel->FBind(slots[1], keys) || !m_pmatcher->FMatch((*popProj)[0], input, pmodel)))
+		return false;
 	CExpression *computed = nullptr;
-	if (3 == popProj->Pdrgpsym()->Size() &&
+	if (3 == slots.Size() &&
 		COperator::EopLogicalProject == input->Pop()->Eopid() &&
 		2 == input->Arity() &&
 		COperator::EopScalarProjectList == (*input)[1]->Pop()->Eopid() &&
@@ -393,20 +400,24 @@ CDSLProjMatcher::FMatchDistinctProgram(const CDSLOp *popProj, CExpression *pexpr
 				GPOS_NEW(m_mp) CExpression(m_mp,
 					GPOS_NEW(m_mp) CScalarIdent(m_mp, (*keys)[i]))));
 	}
-	input->AddRef();
-	CExpression *projection = GPOS_NEW(m_mp) CExpression(m_mp,
-		GPOS_NEW(m_mp) CLogicalProject(m_mp), input,
-		GPOS_NEW(m_mp) CExpression(m_mp,
-			GPOS_NEW(m_mp) CScalarProjectList(m_mp), items));
-	const BOOL matched = FMatch(popProj, projection, pmodel);
-	projection->Release();
-	if (!matched || nullptr != computed)
-		return matched;
+	auto *list = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), items);
+	if (2 == slots.Size())
+	{
+		if (!pmodel->FSetProjList(slots[1], list)) return false;
+	}
+	else
+	{
+		input->AddRef();
+		CAutoRef<CExpression> projection(GPOS_NEW(m_mp) CExpression(m_mp,
+			GPOS_NEW(m_mp) CLogicalProject(m_mp), input, list));
+		const BOOL matched = FMatch(popProj, projection.Value(), pmodel);
+		if (!matched || computed) return matched;
+	}
 	// The column-only SELECT list is a view of grouping keys, not an actual
 	// Project. Preserve that identity when a target removes DISTINCT, without
 	// discarding a captured computation or changing its evaluation order.
 	pexprAgg->AddRef();
-	return pmodel->FSetVirtualIdentityProj((*popProj->Pdrgpsym())[1], pexprAgg);
+	return pmodel->FSetVirtualIdentityProj(slots[1], pexprAgg);
 }
 
 // EOF

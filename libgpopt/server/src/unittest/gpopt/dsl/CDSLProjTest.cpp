@@ -35,6 +35,7 @@
 #include "gpopt/dsl/CDSLRewriteProgram.h"
 #include "gpopt/dsl/CDSLRule.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
+#include "gpopt/dsl/CDSLRulePrefixIndex.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalConstTableGet.h"
 #include "gpopt/operators/CLogicalGbAggDeduplicate.h"
@@ -2861,6 +2862,11 @@ EresGeneratedDedup(BOOL specialized)
 		pexprGet, pexprEmptyList);
 	CExpression *pexprProject =
 		fix.PexprLogicalProject(pexprGeneratedDedup, pdrgpcrGroup);
+	CDSLRulePrefixIndex index(mp);
+	index.Insert(pruleRoot, 0, aggregate->Eopid());
+	index.Insert(prulePreserve, 1, aggregate->Eopid());
+	CAutoRef<CDSLRuleArray> candidates(index.PdrgpruleCandidates(mp, pexprGeneratedDedup));
+	GPOS_UNITTEST_ASSERT(1 == candidates->Size() && prulePreserve == (*candidates.Value())[0]);
 
 	CDSLModel *pmodelNested = GPOS_NEW(mp) CDSLModel(mp);
 	CDSLMatcher matcherNested(mp, pruleNested);
@@ -2898,6 +2904,13 @@ EresGeneratedDedup(BOOL specialized)
 		if (nullptr == rule || CDSLMatcher(mp, rule).FMatch(
 				rule->PfragSrc()->PopRoot(), pexprGeneratedDedup, model) != preserve)
 			eres = GPOS_FAILED;
+		else if (preserve)
+		{
+			auto *schema = (*rule->PfragSrc()->PopRoot()->Pdrgpsym())[1];
+			auto *list = model->PexprProjList(schema);
+			GPOS_UNITTEST_ASSERT(list && 1 == list->Arity() &&
+				model->PexprVirtualIdentityProj(schema) == pexprGeneratedDedup);
+		}
 		model->Release();
 		CRefCount::SafeRelease(rule);
 	}

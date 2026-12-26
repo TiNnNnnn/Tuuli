@@ -9,6 +9,7 @@
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CExpressionHandle.h"
+#include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CPatternTree.h"
 #include "gpopt/search/CBinding.h"
@@ -494,13 +495,15 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 	GPOS_ASSERT(nullptr != pgexprRoot);
 
 	CExpressionArray *pdrgpexpr = GPOS_NEW(mp) CExpressionArray(mp);
-	BindingSet seen(0, CExpression::HashValue, FEqualBindings);
-
 	// Root-terminal entries are routed/fallback rules without a safe physical
 	// prefix. Do not build their conservative witness after all such rules have
 	// exhausted their configured alternative budget.
 	const auto op = pgexprRoot->Pop()->Eopid();
 	// A whole bucket can be impossible before constructing any input trees.
+	if (m_distinctOnly && (COperator::EopLogicalGbAgg == op ||
+						   COperator::EopLogicalGbAggDeduplicate == op) &&
+		!CLogicalGbAgg::PopConvert(pgexprRoot->Pop())->FGlobal())
+		return pdrgpexpr;
 	if (pgexprRoot->Arity() && (m_requiresSubquery ||
 		(m_distinctOnly && COperator::EopLogicalGbAgg == op)))
 	{
@@ -531,7 +534,6 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 		// A complete representative is the sole binding for a fallback-only root.
 		if (firstComplete && !m_pnodeRoot->m_pdrgpedgeExact->Size())
 			return pdrgpexpr;
-		seen.insert(pexprRepresentative);
 	}
 
 	Bindings states;
@@ -539,6 +541,17 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 	// a depth-limited leaf could hide a subtree required by a binding.
 	AppendGExprStates(mp, m_pnodeRoot, pgexprRoot, states, nullptr,
 		firstComplete ? (*pdrgpexpr)[0] : nullptr);
+	// One candidate needs at most one comparison with the representative.
+	// Avoid hashing both trees. Empty-row sets may supply a further binding.
+	if (!emptyDistinct && states.size() <= 1)
+	{
+		if (!states.empty() && FNodeHasAvailableTerminal(states.front().node) &&
+			(!pdrgpexpr->Size() || !(*pdrgpexpr)[0]->Matches(states.front().value.get())))
+			pdrgpexpr->Append(states.front().value.release());
+		return pdrgpexpr;
+	}
+	BindingSet seen(0, CExpression::HashValue, FEqualBindings);
+	if (pdrgpexpr->Size()) seen.insert((*pdrgpexpr)[0]);
 	for (auto &[state, expr] : states)
 	{
 		// A partial prefix without a terminal must not invoke the shell.
