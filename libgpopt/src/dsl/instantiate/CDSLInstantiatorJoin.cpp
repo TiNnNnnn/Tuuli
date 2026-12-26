@@ -148,26 +148,32 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) cons
 
 	// Resolve each scalar only once. Before building children, its declared
 	// dependencies must cover exactly the columns that it reads.
-	const auto resolve = [&](ULONG offset) -> CExpression * {
+	struct SScope
+	{
+		const CColRefArray *lhs = nullptr;
+		const CColRefArray *rhs = nullptr;
+	};
+	SScope onScope, extraScope;
+	const auto resolve = [&](ULONG offset, SScope &scope) -> CExpression * {
 		CAutoRef<CExpression> pred(PexprResolvePredicate(symbols[offset], model));
-		auto *lhs = PdrgpcrResolveCols(PsymResolve(symbols[offset + 1]), model);
-		auto *rhs = PdrgpcrResolveCols(PsymResolve(symbols[offset + 2]), model);
-		if (!pred.Value() || !lhs || !rhs) return nullptr;
+		scope.lhs = PdrgpcrResolveCols(PsymResolve(symbols[offset + 1]), model);
+		scope.rhs = PdrgpcrResolveCols(PsymResolve(symbols[offset + 2]), model);
+		if (!pred.Value() || !scope.lhs || !scope.rhs) return nullptr;
 		CAutoRef<CColRefSet> declared(GPOS_NEW(m_mp) CColRefSet(m_mp));
-		declared->Include(lhs);
-		declared->Include(rhs);
+		declared->Include(scope.lhs);
+		declared->Include(scope.rhs);
 		return declared->Equals(pred->DeriveUsedColumns()) ? pred.Reset() : nullptr;
 	};
 	const ULONG extraOffset = qualified ? 3 : (5 == count ? 2 : 4);
 	CAutoRef<CExpression> source, extra;
 	if (completeOn)
 	{
-		source = resolve(0);
+		source = resolve(0, onScope);
 		if (!source.Value()) return nullptr;
 	}
 	if (residual || qualified)
 	{
-		extra = resolve(extraOffset);
+		extra = resolve(extraOffset, extraScope);
 		if (!extra.Value()) return nullptr;
 	}
 	if (count && !completeOn)
@@ -198,14 +204,25 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) cons
 	}
 	if (!count) return PexprBuildApply(pop, model, left.Reset(), right.Reset(), nullptr);
 
-	const auto remap = [&](CExpression *value) {
-		return PexprRemapPredicateToChildren((*pop)[0], left.Value(), (*pop)[1], right.Value(),
-											 value, model);
+	const auto remap = [&](CAutoRef<CExpression> &value, const SScope &scope,
+						   ULONG offset, BOOL check) -> CExpression * {
+		// resolve checked the union. With disjoint children, containment on each
+		// side proves the exact partition and leaves every column unchanged.
+		if (check && FColSetContainsArray(left->DeriveOutputColumns(), scope.lhs) &&
+			FColSetContainsArray(right->DeriveOutputColumns(), scope.rhs))
+		{
+			GPOS_ASSERT(FJoinScopes(pop, model, left.Value(), right.Value(), value.Value(), offset));
+			return value.Reset();
+		}
+		CAutoRef<CExpression> mapped(PexprRemapPredicateToChildren(
+			(*pop)[0], left.Value(), (*pop)[1], right.Value(), value.Value(), model));
+		if (!mapped.Value() || (check &&
+			!FJoinScopes(pop, model, left.Value(), right.Value(), mapped.Value(), offset)))
+			return nullptr;
+		return mapped.Reset();
 	};
-	CAutoRef<CExpression> base(remap(source.Value()));
-	if (!base.Value() || (typed && completeOn &&
-		!FJoinScopes(pop, model, left.Value(), right.Value(), base.Value(), 0)))
-		return nullptr;
+	CAutoRef<CExpression> base(remap(source, onScope, 0, typed && completeOn));
+	if (!base.Value()) return nullptr;
 
 	const BOOL negate = EdslopAntiJoinNotIn == kind;
 	CAutoRef<CExpression> predicate(negate ?
@@ -214,10 +231,8 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) cons
 	CAutoRef<CExpression> comparison;
 	if (extra.Value())
 	{
-		CAutoRef<CExpression> filter(remap(extra.Value()));
-		if (!filter.Value() || ((typed || residual) &&
-			!FJoinScopes(pop, model, left.Value(), right.Value(), filter.Value(), extraOffset)))
-			return nullptr;
+		CAutoRef<CExpression> filter(remap(extra, extraScope, extraOffset, typed || residual));
+		if (!filter.Value()) return nullptr;
 		if (qualified)
 		{
 			// The RHS filter accepts only TRUE. NOT IN itself also observes UNKNOWN.
