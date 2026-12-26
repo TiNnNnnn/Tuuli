@@ -74,11 +74,13 @@ struct SDSLRulePolicy
 	std::optional<BOOL> m_externalCorrelatedApply;
 	std::optional<BOOL> m_simpleInnerEquality;
 	BOOL m_requireInputStats = false;
+	BOOL m_statsOnlyIfHashable = false;
 	ULONG m_minInnerOuterRatio = 0;
 
 	BOOL FHasJoinGuard() const
 	{
-		return m_simpleInnerEquality.has_value() || m_requireInputStats || m_minInnerOuterRatio;
+		return m_simpleInnerEquality.has_value() || m_requireInputStats || m_minInnerOuterRatio ||
+			   m_statsOnlyIfHashable;
 	}
 	BOOL FHasSearchGuard() const { return m_externalCorrelatedApply.has_value() || FHasJoinGuard(); }
 

@@ -162,6 +162,7 @@ CXformSet *
 CLogicalCTEAnchor::PxfsCandidates(CMemoryPool *mp) const
 {
 	CXformSet *xform_set = GPOS_NEW(mp) CXformSet(mp);
+	if (m_statsOnly) return xform_set;
 	(void) xform_set->ExchangeSet(CXform::ExfCTEAnchor2Sequence);
 	(void) xform_set->ExchangeSet(CXform::ExfCTEAnchor2TrivialSelect);
 	(void) xform_set->ExchangeSet(CXform::ExfDSLRuleCTEAnchor);

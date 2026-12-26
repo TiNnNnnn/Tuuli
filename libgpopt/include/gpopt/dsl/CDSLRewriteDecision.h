@@ -75,7 +75,7 @@ public:
 	void PublishSharedInputs() { m_pending_ctes.ids.clear(); }
 
 	// Publish the target and transfer its reference to the scheduler.
-	CExpression *PexprDetachTarget();
+	CExpression *PexprDetachTarget(BOOL statsOnly = false);
 
 	// Transfer the binding model when a representation adapter rebuilds the
 	// scheduler-neutral decision around an equivalent source view.

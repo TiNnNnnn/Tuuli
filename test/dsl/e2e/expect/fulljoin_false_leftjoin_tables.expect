@@ -182,6 +182,22 @@
           "CXformCTEAnchor2TrivialSelect"
         ]
       }
+    },
+    {
+      "name": "join_search",
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "join_search.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+      ],
+      "alternative": [
+        "CXformCTEAnchor2Sequence"
+      ]
     }
   ],
   "rows": {
@@ -245,6 +261,13 @@
         ",20"
       ],
       "without_consumer": [
+        "1,",
+        "2,",
+        "3,",
+        ",10",
+        ",20"
+      ],
+      "join_search": [
         "1,",
         "2,",
         "3,",

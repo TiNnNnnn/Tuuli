@@ -31,6 +31,7 @@ class CLogicalCTEAnchor : public CLogical
 private:
 	// cte identifier
 	ULONG m_id;
+	BOOL m_statsOnly = false;
 
 public:
 	CLogicalCTEAnchor(const CLogicalCTEAnchor &) = delete;
@@ -56,6 +57,10 @@ public:
 	{
 		return "CLogicalCTEAnchor";
 	}
+
+	// Set only on a fresh anchor before publishing it to the Memo.
+	void MarkStatsOnly() { m_statsOnly = true; }
+	BOOL FStatsOnly() const { return m_statsOnly; }
 
 	// cte identifier
 	ULONG

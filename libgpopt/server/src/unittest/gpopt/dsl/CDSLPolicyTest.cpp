@@ -420,6 +420,9 @@ CDSLPolicyTest::EresUnittest_StrictLoader()
 	for (const auto *text : {
 			 "- rule: '*'\n  simple_inner_equality: false\n",
 			 "- rule: '*'\n  require_input_stats: true\n",
+			 "- rule: '*'\n  stats_only_if_hashable: true\n",
+			 "- rule: 0123456789abcdef\n  stats_only_if_hashable: unknown\n",
+			 "- rule: 0123456789abcdef\n  placement: rbo\n  phase: normalize\n  stats_only_if_hashable: true\n",
 			 "- rule: 0123456789abcdef\n  require_input_stats: unknown\n",
 			 "- rule: '*'\n  external_correlated_apply: false\n",
 			 "- rule: 0123456789abcdef\n  external_correlated_apply: unknown\n",

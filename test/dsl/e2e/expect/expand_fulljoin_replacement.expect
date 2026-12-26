@@ -151,6 +151,44 @@
       "no_alternative": [
         "CXformDSLRule_CTEAnchor"
       ]
+    },
+    {
+      "name": "join_search",
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "join_search.policy",
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+      ],
+      "no_alternative": [
+        "CXformCTEAnchor2Sequence",
+        "CXformCTEAnchor2TrivialSelect",
+        "CXformDSLRule_CTEAnchor"
+      ]
+    },
+    {
+      "name": "join_search_no_direct_join",
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin",
+        "CXformFullOuterJoin2HashJoin",
+        "CXformImplementFullOuterMergeJoin"
+      ],
+      "policy": "join_search.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+      ],
+      "alternative": [
+        "CXformCTEAnchor2Sequence"
+      ]
     }
   ],
   "rows": {
@@ -186,6 +224,22 @@
         ",4"
       ],
       "dsl_anchor_inlining_on": [
+        "1,1",
+        "1,1",
+        "2,2",
+        "2,2",
+        "3,",
+        ",4"
+      ],
+      "join_search": [
+        "1,1",
+        "1,1",
+        "2,2",
+        "2,2",
+        "3,",
+        ",4"
+      ],
+      "join_search_no_direct_join": [
         "1,1",
         "1,1",
         "2,2",

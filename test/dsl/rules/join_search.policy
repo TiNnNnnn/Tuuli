@@ -8,3 +8,6 @@
   simple_inner_equality: true
   require_input_stats: true
   min_inner_outer_ratio: 1000
+# Keep shared CTEs for cardinality estimation when the direct hash join is available.
+- rule: 47620430de058007
+  stats_only_if_hashable: true

@@ -274,7 +274,7 @@ FApplyField(SDSLRulePolicy *entry, const std::string &key,
 		}
 	}
 	else if ("simple_inner_equality" == key || "external_correlated_apply" == key ||
-			 "require_input_stats" == key)
+			 "require_input_stats" == key || "stats_only_if_hashable" == key)
 	{
 		BOOL flag;
 		if (!FParseBool(value, &flag))
@@ -284,6 +284,8 @@ FApplyField(SDSLRulePolicy *entry, const std::string &key,
 		}
 		if ("external_correlated_apply" == key)
 			entry->m_externalCorrelatedApply = flag;
+		else if ("stats_only_if_hashable" == key)
+			entry->m_statsOnlyIfHashable = flag;
 		else if ("require_input_stats" == key)
 			entry->m_requireInputStats = flag;
 		else
@@ -596,6 +598,14 @@ CDSLPolicySnapshot::PsnapshotCompile(CMemoryPool *mp,
 		}
 		const auto root = rule->PfragSrc()->PopRoot()->Edslop();
 		const BOOL invalidJoin = resolved.FHasJoinGuard() && !CDSLOpKindTable::FJoin(root);
+		if (resolved.m_statsOnlyIfHashable &&
+			(root != EdslopFullJoin || rule->SharedSources().empty()))
+		{
+			if (pstrErrors)
+				pstrErrors->AppendCharArray("stats_only_if_hashable requires a FullJoin with shared inputs\n");
+			GPOS_DELETE(snapshot);
+			return nullptr;
+		}
 		if (invalidJoin ||
 			(resolved.m_externalCorrelatedApply && !CDSLOpKindTable::FApply(root)))
 		{

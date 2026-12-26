@@ -5,6 +5,7 @@
 //		CDSLRewriteDecision.cpp
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRewriteDecision.h"
+#include "gpopt/operators/CLogicalCTEAnchor.h"
 
 using namespace gpopt;
 
@@ -32,8 +33,23 @@ CDSLRewriteDecision::~CDSLRewriteDecision()
 }
 
 CExpression *
-CDSLRewriteDecision::PexprDetachTarget()
+CDSLRewriteDecision::PexprDetachTarget(BOOL statsOnly)
 {
+	// Only the freshly allocated TableShared anchors belong to this decision.
+	// Never mark a CTE reused from a captured input.
+	if (statsOnly)
+	{
+		auto *expr = m_pexprTarget;
+		for (ULONG id : m_pending_ctes.ids)
+		{
+			if (expr->Pgexpr() || expr->Pop()->Eopid() != COperator::EopLogicalCTEAnchor)
+				break;
+			auto *anchor = CLogicalCTEAnchor::PopConvert(expr->Pop());
+			if (anchor->Id() != id) break;
+			anchor->MarkStatsOnly();
+			expr = (*expr)[0];
+		}
+	}
 	PublishSharedInputs();
 	CExpression *target = m_pexprTarget;
 	m_pexprTarget = nullptr;

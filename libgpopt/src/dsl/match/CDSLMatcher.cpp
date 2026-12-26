@@ -175,7 +175,9 @@ CDSLMatcher::FMatchSource(CExpression *source, CDSLModel **model)
 BOOL
 CDSLMatcher::FCanInlineCTEAnchor(CExpressionHandle &handle)
 {
-	const ULONG id = CLogicalCTEAnchor::PopConvert(handle.Pop())->Id();
+	auto *anchor = CLogicalCTEAnchor::PopConvert(handle.Pop());
+	if (anchor->FStatsOnly()) return false;
+	const ULONG id = anchor->Id();
 	auto *ctes = COptCtxt::PoctxtFromTLS()->Pcteinfo();
 	const ULONG consumers = ctes->UlConsumers(id);
 	auto *origin = handle.Pexpr() ? handle.Pexpr()->Pgexpr() : handle.Pgexpr();

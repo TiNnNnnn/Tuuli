@@ -11,6 +11,7 @@
 #include "gpopt/dsl/CDSLPolicy.h"
 #include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/operators/CLogical.h"
+#include "gpopt/operators/CPhysicalJoin.h"
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/search/CGroup.h"
 #include "gpopt/search/CGroupExpression.h"
@@ -226,7 +227,16 @@ CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
 	if (EdsltraceApplied != stage)
 		return nullptr;
 
-	CExpression *result = decision.PexprDetachTarget();
+	// Keep the expansion for statistics, as native FullJoin does. Leave it
+	// executable when the original join has no usable hash implementation.
+	const BOOL statsOnly = policy && policy->m_statsOnlyIfHashable &&
+		!GPOS_FTRACE(EopttraceExpandFullJoin) &&
+		GPOPT_FENABLED_XFORM(CXform::ExfFullOuterJoin2HashJoin) &&
+		pexpr->Pop()->Eopid() == COperator::EopLogicalFullOuterJoin &&
+		!CUtils::HasOuterRefs(pexpr) && !CUtils::HasOuterRefs((*pexpr)[0]) &&
+		!CUtils::HasOuterRefs((*pexpr)[1]) && !(*pexpr)[2]->DeriveHasSubquery() &&
+		CPhysicalJoin::FHashJoinCompatible((*pexpr)[2], (*pexpr)[0], (*pexpr)[1]);
+	CExpression *result = decision.PexprDetachTarget(statsOnly);
 	if (GPOS_FTRACE(EopttracePrintDSLRule))
 		poctxt->RegisterDSLPendingAlternative(result, prule, decision.TargetInputOrigins());
 	return result;
