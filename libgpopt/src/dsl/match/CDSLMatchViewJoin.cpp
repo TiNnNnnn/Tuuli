@@ -185,16 +185,16 @@ CDSLMatchView::PexprCorrelatedInnerJoinFilter(CMemoryPool *mp,
 	{
 		return CXformUtils::PexprSeparateSubqueryPreds(mp, pexprJoin);
 	}
+	if (!fSubquery && FLocalJoinPredicate(pexprJoin))
+	{
+		return nullptr;
+	}
+
 	// Typed patterns must retain the entire ON tree, including operand order.
 	// Moving it to WHERE changes its evaluation site; require the shared
 	// total/repeatable contract rather than silently using legacy splitting.
 	if (fCompletePredicate &&
 		!dslproperties::FQueryDemandInsensitive(pexprJoin))
-	{
-		return nullptr;
-	}
-
-	if (!fSubquery && FLocalJoinPredicate(pexprJoin))
 	{
 		return nullptr;
 	}

@@ -7,6 +7,7 @@
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
 
 #include <algorithm>
+#include <optional>
 
 #include "CDSLAggMatcher.h"
 #include "CDSLFilterCarrier.h"
@@ -828,19 +829,14 @@ FMayMatchPredicate(const CDSLRule *rule, const CDSLOp *root, CExpression *expr)
 	return true;
 }
 
-// Only a concrete Select exposes both the complete predicate and its input.
-// Legacy filters may consume multiple conjuncts from a single Select.
+// Test only a direct relational input. Adapters which replace a child
+// (e.g. lifting an IN predicate) must run their own matcher.
 static BOOL
-FMayMatchFilter(const CDSLRule *rule, CExpression *select)
+FMayMatchInput(const CDSLOp *pattern, CExpression *input)
 {
-	if (!rule->FUsesTypedBindings()) return true;
-	const auto *root = rule->PfragSrc()->PopRoot();
-	if (!FMayMatchPredicate(rule, root, (*select)[1])) return false;
-
-	auto *input = (*select)[0];
-	const auto op = input->Pop()->Eopid();
 	if (input->Pop()->FPattern()) return true;
-	switch ((*root)[0]->Edslop())
+	const auto op = input->Pop()->Eopid();
+	switch (pattern->Edslop())
 	{
 		case EdslopFilter:
 			return COperator::EopLogicalSelect == op || COperator::EopLogicalInnerJoin == op ||
@@ -848,7 +844,13 @@ FMayMatchFilter(const CDSLRule *rule, CExpression *select)
 		case EdslopAgg:
 		{
 			CDSLMatchView::SAggregate view;
-			return CDSLMatchView::FAggregate(input, true, &view);
+			if (!CDSLMatchView::FAggregate(input, true, &view)) return false;
+			auto *agg = view.m_pexprAgg;
+			// Nonempty grouping without aggregate functions is Proj*. GROUP BY () can be Agg.
+			if (agg->Pop()->FPattern() || (*agg)[1]->Pop()->Eopid() != COperator::EopScalarProjectList ||
+				(*agg)[1]->Arity()) return true;
+			const auto *keys = CLogicalGbAgg::PopConvert(agg->Pop())->Pdrgpcr();
+			return !keys || keys->Size() == 0;
 		}
 		default:
 			return true;
@@ -859,6 +861,20 @@ BOOL
 CDSLRulePrefixIndex::SRuleEntry::FMayMatchShape(CExpression *expr) const
 {
 	const auto *source = m_prule->PfragSrc()->PopRoot();
+	if (source->Edslop() == EdslopAgg)
+		return FMayMatchInput(source, expr);
+	if (m_prule->FUsesTypedBindings() && source->Eopid() == expr->Pop()->Eopid())
+	{
+		if (source->Edslop() == EdslopFilter && expr->Arity() == 2 && (*expr)[1]->Pop()->FScalar())
+			return FMayMatchPredicate(m_prule, source, (*expr)[1]) &&
+				FMayMatchInput((*source)[0], (*expr)[0]);
+		// FMatchOn keeps both inputs positional. Key-based inner joins can reverse them.
+		if (expr->Arity() == 3 && source->UlChildren() == 2 &&
+			(CDSLOpKindTable::FApply(source->Edslop()) ||
+			 (CDSLOpKindTable::FJoin(source->Edslop()) && source->Pdrgpsym()->Size() == 3)) &&
+			(!FMayMatchInput((*source)[0], (*expr)[0]) || !FMayMatchInput((*source)[1], (*expr)[1])))
+			return false;
+	}
 	// A two-slot DISTINCT matches its relational input without absorbing a Project.
 	if (EdslopProj == source->Edslop() && source->FDistinct() &&
 		2 == source->Pdrgpsym()->Size() && 2 == expr->Arity())
@@ -898,20 +914,6 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 	AppendAvailableEntries(m_pnodeRoot, entries);
 	MatchOne(mp, m_pnodeRoot, pexpr, entries, nullptr);
 
-	// Select is also the pre-unnesting and HAVING carrier. Only test these
-	// necessary conditions on a concrete binding, never on a Memo pattern.
-	if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid() && 2 == pexpr->Arity() &&
-		(*pexpr)[1]->Pop()->FScalar())
-	{
-		CDSLMatchView::SAggregate view;
-		const BOOL having = CDSLMatchView::FAggregate(pexpr, true, &view);
-		entries.erase(std::remove_if(entries.begin(), entries.end(), [&](const SRuleEntry *entry) {
-			const auto kind = entry->m_prule->PfragSrc()->PopRoot()->Edslop();
-			if (EdslopAgg == kind) return !having;
-			return EdslopFilter == kind && !FMayMatchFilter(entry->m_prule, pexpr);
-		}), entries.end());
-	}
-
 	// Different adapter paths can reach the same rule. Restore file order
 	// before emitting one owning reference for each candidate.
 	std::sort(entries.begin(), entries.end(), [](const auto *left, const auto *right) {
@@ -922,6 +924,9 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 	CDSLRule *previous = nullptr;
 	CExpression *scalar = pexpr->Arity() ? (*pexpr)[pexpr->Arity() - 1] : nullptr;
 	const auto op = pexpr->Pop()->Eopid();
+	const BOOL join = COperator::EopLogicalInnerJoin == op && pexpr->Arity() == 3 &&
+		scalar->Pop()->FScalar() && (*pexpr)[0]->Pop()->FLogical() && (*pexpr)[1]->Pop()->FLogical();
+	std::optional<BOOL> localOn;
 	const BOOL minimal = (COperator::EopLogicalGbAgg == op ||
 						  COperator::EopLogicalGbAggDeduplicate == op) &&
 		!pexpr->Pop()->FPattern() && CLogicalGbAgg::PopConvert(pexpr->Pop())->PdrgpcrMinimal();
@@ -939,6 +944,18 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 			(minimal || 2 != pexpr->Arity() || scalar->Arity() ||
 			 COperator::EopLogicalUnionAll != (*pexpr)[0]->Pop()->Eopid()))
 			continue;
+		if (join && EdslopFilter == source->Edslop() && rule->FUsesTypedBindings())
+		{
+			// Only two-port filters without source patterns can recover a pushed-down predicate.
+			const BOOL complete = rule->Pexprdefs()->FHasMatchBindings();
+			if (complete && !FMayMatchPredicate(rule, source, scalar)) continue;
+			if (complete || source->Pdrgpsym()->Size() == 3 || (*source)[0]->Edslop() == EdslopInput)
+			{
+				if (!localOn)
+					localOn = !scalar->DeriveHasSubquery() && CDSLMatchView::FLocalJoinPredicate(pexpr);
+				if (*localOn) continue;
+			}
+		}
 		if (!entry->FMayMatchShape(pexpr)) continue;
 		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&
 			!scalar->DeriveHasSubquery()) continue;

@@ -13,6 +13,7 @@
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLRuleParser.h"
+#include "gpopt/dsl/CDSLRulePrefixIndex.h"
 #include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalFullOuterJoin.h"
 #include "gpopt/operators/CLogicalMaxOneRow.h"
@@ -69,6 +70,38 @@ CDSLMatchViewTest::EresUnittest_CorrelatedInnerJoinFilterView()
 	pexprRight->Release();
 	pexprPred->Release();
 
+	CWStringDynamic error(mp);
+	CAutoRef<CDSLRule> filter(CDSLRuleParser::PdslruleParse(mp,
+		"Filter<p0 a0 a1>(Input<t0>)|Input<t1>|t1 := t0", nullptr, &error));
+	CAutoRef<CDSLRule> pushed(CDSLRuleParser::PdslruleParse(mp,
+		"Filter<p0 a0>(InnerJoin<a0 a1>(Input<t0>,Input<t1>))|Input<t2>|t2 := t0", nullptr, &error));
+	GPOS_UNITTEST_ASSERT(filter.Value() && pushed.Value());
+	CDSLRulePrefixIndex index(mp);
+	index.Insert(filter.Value(), 0, COperator::EopLogicalInnerJoin);
+	index.Insert(pushed.Value(), 1, COperator::EopLogicalInnerJoin);
+	auto check = [&](CExpression *join, BOOL local) {
+		CAutoRef<CDSLRuleArray> rules(index.PdrgpruleCandidates(mp, join));
+		return rules->Size() == (local ? 1UL : 2UL) &&
+			(*rules.Value())[0] == (local ? pushed.Value() : filter.Value());
+	};
+	CAutoRef<CExpression> local(fix.PexprLogicalInnerJoin(
+		(*pexprJoin)[0], (*pexprJoin)[1], (*(*pexprJoin)[2])[0]));
+	GPOS_UNITTEST_ASSERT(check(local.Value(), true) && check(pexprJoin, false));
+	// A keyed join can reverse the inputs, while an ON capture keeps their order.
+	CAutoRef<CDSLRule> keyed(CDSLRuleParser::PdslruleParse(mp,
+		"InnerJoin<a0 a1>(Input<t0>,Filter<p0 a2>(Input<t1>))|Input<t2>|t2 := t0", nullptr, &error));
+	CAutoRef<CDSLRule> ordered(CDSLRuleParser::PdslruleParse(mp,
+		"InnerJoin<p1 a0 a1>(Input<t0>,Filter<p0 a2>(Input<t1>))|Input<t2>|t2 := t0", nullptr, &error));
+	GPOS_UNITTEST_ASSERT(keyed.Value() && ordered.Value());
+	CDSLRulePrefixIndex joins(mp);
+	joins.Insert(keyed.Value(), 0, COperator::EopLogicalInnerJoin);
+	joins.Insert(ordered.Value(), 1, COperator::EopLogicalInnerJoin);
+	CAutoRef<CExpression> select(fix.PexprLogicalSelect((*pexprJoin)[0], (*pexprJoin)[2]));
+	CAutoRef<CExpression> reversed(fix.PexprLogicalInnerJoin(select.Value(), (*pexprJoin)[1], (*pexprJoin)[2]));
+	CAutoRef<CDSLRuleArray> candidates(joins.PdrgpruleCandidates(mp, reversed.Value()));
+	GPOS_UNITTEST_ASSERT(candidates->Size() == 1 && (*candidates.Value())[0] == keyed.Value());
+
+
 	CExpression *pexprView =
 		CDSLMatchView::PexprCorrelatedInnerJoinFilter(mp, pexprJoin);
 	GPOS_UNITTEST_ASSERT(nullptr != pexprView);
@@ -96,6 +129,7 @@ CDSLMatchViewTest::EresUnittest_CorrelatedInnerJoinFilterView()
 		CExpression *join = fix.PexprLogicalInnerJoin(
 			(*pexprJoin)[0], (*pexprJoin)[1], predicate);
 		predicate->Release();
+		GPOS_UNITTEST_ASSERT(check(join, false));
 		CExpression *view = CDSLMatchView::PexprCorrelatedInnerJoinFilter(mp, join, true);
 		GPOS_UNITTEST_ASSERT((nullptr == view) == unsafe);
 		if (nullptr != view)
@@ -143,6 +177,17 @@ CDSLMatchViewTest::EresUnittest_AggregateAndOrderViews()
 	GPOS_UNITTEST_ASSERT(aggView.m_pexprAgg == pexprAgg);
 	GPOS_UNITTEST_ASSERT(nullptr != aggView.m_pexprHaving);
 	GPOS_UNITTEST_ASSERT(!CDSLMatchView::FAggregate(pexprSelect, false, &aggView));
+	CWStringDynamic error(mp);
+	CAutoRef<CDSLRule> agg(CDSLRuleParser::PdslruleParse(mp,
+		"Agg<a0 a1 a2 f0 s0 p0>(Input<t0>)|Input<t1>|t1 := t0", nullptr, &error));
+	GPOS_UNITTEST_ASSERT(agg.Value());
+	for (auto *expr : {pexprAgg, pexprSelect})
+	{
+		CDSLRulePrefixIndex index(mp);
+		index.Insert(agg.Value(), 0, expr->Pop()->Eopid());
+		CAutoRef<CDSLRuleArray> candidates(index.PdrgpruleCandidates(mp, expr));
+		GPOS_UNITTEST_ASSERT(candidates->Size() == 0);
+	}
 	CExpression *pexprTrue = CUtils::PexprScalarConstBool(mp, true);
 	CExpression *pexprIdentity =
 		fix.PexprLogicalSelect(pexprAgg, pexprTrue);
