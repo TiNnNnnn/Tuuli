@@ -1,5 +1,5 @@
 {
-  "description": "A proved DSL rule replaces Union distinct with full-row dedup over UnionAll",
+  "description": "Indexed UNION arms share one full-row dedup alternative over UNION ALL",
   "replacement": {
     "xforms": [
       "CXformUnion2UnionAll"
@@ -59,6 +59,8 @@
       "policy": "isolate_union2unionall.policy",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\"",
+        "\"generated_alternatives\":1,",
+        "\"memo_inserted_alternatives\":1,\"memo_duplicate_alternatives\":0,",
         "Xform: CXformSimplifyGbAgg"
       ],
       "alternative": [

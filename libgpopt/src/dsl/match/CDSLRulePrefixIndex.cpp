@@ -14,6 +14,8 @@
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLMatchView.h"
+#include "gpopt/dsl/CDSLPolicy.h"
+#include "gpopt/dsl/CDSLRuleEngine.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpos/common/CAutoRef.h"
@@ -468,8 +470,70 @@ FRequiresEmpty(const CDSLRule *rule, const CDSLSymbol *symbol)
 	return false;
 }
 
+// A positional set rewrite can forward access paths by group. A repeated
+// capture, table guard or computed project can observe the actual witness.
+static BOOL
+FSetPortsOnly(const CDSLRule *rule)
+{
+	if (!rule->FUsesTypedBindings()) return false;
+	auto strip = [](const CDSLOp *op) {
+		return op->Edslop() == EdslopProj && op->FDistinct() &&
+			op->Pdrgpsym()->Size() == 2 ? (*op)[0] : op;
+	};
+	const auto *src = strip(rule->PfragSrc()->PopRoot());
+	const auto *dst = strip(rule->PfragTgt()->PopRoot());
+	if (src->Edslop() != EdslopUnion || dst->Edslop() != EdslopUnion ||
+		src->Pdrgpsym()->Size() != 4 || dst->Pdrgpsym()->Size() != 4)
+		return false;
+	// Narrowing a DISTINCT set requires checking demand on the actual children.
+	if (src->FDistinct() && rule->PsymBindingOrigin((*dst->Pdrgpsym())[0]) != (*src->Pdrgpsym())[0])
+		return false;
+	for (ULONG i = 0; i < 2; ++i)
+	{
+		const auto *input = (*src)[i];
+		const auto *output = strip((*dst)[i]);
+		if (input->Edslop() != EdslopInput || output->Edslop() != EdslopInput ||
+			rule->PsymBindingOrigin((*output->Pdrgpsym())[0]) != (*input->Pdrgpsym())[0])
+			return false;
+	}
+	if ((*(*src)[0]->Pdrgpsym())[0] == (*(*src)[1]->Pdrgpsym())[0]) return false;
+	for (ULONG i = 0; i < rule->Pdrgpcon()->Size(); ++i)
+	{
+		const auto *c = (*rule->Pdrgpcon())[i];
+		if (c->Edslcon() != EdslconAttrsSub && c->Edslcon() != EdslconErrorFree) return false;
+		for (ULONG j = 0; j < c->Pdrgpsym()->Size(); ++j)
+			if ((*c->Pdrgpsym())[j]->Esymkind() == EdslsymTable) return false;
+	}
+	const auto *defs = rule->Pexprdefs();
+	for (ULONG i = 0; i < defs->UlDefinitions(); ++i)
+	{
+		const auto *def = defs->PdefAt(i);
+		if (def->Binding() != CDSLExpressionDefinitions::EBuild ||
+			(def->Edslexpr() != EdslexprRef && def->Edslexpr() != EdslexprNullSafeEq))
+			return false;
+	}
+	return true;
+}
+
+BOOL
+CDSLRulePrefixIndex::SNode::FPortTerminals() const
+{
+	for (ULONG i = 0; i < m_pdrgpentry->Size(); ++i)
+	{
+		const auto *entry = (*m_pdrgpentry)[i];
+		if (entry->m_portsOnly) continue;
+		const auto *ctxt = COptCtxt::PoctxtFromTLS();
+		if (!ctxt || !CDSLRuleEngine::Instance()) return false;
+		const auto *policy = ctxt->PdslPolicySnapshot()->Ppolicy(entry->m_prule);
+		if (!policy || (policy->m_fEnabled && policy->m_edslplacement == EdslplacementCBO))
+			return false;
+	}
+	return true;
+}
+
 CDSLRulePrefixIndex::SRuleEntry::SRuleEntry(CDSLRule *rule, ULONG ordinal, BOOL requiresSubquery)
-	: m_prule(rule), m_ulOrdinal(ordinal), m_requiresSubquery(requiresSubquery), m_emptyOn{}
+	: m_prule(rule), m_ulOrdinal(ordinal), m_requiresSubquery(requiresSubquery), m_emptyOn{},
+	  m_portsOnly(FSetPortsOnly(rule))
 {
 	const auto *root = rule->PfragSrc()->PopRoot();
 	const auto *symbols = root->Pdrgpsym();

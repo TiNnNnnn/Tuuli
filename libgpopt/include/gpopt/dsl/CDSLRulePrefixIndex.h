@@ -44,6 +44,7 @@ private:
 		ULONG m_ulOrdinal;
 		BOOL m_requiresSubquery;
 		BOOL m_emptyOn[2];
+		BOOL m_portsOnly;
 
 		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal, BOOL requiresSubquery);
 		BOOL FMayMatchShape(CExpression *expr) const;
@@ -108,6 +109,7 @@ private:
 
 		explicit SNode(CMemoryPool *mp);
 		~SNode();
+		BOOL FPortTerminals() const;
 	};
 
 	CMemoryPool *m_mp;
@@ -179,7 +181,7 @@ private:
 	// while advancing through the serialized source-template trie.
 	void AppendGroupStates(CMemoryPool *mp, const SNode *node, CGroup *group,
 						   Bindings &states, BOOL opaqueOnly = false,
-						   CExpression *witness = nullptr) const;
+						   CExpression *witness = nullptr, BOOL shareScans = false) const;
 	void AppendGExprStates(CMemoryPool *mp, const SNode *node,
 						   CGroupExpression *pgexpr, Bindings &states,
 						   CExpression *view = nullptr, CExpression *witness = nullptr) const;

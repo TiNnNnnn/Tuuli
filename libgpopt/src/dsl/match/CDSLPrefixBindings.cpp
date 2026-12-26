@@ -227,7 +227,7 @@ CDSLRulePrefixIndex::PdrgpexprAdapterBindings(CMemoryPool *mp,
 void
 CDSLRulePrefixIndex::AppendGroupStates(CMemoryPool *mp, const SNode *node,
 									   CGroup *group, Bindings &states,
-									   BOOL opaqueOnly, CExpression *witness) const
+									   BOOL opaqueOnly, CExpression *witness, BOOL shareScans) const
 {
 	GPOS_ASSERT(mp && node && group);
 	if (!FNodeHasAvailableRule(node))
@@ -243,10 +243,20 @@ CDSLRulePrefixIndex::AppendGroupStates(CMemoryPool *mp, const SNode *node,
 				visit(expr);
 	};
 
-	// A wildcard consumes a whole group. Keep every top-level alternative in
-	// memo order, but only one stable representative below each alternative.
+	// Wildcards retain top-level alternatives in memo order. For opaque
+	// set ports a previously visited Select also covers its index scans.
 	auto appendOpaque = [&](const SNode *state) {
+		const CGroupExpression *scan = nullptr;
 		forEachAlternative([&](CGroupExpression *expr) {
+			if (shareScans)
+			{
+				const auto op = expr->Pop()->Eopid();
+				if (scan && expr->PgexprOrigin() == scan &&
+					(op == COperator::EopLogicalIndexGet || op == COperator::EopLogicalIndexOnlyGet ||
+					 op == COperator::EopLogicalBitmapTableGet))
+					return;
+				if (op == COperator::EopLogicalSelect) scan = expr;
+			}
 			if (witness && witness->Pgexpr() == expr)
 			{
 				witness->AddRef();
@@ -406,6 +416,19 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 		}
 
 		Bindings matches;
+		// Do not form a Cartesian product of access paths for opaque set
+		// ports. All accesses remain available in the original memo group.
+		const auto *left = pedge->m_pnodeChild;
+		const auto *right = left->m_pnodeInput;
+		const auto *end = right ? right->m_pnodeInput : nullptr;
+		const BOOL shareScans = end && !view && !op->FPattern() &&
+			(op->Eopid() == COperator::EopLogicalUnion || op->Eopid() == COperator::EopLogicalUnionAll) &&
+			CLogicalSetOp::PopConvert(op)->PdrgpcrOutput()->Size() &&
+			!m_pnodeRoot->m_pnodeInput && !pnode->m_pnodeInput &&
+			m_pnodeRoot->FPortTerminals() && pnode->FPortTerminals() &&
+			!left->m_pdrgpentry->Size() && !left->m_pdrgpedgeExact->Size() &&
+			!right->m_pdrgpentry->Size() && !right->m_pdrgpedgeExact->Size() &&
+			!end->m_pnodeInput && !end->m_pdrgpedgeExact->Size() && end->FPortTerminals();
 		ChildBindings children, next;
 		children.push_back({pedge->m_pnodeChild, GPOS_NEW(mp) CExpressionArray(mp, arity)});
 
@@ -445,7 +468,7 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 						AppendAdaptedChild(mp, state, group, pedge, matches);
 					else
 						AppendGroupStates(mp, state, group, matches, inspectTail,
-							witness ? (*witness)[ulChild] : nullptr);
+							witness ? (*witness)[ulChild] : nullptr, shareScans);
 				}
 				// Equal trie states at this child have the same suffix alternatives.
 				// A synthetic UNION tail must still precede each flat arm.
