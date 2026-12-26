@@ -1,0 +1,4 @@
+- rule: '*'
+  enabled: false
+- rule: 927b06cd533ddd48
+  require_input_stats: true

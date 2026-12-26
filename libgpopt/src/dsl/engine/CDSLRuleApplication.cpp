@@ -6,6 +6,7 @@
 #include "gpos/error/CAutoTrace.h"
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/COptCtxt.h"
+#include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLPolicy.h"
 #include "gpopt/operators/CExpressionHandle.h"
@@ -42,8 +43,17 @@ InputRows(CMemoryPool *mp, CExpression *input)
 }
 
 const CHAR *
-JoinSkipReason(CMemoryPool *mp, const SDSLRulePolicy &policy, CExpression *expr)
+SearchSkipReason(CMemoryPool *mp, const SDSLRulePolicy &policy, CExpression *expr)
 {
+	if (policy.m_externalCorrelatedApply)
+	{
+		// Check the original carrier before a match view can lift an inner
+		// comparison into ON and hide the dependency on the immediate left.
+		const BOOL external = CUtils::FApply(expr->Pop()) && CUtils::HasOuterRefs(expr) &&
+			(CUtils::FCorrelatedApply(expr->Pop()) ||
+			 !(*expr)[1]->DeriveOuterReferences()->IsDisjoint((*expr)[0]->DeriveOutputColumns()));
+		if (external != *policy.m_externalCorrelatedApply) return "external_correlated_apply";
+	}
 	if (expr->Arity() != 3 || !(*expr)[2]->Pop()->FScalar()) return nullptr;
 	auto *outer = (*expr)[0];
 	auto *inner = (*expr)[1];
@@ -54,12 +64,14 @@ JoinSkipReason(CMemoryPool *mp, const SDSLRulePolicy &policy, CExpression *expr)
 			CPredicateUtils::FSimpleEqualityUsingCols(mp, (*expr)[2], cols);
 		if (simple != *policy.m_simpleInnerEquality) return "simple_inner_equality";
 	}
-	if (policy.m_minInnerOuterRatio)
+	if (policy.m_requireInputStats || policy.m_minInnerOuterRatio)
 	{
 		const auto left = InputRows(mp, outer);
-		if (!left || *left <= 0) return nullptr;
+		if (!left) return policy.m_requireInputStats ? "missing_input_stats" : nullptr;
+		if (!policy.m_requireInputStats && *left <= 0) return nullptr;
 		const auto right = InputRows(mp, inner);
-		if (right && *right / *left < policy.m_minInnerOuterRatio)
+		if (!right) return policy.m_requireInputStats ? "missing_input_stats" : nullptr;
+		if (policy.m_minInnerOuterRatio && *left > 0 && *right / *left < policy.m_minInnerOuterRatio)
 			return "min_inner_outer_ratio";
 	}
 	return nullptr;
@@ -170,9 +182,9 @@ CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
 		return nullptr;
 	}
 
-	if (policy && policy->FHasJoinGuard())
+	if (policy && policy->FHasSearchGuard())
 	{
-		if (const CHAR *reason = JoinSkipReason(mp, *policy, pexpr))
+		if (const CHAR *reason = SearchSkipReason(mp, *policy, pexpr))
 		{
 			if (GPOS_FTRACE(EopttracePrintDSLRule))
 			{

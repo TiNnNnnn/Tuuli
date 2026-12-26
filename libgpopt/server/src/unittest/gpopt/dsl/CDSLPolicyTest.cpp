@@ -388,6 +388,11 @@ CDSLPolicyTest::EresUnittest_StrictLoader()
 	CWStringDynamic errors(mp);
 	for (const auto *text : {
 			 "- rule: '*'\n  simple_inner_equality: false\n",
+			 "- rule: '*'\n  require_input_stats: true\n",
+			 "- rule: 0123456789abcdef\n  require_input_stats: unknown\n",
+			 "- rule: '*'\n  external_correlated_apply: false\n",
+			 "- rule: 0123456789abcdef\n  external_correlated_apply: unknown\n",
+			 "- rule: 0123456789abcdef\n  placement: rbo\n  phase: normalize\n  external_correlated_apply: true\n",
 			 "- rule: 0123456789abcdef\n  simple_inner_equality: unknown\n",
 			 "- rule: 0123456789abcdef\n  min_inner_outer_ratio: 0\n",
 			 "- rule: 0123456789abcdef\n  min_inner_outer_ratio: -2\n",

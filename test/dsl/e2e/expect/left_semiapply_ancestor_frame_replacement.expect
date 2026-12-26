@@ -12,6 +12,24 @@
   },
   "plans": [
     {
+      "name": "join_search",
+      "xform_trace": false,
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ],
+      "policy": "join_search.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
+        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"c83cc9b54086d16c\",\"reason\":\"external_correlated_apply\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
+    },
+    {
       "name": "native",
       "dsl": false,
       "trace": true,

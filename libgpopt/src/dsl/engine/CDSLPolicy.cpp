@@ -273,15 +273,21 @@ FApplyField(SDSLRulePolicy *entry, const std::string &key,
 			return false;
 		}
 	}
-	else if ("simple_inner_equality" == key)
+	else if ("simple_inner_equality" == key || "external_correlated_apply" == key ||
+			 "require_input_stats" == key)
 	{
-		BOOL simple;
-		if (!FParseBool(value, &simple))
+		BOOL flag;
+		if (!FParseBool(value, &flag))
 		{
-			AppendError(pstrErrors, ulLine, "simple_inner_equality must be true or false");
+			AppendError(pstrErrors, ulLine, key + " must be true or false");
 			return false;
 		}
-		entry->m_simpleInnerEquality = simple;
+		if ("external_correlated_apply" == key)
+			entry->m_externalCorrelatedApply = flag;
+		else if ("require_input_stats" == key)
+			entry->m_requireInputStats = flag;
+		else
+			entry->m_simpleInnerEquality = flag;
 	}
 	else if ("min_inner_outer_ratio" == key)
 	{
@@ -383,11 +389,11 @@ CDSLPolicyLoader::PpolicyLoadBuffer(CMemoryPool *mp, const CHAR *szContent,
 					"a CBO rule must use the explore phase\n");
 			return;
 		}
-		if (current.FHasJoinGuard() &&
+		if (current.FHasSearchGuard() &&
 			(EdslplacementCBO != current.m_edslplacement || "*" == identity))
 		{
 			fValid = false;
-			if (pstrErrors) pstrErrors->AppendCharArray("join guards require an explicit CBO rule\n");
+			if (pstrErrors) pstrErrors->AppendCharArray("search guards require an explicit CBO rule\n");
 			return;
 		}
 		policy->Append(current);
@@ -576,10 +582,15 @@ CDSLPolicySnapshot::PsnapshotCompile(CMemoryPool *mp,
 			if (EdsleffectJoinReordering == resolved.m_edsleffect)
 				resolved.m_edslplacement = EdslplacementRejected;
 		}
-		if (resolved.FHasJoinGuard() &&
-			!CDSLOpKindTable::FJoin(rule->PfragSrc()->PopRoot()->Edslop()))
+		const auto root = rule->PfragSrc()->PopRoot()->Edslop();
+		const BOOL invalidJoin = resolved.FHasJoinGuard() && !CDSLOpKindTable::FJoin(root);
+		if (invalidJoin ||
+			(resolved.m_externalCorrelatedApply && !CDSLOpKindTable::FApply(root)))
 		{
-			if (pstrErrors) pstrErrors->AppendCharArray("join guards require a join source\n");
+			if (pstrErrors)
+				pstrErrors->AppendCharArray(invalidJoin
+					? "join guards require a join source\n"
+					: "external_correlated_apply requires an Apply source\n");
 			GPOS_DELETE(snapshot);
 			return nullptr;
 		}
