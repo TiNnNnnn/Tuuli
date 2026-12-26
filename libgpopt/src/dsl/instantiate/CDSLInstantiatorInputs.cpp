@@ -1,6 +1,6 @@
 // Source occurrences, fresh range variables and candidate-local CTE ownership.
 #include "gpopt/dsl/CDSLInstantiator.h"
-#include "CDSLInstantiatorUtils.h"
+#include "gpopt/dsl/CDSLColumnDomain.h"
 
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRefSetIter.h"
@@ -12,7 +12,6 @@
 #include "gpopt/xforms/CXformUtils.h"
 
 using namespace gpopt;
-using namespace gpopt::dslinstantiator;
 
 CDSLPendingCTEs::~CDSLPendingCTEs()
 {
@@ -137,7 +136,8 @@ CDSLInstantiator::PexprBuildInput(const CDSLOp *pop,
 	const ULONG slot = m_prule->UlSharedSlot(psymTarget);
 	if (slot != gpos::ulong_max)
 	{
-		CAutoRef<CColRefArray> output(PdrgpcrLiveOutput(m_mp, pexpr));
+		// A shared producer and every reader must expose the same row as OutputAttrs.
+		CAutoRef<CColRefArray> output(CDSLColumnDomain::PdrgpcrOutput(m_mp, pexpr->DeriveOutputColumns()));
 		ULONG &id = m_shared_ctes.ids[slot];
 		if (id == gpos::ulong_max)
 		{

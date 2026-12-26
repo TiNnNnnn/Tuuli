@@ -89,6 +89,7 @@ private:
 		m_input_col_maps;
 
 	mutable CDSLPendingCTEs m_shared_ctes;
+	mutable std::vector<const CDSLOp *> m_elided_unary;
 
 	// Populated only for tracing: exact target-template Input anchors and the
 	// corresponding roots in the instantiated expression.

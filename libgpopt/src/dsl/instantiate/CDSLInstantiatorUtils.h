@@ -12,9 +12,6 @@ namespace gpopt
 {
 namespace dslinstantiator
 {
-CColRefArray *
-PdrgpcrLiveOutput(CMemoryPool *mp, CExpression *pexpr);
-
 BOOL
 FColSetContainsArray(const CColRefSet *pcrs,
 					 const CColRefArray *pdrgpcr);

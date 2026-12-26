@@ -24,22 +24,6 @@ namespace gpopt
 {
 namespace dslinstantiator
 {
-CColRefArray *
-PdrgpcrLiveOutput(CMemoryPool *mp, CExpression *pexpr)
-{
-	CColRefArray *pdrgpcr = GPOS_NEW(mp) CColRefArray(mp);
-	CColRefSetIter iter(*pexpr->DeriveOutputColumns());
-	while (iter.Advance())
-	{
-		CColRef *pcr = iter.Pcr();
-		if (CColRef::EUsed == pcr->GetUsage(true, true))
-		{
-			pdrgpcr->Append(pcr);
-		}
-	}
-	return pdrgpcr;
-}
-
 BOOL
 FColSetContainsArray(const CColRefSet *pcrs,
 					 const CColRefArray *pdrgpcr)
@@ -201,6 +185,10 @@ CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 	{
 		return pcrSource;
 	}
+
+	// A removed unary wrapper consumes a template level but no expression level.
+	if (std::find(m_elided_unary.begin(), m_elided_unary.end(), popTarget) != m_elided_unary.end())
+		return PcrMapToTarget((*popTarget)[0], pexprTarget, pcrSource, pmodel);
 
 	if (EdslopInput == popTarget->Edslop())
 	{

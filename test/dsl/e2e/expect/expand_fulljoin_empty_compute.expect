@@ -1,0 +1,53 @@
+{
+  "description": "An empty null-extension list preserves the anti join input binding",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin",
+        "CXformFullOuterJoin2HashJoin",
+        "CXformImplementFullOuterMergeJoin",
+        "CXformFullJoinCommutativity"
+      ],
+      "policy": "isolate_expand_fulljoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\"",
+        "Append",
+        "CTE Scan"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"47620430de058007\""
+      ],
+      "alternative": [
+        "CXformDSLRule_FullJoin"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformExpandFullOuterJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformExpandFullOuterJoin",
+      "CXformFullOuterJoin2HashJoin",
+      "CXformImplementFullOuterMergeJoin",
+      "CXformFullJoinCommutativity"
+    ],
+    "policy": "isolate_expand_fulljoin.policy",
+    "output": [
+      "4,11"
+    ],
+    "postgres_output": [
+      "4,11"
+    ]
+  }
+}

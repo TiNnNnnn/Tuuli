@@ -264,6 +264,7 @@ CDSLInstantiator::PexprBuildCompute(const CDSLOp *pop,
 	if (0 == pexprList->Arity())
 	{
 		pexprList->Release();
+		m_elided_unary.push_back(pop);
 		return pexprChild;
 	}
 	return PexprProjectWithoutSelfAliases(m_mp, pexprChild, pexprList);
