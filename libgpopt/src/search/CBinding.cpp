@@ -392,6 +392,11 @@ CBinding::PexprExtract(CMemoryPool *mp, CGroup *pgroup,
 	{
 		// init cursor
 		pgexpr = PgexprNext(pgroup, nullptr);
+		// Decorrelation can filter out every alternative in a DPHyper-only group.
+		if (m_skip_dphyper_provenance && nullptr == pgexpr)
+		{
+			return nullptr;
+		}
 	}
 	GPOS_ASSERT(nullptr != pgexpr);
 

@@ -22,6 +22,7 @@
 #include "gpopt/operators/CLogicalLeftAntiSemiJoinNotIn.h"
 #include "gpopt/operators/CLogicalLeftSemiJoin.h"
 #include "gpopt/operators/CLogicalProject.h"
+#include "gpopt/operators/CLogicalMaxOneRow.h"
 #include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/CPatternTree.h"
 #include "gpopt/operators/CPhysicalInnerHashJoin.h"
@@ -1936,6 +1937,16 @@ CDPHyperGraphTest::EresUnittest_EnumerationProvenance()
 		before_enumeration.PexprExtract(mp, enumerated, pattern, nullptr);
 	CExpression *derived_binding =
 		before_enumeration.PexprExtract(mp, derived, pattern, nullptr);
+
+	// The root is eligible, but its child cursor has no eligible first entry.
+	CGroupArray *children = GPOS_NEW(mp) CGroupArray(mp);
+	children->Append(derived_group);
+	CGroupExpression *parent = GPOS_NEW(mp) CGroupExpression(
+		mp, GPOS_NEW(mp) CLogicalMaxOneRow(mp), children,
+		CXform::ExfInvalid, nullptr, false);
+	GPOS_UNITTEST_ASSERT(nullptr == before_enumeration.PexprExtract(
+		mp, parent, pattern, nullptr));
+	parent->Release();
 
 	const BOOL valid = !base->FHasDPHyperProvenance() &&
 					   enumerated->FHasDPHyperProvenance() &&
