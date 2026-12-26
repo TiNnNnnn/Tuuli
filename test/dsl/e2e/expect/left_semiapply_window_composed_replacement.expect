@@ -12,7 +12,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "not_contains": [
         "Xform: CXformLeftSemiApplyIn2LeftSemiJoin\n"

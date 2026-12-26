@@ -9,7 +9,7 @@
     "dsl_rule_hashes": [
       "6b6699b80957f1ed",
       "397081c4258773d1",
-      "c1ea878ea6fae653"
+      "d013c9f10049aed7"
     ]
   },
   "plans": [
@@ -28,7 +28,7 @@
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\"",
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\""
       ],
       "alternative": [
         "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
@@ -58,7 +58,7 @@
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\"",
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\""
       ],
       "rule_edges": [
         {
@@ -73,7 +73,7 @@
         },
         {
           "src_rule": "397081c4258773d1",
-          "dst_rule": "c1ea878ea6fae653",
+          "dst_rule": "d013c9f10049aed7",
           "target_path": "r",
           "dst_binding_path": "r/1",
           "relation": "memo_consumes",

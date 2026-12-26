@@ -20,10 +20,10 @@
       "policy": "isolate_external_semiapply_in_base.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "rule_hash=c1ea878ea6fae653 status=rejected constraint=CorrelationEquality"
+        "rule_hash=d013c9f10049aed7 status=rejected constraint=CorrelationEquality"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\""
       ]
     },
     {

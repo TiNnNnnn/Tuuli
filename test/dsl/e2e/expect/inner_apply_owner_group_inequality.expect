@@ -10,7 +10,7 @@
       "Inner inputs requiring decorrelation below the matched Filter, aggregates outside the NULL-on-empty contract, and predicates outside the safety guards."
     ],
     "dsl_rule_hashes": [
-      "05523da2f729757e"
+      "971938fdaccc4a56"
     ]
   },
   "plans": [
@@ -32,7 +32,7 @@
       "policy": "isolate_group_outer_owner.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ]
     },
@@ -64,7 +64,7 @@
       "policy": "isolate_group_outer_owner.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ],
       "provenance": {
@@ -89,12 +89,12 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2d04c80f6ad774a4\"",
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\""
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\""
       ],
       "rule_edges": [
         {
           "src_rule": "2d04c80f6ad774a4",
-          "dst_rule": "05523da2f729757e",
+          "dst_rule": "971938fdaccc4a56",
           "relation": "memo_consumes",
           "src_target_path": "r"
         }

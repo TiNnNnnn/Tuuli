@@ -39,7 +39,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\"",
         "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\"",
         "Grp Cols: [\"a\" (8), \"b\" (9), \"ctid\" (10)][Global], Minimal Grp Cols: []"
       ],
@@ -48,7 +48,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "91905ebab4da4402",
+          "src_rule": "29b16ce370c5ee8e",
           "dst_rule": "f4f88c66b44af0d7",
           "target_path": "r",
           "dst_binding_path": "r",

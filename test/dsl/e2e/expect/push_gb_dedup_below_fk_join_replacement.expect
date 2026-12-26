@@ -7,7 +7,7 @@
     "scope": "Pure outer foreign-key grouping attrs joined to a unique referred equality key",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "3be889247b60ce47"
+      "af508ac400ce4576"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3be889247b60ce47\"",
+        "\"status\":\"applied\",\"rule_hash\":\"af508ac400ce4576\"",
         "Xform: CXformPushGbBelowJoin"
       ]
     },
@@ -46,7 +46,7 @@
         "CXformPushGbBelowJoin"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3be889247b60ce47\""
+        "\"status\":\"applied\",\"rule_hash\":\"af508ac400ce4576\""
       ],
       "provenance": {
         "required_sources": [

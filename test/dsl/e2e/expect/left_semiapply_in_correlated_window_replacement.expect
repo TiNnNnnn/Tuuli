@@ -12,7 +12,7 @@
     ],
     "dsl_rule_hashes": [
       "6b6699b80957f1ed",
-      "91905ebab4da4402"
+      "29b16ce370c5ee8e"
     ]
   },
   "plans": [
@@ -32,7 +32,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ]
     },
     {
@@ -58,12 +58,12 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "rule_edges": [
         {
           "src_rule": "6b6699b80957f1ed",
-          "dst_rule": "91905ebab4da4402",
+          "dst_rule": "29b16ce370c5ee8e",
           "target_path": "r",
           "dst_binding_path": "r/1",
           "relation": "memo_consumes",

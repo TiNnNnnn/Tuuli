@@ -7,7 +7,7 @@
     "scope": "LeftSemiApplyIn whose inner relation contains a correlated InnerJoin predicate",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "91905ebab4da4402"
+      "29b16ce370c5ee8e"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ]
     },
     {
@@ -45,7 +45,7 @@
         "CXformLeftSemiApplyIn2LeftSemiJoin"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "provenance": {
         "required_sources": [

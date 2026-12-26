@@ -9,8 +9,8 @@
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"d8e3bfd930532f66\"",
-        "\"status\":\"applied\",\"rule_hash\":\"8e57ee08e04f7d78\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\""
+        "\"status\":\"applied\",\"rule_hash\":\"440a1ce704413920\"",
+        "\"status\":\"applied\",\"rule_hash\":\"13e7e5ddf218380e\""
       ]
     }
   ],

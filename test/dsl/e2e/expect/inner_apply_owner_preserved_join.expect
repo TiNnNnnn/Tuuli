@@ -11,7 +11,7 @@
     ],
     "dsl_rule_hashes": [
       "2c94c8f6e189a037",
-      "05523da2f729757e"
+      "971938fdaccc4a56"
     ]
   },
   "plans": [
@@ -34,7 +34,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\"",
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ]
     },
@@ -70,7 +70,7 @@
         "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ]
     },
@@ -87,7 +87,7 @@
         "SubPlan 1"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ]
     },
@@ -103,7 +103,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\"",
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ],
       "not_contains": [
@@ -112,7 +112,7 @@
       "rule_edges": [
         {
           "src_rule": "2c94c8f6e189a037",
-          "dst_rule": "05523da2f729757e",
+          "dst_rule": "971938fdaccc4a56",
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r/1/0",

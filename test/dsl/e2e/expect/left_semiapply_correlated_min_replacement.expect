@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "e330244cf479b43c",
-      "91905ebab4da4402"
+      "29b16ce370c5ee8e"
     ],
     "excluded_native_domains": [
       "Unbounded COUNT and other potentially throwing aggregate functions",
@@ -52,7 +52,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -96,7 +96,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -104,7 +104,7 @@
       "rule_edges": [
         {
           "src_rule": "e330244cf479b43c",
-          "dst_rule": "91905ebab4da4402",
+          "dst_rule": "29b16ce370c5ee8e",
           "target_path": "r",
           "dst_binding_path": "r/1",
           "relation": "memo_consumes",
@@ -115,7 +115,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "91905ebab4da4402",
+          "rule_hash": "29b16ce370c5ee8e",
           "route_sequence": 17,
           "operators": [
             "CLogicalLeftSemiCorrelatedApplyIn",

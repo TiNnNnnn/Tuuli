@@ -7,7 +7,7 @@
     "scope": "Composite FK grouping attrs and every dependency of the deterministic residual",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "f1923d3fdd977bda"
+      "13e7e5ddf218380e"
     ]
   },
   "plans": [
@@ -25,7 +25,7 @@
       "trace": true,
       "policy": "isolate_dedup_residual_safety.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\""
+        "\"status\":\"applied\",\"rule_hash\":\"13e7e5ddf218380e\""
       ],
       "alternative": [
         "CXformPushGbDedupBelowJoin",
@@ -58,7 +58,7 @@
         "checked_dedup_partitions": 2
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\"",
+        "\"status\":\"applied\",\"rule_hash\":\"13e7e5ddf218380e\"",
         "0: \n+--CLogicalInnerJoin\n   |--CLogicalGbAggDeduplicate( Global ) Grp Cols: [\"id\" (0), \"k1\" (1), \"k2\" (2)], Minimal Grp Cols: [], Join Child Keys: [\"id\" (0)]"
       ],
       "alternative": [
@@ -66,7 +66,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "f1923d3fdd977bda",
+          "rule_hash": "13e7e5ddf218380e",
           "route_sequence": 19,
           "operators": [
             "CLogicalGbAggDeduplicate",

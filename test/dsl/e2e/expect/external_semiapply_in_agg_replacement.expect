@@ -7,7 +7,7 @@
     "scope": "External IN partitions the aggregate result as a right input column when the existing grouping keys cover the correlation",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "ef4552ec2af8613d"
+      "2614f32c317eacfa"
     ]
   },
   "plans": [
@@ -25,7 +25,7 @@
       "policy": "isolate_external_semiapply_agg.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"ef4552ec2af8613d\""
+        "\"status\":\"applied\",\"rule_hash\":\"2614f32c317eacfa\""
       ]
     },
     {
@@ -53,11 +53,11 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"ef4552ec2af8613d\""
+        "\"status\":\"applied\",\"rule_hash\":\"2614f32c317eacfa\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "ef4552ec2af8613d",
+          "rule_hash": "2614f32c317eacfa",
           "route_sequence": 10,
           "operators": [
             "CLogicalLeftSemiCorrelatedApplyIn",
@@ -101,12 +101,12 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\"",
         "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c1ea878ea6fae653",
+          "rule_hash": "d013c9f10049aed7",
           "route_sequence": 28,
           "operators": [
             "CLogicalLeftSemiCorrelatedApplyIn",
@@ -148,7 +148,7 @@
       "policy": "isolate_external_semiapply_agg_chain.policy",
       "stats_experiment": "external_semiapply_agg_filter_source_route.yaml",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\"",
         "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\""
       ],
       "rule_source_routes": [

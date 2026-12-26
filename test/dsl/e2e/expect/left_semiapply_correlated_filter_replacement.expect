@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "234bd9b616c5efdd",
-      "91905ebab4da4402"
+      "29b16ce370c5ee8e"
     ]
   },
   "plans": [
@@ -25,7 +25,7 @@
       "trace": true,
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "alternative": [
         "CXformLeftSemiApply2LeftSemiJoin",
@@ -54,7 +54,7 @@
       "native_observation": "source_row_stream",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "alternative": [
         "CXformDSLRule_Project",
@@ -62,7 +62,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "91905ebab4da4402",
+          "rule_hash": "29b16ce370c5ee8e",
           "route_sequence": 4,
           "operators": [
             "CLogicalLeftSemiCorrelatedApply",

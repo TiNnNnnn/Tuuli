@@ -7,7 +7,7 @@
     "scope": "Positive IN on a unique left input with a right filter reading both its immediate left row and the enclosing row.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "c1ea878ea6fae653"
+      "d013c9f10049aed7"
     ]
   },
   "plans": [
@@ -32,7 +32,7 @@
       ],
       "policy": "isolate_external_semiapply_in_base.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\""
       ],
       "alternative": [
         "CXformLeftSemiApplyInWithExternalCorrs2InnerJoin",
@@ -66,11 +66,11 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\""
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c1ea878ea6fae653",
+          "rule_hash": "d013c9f10049aed7",
           "source_fingerprint": "87d59ef234c9df2c",
           "operators": [
             "CLogicalLeftSemiCorrelatedApplyIn",

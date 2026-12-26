@@ -29,11 +29,11 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"971938fdaccc4a56\"",
         "\"failed_constraint\":\"Unique\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\""
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\""
       ]
     }
   ],

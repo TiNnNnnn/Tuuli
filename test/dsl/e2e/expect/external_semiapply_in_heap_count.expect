@@ -24,7 +24,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\"",
         "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
       ],
       "not_contains": [

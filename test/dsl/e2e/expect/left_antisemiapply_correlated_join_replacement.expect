@@ -7,7 +7,7 @@
     "scope": "LeftAntiSemiApply whose inner Compute/LET contains a correlated InnerJoin ON predicate",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "30467bddf13c87b6"
+      "cdea70fc87ba94e2"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
+        "\"status\":\"applied\",\"rule_hash\":\"cdea70fc87ba94e2\""
       ],
       "alternative": [
         "CXformLeftAntiSemiApply2LeftAntiSemiJoin",
@@ -49,7 +49,7 @@
         "CXformLeftAntiSemiApply2LeftAntiSemiJoin"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
+        "\"status\":\"applied\",\"rule_hash\":\"cdea70fc87ba94e2\""
       ],
       "provenance": {
         "required_sources": [

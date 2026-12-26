@@ -7,7 +7,7 @@
     "scope": "The complete grouping contains both foreign-key columns; integer MIN is computed on the referring side and HAVING removes one group.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "9ad6645e4b11c860"
+      "9029d04a1f79910b"
     ],
     "excluded_native_domains": [
       "Unbounded COUNT and other potentially throwing aggregate functions"
@@ -27,7 +27,7 @@
       "trace": true,
       "policy": "isolate_push_gb_min_fk.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"9ad6645e4b11c860\""
+        "\"status\":\"applied\",\"rule_hash\":\"9029d04a1f79910b\""
       ],
       "alternative": [
         "CXformPushGbWithHavingBelowJoin",
@@ -59,7 +59,7 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"9ad6645e4b11c860\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9029d04a1f79910b\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
@@ -67,7 +67,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "9ad6645e4b11c860",
+          "rule_hash": "9029d04a1f79910b",
           "source_fingerprint": "27fc36b2881dc251",
           "operators": [
             "CLogicalSelect",

@@ -12,7 +12,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\"",
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ],
       "not_contains": [

@@ -7,7 +7,7 @@
     "scope": "IN over a correlated equality filter",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "91905ebab4da4402"
+      "29b16ce370c5ee8e"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ]
     },
     {
@@ -48,7 +48,7 @@
       "policy": "isolate_semiapply_decorrelation.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "provenance": {
         "required_sources": [

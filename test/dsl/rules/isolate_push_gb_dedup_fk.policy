@@ -1,5 +1,5 @@
 # Isolate grouping pushdown through a foreign-key join.
 - rule: '*'
   enabled: false
-- rule: 8e57ee08e04f7d78
+- rule: 440a1ce704413920
   enabled: true

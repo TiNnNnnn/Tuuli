@@ -18,9 +18,9 @@
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
         "\"status\":\"applied\",\"rule_hash\":\"f7eadea871960968\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\"",
         "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f1923d3fdd977bda\""
+        "\"status\":\"applied\",\"rule_hash\":\"13e7e5ddf218380e\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -36,14 +36,14 @@
         },
         {
           "src_rule": "f7eadea871960968",
-          "dst_rule": "91905ebab4da4402",
+          "dst_rule": "29b16ce370c5ee8e",
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r",
           "candidate_status": "ready_cbo"
         },
         {
-          "src_rule": "91905ebab4da4402",
+          "src_rule": "29b16ce370c5ee8e",
           "dst_rule": "f4f88c66b44af0d7",
           "relation": "memo_consumes",
           "src_target_path": "r",
@@ -52,7 +52,7 @@
         },
         {
           "src_rule": "f4f88c66b44af0d7",
-          "dst_rule": "f1923d3fdd977bda",
+          "dst_rule": "13e7e5ddf218380e",
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r",

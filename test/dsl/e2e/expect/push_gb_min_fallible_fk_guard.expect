@@ -11,12 +11,12 @@
       "policy": "isolate_push_gb_min_fk.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"9ad6645e4b11c860\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"9029d04a1f79910b\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"9ad6645e4b11c860\""
+        "\"status\":\"applied\",\"rule_hash\":\"9029d04a1f79910b\""
       ]
     }
   ],

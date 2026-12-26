@@ -7,7 +7,7 @@
     "scope": "A pure global semijoin dedup whose grouping columns equal the child key, with a deterministic residual",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "f1923d3fdd977bda"
+      "13e7e5ddf218380e"
     ]
   },
   "plans": [
@@ -57,7 +57,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "f1923d3fdd977bda",
+          "rule_hash": "13e7e5ddf218380e",
           "operators": [
             "CLogicalGbAggDeduplicate",
             "CLogicalInnerJoin",

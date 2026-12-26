@@ -7,7 +7,7 @@
     "scope": "Correlated NOT EXISTS with a nullable disjunction on outer and inner keys",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "30467bddf13c87b6"
+      "cdea70fc87ba94e2"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\"",
-        "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
+        "\"status\":\"applied\",\"rule_hash\":\"cdea70fc87ba94e2\""
       ],
       "alternative": [
         "CXformLeftAntiSemiApply2LeftAntiSemiJoin",
@@ -53,7 +53,7 @@
       "policy": "isolate_antiapply_decorrelation.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
+        "\"status\":\"applied\",\"rule_hash\":\"cdea70fc87ba94e2\""
       ],
       "provenance": {
         "required_sources": [

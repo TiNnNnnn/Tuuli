@@ -9,10 +9,10 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "rule_hash=30467bddf13c87b6 status=rejected constraint=ErrorFree"
+        "rule_hash=cdea70fc87ba94e2 status=rejected constraint=ErrorFree"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\"",
+        "\"status\":\"applied\",\"rule_hash\":\"cdea70fc87ba94e2\"",
         "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoin\n"
       ]
     }

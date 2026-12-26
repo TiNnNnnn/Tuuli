@@ -12,7 +12,7 @@
     "dsl_rule_hashes": [
       "6b6699b80957f1ed",
       "397081c4258773d1",
-      "30467bddf13c87b6"
+      "cdea70fc87ba94e2"
     ]
   },
   "plans": [
@@ -31,7 +31,7 @@
       "contains": [
         "Xform: CXformDSLRule_Window",
         "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
-        "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
+        "\"status\":\"applied\",\"rule_hash\":\"cdea70fc87ba94e2\""
       ]
     },
     {
@@ -58,7 +58,7 @@
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\"",
-        "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
+        "\"status\":\"applied\",\"rule_hash\":\"cdea70fc87ba94e2\""
       ],
       "rule_edges": [
         {
@@ -74,7 +74,7 @@
         },
         {
           "src_rule": "397081c4258773d1",
-          "dst_rule": "30467bddf13c87b6",
+          "dst_rule": "cdea70fc87ba94e2",
           "target_path": "r",
           "dst_binding_path": "r/1",
           "relation": "memo_consumes",
@@ -86,7 +86,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "30467bddf13c87b6",
+          "rule_hash": "cdea70fc87ba94e2",
           "route_sequence": 11,
           "operators": [
             "CLogicalLeftAntiSemiCorrelatedApply",
@@ -184,7 +184,7 @@
     "candidates": [
       "6b6699b80957f1ed",
       "397081c4258773d1",
-      "30467bddf13c87b6",
+      "cdea70fc87ba94e2",
       "b94f3b7a0327fcf6"
     ],
     "minimal_for_operator": {
@@ -192,7 +192,7 @@
         [
           "6b6699b80957f1ed",
           "397081c4258773d1",
-          "30467bddf13c87b6"
+          "cdea70fc87ba94e2"
         ],
         [
           "6b6699b80957f1ed",
@@ -201,7 +201,7 @@
         ],
         [
           "6b6699b80957f1ed",
-          "30467bddf13c87b6",
+          "cdea70fc87ba94e2",
           "b94f3b7a0327fcf6"
         ]
       ]

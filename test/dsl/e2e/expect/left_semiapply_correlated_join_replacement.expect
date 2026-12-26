@@ -7,7 +7,7 @@
     "scope": "Correlated EXISTS with an outer equality in the inner join ON clause",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "91905ebab4da4402"
+      "29b16ce370c5ee8e"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\"",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "alternative": [
         "CXformLeftSemiApply2LeftSemiJoin",
@@ -53,7 +53,7 @@
       "policy": "isolate_semiapply_decorrelation.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
       ],
       "provenance": {
         "required_sources": [

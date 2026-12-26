@@ -7,7 +7,7 @@
     "scope": "COUNT of an outer column over a many-to-one int4 join with a bounded outer scan and HAVING.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "9ad6645e4b11c860"
+      "9029d04a1f79910b"
     ],
     "excluded_native_domains": [
       "Joins that can multiply rows beyond the checked bound and aggregate arguments that can raise errors"
@@ -26,7 +26,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"9ad6645e4b11c860\""
+        "\"status\":\"applied\",\"rule_hash\":\"9029d04a1f79910b\""
       ],
       "alternative": [
         "CXformPushGbWithHavingBelowJoin",
@@ -57,7 +57,7 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"9ad6645e4b11c860\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9029d04a1f79910b\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
@@ -65,7 +65,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "9ad6645e4b11c860",
+          "rule_hash": "9029d04a1f79910b",
           "operators": [
             "CLogicalSelect",
             "CLogicalGbAgg",

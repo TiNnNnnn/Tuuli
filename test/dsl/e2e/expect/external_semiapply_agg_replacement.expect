@@ -7,7 +7,7 @@
     "scope": "Equality correlations below a grouped aggregate whose grouping covers every local correlation key",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "c1ea878ea6fae653",
+      "d013c9f10049aed7",
       "e330244cf479b43c"
     ]
   },
@@ -26,7 +26,7 @@
       "trace": true,
       "policy": "isolate_external_semiapply_agg_chain.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\"",
         "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\""
       ],
       "alternative": [
@@ -57,13 +57,13 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\"",
         "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\""
       ],
       "rule_edges": [
         {
           "src_rule": "e330244cf479b43c",
-          "dst_rule": "c1ea878ea6fae653",
+          "dst_rule": "d013c9f10049aed7",
           "target_path": "r",
           "dst_binding_path": "r/1",
           "relation": "memo_consumes",
@@ -74,7 +74,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c1ea878ea6fae653",
+          "rule_hash": "d013c9f10049aed7",
           "route_sequence": 28,
           "operators": [
             "CLogicalLeftSemiCorrelatedApply",
@@ -117,7 +117,7 @@
       "policy": "isolate_external_semiapply_agg_chain.policy",
       "stats_experiment": "external_semiapply_agg_filter_source_route.yaml",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c1ea878ea6fae653\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d013c9f10049aed7\"",
         "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\""
       ],
       "rule_source_routes": [

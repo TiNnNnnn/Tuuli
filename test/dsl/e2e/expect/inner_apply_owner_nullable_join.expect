@@ -18,10 +18,10 @@
         "Optimizer: pg_orca",
         "SubPlan 1",
         "CLogicalInnerCorrelatedApply/3 CLogicalGet/0 CLogicalGbAgg/2 CLogicalLeftOuterJoin/3",
-        "\"rule_hash\":\"05523da2f729757e\",\"binding_attempts\":0,"
+        "\"rule_hash\":\"971938fdaccc4a56\",\"binding_attempts\":0,"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\""
       ]
     },
@@ -50,10 +50,10 @@
         "Optimizer: pg_orca",
         "SubPlan 1",
         "CLogicalInnerCorrelatedApply/3 CLogicalGet/0 CLogicalGbAgg/2 CLogicalLeftOuterJoin/3",
-        "\"rule_hash\":\"05523da2f729757e\",\"binding_attempts\":0,"
+        "\"rule_hash\":\"971938fdaccc4a56\",\"binding_attempts\":0,"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"971938fdaccc4a56\"",
         "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\""
       ]
     }
