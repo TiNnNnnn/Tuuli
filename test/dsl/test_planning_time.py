@@ -2,7 +2,7 @@
 
 import json
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from check_planning_time import inventory, measure
 
@@ -10,20 +10,43 @@ from check_planning_time import inventory, measure
 class PlanningTimeTest(unittest.TestCase):
     @patch("check_planning_time.run_plan")
     def test_inventory_counts_only_enabled_cbo_rules(self, run):
-        run.return_value = "\n".join("DSL_TRACE " + json.dumps({
+        run.return_value = "Optimizer: pg_orca\n" + "\n".join("DSL_TRACE " + json.dumps({
             "kind": "rule_summary", "rule_hash": str(i), "rule_id": i,
             "policy_enabled": enabled, "placement": placement,
         }) for i, (enabled, placement) in enumerate([(True, "cbo"), (False, "cbo"), (True, "rbo")]))
         self.assertEqual(inventory(None, "join_search.policy"), {"0": 0})
         self.assertEqual(run.call_args.args[2]["policy"], "join_search.policy")
+        run.return_value = "Optimizer: PostgreSQL"
+        with self.assertRaises(ValueError):
+            inventory(None)
 
     @patch("check_planning_time.run_sql")
     def test_warmup_order_median_and_fallback(self, run):
         def check(dsl, optimizer="pg_orca"):
-            plans = [{"Optimizer": optimizer, "Planning Time": t}
-                     for t in [999, 0, dsl, 1, 1, dsl, dsl, 1, 1, dsl, 0, 100]]
-            run.return_value = "\n".join(json.dumps([p]) for p in plans)
-            return measure(None, "SELECT 1;", ["CXformCollapseGbAgg"])
+            bundle = Mock()
+            library = b"# syntax: v2\n"
+            bundle.read_bytes.return_value = library
+            seen = []
+
+            def backend(args, sql, tuples_only):
+                active = bundle.write_bytes.call_args.args[0]
+                seen.append(active)
+                self.assertEqual(bool(active), "enable_dsl_rule=on" in sql)
+                self.assertEqual(bool(active), "dsl_only_xforms='CXformCollapseGbAgg'" in sql)
+                times = [dsl if active else 1] * (sql.count("EXPLAIN") - 1)
+                if len(seen) == 4:
+                    times[-1] = 100
+                return "\n".join(json.dumps([{"Optimizer": optimizer, "Planning Time": t}])
+                                 for t in [999, *times])
+
+            run.side_effect = backend
+            try:
+                result = measure(None, "SELECT 1;", ["CXformCollapseGbAgg"], bundle)
+            finally:
+                bundle.write_bytes.assert_called_with(library)
+            if result["status"] != "incomparable":
+                self.assertEqual(seen, [b"", library, library, b""])
+            return result
 
         self.assertEqual(check(1)["status"], "pass")
         row = check(1.001)

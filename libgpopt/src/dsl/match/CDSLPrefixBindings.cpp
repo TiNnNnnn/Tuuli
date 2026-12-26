@@ -487,6 +487,35 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 	}
 }
 
+// Look past leading Input slots before materializing any of their alternatives.
+// Only a required literal child can disqualify the entire prefix.
+BOOL
+CDSLRulePrefixIndex::SExactEdge::FMayBindChildren(CGroupExpression *root) const
+{
+	const SNode *state = m_pnodeChild;
+	for (ULONG i = 0; i < m_ulChildren; ++i)
+	{
+		if (state->m_pdrgpentry->Size()) return true;
+		const auto *edges = state->m_pdrgpedgeExact;
+		if (state->m_pnodeInput)
+		{
+			if (edges->Size()) return true;
+			state = state->m_pnodeInput;
+			continue;
+		}
+		// The normal traversal already tests a literal first child directly.
+		if (!i || FInspectUnionTail(m_eopid, root->Arity(), i, state) || (*root)[i]->FScalar())
+			return true;
+		CGroupProxy group((*root)[i]);
+		for (auto *alt = group.PgexprNextLogical(nullptr); alt; alt = group.PgexprNextLogical(alt))
+			for (ULONG j = 0; j < edges->Size(); ++j)
+				if (FEdgeMatchesOperator((*edges)[j], alt->Pop(), true /* allow subqueries */))
+					return true;
+		return false;
+	}
+	return true;
+}
+
 CExpressionArray *
 CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 									   CGroupExpression *pgexprRoot) const
@@ -519,6 +548,14 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 				scalar->Arity() && !scalar->DeriveTotalDistinctAggs())
 				return pdrgpexpr;
 		}
+	}
+	if (!m_ulFallbackRules && !m_pnodeRoot->m_pnodeInput &&
+		1 == m_pnodeRoot->m_pdrgpedgeExact->Size())
+	{
+		const auto *edge = (*m_pnodeRoot->m_pdrgpedgeExact)[0];
+		if (edge->m_ulChildren > 1 && pgexprRoot->Arity() >= edge->m_ulChildren &&
+			!edge->HasWrapper() && !edge->FMayBindChildren(pgexprRoot))
+			return pdrgpexpr;
 	}
 	const BOOL emptyDistinct = (COperator::EopLogicalUnion == op ||
 		COperator::EopLogicalIntersect == op || COperator::EopLogicalDifference == op) &&

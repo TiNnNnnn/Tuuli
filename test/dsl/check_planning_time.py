@@ -14,6 +14,8 @@ def inventory(args, policy=None):
     # Each probe opens a fresh backend. Only e2e.sh's disposable bundle changes.
     output = run_plan(args, "SELECT k FROM dsl_eq_right",
                       {"trace": True, "xform_trace": False, "policy": policy})
+    if "Optimizer: pg_orca" not in output:
+        raise ValueError("rule inventory requires an ORCA plan")
     return {r["rule_hash"]: r["rule_id"] for r in read_records(output)
             if r["kind"] == "rule_summary" and r["policy_enabled"] and r["placement"] == "cbo"}
 
@@ -37,42 +39,50 @@ def configure(args, cases, policy=None):
     if missing := hashes.difference(rules):
         raise ValueError(f"replacement identities absent from the trace: {sorted(missing)}")
     ids = {rules[h] for h in hashes}
+    bundle.write_bytes(b"")
+    if inventory(args):
+        raise ValueError("native baseline loaded DSL rules")
     bundle.write_text("".join(line for n, line in enumerate(lines, 1)
                               if n in ids or line.lstrip().startswith("#")))
     if set(inventory(args, policy)) != hashes:
         raise ValueError("enabled CBO rules do not match the replacement roster")
-    return roster
+    return roster, bundle
 
 
-def measure(args, query, roster, policy=None):
-    # The same backend sees both states. Drop a warm-up pair and alternate order.
+def measure(args, query, roster, bundle, policy=None):
+    # Preprocessing checks loaded source operators even when DSL execution is off.
+    # Each block starts a fresh backend and discards its first EXPLAIN.
     xforms = ",".join(sorted(roster))
     settings = policy_setting(args, {"policy": policy})
-    steps = ["LOAD 'pg_orca'; SET pg_orca.enable_orca=on; SET pg_orca.enable_dphyper=on;"
+    setup = ("LOAD 'pg_orca'; SET pg_orca.enable_orca=on; SET pg_orca.enable_dphyper=on;"
              " SET pg_orca.dphyper_shadow=off; SET pg_orca.trace_dsl_rule=off;"
-             " SET optimizer_print_xform=off; SET optimizer_print_xform_results=off;"]
-    order = ("native", "dsl", "dsl", "native") * 3
-    for mode in order:
-        dsl = mode == "dsl"
-        steps.append(f"SET pg_orca.enable_dsl_rule={'on' if dsl else 'off'};"
-                     f" SET pg_orca.dsl_only_xforms='{xforms if dsl else ''}';"
-                     f" {settings if dsl else 'RESET pg_orca.dsl_rule_policy_path;'}"
-                     f" EXPLAIN (FORMAT JSON, SUMMARY ON) {query.rstrip().removesuffix(';')}\n;")
-    output = run_sql(args, "\n".join(steps), tuples_only=True).strip()
+             " SET optimizer_print_xform=off; SET optimizer_print_xform_results=off;")
+    explain = f" EXPLAIN (FORMAT JSON, SUMMARY ON) {query.rstrip().removesuffix(';')}\n;"
     samples = {"native": [], "dsl": []}
-    for i, mode in enumerate(order):
-        plans, end = json.JSONDecoder().raw_decode(output)
-        output = output[end:].lstrip()
-        plan, = plans
-        if plan.get("Optimizer") != "pg_orca":
-            return {"status": "incomparable", "fallback": mode}
-        if i >= 2:
-            elapsed = plan.get("Planning Time")
-            if type(elapsed) not in (int, float) or not 0 <= elapsed < float("inf"):
-                raise ValueError(f"invalid {mode} planning time")
-            samples[mode].append(elapsed)
-    if output:
-        raise ValueError("unexpected output after the last plan")
+    library = bundle.read_bytes()
+    try:
+        for mode, count in (("native", 3), ("dsl", 3), ("dsl", 2), ("native", 2)):
+            dsl = mode == "dsl"
+            bundle.write_bytes(library if dsl else b"")
+            sql = (f"{setup} SET pg_orca.enable_dsl_rule={'on' if dsl else 'off'};"
+                   f" SET pg_orca.dsl_only_xforms='{xforms if dsl else ''}';"
+                   f" {settings if dsl else 'RESET pg_orca.dsl_rule_policy_path;'}")
+            output = run_sql(args, sql + explain * (count + 1), tuples_only=True).strip()
+            for i in range(count + 1):
+                plans, end = json.JSONDecoder().raw_decode(output)
+                output = output[end:].lstrip()
+                plan, = plans
+                if plan.get("Optimizer") != "pg_orca":
+                    return {"status": "incomparable", "fallback": mode}
+                if i:
+                    elapsed = plan.get("Planning Time")
+                    if type(elapsed) not in (int, float) or not 0 <= elapsed < float("inf"):
+                        raise ValueError(f"invalid {mode} planning time")
+                    samples[mode].append(elapsed)
+            if output:
+                raise ValueError("unexpected output after the last plan")
+    finally:
+        bundle.write_bytes(library)
     native, dsl = median(samples["native"]), median(samples["dsl"])
     return {"native_ms": native, "dsl_ms": dsl, "samples_ms": samples,
             "status": "pass" if dsl <= native else "slower"}
@@ -89,14 +99,15 @@ def main():
     path = args.artifact_dir / "planning-time.json"
     path.unlink(missing_ok=True)
     policy = os.environ.get("DSL_E2E_PLANNING_POLICY")
-    roster = configure(args, cases, policy)
+    roster, bundle = configure(args, cases, policy)
     results = {}
     for name in names:
         try:
-            results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster, policy)
+            results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster, bundle, policy)
         except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
             results[name] = {"status": "error", "reason": str(exc)[:500]}
-    path.write_text(json.dumps({"replacements": roster, "policy": policy, "cases": results}, indent=2) + "\n")
+    report = {"replacements": roster, "policy": policy, "native_library": "empty", "cases": results}
+    path.write_text(json.dumps(report, indent=2) + "\n")
     passed = sum(r["status"] == "pass" for r in results.values())
     print(f"{len(roster)} replacements, {passed}/{len(results)} passed. Report at {path}")
     return int(passed != len(results))

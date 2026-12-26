@@ -88,6 +88,7 @@ private:
 				(EafProjectPeelLimit | EafProjectPeelAgg | EafGbAggPeelProject);
 		}
 		EAdapterFlags Wrapper(COperator::EOperatorId op, ULONG arity) const;
+		BOOL FMayBindChildren(CGroupExpression *root) const;
 	};
 
 	using SRuleEntryArray = CDynamicPtrArray<SRuleEntry, CleanupDelete>;

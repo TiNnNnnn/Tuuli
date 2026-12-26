@@ -859,6 +859,30 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		}
 	for (auto *rule : {chain, group, both, either}) rule->Release();
 
+	// The required right child can arrive after the first binding attempt.
+	auto *right = PrulePrefix(mp,
+		"InnerJoin<p0 a0 a1>(Input<t0>,MaxOneRow(Input<t1>))|Input<t0>|");
+	GPOS_UNITTEST_ASSERT(right);
+	CDSLRulePrefixIndex exact(mp);
+	exact.Insert(right, 0, COperator::EopLogicalInnerJoin);
+	right->Release();
+	bindings = exact.PdrgpexprBindings(mp, pgexprRoot);
+	GPOS_UNITTEST_ASSERT(!bindings->Size());
+	bindings->Release();
+	{
+		CGroupProxy gp(pgroupRight);
+		auto *children = GPOS_NEW(mp) CGroupArray(mp);
+		children->Append(pgroupLeft);
+		gp.Insert(GPOS_NEW(mp) CGroupExpression(mp, GPOS_NEW(mp) CLogicalMaxOneRow(mp),
+			children, CXform::ExfInvalid, nullptr, false));
+	}
+	bindings = exact.PdrgpexprBindings(mp, pgexprRoot);
+	BOOL found = false;
+	for (ULONG i = 0; i < bindings->Size(); ++i)
+		found |= COperator::EopLogicalMaxOneRow == (*(*bindings)[i])[1]->Pop()->Eopid();
+	GPOS_UNITTEST_ASSERT(found);
+	bindings->Release();
+
 	capture->Release();
 	exists->Release();
 	opaque->Release();
