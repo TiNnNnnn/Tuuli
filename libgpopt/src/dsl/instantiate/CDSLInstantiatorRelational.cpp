@@ -17,6 +17,7 @@
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
+#include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CLogicalApply.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalLeftSemiApplyIn.h"
@@ -818,7 +819,7 @@ CDSLInstantiator::PexprBuildWindow(const CDSLOp *pop,
 		? pmodel->PdrgpwfFrame(PsymResolve((*pop->Pdrgpsym())[2])) : popSource->Pdrgpwf();
 	if (nullptr == partition || nullptr == orders || nullptr == frames ||
 		!COrderSpec::Equals(orders, popSource->Pdrgpos()) ||
-		!CWindowFrame::Equals(frames, popSource->Pdrgpwf()))
+		!CDSLMatchView::FSameWindowFrames(frames, popSource->Pdrgpwf()))
 	{
 		return nullptr;
 	}

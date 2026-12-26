@@ -768,7 +768,7 @@ CDSLConstraintChecker::FCheckEquality(const CDSLRule *prule,
 			return CDSLMatchView::FSameCapturedExpression(pmodel->PexprWindow(psymFirst),
 				pmodel->PexprWindow(psymSecond));
 		case EdslconFrameEq:
-			return CWindowFrame::Equals(pmodel->PdrgpwfFrame(psymFirst),
+			return CDSLMatchView::FSameWindowFrames(pmodel->PdrgpwfFrame(psymFirst),
 									   pmodel->PdrgpwfFrame(psymSecond));
 		case EdslconRankEq:
 			return CColRef::Equals(pmodel->PdrgpcrRank(psymFirst),

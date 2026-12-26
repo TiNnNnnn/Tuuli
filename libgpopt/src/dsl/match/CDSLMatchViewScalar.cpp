@@ -3,6 +3,7 @@
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/mdcache/CMDAccessor.h"
+#include "gpopt/operators/CLogicalSequenceProject.h"
 #include "gpopt/operators/CScalarCmp.h"
 #include "gpopt/operators/CScalarFunc.h"
 #include "gpopt/operators/CScalarOp.h"
@@ -143,14 +144,41 @@ CDSLMatchView::FSelectedSubqueryInput(CExpression *query, const CColRef *output)
 }
 
 BOOL
+CDSLMatchView::FSameWindowFrames(const CWindowFrameArray *left, const CWindowFrameArray *right)
+{
+	if (left == right) return true;
+	if (!left || !right || left->Size() != right->Size()) return false;
+	for (ULONG i = 0; i < left->Size(); ++i)
+	{
+		auto *a = (*left)[i], *b = (*right)[i];
+		if (a == b) continue;
+		// Native frame matching omits RANGE support functions and ordering metadata.
+		if (CWindowFrame::IsEmpty(a) || CWindowFrame::IsEmpty(b) ||
+			a->Efs() != b->Efs() || a->Efes() != b->Efes() ||
+			a->EfbLeading() != b->EfbLeading() || a->EfbTrailing() != b->EfbTrailing() ||
+			a->StartInRangeFunc() != b->StartInRangeFunc() || a->EndInRangeFunc() != b->EndInRangeFunc() ||
+			a->InRangeColl() != b->InRangeColl() || a->InRangeAsc() != b->InRangeAsc() ||
+			a->InRangeNullsFirst() != b->InRangeNullsFirst() ||
+			!FSameCapturedExpression(a->PexprLeading(), b->PexprLeading()) ||
+			!FSameCapturedExpression(a->PexprTrailing(), b->PexprTrailing()))
+			return false;
+	}
+	return true;
+}
+
+BOOL
 CDSLMatchView::FSameCapturedExpression(const CExpression *left, const CExpression *right)
 {
 	GPOS_CHECK_STACK_SIZE;
 	if (left == right) return true;
-	if (!left->Pop()->Matches(right->Pop()) || left->Arity() != right->Arity())
+	if (!left || !right || !left->Pop()->Matches(right->Pop()) || left->Arity() != right->Arity())
 		return false;
 	// Native Matches omits some function metadata, also inside captured trees.
 	const auto id = left->Pop()->Eopid();
+	if (id == COperator::EopLogicalSequenceProject &&
+		!FSameWindowFrames(CLogicalSequenceProject::PopConvert(left->Pop())->Pdrgpwf(),
+						 CLogicalSequenceProject::PopConvert(right->Pop())->Pdrgpwf()))
+		return false;
 	if ((COperator::EopScalarFunc == id || COperator::EopScalarOp == id ||
 		 COperator::EopScalarCmp == id) && !FSameCallHead(left, right))
 		return false;

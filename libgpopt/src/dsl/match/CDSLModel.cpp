@@ -239,11 +239,18 @@ CDSLModel::FBind(const CDSLSymbol *psym, CRefCount *pval)
 	CRefCount *pvalExisting = PvalLookup(psym);
 	if (nullptr != pvalExisting)
 	{
-		// Matchers allocate fresh vectors for each occurrence of shared columns.
-		if (EdslsymAttrs == psym->Esymkind() || EdslsymSchema == psym->Esymkind())
+		// Matchers can allocate fresh vectors for each occurrence of a shared symbol.
+		const auto kind = psym->Esymkind();
+		if (kind == EdslsymOrder)
+			return COrderSpec::Equals(static_cast<COrderSpecArray *>(pvalExisting),
+									  static_cast<COrderSpecArray *>(pval));
+		if (kind == EdslsymFrame)
+			return CDSLMatchView::FSameWindowFrames(static_cast<CWindowFrameArray *>(pvalExisting),
+												   static_cast<CWindowFrameArray *>(pval));
+		if (kind == EdslsymAttrs || kind == EdslsymSchema || kind == EdslsymRank)
 			return static_cast<CColRefArray *>(pvalExisting)->Equals(
 				static_cast<CColRefArray *>(pval));
-		if (EdslsymFrameBound == psym->Esymkind())
+		if (kind == EdslsymFrameBound)
 		{
 			return static_cast<CDSLFrameBound *>(pvalExisting)->Matches(
 				static_cast<CDSLFrameBound *>(pval));

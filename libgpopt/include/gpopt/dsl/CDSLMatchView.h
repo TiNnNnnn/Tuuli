@@ -18,6 +18,7 @@
 #include "gpos/common/CAutoRef.h"
 #include "gpos/task/IWorker.h"
 
+#include "gpopt/base/CWindowFrame.h"
 #include "gpopt/dsl/CDSLEnums.h"
 #include "gpopt/operators/CExpression.h"
 
@@ -63,6 +64,7 @@ public:
 	static BOOL FSelectedSubqueryInput(CExpression *query, const CColRef *output);
 	// Exact captured-tree equality, including native call metadata omitted by
 	// CExpression::Matches. Shared by repeated bindings and explicit Eq.
+	static BOOL FSameWindowFrames(const CWindowFrameArray *left, const CWindowFrameArray *right);
 	static BOOL FSameCapturedExpression(const CExpression *left, const CExpression *right);
 
 	// Non-owning aggregate/HAVING projection of either GbAgg or

@@ -411,6 +411,15 @@ CDSLOrderLimitTest::EresUnittest_RowNumberConstructiveTarget()
 	{
 		eres = GPOS_FAILED;
 	}
+	// The rebuilt rank has the same output column in a fresh vector.
+	if (pexprIdentity)
+	{
+		const auto *root = pruleIdentity->PfragSrc()->PopRoot();
+		CAutoRef<CExpression> other(CXformUtils::PexprWindowWithRowNumber(mp, pexprGet, pdrgpcr));
+		if (!matcherIdentity.FMatch(root, pexprIdentity, pmodelIdentity) ||
+			matcherIdentity.FMatch(root, other.Value(), pmodelIdentity))
+			eres = GPOS_FAILED;
+	}
 	// Source matching must reject execution modes that a RowNumber target cannot rebuild.
 	auto rejects = [&](CExpression *candidate) {
 		auto *bindings = GPOS_NEW(mp) CDSLModel(mp);
@@ -1072,6 +1081,35 @@ CDSLOrderLimitTest::EresUnittest_WindowRowsRoundTrip()
 		eres = GPOS_FAILED;
 	outer->Release();
 	inner->Release();
+
+	// Separate ORCA nodes can implement the same source order and RANGE frame.
+	auto rangeWindow = [&](CExpression *child, BOOL asc, INT offset) {
+		auto *frame = GPOS_NEW(mp) CWindowFrame(mp, CWindowFrame::EfsRange,
+			CWindowFrame::EfbBoundedPreceding, CWindowFrame::EfbCurrentRow,
+			CUtils::PexprScalarConstInt4(mp, offset), nullptr, CWindowFrame::EfesNone,
+			4128 /* in_range_int4_int4 */, 0, 0, asc, !asc);
+		return PexprWindowRows(mp, fix, child, (*pdrgpcr)[0], (*pdrgpcr)[1],
+			PosOne(mp, (*pdrgpcr)[1], asc ? EdslsortAsc : EdslsortDesc), frame);
+	};
+	CAutoRef<CExpression> base(rangeWindow(pexprGet, true, 1));
+	CAutoRef<CExpression> same(rangeWindow(base.Value(), true, 1));
+	const CHAR *shared =
+		"Window<a0 o0 m0 w0>(Window<a0 o0 m0 w2>(Input<t0>))|"
+		"Window<a1 o1 m1 w1>(Window<a1 o1 m1 w4>(Input<t1>))|"
+		"t1 := t0;a1 := a0;o1 := o0;m1 := m0;w1 := w0;w4 := w2";
+	if (!FBindingRoundTrip(mp, shared, same.Value())) eres = GPOS_FAILED;
+	for (BOOL asc : {false, true})
+	{
+		CAutoRef<CExpression> changed(rangeWindow(base.Value(), asc, asc ? 2 : 1));
+		CAutoRef<CDSLRule> rule(Prule(mp, shared));
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		GPOS_UNITTEST_ASSERT(rule.Value() && !CDSLMatcher(mp, rule.Value()).FMatch(
+			rule->PfragSrc()->PopRoot(), changed.Value(), model.Value()));
+		// The outer carrier cannot implement the other window's frame.
+		if (!FBindingRoundTrip(mp, (tree + "a1 := a0;o1 := o0;m1 := m2").c_str(),
+							   changed.Value(), true))
+			eres = GPOS_FAILED;
+	}
 	pexprGet->Release();
 	return eres;
 }
@@ -1423,6 +1461,16 @@ CDSLOrderLimitTest::EresUnittest_ExactOrderSpecRoundTrip()
 		CDSLPlanTemplate::FSlice(mp, pexprLive, "r", {"r/0"}, &dsl, &error) &&
 		dsl == "SortBy<o0>(Input<t0>)" && error.empty())
 		? GPOS_OK : GPOS_FAILED;
+
+	// Rebinding the same order must compare keys and NULL placement, not vector addresses.
+	if (pexprTarget)
+	{
+		const auto *root = prule->PfragSrc()->PopRoot();
+		CAutoRef<CExpression> other(PexprLimit(mp, pexprGet,
+			PosOne(mp, (*pdrgpcr)[0], EdslsortAsc), false, 0, 0));
+		if (!matcher.FMatch(root, pexprTarget, pmodel) || matcher.FMatch(root, other.Value(), pmodel))
+			eres = GPOS_FAILED;
+	}
 
 	// An empty-order condition on an alias must inspect the captured order,
 	// irrespective of the order/orientation of the equality clauses.
