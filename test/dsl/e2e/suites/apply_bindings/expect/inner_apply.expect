@@ -25,6 +25,7 @@
         "CScalarBoolOp (EboolopNot)"
       ],
       "not_contains": [
+        "\"status\":\"match_rejected\",\"rule_hash\":\"449580421217ddb6\"",
         "Falling back to Postgres"
       ],
       "alternative": [

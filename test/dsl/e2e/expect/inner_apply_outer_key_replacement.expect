@@ -75,8 +75,8 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "src_candidate_sequence": 3,
-          "dst_candidate_sequence": 4
+          "src_candidate_sequence": 2,
+          "dst_candidate_sequence": 3
         },
         {
           "src_rule": "70f44b028e470dae",
@@ -86,8 +86,8 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "src_candidate_sequence": 4,
-          "dst_candidate_sequence": 5
+          "src_candidate_sequence": 3,
+          "dst_candidate_sequence": 4
         },
         {
           "src_rule": "9e7233e667eedbe7",
@@ -97,8 +97,8 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "src_candidate_sequence": 5,
-          "dst_candidate_sequence": 8
+          "src_candidate_sequence": 4,
+          "dst_candidate_sequence": 7
         }
       ],
       "rule_source_routes": [

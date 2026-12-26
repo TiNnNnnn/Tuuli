@@ -658,9 +658,16 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	CGroup *pgroupRight = GPOS_NEW(mp) CGroup(mp);
 	CGroup *pgroupScalar = GPOS_NEW(mp) CGroup(mp, true);
 	CGroup *pgroupRoot = GPOS_NEW(mp) CGroup(mp);
+	// Give the right group one outer reference supplied by the left group.
+	auto *lhs = CUtils::PexprLogicalCTGDummy(mp);
+	auto *rhs = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp),
+		CUtils::PexprLogicalCTGDummy(mp), fix.PexprPredAtom(lhs->DeriveOutputColumns()->PcrAny()));
 	{
 		CGroupProxy gp(pgroupLeft);
-		gp.InitProperties(GPOS_NEW(mp) CDrvdPropRelational(mp));
+		auto *props = lhs->PdpDerive();
+		props->AddRef();
+		gp.InitProperties(props);
+		lhs->Release();
 		gp.Insert(GPOS_NEW(mp) CGroupExpression(
 			mp, GPOS_NEW(mp) CLogicalMaxOneRow(mp),
 			GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr,
@@ -668,7 +675,10 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	}
 	{
 		CGroupProxy gp(pgroupRight);
-		gp.InitProperties(GPOS_NEW(mp) CDrvdPropRelational(mp));
+		auto *props = rhs->PdpDerive();
+		props->AddRef();
+		gp.InitProperties(props);
+		rhs->Release();
 		gp.Insert(GPOS_NEW(mp) CGroupExpression(
 			mp, GPOS_NEW(mp) CLogicalProject(mp),
 			GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr,
@@ -769,8 +779,11 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		"LeftApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|Input<t2>|t2 := t0");
 	GPOS_UNITTEST_ASSERT(applyRule && applyRule->FUsesTypedBindings());
 	CDSLRulePrefixIndex applies(mp);
-	applies.Insert(applyRule, 0, COperator::EopLogicalLeftOuterCorrelatedApply);
-	applyRule->Release();
+	auto *uncorrelated = PrulePrefix(mp,
+		"LeftApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|Input<t2>|t2 := t0;AttrsEmpty(a2)");
+	GPOS_UNITTEST_ASSERT(uncorrelated && uncorrelated->FUsesTypedBindings());
+	applies.Insert(uncorrelated, 0, COperator::EopLogicalLeftOuterCorrelatedApply);
+	uncorrelated->Release();
 	for (auto origin : {COperator::EopScalarSubquery, COperator::EopScalarSubqueryExists,
 						COperator::EopScalarSubqueryAny})
 	{
@@ -785,6 +798,15 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		{
 			CGroupProxy gp(pgroupRoot);
 			gp.Insert(apply);
+		}
+		if (origin == COperator::EopScalarSubquery)
+		{
+			auto *rejected = applies.PdrgpexprBindings(mp, apply);
+			GPOS_UNITTEST_ASSERT(0 == rejected->Size());
+			rejected->Release();
+			// A second rule can consume the same correlated root.
+			applies.Insert(applyRule, 1, COperator::EopLogicalLeftOuterCorrelatedApply);
+			applyRule->Release();
 		}
 		auto *matches = applies.PdrgpexprBindings(mp, apply);
 		GPOS_UNITTEST_ASSERT(matches->Size() == (origin == COperator::EopScalarSubquery ? 4 : 0));

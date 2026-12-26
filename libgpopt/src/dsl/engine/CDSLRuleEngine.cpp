@@ -110,8 +110,9 @@ CDSLRuleEngine::IndexRule(CDSLRule *rule, ULONG ordinal)
 			route(COperator::EopLogicalLeftAntiSemiCorrelatedApplyNotIn);
 			break;
 		case EdslopInnerApply:
-			// Scalar single-row subqueries in a predicate can lower to InnerApply.
-			route(COperator::EopLogicalSelect);
+			// Only the compatibility matcher lowers a Select into an Apply view.
+			if (!rule->FUsesTypedBindings())
+				route(COperator::EopLogicalSelect);
 			route(COperator::EopLogicalInnerCorrelatedApply);
 			break;
 		case EdslopLeftOuterApply:

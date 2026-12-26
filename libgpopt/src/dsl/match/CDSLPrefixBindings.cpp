@@ -6,6 +6,7 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
 
+#include "gpopt/base/CDrvdPropRelational.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CExpressionHandle.h"
@@ -541,6 +542,17 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 	// prefix. Do not build their conservative witness after all such rules have
 	// exhausted their configured alternative budget.
 	const auto op = pgexprRoot->Pop()->Eopid();
+	// FMatchOn binds the intersection of these two sets as the correlation slot.
+	if (m_requiresUncorrelatedApply && pgexprRoot->Arity() == 3 &&
+		CUtils::FApply(pgexprRoot->Pop()))
+	{
+		auto *left = (*pgexprRoot)[0]->Pdp();
+		auto *right = (*pgexprRoot)[1]->Pdp();
+		if (left && right && left->IsComplete() && right->IsComplete() &&
+			!CDrvdPropRelational::GetRelationalProperties(left)->GetOutputColumns()->IsDisjoint(
+				CDrvdPropRelational::GetRelationalProperties(right)->GetOuterReferences()))
+			return pdrgpexpr;
+	}
 	// A whole bucket can be impossible before constructing any input trees.
 	if (m_distinctOnly && (COperator::EopLogicalGbAgg == op ||
 						   COperator::EopLogicalGbAggDeduplicate == op) &&

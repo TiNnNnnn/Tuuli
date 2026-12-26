@@ -119,6 +119,7 @@ private:
 	BOOL m_fFollowDSLSelectAlternatives;
 	BOOL m_requiresSubquery = true;
 	BOOL m_distinctOnly = true;
+	BOOL m_requiresUncorrelatedApply = true;
 
 	SNode *PnodeNew();
 	SNode *PnodeInput(SNode *pnode);

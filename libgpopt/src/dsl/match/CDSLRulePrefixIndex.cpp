@@ -455,6 +455,26 @@ FRequiresSubquery(const CDSLRule *rule, COperator::EOperatorId bucket)
 	}
 }
 
+static BOOL
+FRequiresUncorrelatedApply(const CDSLRule *rule, COperator::EOperatorId bucket)
+{
+	const auto *root = rule->PfragSrc()->PopRoot();
+	const auto *symbols = root->Pdrgpsym();
+	// IN can lift a correlated comparison from the inner Select into ON.
+	if (!rule->FUsesTypedBindings() || !CDSLOpKindTable::FApply(root->Edslop()) ||
+		!symbols || symbols->Size() != 4 || bucket == COperator::EopLogicalSelect ||
+		bucket == COperator::EopLogicalLeftSemiApplyIn)
+		return false;
+	const auto *constraints = rule->Pdrgpcon();
+	for (ULONG i = 0; i < constraints->Size(); ++i)
+	{
+		const auto *con = (*constraints)[i];
+		if (con->Edslcon() == EdslconAttrsEmpty && (*con->Pdrgpsym())[0] == (*symbols)[3])
+			return true;
+	}
+	return false;
+}
+
 void
 CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 							 COperator::EOperatorId eopidBucket)
@@ -466,6 +486,7 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 	const CDSLOp *popRoot = prule->PfragSrc()->PopRoot();
 	const BOOL requiresSubquery = FRequiresSubquery(prule, eopidBucket);
 	m_requiresSubquery &= requiresSubquery;
+	m_requiresUncorrelatedApply &= FRequiresUncorrelatedApply(prule, eopidBucket);
 	m_distinctOnly &= popRoot->FDistinct() &&
 		(EdslopProj == popRoot->Edslop() || EdslopUnion == popRoot->Edslop());
 	SNode *pnodeTerminal = m_pnodeRoot;
