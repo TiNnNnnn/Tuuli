@@ -1,6 +1,6 @@
 - rule: '*'
   enabled: false
-- rule: 0441c73731d28e98
+- rule: 26de667d21abf6c0
   enabled: true
 - rule: f7eadea871960968
   enabled: true

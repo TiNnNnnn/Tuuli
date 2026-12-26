@@ -24,7 +24,7 @@
       "policy": "isolate_explicit_quantified_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
         "\"status\":\"applied\",\"rule_hash\":\"2a403f8d75cfe226\""
       ],
       "no_alternative": [

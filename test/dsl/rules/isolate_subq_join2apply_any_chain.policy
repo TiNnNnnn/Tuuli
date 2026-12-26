@@ -1,7 +1,7 @@
 # Explicit quantifier lowering, followed by the existing decorrelation view.
 - rule: '*'
   enabled: false
-- rule: '0441c73731d28e98'
+- rule: '26de667d21abf6c0'
   enabled: true
 - rule: 'eb808b80935652d6'
   enabled: true

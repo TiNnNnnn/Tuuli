@@ -7,9 +7,9 @@
     "scope": "One correlated NOT EXISTS in an inner-join predicate with references to both inputs; deterministic, error-free inputs admitted by the explicit binding adapter",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "0441c73731d28e98",
+      "26de667d21abf6c0",
       "3ac742c807fd9c27",
-      "f37f3cbe4c7c9b10"
+      "b94f3b7a0327fcf6"
     ]
   },
   "plans": [
@@ -30,7 +30,7 @@
       "policy": "isolate_explicit_existential_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_hash\":\"f37f3cbe4c7c9b10\""
+        "\"rule_hash\":\"b94f3b7a0327fcf6\""
       ],
       "alternative": []
     },
@@ -60,9 +60,9 @@
       "stats_experiment": "subq_join2apply_notexists_both.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
         "\"status\":\"applied\",\"rule_hash\":\"3ac742c807fd9c27\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f37f3cbe4c7c9b10\""
+        "\"status\":\"applied\",\"rule_hash\":\"b94f3b7a0327fcf6\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -70,14 +70,14 @@
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "0441c73731d28e98",
+          "src_rule": "26de667d21abf6c0",
           "dst_rule": "3ac742c807fd9c27",
           "target_path": "r/0"
         },
         {
           "scheduler": "cbo",
           "src_rule": "3ac742c807fd9c27",
-          "dst_rule": "f37f3cbe4c7c9b10",
+          "dst_rule": "b94f3b7a0327fcf6",
           "target_path": "r",
           "to_captured_candidate": true
         }
@@ -88,7 +88,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "f37f3cbe4c7c9b10",
+          "rule_hash": "b94f3b7a0327fcf6",
           "operators": [
             "CLogicalSelect",
             "CLogicalInnerJoin",

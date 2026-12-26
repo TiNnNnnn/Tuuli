@@ -21,8 +21,8 @@
       "policy": "isolate_explicit_existential_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"c10790cd2aca029b\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f37f3cbe4c7c9b10\""
+        "\"status\":\"applied\",\"rule_hash\":\"adb36c255d735581\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b94f3b7a0327fcf6\""
       ],
       "not_contains": [
         "Falling back to Postgres"

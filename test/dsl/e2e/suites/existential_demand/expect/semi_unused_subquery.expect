@@ -23,7 +23,7 @@
       "stats_experiment": "semi-source.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"235e16002a86b0d0\"",
+        "\"status\":\"applied\",\"rule_hash\":\"ca0890531020d032\"",
         "\"status\":\"applied\",\"rule_hash\":\"f7eadea871960968\""
       ],
       "not_contains": [
@@ -31,7 +31,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "235e16002a86b0d0",
+          "src_rule": "ca0890531020d032",
           "dst_rule": "f7eadea871960968",
           "target_path": "r/0",
           "dst_binding_path": "r",

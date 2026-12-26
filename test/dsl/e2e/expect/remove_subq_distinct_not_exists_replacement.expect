@@ -57,19 +57,19 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"30c5e7be96881a14\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f37f3cbe4c7c9b10\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b94f3b7a0327fcf6\"",
         "\"status\":\"applied\",\"rule_hash\":\"65a5256ee2c9513c\""
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
           "src_rule": "30c5e7be96881a14",
-          "dst_rule": "f37f3cbe4c7c9b10",
+          "dst_rule": "b94f3b7a0327fcf6",
           "target_path": "r"
         },
         {
           "scheduler": "cbo",
-          "src_rule": "f37f3cbe4c7c9b10",
+          "src_rule": "b94f3b7a0327fcf6",
           "dst_rule": "65a5256ee2c9513c",
           "target_path": "r"
         }

@@ -22,16 +22,16 @@
       "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"f489170cc9013ac8\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f37f3cbe4c7c9b10\""
+        "\"status\":\"applied\",\"rule_hash\":\"d5cbef152b904824\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b94f3b7a0327fcf6\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_edges": [
         {
-          "src_rule": "f489170cc9013ac8",
-          "dst_rule": "f37f3cbe4c7c9b10",
+          "src_rule": "d5cbef152b904824",
+          "dst_rule": "b94f3b7a0327fcf6",
           "target_path": "r/0",
           "dst_binding_path": "r",
           "candidate_status": "ready_cbo"

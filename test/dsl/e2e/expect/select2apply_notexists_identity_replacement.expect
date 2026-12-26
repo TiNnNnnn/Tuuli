@@ -8,7 +8,7 @@
     "status": "verified_full_replacement",
     "dsl_rule_hashes": [
       "3ac742c807fd9c27",
-      "f37f3cbe4c7c9b10"
+      "b94f3b7a0327fcf6"
     ]
   },
   "plans": [
@@ -56,7 +56,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"3ac742c807fd9c27\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f37f3cbe4c7c9b10\""
+        "\"status\":\"applied\",\"rule_hash\":\"b94f3b7a0327fcf6\""
       ],
       "alternative": [
         "CXformDSLRule_Select"

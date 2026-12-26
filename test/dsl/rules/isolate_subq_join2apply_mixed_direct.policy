@@ -4,9 +4,9 @@
   enabled: false
 - rule: 24b3fadb6375b83f
   enabled: true
-- rule: '0441c73731d28e98'
+- rule: '26de667d21abf6c0'
   enabled: true
 - rule: 'f91ba8ce73b0da11'
   enabled: true
-- rule: 'c10790cd2aca029b'
+- rule: 'adb36c255d735581'
   enabled: true

@@ -39,7 +39,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
         "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\"",
         "Grp Cols: [\"id\" (8), \"k\" (9)][Global]"

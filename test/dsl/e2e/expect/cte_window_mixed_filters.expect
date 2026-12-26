@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "0fab0293bf556f94",
-      "0441c73731d28e98",
+      "26de667d21abf6c0",
       "c3335dfd6865eb60",
       "397081c4258773d1",
       "afa1ad23b764c058"
@@ -72,7 +72,7 @@
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
         "\"status\":\"applied\",\"rule_hash\":\"afa1ad23b764c058\"",
-        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
         "\"status\":\"applied\",\"rule_hash\":\"c3335dfd6865eb60\"",
         "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\""
       ],

@@ -22,7 +22,7 @@
       "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"f37f3cbe4c7c9b10\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b94f3b7a0327fcf6\"",
         "Rule: NotExists("
       ],
       "not_contains": [

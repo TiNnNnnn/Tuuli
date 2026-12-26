@@ -6,11 +6,11 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"235e16002a86b0d0\""
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"ca0890531020d032\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"235e16002a86b0d0\""
+        "\"status\":\"applied\",\"rule_hash\":\"ca0890531020d032\""
       ]
     }
   ],

@@ -18,14 +18,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftAntiSemiCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"f37f3cbe4c7c9b10\""
+        "\"status\":\"applied\",\"rule_hash\":\"b94f3b7a0327fcf6\""
       ],
       "alternative": [
         "CXformDSLRule_Select"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "f37f3cbe4c7c9b10",
+          "rule_hash": "b94f3b7a0327fcf6",
           "operators": [
             "CLogicalSelect",
             "CLogicalGet",

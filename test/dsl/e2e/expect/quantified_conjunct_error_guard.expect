@@ -7,10 +7,10 @@
       "policy": "isolate_explicit_quantified_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"0441c73731d28e98\""
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"26de667d21abf6c0\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
+        "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
         "Falling back to Postgres"
       ]
     }
