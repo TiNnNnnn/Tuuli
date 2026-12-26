@@ -141,8 +141,8 @@ CDSLExpressionDefinitions::FHasBindings() const
 	return false;
 }
 
-BOOL
-CDSLExpressionDefinitions::FRequiresScalarSubquery(const CDSLSymbol *symbol) const
+CDSLExpressionDefinitions::ESubquery
+CDSLExpressionDefinitions::RequiredSubquery(const CDSLSymbol *symbol) const
 {
 	for (const auto *def = Pdef(symbol);
 		 nullptr != def && CDSLExpressionDefinitions::EMatch == def->Binding();
@@ -150,21 +150,20 @@ CDSLExpressionDefinitions::FRequiresScalarSubquery(const CDSLSymbol *symbol) con
 	{
 		switch (def->Edslexpr())
 		{
-			case EdslexprAny:
-			case EdslexprAll:
-			case EdslexprExists:
-			case EdslexprScalarSubquery:
-				return true;
+			case EdslexprAny: return EsqAny;
+			case EdslexprAll: return EsqAll;
+			case EdslexprExists: return EsqExists;
+			case EdslexprScalarSubquery: return EsqScalar;
 			case EdslexprContext:
 			case EdslexprBoolValue:
 			case EdslexprValueBool:
 			case EdslexprNot:
 				break;
 			default:
-				return false;
+				return EsqNone;
 		}
 	}
-	return false;
+	return EsqNone;
 }
 
 BOOL

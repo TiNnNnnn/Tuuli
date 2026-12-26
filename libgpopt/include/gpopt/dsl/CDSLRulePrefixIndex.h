@@ -42,12 +42,12 @@ private:
 	{
 		CDSLRule *m_prule;  // borrowed from m_rules
 		ULONG m_ulOrdinal;
-		BOOL m_requiresSubquery;
+		ULONG m_subqueryMask;
 		BOOL m_emptyOn[2];
 		BOOL m_requiresGroupKeys = false;
 		BOOL m_portsOnly;
 
-		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal, BOOL requiresSubquery);
+		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal, ULONG subqueryMask);
 		BOOL FMayMatchShape(CExpression *expr) const;
 	};
 
@@ -59,6 +59,7 @@ private:
 			EafProjectPeelLimit = 1,
 			EafProjectPeelAgg = 2,
 			EafGbAggGlobal = 4,
+			EafWindowFrame = 8,
 			// A pre-unnest Agg(Apply) view exists only while the Global GbAgg's
 			// scalar project list still contains a subquery.
 			EafGbAggHasSubquery = 32,

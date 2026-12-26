@@ -22,6 +22,7 @@
 #include "gpopt/dsl/CDSLPolicy.h"
 #include "gpopt/dsl/CDSLRuleEngine.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
+#include "gpopt/operators/CLogicalSequenceProject.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/optimizer/COptimizerConfig.h"
 #include "gpos/common/CAutoRef.h"
@@ -179,6 +180,9 @@ CDSLRulePrefixIndex::FEdgeMatchesOperator(const SExactEdge *pedge,
 	if (pedge->m_eopid != pop->Eopid() && !fDedupAggView &&
 		!CDSLJoinMatcher::FApplyAlias(pedge->m_eopid, pop->Eopid()))
 		return false;
+	if (COperator::EopLogicalSequenceProject == pop->Eopid() && !pop->FPattern())
+		return CLogicalSequenceProject::PopConvert(pop)->FHasFrameSpecs() ==
+			(0 != (pedge->m_ulAdapterFlags & SExactEdge::EafWindowFrame));
 	if (0 != (pedge->m_ulAdapterFlags &
 			  SExactEdge::EafGbAggHasSubquery) &&
 		!fGbAggHasSubquery)
@@ -380,6 +384,8 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 		if (3 == pop->Pdrgpsym()->Size() && EdslopInput != (*pop)[0]->Edslop())
 			ulAdapterFlags |= SExactEdge::EafGbAggPeelProject;
 	}
+	if (EdslopWindowFrame == pop->Edslop())
+		ulAdapterFlags |= SExactEdge::EafWindowFrame;
 	SNode *pnodeCurrent =
 		PnodeExact(pnode, eopid, pop->UlChildren(), ulAdapterFlags);
 	for (ULONG ul = 0; ul < pop->UlChildren(); ul++)
@@ -402,41 +408,64 @@ CDSLRulePrefixIndex::PnodeInsertOp(SNode *pnode, const CDSLOp *pop,
 // The last scalar child carries the complete predicate or project list in
 // these buckets. In particular, a Select over GbAgg carries HAVING, not the
 // aggregate list, so a routed aggregate cannot use that predicate as evidence.
-static BOOL
-FRequiresSubquery(const CDSLRule *rule, COperator::EOperatorId bucket)
+static ULONG
+RequiredSubqueries(const CDSLRule *rule, COperator::EOperatorId bucket)
 {
 	const auto *root = rule->PfragSrc()->PopRoot();
 	if (bucket == COperator::EopLogicalSelect &&
 		(EdslopInnerApply == root->Edslop() ||
 		 CDSLOpKindTable::FHasPreUnnestRepresentation(root->Edslop())))
-		return true;
-	if (!rule->FUsesTypedBindings()) return false;
+		return CDSLExpressionDefinitions::EsqUnspecified;
 	const auto *symbols = root->Pdrgpsym();
-	if (!symbols || !symbols->Size()) return false;
+	if (!rule->FUsesTypedBindings() || !symbols || !symbols->Size()) return 0;
 	const auto *defs = rule->Pexprdefs();
-	switch (root->Edslop())
+	const auto kind = root->Edslop();
+	if (kind == EdslopFilter && bucket == COperator::EopLogicalInnerJoin)
+		return defs->RequiredSubquery((*symbols)[0]) ? CDSLExpressionDefinitions::EsqUnspecified : 0;
+	if (root->Eopid() != bucket) return 0;
+	switch (kind)
 	{
 		case EdslopInnerJoin:
-			return 3 == symbols->Size() && bucket == COperator::EopLogicalInnerJoin &&
-				defs->FRequiresScalarSubquery((*symbols)[0]);
+			if (symbols->Size() != 3) return 0;
+			[[fallthrough]];
 		case EdslopFilter:
-			return (bucket == COperator::EopLogicalSelect || bucket == COperator::EopLogicalInnerJoin) &&
-				defs->FRequiresScalarSubquery((*symbols)[0]);
+		case EdslopCompute:
+			return defs->RequiredSubquery((*symbols)[0]);
 		case EdslopAgg:
 		{
 			dslir::SAggSymbols agg;
-			return bucket == COperator::EopLogicalGbAgg && dslir::SAggSymbols::FRead(root, &agg) &&
-				defs->FRequiresScalarSubquery(agg.functions);
+			if (!dslir::SAggSymbols::FRead(root, &agg)) return 0;
+			return defs->RequiredSubquery(agg.functions);
 		}
-		case EdslopCompute:
-			return bucket == COperator::EopLogicalProject && defs->FRequiresScalarSubquery((*symbols)[0]);
 		case EdslopWindowRows:
 		case EdslopWindowFrame:
-			return bucket == COperator::EopLogicalSequenceProject &&
-				defs->FRequiresScalarSubquery((*symbols)[symbols->Size() - 1]);
+			return defs->RequiredSubquery((*symbols)[symbols->Size() - 1]);
 		default:
-			return false;
+			return 0;
 	}
+}
+
+// Context visits scalar children only. NOT EXISTS also represents Not(Exists(q)).
+static ULONG
+ScalarSubqueries(const CExpression *expr)
+{
+	GPOS_CHECK_STACK_SIZE;
+	using Def = CDSLExpressionDefinitions;
+	const auto *op = expr->Pop();
+	if (!op->FScalar()) return 0;
+	ULONG mask = 0;
+	switch (op->Eopid())
+	{
+		case COperator::EopScalarSubquery: return Def::EsqScalar;
+		case COperator::EopScalarSubqueryNotExists:
+		case COperator::EopScalarSubqueryExists: return Def::EsqExists;
+		case COperator::EopScalarSubqueryAny: mask = Def::EsqAny; break;
+		case COperator::EopScalarSubqueryAll: mask = Def::EsqAll; break;
+		default: break;
+	}
+	for (ULONG i = 0; i < expr->Arity(); ++i)
+		mask |= ScalarSubqueries((*expr)[i]);
+	return mask;
 }
 
 static BOOL
@@ -534,8 +563,8 @@ CDSLRulePrefixIndex::SNode::FPortTerminals() const
 	return true;
 }
 
-CDSLRulePrefixIndex::SRuleEntry::SRuleEntry(CDSLRule *rule, ULONG ordinal, BOOL requiresSubquery)
-	: m_prule(rule), m_ulOrdinal(ordinal), m_requiresSubquery(requiresSubquery), m_emptyOn{},
+CDSLRulePrefixIndex::SRuleEntry::SRuleEntry(CDSLRule *rule, ULONG ordinal, ULONG subqueryMask)
+	: m_prule(rule), m_ulOrdinal(ordinal), m_subqueryMask(subqueryMask), m_emptyOn{},
 	  m_portsOnly(FForwardedPorts(rule))
 {
 	const auto *root = rule->PfragSrc()->PopRoot();
@@ -572,8 +601,8 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 	m_rules->Append(prule);
 
 	const CDSLOp *popRoot = prule->PfragSrc()->PopRoot();
-	const BOOL requiresSubquery = FRequiresSubquery(prule, eopidBucket);
-	m_requiresSubquery &= requiresSubquery;
+	const ULONG subqueryMask = RequiredSubqueries(prule, eopidBucket);
+	m_requiresSubquery &= subqueryMask != 0;
 	m_requiresUncorrelatedApply &= FRequiresUncorrelatedApply(prule, eopidBucket);
 	m_distinctOnly &= popRoot->FDistinct() &&
 		(EdslopProj == popRoot->Edslop() || EdslopUnion == popRoot->Edslop());
@@ -643,11 +672,11 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 		if (nullptr != directAggregate)
 		{
 			directAggregate->m_pdrgpentry->Append(
-				GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, requiresSubquery));
+				GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, subqueryMask));
 			SNode *inspected = PnodeInsertOp(start, prefix, false, &fComplete, 0,
 				true, !prule->Pexprdefs()->FHasMatchBindings(), nullptr, true);
 			if (inspected != directAggregate && inspected != pnodeTerminal)
-				inspected->m_pdrgpentry->Append(GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, requiresSubquery));
+				inspected->m_pdrgpentry->Append(GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, subqueryMask));
 		}
 	}
 	else if (popRoot->Eopid() == eopidBucket || fDedupAggView ||
@@ -660,7 +689,7 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 	{
 		m_ulFallbackRules++;
 	}
-	auto *entry = GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, requiresSubquery);
+	auto *entry = GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, subqueryMask);
 	pnodeTerminal->m_pdrgpentry->Append(entry);
 	for (ULONG side = 0; side < 2; ++side)
 		m_allRequireEmptyOn[side] &= popRoot->Eopid() == eopidBucket && entry->m_emptyOn[side];
@@ -1037,6 +1066,7 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 	const BOOL join = COperator::EopLogicalInnerJoin == op && pexpr->Arity() == 3 &&
 		scalar->Pop()->FScalar() && (*pexpr)[0]->Pop()->FLogical() && (*pexpr)[1]->Pop()->FLogical();
 	std::optional<BOOL> localOn;
+	std::optional<ULONG> subqueries;
 	const BOOL minimal = (COperator::EopLogicalGbAgg == op ||
 						  COperator::EopLogicalGbAggDeduplicate == op) &&
 		!pexpr->Pop()->FPattern() && CLogicalGbAgg::PopConvert(pexpr->Pop())->PdrgpcrMinimal();
@@ -1068,8 +1098,15 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 			if (complete && !CDSLMatcher::FMayMatchPredicate(rule, source, scalar)) continue;
 			if (!FMayMatchJoinFilter(source, pexpr, complete, localOn)) continue;
 		}
-		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&
-			!scalar->DeriveHasSubquery()) continue;
+		if (entry->m_subqueryMask && scalar && scalar->Pop()->FScalar())
+		{
+			if (!scalar->DeriveHasSubquery()) continue;
+			if (entry->m_subqueryMask != CDSLExpressionDefinitions::EsqUnspecified)
+			{
+				if (!subqueries) subqueries = ScalarSubqueries(scalar);
+				if (!(entry->m_subqueryMask & *subqueries)) continue;
+			}
+		}
 		if (!entry->FMayMatchShape(pexpr)) continue;
 		rule->AddRef();
 		rules->Append(rule);

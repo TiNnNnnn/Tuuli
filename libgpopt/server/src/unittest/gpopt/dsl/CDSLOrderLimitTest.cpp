@@ -708,6 +708,22 @@ CDSLOrderLimitTest::EresUnittest_WindowDeferredBinding()
 			"DepsDisjoint(a4,a2);t1 := t0;a1 := a0;o1 := o0;Context(n0) := w0;"
 			"Subquery(a2,t2) := n0;n2 := n0;a3 := a2;n1 := Column(a2);w1 := Context(w0,n1)").c_str());
 		GPOS_UNITTEST_ASSERT(nullptr != rule);
+		CDSLRulePrefixIndex index(mp);
+		index.Insert(rule, 0, source->Pop()->Eopid());
+		const char *window = "Window<a0 o0 m0 w0>(Input<t0>)|Input<t1>|t1 := t0";
+		const char *rows = "WindowRows<a0 o0 w0>(Input<t0>)|Input<t1>|t1 := t0";
+		auto *otherFrame = Prule(mp, framed ? rows : window);
+		auto *exists = Prule(mp, (std::string(framed ? window : rows) +
+			";Context(n0) := w0;BoolValue(p0) := n0;Exists(t2) := p0").c_str());
+		GPOS_UNITTEST_ASSERT(otherFrame && exists);
+		index.Insert(otherFrame, 1, source->Pop()->Eopid());
+		index.Insert(exists, 2, source->Pop()->Eopid());
+		otherFrame->Release();
+		exists->Release();
+		auto *candidates = index.PdrgpruleCandidates(mp, source);
+		GPOS_UNITTEST_ASSERT(candidates->Size() == 1 && (*candidates)[0] == rule);
+		candidates->Release();
+
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule).FMatch(rule->PfragSrc()->PopRoot(), source, model));
 		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule, model));

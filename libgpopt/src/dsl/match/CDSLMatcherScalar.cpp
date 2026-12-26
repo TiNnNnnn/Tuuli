@@ -360,7 +360,7 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 	{
 		const CDSLSymbol *hole = def->PsymOperand(0);
 		if (!expression->Pop()->FScalar() ||
-			(definitions->FRequiresScalarSubquery(hole) && !expression->DeriveHasSubquery()))
+			(definitions->RequiredSubquery(hole) != CDSLExpressionDefinitions::EsqNone && !expression->DeriveHasSubquery()))
 			return false;
 		// Boolean conversions check types without consuming a tree level.
 		const auto *pattern = definitions->Pdef(hole);

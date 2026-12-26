@@ -49,6 +49,7 @@
 #include "gpopt/operators/CPatternNode.h"
 #include "gpopt/operators/CPatternTree.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarSubqueryExists.h"
 #include "gpopt/search/CGroup.h"
 #include "gpopt/search/CGroupExpression.h"
@@ -913,19 +914,41 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	selectIndex.Insert(opaque, 0, COperator::EopLogicalSelect);
 	selectIndex.Insert(exists, 1, COperator::EopLogicalSelect);
 	selectIndex.Insert(capture, 2, COperator::EopLogicalSelect);
+	auto *nestedExists = PrulePrefix(mp,
+		"Filter<p0 a0>(Input<t0>)|Input<t1>|t1 := t0;Context(n0) := p0;"
+		"BoolValue(p1) := n0;Exists(t2) := p1");
+	GPOS_UNITTEST_ASSERT(nestedExists);
+	selectIndex.Insert(nestedExists, 3, COperator::EopLogicalSelect);
+	nestedExists->Release();
 	for (BOOL having : {false, true})
 		for (BOOL subquery : {false, true})
+		for (BOOL scalar : {false, true})
 		{
 			auto *child = having ? PexprPrefixGbAgg(mp, COperator::EgbaggtypeGlobal,
 												   PexprPrefixLeaf(mp)) : PexprPrefixLeaf(mp);
 			auto *predicate = subquery
 				? GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubqueryExists(mp), PexprPrefixLeaf(mp))
 				: CUtils::PexprScalarConstBool(mp, true);
+			if (scalar)
+			{
+				auto *input = CUtils::PexprLogicalCTGDummy(mp);
+				auto *value = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubquery(
+					mp, input->DeriveOutputColumns()->PcrAny(), false, false), input);
+				predicate = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp, CScalarBoolOp::EboolopAnd),
+					predicate, CUtils::PexprIsNull(mp, value));
+			}
 			auto *select = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp), child, predicate);
 			auto *rules = selectIndex.PdrgpruleCandidates(mp, select);
-			fValid = fValid && rules->Size() == ULONG(having) + 2 * ULONG(subquery) &&
-				(!having || (*rules)[0] == opaque) &&
-				(!subquery || ((*rules)[ULONG(having)] == exists && (*rules)[ULONG(having) + 1] == capture));
+			// Exists requires the complete predicate. Context can also find it inside AND.
+			ULONG i = 0;
+			for (auto *expected : {having ? opaque : nullptr, subquery && !scalar ? exists : nullptr,
+								   scalar ? capture : nullptr, subquery ? nestedExists : nullptr})
+				if (expected)
+				{
+					GPOS_UNITTEST_ASSERT(i < rules->Size() && (*rules)[i] == expected);
+					++i;
+				}
+			GPOS_UNITTEST_ASSERT(i == rules->Size());
 			rules->Release();
 			select->Release();
 		}

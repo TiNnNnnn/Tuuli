@@ -97,7 +97,16 @@ public:
 	// Only source-side structure restricts matching views; target builders do not.
 	BOOL FHasMatchBindings() const;
 	// Necessary condition only. Follow source captures through transparent wrappers.
-	BOOL FRequiresScalarSubquery(const CDSLSymbol *symbol) const;
+	enum ESubquery
+	{
+		EsqNone = 0,
+		EsqScalar = 1,
+		EsqExists = 2,
+		EsqAny = 4,
+		EsqAll = 8,
+		EsqUnspecified = EsqScalar | EsqExists | EsqAny | EsqAll
+	};
+	ESubquery RequiredSubquery(const CDSLSymbol *symbol) const;
 	void OsPrintBindings(IOstream &os, BOOL separator) const;
 
 	// Reject duplicate definitions and cycles before a rule is admitted.
