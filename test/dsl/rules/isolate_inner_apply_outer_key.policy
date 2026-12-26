@@ -1,10 +1,10 @@
 - rule: '*'
   enabled: false
-- rule: 029bd16d63f81a56
+- rule: 9224af8cc0bd1469
   enabled: true
 - rule: 70f44b028e470dae
   enabled: true
-- rule: 5e87dc02d937835e
+- rule: 3fc92f7acaaac96c
   enabled: true
-- rule: 9e7233e667eedbe7
+- rule: 710461ae5350cf1b
   enabled: true

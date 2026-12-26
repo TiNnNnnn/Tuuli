@@ -10,12 +10,12 @@
       "policy": "isolate_window_filter_qualified_notin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"100d5a4bfb44d544\"",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"5c0fef63a0f30c8c\"",
         "\"expected_operator\":\"AntiApplyNotIn\",\"actual_operator\":\"CLogicalLeftAntiSemiCorrelatedApplyNotIn\"",
-        "\"status\":\"applied\",\"rule_hash\":\"7ac97a55ff9b47c8\""
+        "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ]
     }
   ]

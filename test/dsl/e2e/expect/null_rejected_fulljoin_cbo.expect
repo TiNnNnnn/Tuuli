@@ -35,8 +35,8 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"68da9247c32c2760\"",
-        "\"status\":\"applied\",\"rule_hash\":\"5e87dc02d937835e\""
+        "\"status\":\"applied\",\"rule_hash\":\"b5350e8542d23fbe\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\""
       ],
       "not_contains": [
         "Full Join",
@@ -44,7 +44,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "68da9247c32c2760",
+          "rule_hash": "b5350e8542d23fbe",
           "operators": [
             "CLogicalSelect",
             "CLogicalFullOuterJoin",
@@ -69,8 +69,8 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"68da9247c32c2760\"",
-        "\"status\":\"applied\",\"rule_hash\":\"5e87dc02d937835e\""
+        "\"status\":\"applied\",\"rule_hash\":\"b5350e8542d23fbe\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\""
       ],
       "not_contains": [
         "Full Join",
@@ -78,7 +78,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "5e87dc02d937835e",
+          "rule_hash": "3fc92f7acaaac96c",
           "operators": [
             "CLogicalSelect",
             "CLogicalLeftOuterJoin",

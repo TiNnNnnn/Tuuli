@@ -12,15 +12,15 @@
       "stats_experiment": "qualified_notin_group_group.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "157ec43b6ea48c28",
+          "rule_hash": "e330244cf479b43c",
           "route_sequence": 4,
           "operators": [
             "CLogicalGbAgg",
@@ -47,16 +47,16 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_edges": [
         {
-          "src_rule": "157ec43b6ea48c28",
-          "dst_rule": "100d5a4bfb44d544",
+          "src_rule": "e330244cf479b43c",
+          "dst_rule": "5c0fef63a0f30c8c",
           "dst_binding_path": "r/1",
           "candidate_status": "ready_cbo",
           "relation": "memo_consumes",
@@ -65,7 +65,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "100d5a4bfb44d544",
+          "rule_hash": "5c0fef63a0f30c8c",
           "route_sequence": 11,
           "operators": [
             "CLogicalLeftAntiSemiCorrelatedApplyNotIn",

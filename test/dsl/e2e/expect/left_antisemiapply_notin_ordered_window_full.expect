@@ -10,8 +10,8 @@
       "Assert decorrelation that changes strict error reachability"
     ],
     "dsl_rule_hashes": [
-      "7ac97a55ff9b47c8",
-      "100d5a4bfb44d544"
+      "6b6699b80957f1ed",
+      "5c0fef63a0f30c8c"
     ]
   },
   "plans": [
@@ -25,7 +25,7 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "alternative": [
         "CXformDSLRule_All"
@@ -54,14 +54,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"7ac97a55ff9b47c8\"",
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\"",
         "CLogicalLeftAntiSemiJoinNotIn"
       ],
       "rule_edges": [
         {
-          "src_rule": "7ac97a55ff9b47c8",
-          "dst_rule": "100d5a4bfb44d544",
+          "src_rule": "6b6699b80957f1ed",
+          "dst_rule": "5c0fef63a0f30c8c",
           "dst_binding_path": "r/1/0",
           "candidate_status": "ready_cbo",
           "relation": "memo_consumes",
@@ -70,7 +70,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "100d5a4bfb44d544",
+          "rule_hash": "5c0fef63a0f30c8c",
           "route_sequence": 8,
           "operators": [
             "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
@@ -108,7 +108,7 @@
       "stats_experiment": "qualified_notin_ordered_window_window.yaml",
       "rule_source_routes": [
         {
-          "rule_hash": "7ac97a55ff9b47c8",
+          "rule_hash": "6b6699b80957f1ed",
           "route_sequence": 4,
           "operators": [
             "CLogicalSequenceProject",

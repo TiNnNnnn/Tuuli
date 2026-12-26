@@ -12,7 +12,7 @@
       "policy": "isolate_group_semiapply_expand.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
+        "\"status\":\"applied\",\"rule_hash\":\"08aace1bf8274d2b\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -47,7 +47,7 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"3cd6f7d81019ac9b\""
+        "\"status\":\"applied\",\"rule_hash\":\"08aace1bf8274d2b\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -55,7 +55,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "3cd6f7d81019ac9b",
+          "rule_hash": "08aace1bf8274d2b",
           "operators": [
             "CLogicalLeftSemiCorrelatedApply",
             "CLogicalGet",

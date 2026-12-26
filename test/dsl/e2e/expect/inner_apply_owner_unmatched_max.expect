@@ -11,7 +11,7 @@
       "policy": "isolate_preserved_join_owner.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\"",
         "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ],

@@ -13,10 +13,10 @@
       "stats_experiment": "qualified_notin_source_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ]
     }
   ],

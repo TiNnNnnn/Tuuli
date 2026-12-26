@@ -33,8 +33,8 @@
       ],
       "not_contains": [
         "xform: CXformPushGbBelowUnionAll,",
-        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b8d238534963ca6b\""
+        "\"status\":\"applied\",\"rule_hash\":\"c05393801b073738\"",
+        "\"status\":\"applied\",\"rule_hash\":\"57489534bde4f3ed\""
       ]
     }
   ],

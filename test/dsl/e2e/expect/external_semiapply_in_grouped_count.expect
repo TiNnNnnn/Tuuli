@@ -25,7 +25,7 @@
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
         "\"status\":\"applied\",\"rule_hash\":\"397081c4258773d1\"",
-        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
+        "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\"",
         "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
       ],
@@ -35,7 +35,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "157ec43b6ea48c28",
+          "rule_hash": "e330244cf479b43c",
           "source_tree": "CLogicalGbAgg/2 CLogicalSelect/2 CLogicalSelect/2 CLogicalGet/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarCmp/2 CScalarIdent/0 CScalarIdent/0 CScalarProjectList/1 CScalarProjectElement/1 CScalarAggFunc/4 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0 CScalarValuesList/0",
           "operators": [
             "CLogicalGbAgg",

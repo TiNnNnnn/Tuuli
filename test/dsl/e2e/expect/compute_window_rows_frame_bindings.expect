@@ -27,9 +27,9 @@
       "stats_experiment": "window_rows_residual_source_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"7ac97a55ff9b47c8\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "\"status\":\"applied\",\"rule_hash\":\"c3335dfd6865eb60\"",
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\""
+        "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -39,7 +39,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "7ac97a55ff9b47c8",
+          "rule_hash": "6b6699b80957f1ed",
           "route_sequence": 4,
           "operators": [
             "CLogicalSequenceProject",
@@ -65,9 +65,9 @@
       "stats_experiment": "filter_window_rows_source_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"7ac97a55ff9b47c8\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "\"status\":\"applied\",\"rule_hash\":\"c3335dfd6865eb60\"",
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\""
+        "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -105,9 +105,9 @@
       "stats_experiment": "compute_window_rows_frame_source_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"7ac97a55ff9b47c8\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "\"status\":\"applied\",\"rule_hash\":\"c3335dfd6865eb60\"",
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\""
+        "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -117,7 +117,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "a3a384e829b6c009",
+          "rule_hash": "234bd9b616c5efdd",
           "route_sequence": 14,
           "operators": [
             "CLogicalProject",

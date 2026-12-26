@@ -7,7 +7,7 @@
     "scope": "Global grouping on the integer subset of a two-input UNION ALL, including computed input columns",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "cc430231897694dc"
+      "c05393801b073738"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"c05393801b073738\""
       ],
       "alternative": [
         "CXformPushGbBelowUnionAll",
@@ -51,14 +51,14 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"c05393801b073738\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "cc430231897694dc",
+          "rule_hash": "c05393801b073738",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalUnionAll",

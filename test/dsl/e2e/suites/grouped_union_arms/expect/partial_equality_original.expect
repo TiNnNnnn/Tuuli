@@ -37,7 +37,7 @@
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c05393801b073738\"",
         "xform: CXformPushGbBelowUnionAll,"
       ]
     }

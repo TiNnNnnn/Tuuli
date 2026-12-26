@@ -12,10 +12,10 @@
       "The native alternative grouping outer rows above the join; this DSL chain groups the inner input before joining"
     ],
     "dsl_rule_hashes": [
-      "029bd16d63f81a56",
+      "9224af8cc0bd1469",
       "70f44b028e470dae",
-      "9e7233e667eedbe7",
-      "5e87dc02d937835e"
+      "710461ae5350cf1b",
+      "3fc92f7acaaac96c"
     ]
   },
   "plans": [
@@ -32,10 +32,10 @@
       "trace": true,
       "policy": "isolate_inner_apply_outer_key.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"029bd16d63f81a56\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9224af8cc0bd1469\"",
         "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\"",
-        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\"",
-        "\"status\":\"applied\",\"rule_hash\":\"5e87dc02d937835e\""
+        "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\""
       ]
     },
     {
@@ -61,14 +61,14 @@
       "policy": "isolate_inner_apply_outer_key.policy",
       "stats_experiment": "outer_key_inner_join.yaml",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"029bd16d63f81a56\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9224af8cc0bd1469\"",
         "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\"",
-        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\"",
-        "\"status\":\"applied\",\"rule_hash\":\"5e87dc02d937835e\""
+        "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\""
       ],
       "rule_edges": [
         {
-          "src_rule": "029bd16d63f81a56",
+          "src_rule": "9224af8cc0bd1469",
           "dst_rule": "70f44b028e470dae",
           "target_path": "r/0",
           "dst_binding_path": "r",
@@ -80,7 +80,7 @@
         },
         {
           "src_rule": "70f44b028e470dae",
-          "dst_rule": "9e7233e667eedbe7",
+          "dst_rule": "710461ae5350cf1b",
           "target_path": "r",
           "dst_binding_path": "r/0",
           "relation": "memo_consumes",
@@ -90,8 +90,8 @@
           "dst_candidate_sequence": 4
         },
         {
-          "src_rule": "9e7233e667eedbe7",
-          "dst_rule": "5e87dc02d937835e",
+          "src_rule": "710461ae5350cf1b",
+          "dst_rule": "3fc92f7acaaac96c",
           "target_path": "r",
           "dst_binding_path": "r",
           "relation": "memo_consumes",
@@ -103,7 +103,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "5e87dc02d937835e",
+          "rule_hash": "3fc92f7acaaac96c",
           "operators": [
             "CLogicalSelect",
             "CLogicalLeftOuterJoin",
@@ -146,7 +146,7 @@
       "native_environment_domain": "GROUPING_BASIS_V1",
       "rule_source_routes": [
         {
-          "rule_hash": "9e7233e667eedbe7",
+          "rule_hash": "710461ae5350cf1b",
           "operators": [
             "CLogicalSelect",
             "CLogicalProject",
@@ -177,7 +177,7 @@
       "stats_experiment": "outer_key_retain_apply.yaml",
       "rule_source_routes": [
         {
-          "rule_hash": "029bd16d63f81a56",
+          "rule_hash": "9224af8cc0bd1469",
           "operators": [
             "CLogicalInnerApply",
             "CLogicalGet",
@@ -246,23 +246,23 @@
   },
   "rule_subset_check": {
     "candidates": [
-      "029bd16d63f81a56",
+      "9224af8cc0bd1469",
       "70f44b028e470dae",
-      "5e87dc02d937835e",
-      "9e7233e667eedbe7"
+      "3fc92f7acaaac96c",
+      "710461ae5350cf1b"
     ],
     "minimal_for_operator": {
       "CLogicalInnerJoin": [
         [
-          "029bd16d63f81a56",
+          "9224af8cc0bd1469",
           "70f44b028e470dae",
-          "5e87dc02d937835e",
-          "9e7233e667eedbe7"
+          "3fc92f7acaaac96c",
+          "710461ae5350cf1b"
         ]
       ],
       "CLogicalLeftOuterJoin": [
         [
-          "029bd16d63f81a56",
+          "9224af8cc0bd1469",
           "70f44b028e470dae"
         ]
       ]

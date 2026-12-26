@@ -1,8 +1,8 @@
 - rule: '*'
   enabled: false
-- rule: 68da9247c32c2760
+- rule: b5350e8542d23fbe
   enabled: true
   placement: cbo
-- rule: 5e87dc02d937835e
+- rule: 3fc92f7acaaac96c
   enabled: true
   placement: cbo

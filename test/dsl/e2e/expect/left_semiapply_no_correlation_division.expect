@@ -7,7 +7,7 @@
     "scope": "Independent right input filtered by integer division with a nonzero constant divisor other than -1",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "c745c6ecca0cf6c2"
+      "f10337f453db2dc6"
     ],
     "excluded_native_domains": [
       "Unknown divisors, signed division overflow and independently failing operands"
@@ -26,7 +26,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c745c6ecca0cf6c2\""
+        "\"status\":\"applied\",\"rule_hash\":\"f10337f453db2dc6\""
       ],
       "alternative": [
         "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
@@ -53,14 +53,14 @@
       "stats_experiment": "semi_apply_division.yaml",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"c745c6ecca0cf6c2\""
+        "\"status\":\"applied\",\"rule_hash\":\"f10337f453db2dc6\""
       ],
       "alternative": [
         "CXformDSLRule_Exists"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c745c6ecca0cf6c2",
+          "rule_hash": "f10337f453db2dc6",
           "operators": [
             "CLogicalLeftSemiCorrelatedApply",
             "CLogicalGet",

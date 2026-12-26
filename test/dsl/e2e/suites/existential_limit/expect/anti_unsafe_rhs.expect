@@ -9,12 +9,12 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"82414bfee3baf962\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"6934cd714c57b766\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"82414bfee3baf962\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6934cd714c57b766\"",
         "Xform: CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations"
       ]
     }

@@ -26,10 +26,10 @@
       "policy": "isolate_distinct_union_group.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"bf7357563a7b7249\""
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"771868a71b647b7f\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"bf7357563a7b7249\""
+        "\"status\":\"applied\",\"rule_hash\":\"771868a71b647b7f\""
       ]
     }
   ],

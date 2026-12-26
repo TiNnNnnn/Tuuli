@@ -27,7 +27,7 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0fa2157d4ae43931\"",
+        "\"status\":\"applied\",\"rule_hash\":\"8d530b45af133279\"",
         "CLogicalUnionAll Output: (), Input: [(), ()]"
       ],
       "alternative": [

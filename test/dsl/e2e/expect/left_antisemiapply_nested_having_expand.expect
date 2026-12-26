@@ -11,7 +11,7 @@
       "trace": true,
       "policy": "isolate_group_antiapply_expand.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
+        "\"status\":\"applied\",\"rule_hash\":\"f81aa6404675ffa3\""
       ]
     },
     {
@@ -38,7 +38,7 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
+        "\"status\":\"applied\",\"rule_hash\":\"f81aa6404675ffa3\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -46,7 +46,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "ff6efbdc467373d3",
+          "rule_hash": "f81aa6404675ffa3",
           "route_sequence": 32,
           "operators": [
             "CLogicalLeftAntiSemiCorrelatedApply",

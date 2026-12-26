@@ -31,9 +31,9 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"b42f3d471cd57307\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c6cb9ff6756d9b71\"",
         "\"status\":\"applied\",\"rule_hash\":\"82032eac1dee0809\"",
-        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\"",
+        "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\"",
         "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
       ],
       "rule_edges": [
@@ -45,7 +45,7 @@
         },
         {
           "src_rule": "82032eac1dee0809",
-          "dst_rule": "9e7233e667eedbe7",
+          "dst_rule": "710461ae5350cf1b",
           "relation": "memo_consumes",
           "src_target_path": "r"
         }

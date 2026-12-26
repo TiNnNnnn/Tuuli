@@ -15,7 +15,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "Anti Join",
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "not_contains": [
         "SubPlan",

@@ -7,8 +7,8 @@
     "scope": "Correlated NOT IN over an error-free computed comparison expression",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a3a384e829b6c009",
-      "100d5a4bfb44d544"
+      "234bd9b616c5efdd",
+      "5c0fef63a0f30c8c"
     ]
   },
   "plans": [
@@ -21,8 +21,8 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\"",
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\"",
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "alternative": [
         "CXformDSLRule_Project",
@@ -51,13 +51,13 @@
       "stats_experiment": "stats_input_observation.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\"",
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\"",
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "rule_edges": [
         {
-          "src_rule": "a3a384e829b6c009",
-          "dst_rule": "100d5a4bfb44d544",
+          "src_rule": "234bd9b616c5efdd",
+          "dst_rule": "5c0fef63a0f30c8c",
           "target_path": "r",
           "dst_binding_path": "r/1",
           "relation": "memo_consumes",

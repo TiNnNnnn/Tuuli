@@ -7,7 +7,7 @@
     "scope": "Correlated single-Filter NOT IN with exact outer/local predicate dependencies",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "100d5a4bfb44d544"
+      "5c0fef63a0f30c8c"
     ]
   },
   "plans": [
@@ -20,7 +20,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "alternative": [
         "CXformDSLRule_All"
@@ -44,7 +44,7 @@
         "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ],
       "alternative": [
         "CXformDSLRule_All"

@@ -7,7 +7,7 @@
     "scope": "AntiApply correlation on an existing grouping key with safe integer MIN",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "157ec43b6ea48c28",
+      "e330244cf479b43c",
       "30467bddf13c87b6"
     ],
     "excluded_native_domains": [
@@ -51,7 +51,7 @@
       "stats_experiment": "group_antifilter_source_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
+        "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
         "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
       ],
       "not_contains": [
@@ -60,7 +60,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "157ec43b6ea48c28",
+          "rule_hash": "e330244cf479b43c",
           "route_sequence": 3,
           "operators": [
             "CLogicalGbAgg",
@@ -95,7 +95,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
+        "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
         "\"status\":\"applied\",\"rule_hash\":\"30467bddf13c87b6\""
       ],
       "not_contains": [
@@ -104,7 +104,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "157ec43b6ea48c28",
+          "src_rule": "e330244cf479b43c",
           "dst_rule": "30467bddf13c87b6",
           "target_path": "r",
           "dst_binding_path": "r/1",
@@ -157,7 +157,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
+        "\"status\":\"applied\",\"rule_hash\":\"f81aa6404675ffa3\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -165,7 +165,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "ff6efbdc467373d3",
+          "rule_hash": "f81aa6404675ffa3",
           "route_sequence": 5,
           "operators": [
             "CLogicalLeftAntiSemiCorrelatedApply",
@@ -218,22 +218,22 @@
   },
   "rule_subset_check": {
     "candidates": [
-      "157ec43b6ea48c28",
+      "e330244cf479b43c",
       "30467bddf13c87b6",
-      "ff6efbdc467373d3",
+      "f81aa6404675ffa3",
       "b94f3b7a0327fcf6"
     ],
     "minimal_for_operator": {
       "CLogicalLeftAntiSemiJoin": [
         [
-          "ff6efbdc467373d3"
+          "f81aa6404675ffa3"
         ],
         [
-          "157ec43b6ea48c28",
+          "e330244cf479b43c",
           "30467bddf13c87b6"
         ],
         [
-          "157ec43b6ea48c28",
+          "e330244cf479b43c",
           "b94f3b7a0327fcf6"
         ]
       ]

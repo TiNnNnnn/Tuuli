@@ -31,16 +31,16 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b8d238534963ca6b\""
+        "\"status\":\"applied\",\"rule_hash\":\"c05393801b073738\"",
+        "\"status\":\"applied\",\"rule_hash\":\"57489534bde4f3ed\""
       ],
       "not_contains": [
         "xform: CXformPushGbBelowUnionAll,"
       ],
       "rule_edges": [
         {
-          "src_rule": "cc430231897694dc",
-          "dst_rule": "b8d238534963ca6b"
+          "src_rule": "c05393801b073738",
+          "dst_rule": "57489534bde4f3ed"
         }
       ],
       "alternative": [
@@ -48,7 +48,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b8d238534963ca6b",
+          "rule_hash": "57489534bde4f3ed",
           "route_sequence": 16,
           "source_fingerprint": "accadbb33da05fd7",
           "target_fingerprint": "f1fa18b5c771471e",

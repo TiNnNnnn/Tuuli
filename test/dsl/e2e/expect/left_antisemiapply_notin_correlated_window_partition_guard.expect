@@ -9,13 +9,13 @@
       ],
       "policy": "isolate_window_filter_qualified_notin.policy",
       "contains": [
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"7ac97a55ff9b47c8\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "\"failed_constraint\":\"AttrsSub\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"7ac97a55ff9b47c8\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn",
-        "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""
+        "\"status\":\"applied\",\"rule_hash\":\"5c0fef63a0f30c8c\""
       ]
     }
   ],

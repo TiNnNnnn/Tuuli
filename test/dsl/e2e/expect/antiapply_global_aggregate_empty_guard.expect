@@ -18,12 +18,12 @@
       "policy": "antiapply_global_aggregate_empty_guard.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"ff6efbdc467373d3\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"f81aa6404675ffa3\"",
         "\"failed_constraint\":\"AttrsNonEmpty\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"ff6efbdc467373d3\""
+        "\"status\":\"applied\",\"rule_hash\":\"f81aa6404675ffa3\""
       ]
     }
   ],

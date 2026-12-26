@@ -21,8 +21,8 @@
       "stats_experiment": "forward-source-route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\"",
-        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\""
+        "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\"",
+        "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -32,7 +32,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "a3a384e829b6c009",
+          "rule_hash": "234bd9b616c5efdd",
           "route_sequence": 2,
           "operators": [
             "CLogicalProject",
@@ -63,7 +63,7 @@
       "stats_experiment": "reverse-source-route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\""
+        "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -73,7 +73,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "9e7233e667eedbe7",
+          "rule_hash": "710461ae5350cf1b",
           "route_sequence": 4,
           "operators": [
             "CLogicalSelect",

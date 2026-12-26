@@ -10,7 +10,7 @@
       "Inner inputs requiring decorrelation below the matched Filter, aggregates outside the NULL-on-empty contract, and predicates outside the safety guards."
     ],
     "dsl_rule_hashes": [
-      "e259edf48214c95f",
+      "2c94c8f6e189a037",
       "05523da2f729757e"
     ]
   },
@@ -33,7 +33,7 @@
       "policy": "isolate_preserved_join_owner.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\"",
         "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ]
@@ -67,7 +67,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "SubPlan 1",
-        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\""
+        "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\""
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
@@ -102,7 +102,7 @@
       "stats_experiment": "preserved_join_filter_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"e259edf48214c95f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"2c94c8f6e189a037\"",
         "\"status\":\"applied\",\"rule_hash\":\"05523da2f729757e\"",
         "CLogicalGbAgg( Global ) Grp Cols: [\"id\" (0), \"v\" (1)]"
       ],
@@ -111,7 +111,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "e259edf48214c95f",
+          "src_rule": "2c94c8f6e189a037",
           "dst_rule": "05523da2f729757e",
           "relation": "memo_consumes",
           "src_target_path": "r",
@@ -122,7 +122,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "e259edf48214c95f",
+          "rule_hash": "2c94c8f6e189a037",
           "route_sequence": 3,
           "operators": [
             "CLogicalLeftOuterJoin",

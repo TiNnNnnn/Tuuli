@@ -7,7 +7,7 @@
     "scope": "Pure global grouping over two UNION DISTINCT inputs with total grouping comparisons and safe input expressions when projecting a subset of the row",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "bf7357563a7b7249"
+      "771868a71b647b7f"
     ],
     "excluded_native_domains": [
       "Discarded keys with fallible comparisons or expressions",
@@ -27,7 +27,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"bf7357563a7b7249\""
+        "\"status\":\"applied\",\"rule_hash\":\"771868a71b647b7f\""
       ],
       "alternative": [
         "CXformPushGbBelowUnion",
@@ -55,14 +55,14 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"bf7357563a7b7249\""
+        "\"status\":\"applied\",\"rule_hash\":\"771868a71b647b7f\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "bf7357563a7b7249",
+          "rule_hash": "771868a71b647b7f",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalUnion",

@@ -31,17 +31,17 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"0fa2157d4ae43931\"",
+        "\"status\":\"applied\",\"rule_hash\":\"8d530b45af133279\"",
         "\"status\":\"applied\",\"rule_hash\":\"d91ac02d388c9d0f\"",
         "CLogicalUnionAll Output: (), Input: [(), (), (), ()]"
       ],
       "rule_edges": [
         {
-          "src_rule": "0fa2157d4ae43931",
-          "dst_rule": "0fa2157d4ae43931"
+          "src_rule": "8d530b45af133279",
+          "dst_rule": "8d530b45af133279"
         },
         {
-          "src_rule": "0fa2157d4ae43931",
+          "src_rule": "8d530b45af133279",
           "dst_rule": "d91ac02d388c9d0f"
         }
       ],

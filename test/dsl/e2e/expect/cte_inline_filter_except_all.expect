@@ -8,9 +8,9 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "0fab0293bf556f94",
-      "f579b567f44f0dd7",
+      "664d050a0f389f41",
       "82032eac1dee0809",
-      "9e7233e667eedbe7"
+      "710461ae5350cf1b"
     ],
     "excluded_native_domains": [
       "Other normalization branches and predicates with observable errors or side effects"
@@ -71,9 +71,9 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f579b567f44f0dd7\"",
+        "\"status\":\"applied\",\"rule_hash\":\"664d050a0f389f41\"",
         "\"status\":\"applied\",\"rule_hash\":\"82032eac1dee0809\"",
-        "\"status\":\"applied\",\"rule_hash\":\"9e7233e667eedbe7\"",
+        "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\"",
         "+--CLogicalIndexOnlyGet   Index Name: (\"dsl_insub_inner_pkey\"), Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)",
         "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
       ],
@@ -81,20 +81,20 @@
         {
           "scheduler": "cbo",
           "src_rule": "0fab0293bf556f94",
-          "dst_rule": "f579b567f44f0dd7",
+          "dst_rule": "664d050a0f389f41",
           "relation": "input_exposes",
           "dst_binding_path": "r/0",
           "to_captured_candidate": true
         },
         {
-          "src_rule": "f579b567f44f0dd7",
+          "src_rule": "664d050a0f389f41",
           "dst_rule": "82032eac1dee0809",
           "relation": "memo_consumes",
           "src_target_path": "r/1"
         },
         {
           "src_rule": "82032eac1dee0809",
-          "dst_rule": "9e7233e667eedbe7",
+          "dst_rule": "710461ae5350cf1b",
           "relation": "memo_consumes",
           "src_target_path": "r"
         }
@@ -105,7 +105,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "f579b567f44f0dd7",
+          "rule_hash": "664d050a0f389f41",
           "operators": [
             "CLogicalSelect",
             "CLogicalDifferenceAll",

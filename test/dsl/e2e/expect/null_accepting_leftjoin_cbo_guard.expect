@@ -7,13 +7,13 @@
       "policy": "null_rejection_cbo.policy",
       "outer_join_reduction": false,
       "contains": [
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"5e87dc02d937835e\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"3fc92f7acaaac96c\"",
         "\"failed_constraint\":\"PredicateNullRejecting\"",
         "Optimizer: pg_orca",
         "Left Join"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"5e87dc02d937835e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\"",
         "Falling back to Postgres"
       ]
     }

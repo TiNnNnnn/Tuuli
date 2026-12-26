@@ -23,7 +23,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"41923e35fc7261c2\""
+        "\"status\":\"applied\",\"rule_hash\":\"db85cb970f61eff0\""
       ],
       "not_contains": [
         "Full Join",
@@ -31,7 +31,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "41923e35fc7261c2",
+          "rule_hash": "db85cb970f61eff0",
           "operators": [
             "CLogicalSelect",
             "CLogicalFullOuterJoin",

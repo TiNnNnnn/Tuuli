@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a3a384e829b6c009\"",
+        "\"status\":\"applied\",\"rule_hash\":\"234bd9b616c5efdd\"",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
       ],
       "alternative": [

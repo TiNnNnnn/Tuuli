@@ -7,7 +7,7 @@
     "scope": "LeftSemiApply whose grouped inner input filters on an existing grouping key; ordinary integer MIN only",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "157ec43b6ea48c28",
+      "e330244cf479b43c",
       "91905ebab4da4402"
     ],
     "excluded_native_domains": [
@@ -51,7 +51,7 @@
       "stats_experiment": "group_filter_source_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
+        "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
       ],
       "not_contains": [
@@ -59,7 +59,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "157ec43b6ea48c28",
+          "rule_hash": "e330244cf479b43c",
           "route_sequence": 4,
           "operators": [
             "CLogicalGbAgg",
@@ -95,7 +95,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"157ec43b6ea48c28\"",
+        "\"status\":\"applied\",\"rule_hash\":\"e330244cf479b43c\"",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
       ],
       "not_contains": [
@@ -103,7 +103,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "157ec43b6ea48c28",
+          "src_rule": "e330244cf479b43c",
           "dst_rule": "91905ebab4da4402",
           "target_path": "r",
           "dst_binding_path": "r/1",

@@ -11,7 +11,7 @@
       "policy": "isolate_window_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"7ac97a55ff9b47c8\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6b6699b80957f1ed\"",
         "\"status\":\"applied\",\"rule_hash\":\"91905ebab4da4402\""
       ],
       "not_contains": [

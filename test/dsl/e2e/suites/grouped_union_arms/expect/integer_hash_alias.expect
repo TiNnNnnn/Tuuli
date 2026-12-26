@@ -30,14 +30,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"cc430231897694dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"c05393801b073738\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "cc430231897694dc",
+          "rule_hash": "c05393801b073738",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalUnionAll",

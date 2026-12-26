@@ -7,7 +7,7 @@
       "policy": "null_rejection_rbo.policy",
       "outer_join_reduction": false,
       "contains": [
-        "\"status\":\"applied_rbo\",\"rule_hash\":\"5e87dc02d937835e\"",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"3fc92f7acaaac96c\"",
         "\"placement\":\"rbo\"",
         "Optimizer: pg_orca"
       ],
