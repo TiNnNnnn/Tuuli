@@ -136,6 +136,7 @@ class ReplacementProtocolTest(unittest.TestCase):
         self.assertEqual((SCRIPT_DIR / 'replacement_contract.py').read_bytes(),
                          Path(replacement_contract.__file__).read_bytes())
 
+from test_planning_time import PlanningTimeTest
 from ml_orca.tests.test_rule_policy_encoding import EncodingTest
 from ml_orca.tests.test_rule_policy_model import SequenceEncoderTest
 from ml_orca.tests.test_rule_tree_model import RuleTreeLayoutTest, RuleTreeModelTest

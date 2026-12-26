@@ -7,7 +7,8 @@ from collections import defaultdict
 from pathlib import Path
 from statistics import median
 
-from run_e2e_cases import XFORM_RE, parse_args, policy_setting, read_records, run_plan, run_sql, selected
+from run_e2e_cases import (XFORM_RE, parse_args, policy_setting, read_records, run_plan, run_sql,
+                           selected, validate_execution_trace)
 
 
 def inventory(args, policy=None):
@@ -20,17 +21,39 @@ def inventory(args, policy=None):
             if r["kind"] == "rule_summary" and r["policy_enabled"] and r["placement"] == "cbo"}
 
 
-def configure(args, cases, policy=None):
+def roster_for(cases, include_helpers):
     # Freeze the roster before applying -t. A one-to-one fixture association
     # controls rule count, not semantic equivalence or complete branch coverage.
     by_xform = defaultdict(set)
-    for case in cases.values():
+    for expectation in cases.values():
+        case = expectation["replacement"]
         if len(case["xforms"]) == 1:
             by_xform[case["xforms"][0]].update(case["dsl_rule_hashes"])
     roster = {x: next(iter(h)) for x, h in by_xform.items() if len(h) == 1}
     hashes = set(roster.values())
     if not roster or len(hashes) != len(roster) or not all(map(XFORM_RE.fullmatch, roster)):
         raise ValueError("expected distinct, one-to-one replacement entries")
+    required = {}
+    for name, expectation in cases.items():
+        case = expectation["replacement"]
+        if not set(case["xforms"]) <= roster.keys():
+            continue
+        targets = set(case["dsl_rule_hashes"])
+        if not targets <= hashes:
+            continue
+        needed = targets.copy()
+        if include_helpers:
+            # Keep only prerequisites common to every tested route for these targets.
+            minima = expectation.get("rule_subset_check", {}).get("minimal_for_operator", {})
+            for routes in minima.values():
+                paths = [set(route) for route in routes if targets.issubset(route)]
+                if paths:
+                    needed.update(set.intersection(*paths))
+        required[name] = sorted(needed)
+    return roster, required
+
+
+def configure(args, hashes, policy=None):
     rules = inventory(args)
     bundle = Path(os.environ["DSL_E2E_BUNDLE"])
     if bundle != Path(args.host).parent / "e2e.rules" or bundle.is_symlink():
@@ -46,10 +69,11 @@ def configure(args, cases, policy=None):
                               if n in ids or line.lstrip().startswith("#")))
     if set(inventory(args, policy)) != hashes:
         raise ValueError("enabled CBO rules do not match the replacement roster")
-    return roster, bundle
+    return bundle
 
 
-def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False, dsl_dphyper=True):
+def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False, dsl_dphyper=True,
+            required=()):
     # Preprocessing checks loaded source operators even when DSL execution is off.
     # Each block starts a fresh backend and discards its first EXPLAIN.
     xforms = ",".join(sorted(roster))
@@ -57,7 +81,8 @@ def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False, d
     setup = ("LOAD 'pg_orca'; SET pg_orca.enable_orca=on;"
              " SET pg_orca.dphyper_shadow=off; SET pg_orca.trace_dsl_rule=off;"
              " SET optimizer_print_xform=off; SET optimizer_print_xform_results=off;")
-    explain = f" EXPLAIN (FORMAT JSON, SUMMARY ON) {query.rstrip().removesuffix(';')}\n;"
+    query = query.rstrip().removesuffix(";")
+    explain = f" EXPLAIN (FORMAT JSON, SUMMARY ON) {query}\n;"
     samples = {"native": [], "dsl": []}
     library = bundle.read_bytes()
     try:
@@ -69,6 +94,8 @@ def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False, d
                    f" SET pg_orca.enable_dsl_rule={'on' if dsl else 'off'};"
                    f" SET pg_orca.dsl_only_xforms='{xforms if dsl else ''}';"
                    f" {settings if dsl else 'RESET pg_orca.dsl_rule_policy_path;'}")
+            if dsl:
+                dsl_setup = sql
             output = run_sql(args, sql + explain * (count + 1), tuples_only=True).strip()
             for i in range(count + 1):
                 plans, end = json.JSONDecoder().raw_decode(output)
@@ -86,14 +113,27 @@ def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False, d
     finally:
         bundle.write_bytes(library)
     native, dsl = median(samples["native"]), median(samples["dsl"])
-    return {"native_ms": native, "dsl_ms": dsl, "samples_ms": samples,
-            "status": "pass" if dsl <= native else "slower"}
+    result = {"native_ms": native, "dsl_ms": dsl, "samples_ms": samples,
+              "status": "pass" if dsl <= native else "slower"}
+    if required:
+        # Run outside the timed backends, with the same library, policy and join settings.
+        output = run_sql(args, dsl_setup + " SET log_min_messages=fatal; SET client_min_messages=log;"
+                         " SET pg_orca.trace_dsl_rule=on; SET optimizer_print_xform=on;"
+                         f" EXPLAIN (COSTS OFF) {query}\n;")
+        validate_execution_trace(output, list(roster))
+        applied = {r["rule_hash"] for r in read_records(output)
+                   if r["kind"] == "application" and r["status"] == "applied"}
+        missing = sorted(set(required) - applied)
+        result.update(required=required, applied=sorted(applied), missing=missing)
+        if missing:
+            result["status"] = "missing"
+    return result
 
 
 def main():
     args = parse_args()
-    cases = {f.stem: r for f in sorted(args.expect_dir.glob("*.expect"))
-             if (r := json.loads(f.read_text()).get("replacement"))}
+    cases = {f.stem: e for f in sorted(args.expect_dir.glob("*.expect"))
+             if (e := json.loads(f.read_text())).get("replacement")}
     patterns = args.cases.split(",") if args.cases else ["*"]
     names = [name for name in cases if selected(name, patterns)]
     if not names:
@@ -108,19 +148,28 @@ def main():
         if value not in ("on", "off"):
             raise ValueError(f"{key} must be on or off")
         dphyper[mode] = value == "on"
-    roster, bundle = configure(args, cases, policy)
+    include = os.environ.get("DSL_E2E_PLANNING_HELPERS", "off")
+    if include not in ("on", "off"):
+        raise ValueError("DSL_E2E_PLANNING_HELPERS must be on or off")
+    roster, required = roster_for(cases, include == "on")
+    hashes = set(roster.values()).union(*required.values())
+    bundle = configure(args, hashes, policy)
     results = {}
     for name in names:
         try:
             results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster, bundle,
-                                    policy, native_dphyper=dphyper["native"], dsl_dphyper=dphyper["dsl"])
+                                    policy, native_dphyper=dphyper["native"], dsl_dphyper=dphyper["dsl"],
+                                    required=required.get(name, ()))
         except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
             results[name] = {"status": "error", "reason": str(exc)[:500]}
     report = {"replacements": roster, "policy": policy, "native_library": "empty",
-              "dphyper": dphyper, "cases": results}
+              "dphyper": dphyper, "helpers": sorted(hashes - set(roster.values())), "cases": results}
     path.write_text(json.dumps(report, indent=2) + "\n")
     passed = sum(r["status"] == "pass" for r in results.values())
-    print(f"{len(roster)} replacements, {passed}/{len(results)} passed. Report at {path}")
+    scoped = required.keys() & results.keys()
+    verified = sum(results[name]["status"] == "pass" for name in scoped)
+    print(f"{len(roster)} Xforms, {len(hashes)} DSL rules, {passed}/{len(results)} passed, "
+          f"{verified}/{len(scoped)} in scope passed both timing and activation. Report at {path}")
     return int(passed != len(results))
 
 

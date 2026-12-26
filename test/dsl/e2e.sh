@@ -28,7 +28,8 @@ Usage: $0 [-t CASE]...
   -t, --test CASE  Run one case name or pattern; may be repeated
   --check-planning-time
                    Compare native (empty DSL library) and equal-count replacements per SQL
-                   (native joins vs DSL with DPHyper, no execution or golden checks)
+                   Trace each in-scope replacement separately after timing (no execution)
+                   DSL_E2E_PLANNING_HELPERS=on includes shared prerequisites from subset tests
                    DSL_E2E_NATIVE_DPHYPER=on enables DPHyper for the native baseline
                    DSL_E2E_DSL_DPHYPER=off keeps native join enumeration for DSL replacements
                    DSL_E2E_PLANNING_POLICY selects a policy file in the policy directory
