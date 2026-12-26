@@ -241,6 +241,27 @@ CDSLConstraintChecker::FCheckScalarProperty(const CDSLRule *prule,
 	};
 	if (nullptr == pmodel->PvalLookup(psymBound))
 	{
+		// A direct comparison needs no temporary scalar, but reading either
+		// column can still evaluate a deferred SubPlan.
+		const auto *def = !deterministic && prule->FUsesTypedBindings() &&
+			EdslsymPred == psymBound->Esymkind() ? prule->Pexprdefs()->Pdef(psymBound) : nullptr;
+		if (def && def->Binding() == CDSLExpressionDefinitions::EBuild &&
+			def->Edslexpr() == EdslexprNullSafeEq && def->Arity() == 2)
+		{
+			const auto columns = [&](ULONG i) {
+				const auto *sym = prule->PsymBindingOrigin(def->PsymOperand(i));
+				return sym && sym->Esymkind() == EdslsymAttrs
+					? dynamic_cast<CColRefArray *>(pmodel->PvalLookup(sym)) : nullptr;
+			};
+			auto *left = columns(0);
+			auto *right = columns(1);
+			if (dslproperties::FDirectEqualityErrorFree(left, right))
+			{
+				CAutoRef<CColRefSet> used(GPOS_NEW(m_mp) CColRefSet(m_mp, left));
+				used->Include(right);
+				return columnsSafe(used.Value());
+			}
+		}
 		// Inspect exactly what target construction would build, including nested
 		// definitions and aliases. Do not manufacture missing source captures.
 		CExpression *pexpr = materializer.PexprInstantiateBinding(prule, psym, pmodel);

@@ -12,6 +12,7 @@
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/mdcache/CMDAccessor.h"
+#include "naucrates/md/IMDScalarOp.h"
 #include "gpopt/operators/CExpression.h"
 #include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CLogicalApply.h"
@@ -808,6 +809,26 @@ FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput,
 		{
 			return false;
 		}
+	}
+	return true;
+}
+
+// GetScCmpMdid prefers the type's equality. Leave casts and polymorphic
+// signatures to the fully constructed scalar.
+BOOL
+FDirectEqualityErrorFree(const CColRefArray *left, const CColRefArray *right)
+{
+	if (!left || !right || !left->Size() || left->Size() != right->Size()) return false;
+	auto *md = COptCtxt::PoctxtFromTLS()->Pmda();
+	for (ULONG i = 0; i < left->Size(); ++i)
+	{
+		auto *type = (*left)[i]->RetrieveType()->MDId();
+		if (!type->Equals((*right)[i]->RetrieveType()->MDId())) return false;
+		auto *eq = md->RetrieveType(type)->GetMdidForCmpType(IMDType::EcmptEq);
+		if (!FScalarComparisonProvablyErrorFree(eq)) return false;
+		const auto *op = md->RetrieveScOp(eq);
+		if (!type->Equals(op->GetLeftMdid()) || !type->Equals(op->GetRightMdid()))
+			return false;
 	}
 	return true;
 }

@@ -303,13 +303,12 @@ EresScalarSubqueryTotality()
 				: CUtils::PexprScalarConstBool(mp, true);
 			CExpression *consumer = fix.PexprLogicalSelect(apply, lookup);
 			for (const CHAR *property : {"ErrorFree", "Deterministic"})
-			for (ULONG reference = 0; reference < 3; ++reference)
+			for (const CHAR *binding : {"(p1);p1 := p0;", "(p1);p1 := And(p0,p0);",
+										"(a1);p1 := p0;", "(p1);p1 := NullSafeEq(a0,a0);"})
 			{
 				const std::string text = std::string(
 					"Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Input<t1>)|") +
-					property + (reference == 2 ? "(a1);" : "(p1);") +
-					(reference == 1 ? "p1 := And(p0,p0);" : "p1 := p0;") +
-					"a1 := a0;t1 := t0";
+					property + binding + "a1 := a0;t1 := t0";
 				CDSLRule *rule = PdslruleParseLocal(mp, text.c_str());
 				GPOS_UNITTEST_ASSERT(nullptr != rule);
 				CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);

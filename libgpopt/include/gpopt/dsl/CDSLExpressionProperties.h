@@ -32,6 +32,7 @@ BOOL FScalarTreeProvablyErrorFree(CExpression *pexpr,
 	const CMaxCard &aggregateInput = CMaxCard());
 BOOL FAggregateTreeProvablyErrorFree(CExpression *pexpr, CExpression *inputBound);
 BOOL FScalarTreeProvablyDeterministic(CExpression *pexpr);
+BOOL FDirectEqualityErrorFree(const CColRefArray *left, const CColRefArray *right);
 // observableOnly applies to this output boundary, never to its inputs.
 BOOL FRelationalTreeProvablyErrorFree(CExpression *pexpr,
 	BOOL deterministic = false, BOOL observableOnly = false);
