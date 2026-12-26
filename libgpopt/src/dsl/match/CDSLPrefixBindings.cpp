@@ -417,6 +417,23 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 			continue;
 		}
 
+		// With one expression per Input, the complete root already contains
+		// the only possible binding. Literal children can still vary below it.
+		if (witness && pnode == m_pnodeRoot && !pedge->HasWrapper() &&
+			!m_fFollowDSLSelectAlternatives)
+		{
+			const auto *state = pedge->m_pnodeChild;
+			ULONG i = 0;
+			for (; i < pedge->m_ulChildren; ++i)
+			{
+				if (!state->m_pnodeInput || state->m_pdrgpedgeExact->Size() ||
+					state->m_pdrgpentry->Size() || (*pgexpr)[i]->UlGExprs() != 1)
+					break;
+				state = state->m_pnodeInput;
+			}
+			if (i == pedge->m_ulChildren) continue;
+		}
+
 		Bindings matches;
 		// Do not form a Cartesian product of access paths for opaque set
 		// ports. All accesses remain available in the original memo group.

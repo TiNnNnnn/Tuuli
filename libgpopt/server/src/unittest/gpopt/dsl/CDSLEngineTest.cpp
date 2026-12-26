@@ -684,10 +684,6 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 			mp, GPOS_NEW(mp) CLogicalProject(mp),
 			GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr,
 			false /*fIntermediate*/));
-		gp.Insert(GPOS_NEW(mp) CGroupExpression(
-			mp, GPOS_NEW(mp) CLogicalSelect(mp),
-			GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr,
-			false /*fIntermediate*/));
 	}
 	{
 		CGroupProxy gp(pgroupScalar);
@@ -713,6 +709,25 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		CGroupProxy gp(pgroupRoot);
 		gp.InitProperties(GPOS_NEW(mp) CDrvdPropRelational(mp));
 		gp.Insert(pgexprRoot);
+	}
+	// A single opaque binding must not hide later alternatives in the same group.
+	{
+		CAutoRef<CDSLRule> join(PrulePrefix(mp,
+			"InnerJoin<a0 a1>(Input<t0>,Input<t1>)|Input<t2>|t2 := t0"));
+		if (!join.Value()) return GPOS_FAILED;
+		CDSLRulePrefixIndex direct(mp);
+		direct.Insert(join.Value(), 0, COperator::EopLogicalInnerJoin);
+		CAutoRef<CExpressionArray> first(direct.PdrgpexprBindings(mp, pgexprRoot));
+		{
+			CGroupProxy gp(pgroupRight);
+			gp.Insert(GPOS_NEW(mp) CGroupExpression(
+				mp, GPOS_NEW(mp) CLogicalSelect(mp),
+				GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr,
+				false /*fIntermediate*/));
+		}
+		CAutoRef<CExpressionArray> both(direct.PdrgpexprBindings(mp, pgexprRoot));
+		fValid = fValid && first->Size() == 1 && both->Size() == 2 &&
+			(*first.Value())[0]->Matches((*both.Value())[0]);
 	}
 	CExpressionArray *pdrgpexprBindings =
 		pindex->PdrgpexprBindings(mp, pgexprRoot);
