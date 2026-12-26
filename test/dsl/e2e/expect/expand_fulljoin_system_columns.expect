@@ -1,0 +1,61 @@
+{
+  "description": "Shared Full Join inputs retain system columns and null-extend only the absent side",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformExpandFullOuterJoin",
+        "CXformFullOuterJoin2HashJoin",
+        "CXformImplementFullOuterMergeJoin"
+      ],
+      "policy": "isolate_expand_fulljoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\"",
+        "Append",
+        "CTE Scan",
+        "Anti Join"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_FullJoin"
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformExpandFullOuterJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformExpandFullOuterJoin",
+      "CXformFullOuterJoin2HashJoin",
+      "CXformImplementFullOuterMergeJoin"
+    ],
+    "policy": "isolate_expand_fulljoin.policy",
+    "output": [
+      "1,1,t,t,t,t",
+      "1,1,t,t,t,t",
+      "2,2,t,t,t,t",
+      "2,2,t,t,t,t",
+      "3,,t,f,t,",
+      ",4,f,t,,t"
+    ],
+    "postgres_output": [
+      "1,1,t,t,t,t",
+      "1,1,t,t,t,t",
+      "2,2,t,t,t,t",
+      "2,2,t,t,t,t",
+      "3,,t,f,t,",
+      ",4,f,t,,t"
+    ]
+  }
+}
