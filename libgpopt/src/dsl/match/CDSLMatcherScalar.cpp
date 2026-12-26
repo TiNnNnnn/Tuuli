@@ -112,19 +112,40 @@ FSameColumn(const CColRefArray *columns, const CColRef *column)
 	return columns->Size() == 1 && *(*columns)[0] == *column;
 }
 
+// Shared by the full matcher and the Context walk before it copies bindings.
+// Unknown or multi-representation heads still go through the full matcher.
+BOOL
+FScalarHeadMatches(EDslExpressionKind kind, CExpression *expr)
+{
+	const auto op = expr->Pop()->Eopid();
+	switch (kind)
+	{
+		case EdslexprColumn: return op == COperator::EopScalarIdent && expr->Arity() == 0;
+		case EdslexprScalarSubquery: return op == COperator::EopScalarSubquery && expr->Arity() == 1;
+		case EdslexprExists: return op == COperator::EopScalarSubqueryExists && expr->Arity() == 1;
+		case EdslexprAny: return op == COperator::EopScalarSubqueryAny && expr->Arity() == 2;
+		case EdslexprAll: return op == COperator::EopScalarSubqueryAll && expr->Arity() == 2;
+		case EdslexprCase: return op == COperator::EopScalarIf && expr->Arity() == 3;
+		case EdslexprCompare: return op == COperator::EopScalarCmp && expr->Arity() == 2;
+		case EdslexprNot:
+			return expr->Arity() == 1 && (op == COperator::EopScalarSubqueryNotExists ||
+				CUtils::FScalarBoolOp(expr, CScalarBoolOp::EboolopNot));
+		default: return true;
+	}
+}
+
 BOOL
 FMatchScalarContext(CMemoryPool *mp, const CDSLRule *rule,
-	const CDSLSymbol *root_symbol, const CDSLSymbol *hole, CExpression *root,
+	const CDSLSymbol *root_symbol, const CDSLSymbol *hole,
+	const CDSLExpressionDefinitions::CDefinition *pattern, CExpression *root,
 	CExpression *candidate, std::vector<ULONG> *path, CDSLModel *model, ULONG depth)
 {
 	GPOS_CHECK_STACK_SIZE;
 	if (!candidate->Pop()->FScalar()) return false;
-	const auto *pattern = rule->Pexprdefs()->Pdef(hole);
-	const BOOL column = pattern && pattern->Edslexpr() == EdslexprColumn;
-	if ((!column || candidate->Pop()->Eopid() == COperator::EopScalarIdent) &&
+	if ((!pattern || FScalarHeadMatches(pattern->Edslexpr(), candidate)) &&
 		CDSLMatchView::FScalarValue(candidate))
 	{
-		if (column)
+		if (pattern && pattern->Edslexpr() == EdslexprColumn)
 		{
 			const auto *bound = model->PdrgpcrAttrs(pattern->PsymOperand(0));
 			if (bound && !FSameColumn(bound, CScalarIdent::PopConvert(candidate->Pop())->Pcr()))
@@ -152,7 +173,7 @@ FMatchScalarContext(CMemoryPool *mp, const CDSLRule *rule,
 	{
 		path->push_back(i);
 		const BOOL matched = FMatchScalarContext(mp, rule, root_symbol, hole,
-			root, (*candidate)[i], path, model, depth);
+			pattern, root, (*candidate)[i], path, model, depth);
 		path->pop_back();
 		if (matched) return true;
 	}
@@ -328,7 +349,8 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 			EdslsymWindow == symbol->Esymkind() || EdslsymFunc == symbol->Esymkind() ||
 			!expression->DeriveHasSubquery();
 	}
-	if (CDSLExpressionDefinitions::EMatch != def->Binding())
+	if (CDSLExpressionDefinitions::EMatch != def->Binding() ||
+		!FScalarHeadMatches(def->Edslexpr(), expression))
 		return false;
 	if (EdslexprConcat == def->Edslexpr() || EdslexprItem == def->Edslexpr())
 		return FMatchProjectList(mp, rule, def, expression, model, depth);
@@ -338,13 +360,18 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 		if (!expression->Pop()->FScalar() ||
 			(definitions->FRequiresScalarSubquery(hole) && !expression->DeriveHasSubquery()))
 			return false;
+		// Boolean conversions check types without consuming a tree level.
+		const auto *pattern = definitions->Pdef(hole);
+		while (pattern && pattern->Binding() == CDSLExpressionDefinitions::EMatch &&
+			   (pattern->Edslexpr() == EdslexprBoolValue || pattern->Edslexpr() == EdslexprValueBool))
+			pattern = definitions->Pdef(pattern->PsymOperand(0));
+		if (pattern && pattern->Binding() != CDSLExpressionDefinitions::EMatch) pattern = nullptr;
 		std::vector<ULONG> path;
-		return FMatchScalarContext(mp, rule, symbol, hole,
+		return FMatchScalarContext(mp, rule, symbol, hole, pattern,
 			expression, expression, &path, model, depth + 1);
 	}
 	if (EdslexprNot == def->Edslexpr() &&
-		COperator::EopScalarSubqueryNotExists == expression->Pop()->Eopid() &&
-		1 == expression->Arity())
+		COperator::EopScalarSubqueryNotExists == expression->Pop()->Eopid())
 	{
 		// Native NOT EXISTS is the compact representation of Not(Exists(q)).
 		(*expression)[0]->AddRef();
@@ -359,8 +386,7 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 	{
 		// Capture the complete native query, not its base tables or a flattened
 		// view. Correlated column references and demand-sensitive operators stay.
-		return COperator::EopScalarSubqueryExists == expression->Pop()->Eopid() &&
-			1 == expression->Arity() && (*expression)[0]->Pop()->FLogical() &&
+		return (*expression)[0]->Pop()->FLogical() &&
 			FMatchExpressionBinding(mp, rule, def->PsymOperand(0),
 				(*expression)[0], model, depth + 1);
 	}
@@ -371,24 +397,18 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 		// Do not require total arguments: their errors remain in the model.
 		if (!CDSLMatchView::FScalarCall(expression) ||
 			(EdslexprCompare == def->Edslexpr() &&
-				(COperator::EopScalarCmp != expression->Pop()->Eopid() ||
-				 2 != expression->Arity() ||
-				 !CPredicateUtils::FBuiltInComparisonIsVeryStrict(
-					 CScalarCmp::PopConvert(expression->Pop())->MdIdOp())))) return false;
+			 !CPredicateUtils::FBuiltInComparisonIsVeryStrict(
+				 CScalarCmp::PopConvert(expression->Pop())->MdIdOp()))) return false;
 		if (!FBindCallHead(model, def->PsymOperand(0), expression)) return false;
 		CAutoRef<CExpressionArray> arguments(PdrgpexprSlice(mp, expression->PdrgPexpr(), 0, expression->Arity()));
 		return FMatchValueArguments(mp, rule, def->PsymOperand(1), arguments.Value(), model, depth + 1);
 	}
 	if (EdslexprColumn == def->Edslexpr())
 	{
-		if (COperator::EopScalarIdent != expression->Pop()->Eopid() || 0 != expression->Arity())
-			return false;
 		return FBindColumn(mp, model, def->PsymOperand(0), CScalarIdent::PopConvert(expression->Pop())->Pcr());
 	}
 	if (EdslexprScalarSubquery == def->Edslexpr())
 	{
-		if (COperator::EopScalarSubquery != expression->Pop()->Eopid() || 1 != expression->Arity())
-			return false;
 		const auto *op = CScalarSubquery::PopConvert(expression->Pop());
 		if (op->FGeneratedByExist() || op->FGeneratedByQuantified() ||
 			!CDSLMatchView::FSelectedSubqueryInput((*expression)[0], op->Pcr())) return false;
@@ -397,9 +417,6 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 	}
 	if (EdslexprAny == def->Edslexpr() || EdslexprAll == def->Edslexpr())
 	{
-		const auto expected = EdslexprAny == def->Edslexpr()
-			? COperator::EopScalarSubqueryAny : COperator::EopScalarSubqueryAll;
-		if (expected != expression->Pop()->Eopid() || 2 != expression->Arity()) return false;
 		CAutoRef<CExpressionArray> arguments(PdrgpexprSlice(mp, expression->PdrgPexpr(), 1, 2));
 		const auto *comparison = CScalarSubqueryQuantified::PopConvert(expression->Pop());
 		// Compare and quantified comparisons bind the same typed call head.
@@ -420,8 +437,6 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 	}
 	if (EdslexprCase == def->Edslexpr())
 	{
-		if (COperator::EopScalarIf != expression->Pop()->Eopid() || 3 != expression->Arity())
-			return false;
 		const auto *result = CScalar::PopConvert(expression->Pop());
 		for (ULONG i = 1; i < 3; ++i)
 			if (!CDSLMatchView::FScalarValue((*expression)[i]) ||

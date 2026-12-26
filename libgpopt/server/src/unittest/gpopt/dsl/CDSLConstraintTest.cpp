@@ -21,6 +21,7 @@
 
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/dsl/CDSLMatcher.h"
@@ -465,6 +466,40 @@ EresAggregateTotalityScope()
 	GPOS_UNITTEST_ASSERT(dslproperties::FScalarTreeProvablyErrorFree(wideCount, CMaxCard(2)));
 	wideCount->Release();
 	return ok ? GPOS_OK : GPOS_FAILED;
+}
+
+static GPOS_RESULT
+EresScalarContextHeads()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	auto *rule = PdslruleParseLocal(mp,
+		"Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n2 a3>(Input<t1>))|"
+		"t1 := t0;Context(n0) := p0;BoolValue(p2) := n0;Not(p3) := p2;"
+		"Exists(t2) := p3;n2 := n0;n1 := Column(a3);p1 := Context(p0,n1);a1 := ScalarDeps(p1)");
+	GPOS_UNITTEST_ASSERT(rule);
+	const auto *symbol = PsymByName(rule, "p0");
+	for (BOOL compact : {false, true})
+	{
+		auto *first = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubqueryExists(mp),
+			fix.PexprLogicalGet("first", 1));
+		auto *inner = fix.PexprLogicalGet("second", 1);
+		auto *second = compact
+			? GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubqueryNotExists(mp), inner)
+			: GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp, CScalarBoolOp::EboolopNot),
+				GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarSubqueryExists(mp), inner));
+		auto *root = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp, CScalarBoolOp::EboolopOr),
+			first, second);
+		auto *model = GPOS_NEW(mp) CDSLModel(mp);
+		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule).FMatchExpression(symbol, root, model));
+		GPOS_UNITTEST_ASSERT(model->PexprTable(PsymByName(rule, "t2")) == inner);
+		GPOS_UNITTEST_ASSERT(model->PcontextScalar(symbol)->Path() == std::vector<ULONG>{1});
+		model->Release();
+		root->Release();
+	}
+	rule->Release();
+	return GPOS_OK;
 }
 
 static GPOS_RESULT
@@ -924,6 +959,7 @@ CDSLConstraintTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(EresRepeatedFrameBounds),
 		GPOS_UNITTEST_FUNC(EresDeterministicOperatorHeads),
 		GPOS_UNITTEST_FUNC(EresArrayComparisonTotality),
+		GPOS_UNITTEST_FUNC(EresScalarContextHeads),
 		GPOS_UNITTEST_FUNC(EresExistentialProjectionDemand),
 		GPOS_UNITTEST_FUNC(EresMetadataAliasPremises),
 		GPOS_UNITTEST_FUNC(EresSubsetBindings),
