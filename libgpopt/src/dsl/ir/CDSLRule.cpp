@@ -248,6 +248,45 @@ CDSLRule::FRecordOrigin(const CDSLSymbol *target, const CDSLSymbol *origin)
 }
 
 void
+CDSLRule::IndexColumnSources()
+{
+	const auto slot = [this](const CDSLSymbol *symbol) -> SColumnSource & {
+		if (symbol->Id() >= m_column_sources.size())
+			m_column_sources.resize(symbol->Id() + 1);
+		return m_column_sources[symbol->Id()];
+	};
+	for (ULONG i = 0; i < m_pdrgpcon->Size(); ++i)
+	{
+		const auto *con = (*m_pdrgpcon)[i];
+		const auto kind = con->Edslcon();
+		const auto *symbols = con->Pdrgpsym();
+		if (symbols->Size() != CDSLConstraintKindTable::UlArity(kind)) continue;
+		for (ULONG j = 0; j < symbols->Size(); ++j)
+		{
+			const auto role = CDSLConstraintKindTable::EsymkindDerivedOutput(kind, j);
+			if (role != EdslsymAttrs && role != EdslsymSchema) continue;
+			const auto *symbol = (*symbols)[j];
+			auto &source = slot(symbol);
+			if (kind == EdslconRankAttrs)
+				source.rankOutput = true;  // RankAttrs publishes both columns in the model.
+			else if ((source.definition && source.definition != con) ||
+					 (kind != EdslconAttrsIntersect && role != symbol->Esymkind()))
+				source.invalid = true;
+			else
+				source.definition = con;
+		}
+	}
+	dslir::FAnyOp(m_pfrag_tgt->PopRoot(), [&](const CDSLOp &op) {
+		if (op.Edslop() == EdslopBind && op.Pdrgpsym()->Size() == 2)
+		{
+			auto &source = slot((*op.Pdrgpsym())[1]);
+			if (!source.bind) source.bind = &op;
+		}
+		return false;
+	});
+}
+
+void
 CDSLRule::IndexSharedInputs()
 {
 	for (ULONG i = 0; i < m_pdrgpcon->Size(); ++i)
@@ -318,6 +357,7 @@ CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 	}
 
 	IndexSharedInputs();
+	IndexColumnSources();
 
 	if (nullptr != sz_verdict)
 	{

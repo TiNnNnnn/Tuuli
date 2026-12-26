@@ -202,7 +202,20 @@ public:
 //---------------------------------------------------------------------------
 class CDSLRule : public CRefCount
 {
+public:
+	// Only template locations are shared. Column identities belong to a match.
+	struct SColumnSource
+	{
+		const CDSLConstraint *definition = nullptr;
+		const CDSLOp *bind = nullptr;
+		BOOL rankOutput = false;
+		BOOL invalid = false;
+	};
+
 private:
+	std::vector<SColumnSource> m_column_sources;
+	void IndexColumnSources();
+
 	EDslSyntax m_syntax;
 	CDSLFragment *m_pfrag_src;			 // owned
 	CDSLFragment *m_pfrag_tgt;			 // owned
@@ -242,6 +255,10 @@ public:
 		if (!symbol || symbol->Id() >= m_binding_origins.size()) return symbol;
 		const auto *origin = m_binding_origins[symbol->Id()];
 		return origin ? origin : symbol;
+	}
+	SColumnSource ColumnSource(const CDSLSymbol *symbol) const
+	{
+		return symbol->Id() < m_column_sources.size() ? m_column_sources[symbol->Id()] : SColumnSource{};
 	}
 	const CDSLConstraint *PconInvalidSharedInput() const { return m_invalid_shared_input; }
 	const auto &SharedSources() const { return m_shared_sources; }

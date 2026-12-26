@@ -66,9 +66,9 @@ private:
 	CMemoryPool *m_mp;
 	const CGroupExpression *m_origin;
 
-	// Repeated resolutions must preserve newly allocated column identities.
-	mutable CDSLSymbolMap<CColRefArray> m_derived_columns;
-	mutable CDSLSymbolMap<CExpression> m_derived_expressions;
+	// One predicate partition fits inline. Additional bindings spill to the pool.
+	mutable CDSLSymbolMap<CColRefArray, 4> m_derived_columns;
+	mutable CDSLSymbolMap<CExpression, 2> m_derived_expressions;
 
 	// Rule currently being instantiated (not owned). Used to associate a target
 	// Filter's predicate template with the attrs vector of its source Filter.

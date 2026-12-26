@@ -436,6 +436,15 @@ EresExpressionBindings()
 		"Filter<p0 a2 a3>(InnerJoin<p1 a0 a1>(Input<t0>,Input<t1>))|"
 		"Filter<p3 a6 a7>(InnerJoin<p2 a4 a5>(Input<t2>,Input<t3>))|"
 		"t2 := t0;t3 := t1;";
+	{
+		const auto text = partition + "p4 := And(p0,p1);PredicateDomainSplit(p4,p2,p3,a4,a5,a6,a7,t0,t1)";
+		CAutoRef<CDSLRule> rule(Parse(mp, text.c_str()));
+		GPOS_UNITTEST_ASSERT(rule.Value());
+		const auto *split = (*rule->Pdrgpcon())[0];
+		for (ULONG i = 3; i <= 6; ++i)
+			GPOS_UNITTEST_ASSERT(rule->ColumnSource((*split->Pdrgpsym())[i]).definition == split);
+		GPOS_UNITTEST_ASSERT(!rule->ColumnSource((*split->Pdrgpsym())[7]).definition);
+	}
 	for (const CHAR *invalid : {
 		"p4 := And(p2,p1);PredicateDomainSplit(p4,p2,p3,a4,a5,a6,a7,t0,t1)",
 		"p4 := And(p0,p1);PredicateDomainSplit(p4,p2,p3,a4,a5,a6,a7,t0,t9)",
@@ -813,6 +822,8 @@ EresExpressionListBindings()
 				const std::string text = prefix + bindings;
 				auto *rule = Parse(mp, text.c_str());
 				if (nullptr == rule) return GPOS_FAILED;
+				const auto *bind = (*rule->PfragTgt()->PopRoot())[0];
+				GPOS_UNITTEST_ASSERT(rule->ColumnSource((*bind->Pdrgpsym())[1]).bind == bind);
 				CWStringDynamic canonical(mp);
 				COstreamString os(&canonical);
 				rule->OsPrint(os);

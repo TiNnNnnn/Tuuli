@@ -72,46 +72,14 @@ CDSLInstantiator::PdrgpcrResolveCols(const CDSLSymbol *psym,
 		return nullptr;
 	}
 
-	// A constraint may check the result of Bind. Only genuine output slots
-	// take precedence over the column that Bind allocates.
-	const CDSLConstraint *definition = nullptr;
-	BOOL rankOutput = false;
-	for (ULONG i = 0; i < m_prule->Pdrgpcon()->Size(); ++i)
-	{
-		const auto *con = (*m_prule->Pdrgpcon())[i];
-		const auto kind = con->Edslcon();
-		const auto *symbols = con->Pdrgpsym();
-		if (symbols->Size() != CDSLConstraintKindTable::UlArity(kind)) continue;
-		for (ULONG j = 0; j < symbols->Size(); ++j)
-		{
-			const auto role = CDSLConstraintKindTable::EsymkindDerivedOutput(kind, j);
-			if ((*symbols)[j] != psym || (role != EdslsymAttrs && role != EdslsymSchema))
-				continue;
-			if (EdslconRankAttrs == kind)
-				rankOutput = true;  // RankAttrs binds both columns in the model.
-			else
-			{
-				if (nullptr != definition ||
-					(EdslconAttrsIntersect != kind &&
-					 role != psym->Esymkind()))
-					return nullptr;
-				definition = con;
-			}
-			break;
-		}
-	}
-	if (nullptr != definition)
-		return PdrgpcrFromColumnConstraint(definition, psym, pmodel, ulDepth);
-	if (rankOutput || nullptr != binding)
+	const auto source = m_prule->ColumnSource(psym);
+	if (source.invalid) return nullptr;
+	if (source.definition)
+		return PdrgpcrFromColumnConstraint(source.definition, psym, pmodel, ulDepth);
+	if (source.rankOutput || nullptr != binding)
 		return m_prule->Pexprdefs()->FHasLegacyEqualities()
 			? PdrgpcrFromLegacyEquality(psym, pmodel, ulDepth) : nullptr;
-	const auto findBind = [&](const auto &self, const CDSLOp *op) -> const CDSLOp * {
-		if (EdslopBind == op->Edslop() && (*op->Pdrgpsym())[1] == psym) return op;
-		for (ULONG i = 0; i < op->UlChildren(); ++i)
-			if (const auto *found = self(self, (*op)[i])) return found;
-		return nullptr;
-	};
-	const auto *producer = findBind(findBind, m_prule->PfragTgt()->PopRoot());
+	const auto *producer = source.bind;
 	if (nullptr != producer)
 	{
 		CExpression *value = PexprResolveScalar((*producer->Pdrgpsym())[0], pmodel, ulDepth + 1);
