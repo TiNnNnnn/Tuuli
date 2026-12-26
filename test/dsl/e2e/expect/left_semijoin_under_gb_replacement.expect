@@ -77,7 +77,8 @@
         "scan_row_model": "physical_attribute_basis_v2"
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
+        "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\"",
+        "Generated:\n+--CLogicalGbAggDeduplicate( Global ) Grp Cols: [\"id\" (0)], Minimal Grp Cols: [], Join Child Keys: [\"id\" (0)]"
       ],
       "alternative": [
         "CXformDSLRule_InSub"

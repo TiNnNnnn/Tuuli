@@ -72,6 +72,27 @@ FColArraysSameSet(CMemoryPool *mp, const CColRefArray *left, const CColRefArray 
 	return lhs->Equals(rhs.Value());
 }
 
+// An inner join can multiply outer rows. A projected non-null outer key
+// still determines every projected outer column, even after multiplication.
+CLogicalGbAgg *
+PopJoinDedup(CMemoryPool *mp, CExpression *input, CColRefArray *columns)
+{
+	// A correlated DISTINCT keeps its grouping scope for each outer binding.
+	if (COperator::EopLogicalInnerJoin != input->Pop()->Eopid() ||
+		input->Arity() != 3 || input->DeriveOuterReferences()->Size())
+		return nullptr;
+	auto *outer = (*input)[0];
+	if (!FColSetContainsArray(outer->DeriveOutputColumns(), columns)) return nullptr;
+	CAutoRef<CColRefArray> key(CDSLColumnDomain::PdrgpcrKey(mp, outer));
+	if (!key.Value() || !key->Size() ||
+		!FColSetContainsArray(outer->DeriveNotNullColumns(), key.Value()))
+		return nullptr;
+	for (ULONG i = 0; i < key->Size(); ++i)
+		if (gpos::ulong_max == columns->IndexOf((*key.Value())[i])) return nullptr;
+	columns->AddRef();
+	return GPOS_NEW(mp) CLogicalGbAggDeduplicate(mp, columns, COperator::EgbaggtypeGlobal, key.Reset());
+}
+
 // A restricted grouping schema can keep the captured semijoin key only when
 // it is still a non-null unique key of the input to this DISTINCT.
 CLogicalGbAgg *
@@ -117,16 +138,25 @@ FGroupingColumnsMatch(CMemoryPool *mp, CColRefArray *declared, CColRefArray *bou
 	return CColRef::Equals(columns.Value(), bound);
 }
 
+const CLogicalGbAgg *
+PopGlobalDedup(CExpression *expr)
+{
+	if (!expr || expr->Arity() != 2 ||
+		(COperator::EopLogicalGbAgg != expr->Pop()->Eopid() &&
+		 COperator::EopLogicalGbAggDeduplicate != expr->Pop()->Eopid()) ||
+		COperator::EopScalarProjectList != (*expr)[1]->Pop()->Eopid() || (*expr)[1]->Arity())
+		return nullptr;
+	const auto *agg = CLogicalGbAgg::PopConvert(expr->Pop());
+	return agg->FGlobal() ? agg : nullptr;
+}
+
 // Removing pure grouping layers changes multiplicities, but preserves all
 // tuples of the surviving keys, including functional dependencies among them.
 CExpression *
 PexprGroupingInput(CMemoryPool *mp, CExpression *source, CExpression *child, CColRefArray *keys)
 {
-	if (nullptr == source || COperator::EopLogicalGbAgg != source->Pop()->Eopid() ||
-		2 != source->Arity() || 0 != (*source)[1]->Arity())
-		return nullptr;
-	const auto *agg = CLogicalGbAgg::PopConvert(source->Pop());
-	if (!agg->FGlobal() || !FGroupingColumnsMatch(mp, agg->Pdrgpcr(), keys))
+	const auto *agg = PopGlobalDedup(source);
+	if (!agg || !FGroupingColumnsMatch(mp, agg->Pdrgpcr(), keys))
 		return nullptr;
 	CExpression *input = CDSLMatchView::PexprDedupInput(source);
 	const BOOL unsplitOuter = input == (*source)[0];
@@ -135,11 +165,9 @@ PexprGroupingInput(CMemoryPool *mp, CExpression *source, CExpression *child, CCo
 		input = child;
 	while (input != child)
 	{
-		if (COperator::EopLogicalGbAgg != input->Pop()->Eopid() ||
-			2 != input->Arity() || 0 != (*input)[1]->Arity() ||
-			!CLogicalGbAgg::PopConvert(input->Pop())->FGlobal())
-			return nullptr;
-		const auto *groupKeys = CLogicalGbAgg::PopConvert(input->Pop())->Pdrgpcr();
+		const auto *inner = PopGlobalDedup(input);
+		if (!inner) return nullptr;
+		const auto *groupKeys = inner->Pdrgpcr();
 		for (ULONG i = 0; i < keys->Size(); ++i)
 			if (gpos::ulong_max == groupKeys->IndexOf((*keys)[i])) return nullptr;
 		CExpression *stage = (*input)[0];
@@ -205,16 +233,8 @@ BOOL
 gpopt::dslinstantiator::FSameGlobalDedup(CMemoryPool *mp, CExpression *expression,
 				 CColRefArray *grouping)
 {
-	const auto id = expression->Pop()->Eopid();
-	if ((COperator::EopLogicalGbAgg != id &&
-		 COperator::EopLogicalGbAggDeduplicate != id) ||
-		2 != expression->Arity() ||
-		COperator::EopScalarProjectList != (*expression)[1]->Pop()->Eopid() ||
-		0 != (*expression)[1]->Arity())
-		return false;
-	const auto *aggregate = CLogicalGbAgg::PopConvert(expression->Pop());
-	return aggregate->FGlobal() &&
-		FColArraysSameSet(mp, aggregate->Pdrgpcr(), grouping);
+	const auto *aggregate = PopGlobalDedup(expression);
+	return aggregate && FColArraysSameSet(mp, aggregate->Pdrgpcr(), grouping);
 }
 
 // Column substitution can turn an alias into x := x. Project is compute-scalar
@@ -463,6 +483,8 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 	if (!distinct || FSameGlobalDedup(m_mp, project, schema)) return project;
 	auto *empty = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp));
 	if (auto *dedup = PopRestrictedDedup(m_mp, m_prule, model, p.schemaSymbol, schema, project))
+		return GPOS_NEW(m_mp) CExpression(m_mp, dedup, project, empty);
+	if (auto *dedup = PopJoinDedup(m_mp, project, schema))
 		return GPOS_NEW(m_mp) CExpression(m_mp, dedup, project, empty);
 	schema->AddRef();
 	return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, project, empty);

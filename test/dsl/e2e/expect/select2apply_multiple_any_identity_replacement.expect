@@ -55,6 +55,7 @@
       "policy": "isolate_explicit_quantified_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
+        "SubPlan",
         "CXformDSLRule_Select",
         "\"status\":\"applied\",\"rule_hash\":\"0441c73731d28e98\"",
         "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
@@ -93,8 +94,13 @@
       "policy": "isolate_correlated_any_join.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "SubPlan",
-        "Semi Join"
+        "Semi Join",
+        "o.v < ",
+        "o.v <= ",
+        "o.v <> "
+      ],
+      "not_contains": [
+        "SubPlan"
       ]
     }
   ],
