@@ -107,10 +107,6 @@ BOOL
 FOutputMismatch(CMemoryPool *mp, const CDSLRule *rule, CExpression *source,
 				CExpression *target)
 {
-	CExpressionHandle handle(mp);
-	handle.Attach(source);
-	CAutoRef<CColRefSet> outputs(
-		CLogical::PopConvert(source->Pop())->DeriveOutputColumns(mp, handle));
 	const auto *memo = nullptr == source->Pgexpr() ? nullptr : source->DeriveOutputColumns();
 	const auto *from = rule->PfragSrc()->PopRoot();
 	const auto *to = rule->PfragTgt()->PopRoot();
@@ -118,6 +114,14 @@ FOutputMismatch(CMemoryPool *mp, const CDSLRule *rule, CExpression *source,
 		EdslopProj == from->Edslop() && from->FDistinct() &&
 		EdslopProj == to->Edslop() && to->FDistinct();
 	const auto *emitted = target->DeriveOutputColumns();
+	// Covering the Memo outputs prevents loss. DISTINCT must also hide private keys.
+	if (memo && (distinctRows ? emitted->Equals(memo) : emitted->ContainsAll(memo)))
+		return false;
+
+	CExpressionHandle handle(mp);
+	handle.Attach(source);
+	CAutoRef<CColRefSet> outputs(
+		CLogical::PopConvert(source->Pop())->DeriveOutputColumns(mp, handle));
 	CColRefSetIter iter(*outputs);
 	while (iter.Advance())
 	{
