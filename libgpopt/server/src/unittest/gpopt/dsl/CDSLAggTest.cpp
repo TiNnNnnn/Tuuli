@@ -1128,6 +1128,19 @@ CDSLAggTest::EresUnittest_MinimalGroupingMetadata()
 		pexprGet, pdrgpcrGroup, pcrAggOut, (*pdrgpcrInput)[2]);
 	pdrgpcrGroup->Release();
 
+	// Only the rule requiring grouping keys should disappear for a scalar aggregate.
+	CAutoRef<CDSLRule> plain(PdslruleParseLocal(mp, GPOPT_DSL_AGG_IDENTITY_RULE));
+	CDSLRulePrefixIndex index(mp);
+	index.Insert(prule, 0, COperator::EopLogicalGbAgg);
+	index.Insert(plain.Value(), 1, COperator::EopLogicalGbAgg);
+	CAutoRef<CColRefArray> empty(GPOS_NEW(mp) CColRefArray(mp));
+	CAutoRef<CExpression> scalar(fix.PexprLogicalGbAgg(
+		pexprGet, empty.Value(), pcrAggOut, (*pdrgpcrInput)[2]));
+	CAutoRef<CDSLRuleArray> grouped(index.PdrgpruleCandidates(mp, pexprAgg));
+	CAutoRef<CDSLRuleArray> ungrouped(index.PdrgpruleCandidates(mp, scalar.Value()));
+	GPOS_UNITTEST_ASSERT(grouped->Size() == 2);
+	GPOS_UNITTEST_ASSERT(ungrouped->Size() == 1 && (*ungrouped)[0] == plain.Value());
+
 	CDSLMatcher matcher(mp, prule);
 	CDSLConstraintChecker checker(mp);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);

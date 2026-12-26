@@ -485,6 +485,10 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 				if (!distinct && !dslproperties::FCardinalityInputProvablySafe(other, true)) break;
 				other->AddRef();
 				if (distinct) return CExpressionUtils::PexprDistinctEmptyTuple(m_mp, other);
+				// A newly built subtree already provides a fresh Memo root.
+				// A bound input still needs the identity carrier to avoid a group merge.
+				if (m_origin && p.target == m_prule->PfragTgt()->PopRoot() && !other->Pgexpr())
+					return other;
 				child.Reset()->Release();
 				child = other;
 				break;

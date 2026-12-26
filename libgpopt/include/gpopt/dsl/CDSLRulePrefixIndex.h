@@ -44,6 +44,7 @@ private:
 		ULONG m_ulOrdinal;
 		BOOL m_requiresSubquery;
 		BOOL m_emptyOn[2];
+		BOOL m_requiresGroupKeys = false;
 		BOOL m_portsOnly;
 
 		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal, BOOL requiresSubquery);

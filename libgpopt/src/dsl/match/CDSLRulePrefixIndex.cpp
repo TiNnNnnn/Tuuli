@@ -440,13 +440,13 @@ FRequiresSubquery(const CDSLRule *rule, COperator::EOperatorId bucket)
 }
 
 static BOOL
-FRequiresEmpty(const CDSLRule *rule, const CDSLSymbol *symbol)
+FHasGuard(const CDSLRule *rule, EDslConstraintKind kind, const CDSLSymbol *symbol)
 {
 	const auto *constraints = rule->Pdrgpcon();
 	for (ULONG i = 0; i < constraints->Size(); ++i)
 	{
 		const auto *con = (*constraints)[i];
-		if (con->Edslcon() == EdslconAttrsEmpty && (*con->Pdrgpsym())[0] == symbol)
+		if (con->Edslcon() == kind && (*con->Pdrgpsym())[0] == symbol)
 			return true;
 	}
 	return false;
@@ -543,7 +543,11 @@ CDSLRulePrefixIndex::SRuleEntry::SRuleEntry(CDSLRule *rule, ULONG ordinal, BOOL 
 	if (rule->FUsesTypedBindings() && CDSLOpKindTable::FJoin(root->Edslop()) &&
 		symbols && 3 == symbols->Size())
 		for (ULONG side = 0; side < 2; ++side)
-			m_emptyOn[side] = FRequiresEmpty(rule, (*symbols)[side + 1]);
+			m_emptyOn[side] = FHasGuard(rule, EdslconAttrsEmpty, (*symbols)[side + 1]);
+	dslir::SAggSymbols agg;
+	if (rule->FUsesTypedBindings() && dslir::SAggSymbols::FRead(root, &agg))
+		m_requiresGroupKeys = FHasGuard(rule, EdslconAttrsNonEmpty, agg.group) ||
+			FHasGuard(rule, EdslconMinimalGrouping, agg.group);
 }
 
 static BOOL
@@ -556,7 +560,7 @@ FRequiresUncorrelatedApply(const CDSLRule *rule, COperator::EOperatorId bucket)
 		!symbols || symbols->Size() != 4 || bucket == COperator::EopLogicalSelect ||
 		bucket == COperator::EopLogicalLeftSemiApplyIn)
 		return false;
-	return FRequiresEmpty(rule, (*symbols)[3]);
+	return FHasGuard(rule, EdslconAttrsEmpty, (*symbols)[3]);
 }
 
 void
@@ -846,7 +850,7 @@ FMayMatchJoinFilter(const CDSLOp *filter, CExpression *join, BOOL complete,
 // Test only a direct relational input. Adapters which replace a child
 // (e.g. lifting an IN predicate) must run their own matcher.
 static BOOL
-FMayMatchInput(const CDSLOp *pattern, CExpression *input)
+FMayMatchInput(const CDSLOp *pattern, CExpression *input, BOOL requiresGroupKeys = false)
 {
 	if (input->Pop()->FPattern()) return true;
 	const auto op = input->Pop()->Eopid();
@@ -887,6 +891,12 @@ FMayMatchInput(const CDSLOp *pattern, CExpression *input)
 			CDSLMatchView::SAggregate view;
 			if (!CDSLMatchView::FAggregate(input, true, &view)) return false;
 			auto *agg = view.m_pexprAgg;
+			// An empty group vector cannot satisfy AttrsNonEmpty or MinimalGrouping.
+			if (requiresGroupKeys && !agg->Pop()->FPattern())
+			{
+				const auto *keys = CLogicalGbAgg::PopConvert(agg->Pop())->Pdrgpcr();
+				if (!keys || !keys->Size()) return false;
+			}
 			// Subquery lowering can supply a compensation chain absent from the live child.
 			if (pattern->UlChildren() == 1 &&
 				!CDSLAggMatcher::FCompensationChainEndsInLeftApply((*pattern)[0]) &&
@@ -931,7 +941,7 @@ CDSLRulePrefixIndex::SRuleEntry::FMayMatchShape(CExpression *expr) const
 {
 	const auto *source = m_prule->PfragSrc()->PopRoot();
 	if (source->Edslop() == EdslopAgg)
-		return FMayMatchInput(source, expr);
+		return FMayMatchInput(source, expr, m_requiresGroupKeys);
 	if (m_prule->FUsesTypedBindings() && source->UlChildren() == 2 && !expr->Pop()->FPattern())
 	{
 		const auto kind = source->Edslop();

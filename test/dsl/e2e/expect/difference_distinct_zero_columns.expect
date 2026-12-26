@@ -129,7 +129,6 @@
             "CLogicalGet"
           ],
           "target_operators": [
-            "CLogicalProject",
             "CLogicalLimit",
             "CLogicalLeftAntiSemiJoin",
             "CLogicalGet",
