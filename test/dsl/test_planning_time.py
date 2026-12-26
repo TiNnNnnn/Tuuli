@@ -22,7 +22,7 @@ class PlanningTimeTest(unittest.TestCase):
 
     @patch("check_planning_time.run_sql")
     def test_warmup_order_median_and_fallback(self, run):
-        def check(dsl, optimizer="pg_orca"):
+        def check(dsl, optimizer="pg_orca", native_dphyper=False):
             bundle = Mock()
             library = b"# syntax: v2\n"
             bundle.read_bytes.return_value = library
@@ -32,6 +32,9 @@ class PlanningTimeTest(unittest.TestCase):
                 active = bundle.write_bytes.call_args.args[0]
                 seen.append(active)
                 self.assertEqual(bool(active), "enable_dsl_rule=on" in sql)
+                join = "on" if active or native_dphyper else "off"
+                self.assertIn(f"SET pg_orca.enable_dphyper={join};", sql)
+                self.assertIn("SET pg_orca.dphyper_shadow=off;", sql)
                 self.assertEqual(bool(active), "dsl_only_xforms='CXformCollapseGbAgg'" in sql)
                 times = [dsl if active else 1] * (sql.count("EXPLAIN") - 1)
                 if len(seen) == 4:
@@ -41,7 +44,8 @@ class PlanningTimeTest(unittest.TestCase):
 
             run.side_effect = backend
             try:
-                result = measure(None, "SELECT 1;", ["CXformCollapseGbAgg"], bundle)
+                result = measure(None, "SELECT 1;", ["CXformCollapseGbAgg"], bundle,
+                                 native_dphyper=native_dphyper)
             finally:
                 bundle.write_bytes.assert_called_with(library)
             if result["status"] != "incomparable":
@@ -49,6 +53,7 @@ class PlanningTimeTest(unittest.TestCase):
             return result
 
         self.assertEqual(check(1)["status"], "pass")
+        self.assertEqual(check(1, native_dphyper=True)["status"], "pass")
         row = check(1.001)
         self.assertEqual(row["status"], "slower")
         self.assertEqual(row["samples_ms"]["native"], [1, 1, 1, 1, 100])

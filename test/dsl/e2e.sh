@@ -28,7 +28,8 @@ Usage: $0 [-t CASE]...
   -t, --test CASE  Run one case name or pattern; may be repeated
   --check-planning-time
                    Compare native (empty DSL library) and equal-count replacements per SQL
-                   (main replacement cases, DPHyper on, no execution or golden checks)
+                   (native joins vs DSL with DPHyper, no execution or golden checks)
+                   DSL_E2E_NATIVE_DPHYPER=on uses DPHyper on both sides
                    DSL_E2E_PLANNING_POLICY selects a policy file in the policy directory
   --suite NAME    Run an isolated fixture library under e2e/suites/NAME
   -x, --disable-xform XFORM

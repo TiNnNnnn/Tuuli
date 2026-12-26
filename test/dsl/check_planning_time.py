@@ -49,12 +49,12 @@ def configure(args, cases, policy=None):
     return roster, bundle
 
 
-def measure(args, query, roster, bundle, policy=None):
+def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False):
     # Preprocessing checks loaded source operators even when DSL execution is off.
     # Each block starts a fresh backend and discards its first EXPLAIN.
     xforms = ",".join(sorted(roster))
     settings = policy_setting(args, {"policy": policy})
-    setup = ("LOAD 'pg_orca'; SET pg_orca.enable_orca=on; SET pg_orca.enable_dphyper=on;"
+    setup = ("LOAD 'pg_orca'; SET pg_orca.enable_orca=on;"
              " SET pg_orca.dphyper_shadow=off; SET pg_orca.trace_dsl_rule=off;"
              " SET optimizer_print_xform=off; SET optimizer_print_xform_results=off;")
     explain = f" EXPLAIN (FORMAT JSON, SUMMARY ON) {query.rstrip().removesuffix(';')}\n;"
@@ -64,7 +64,8 @@ def measure(args, query, roster, bundle, policy=None):
         for mode, count in (("native", 3), ("dsl", 3), ("dsl", 2), ("native", 2)):
             dsl = mode == "dsl"
             bundle.write_bytes(library if dsl else b"")
-            sql = (f"{setup} SET pg_orca.enable_dsl_rule={'on' if dsl else 'off'};"
+            sql = (f"{setup} SET pg_orca.enable_dphyper={'on' if dsl or native_dphyper else 'off'};"
+                   f" SET pg_orca.enable_dsl_rule={'on' if dsl else 'off'};"
                    f" SET pg_orca.dsl_only_xforms='{xforms if dsl else ''}';"
                    f" {settings if dsl else 'RESET pg_orca.dsl_rule_policy_path;'}")
             output = run_sql(args, sql + explain * (count + 1), tuples_only=True).strip()
@@ -99,14 +100,19 @@ def main():
     path = args.artifact_dir / "planning-time.json"
     path.unlink(missing_ok=True)
     policy = os.environ.get("DSL_E2E_PLANNING_POLICY")
+    native_join = os.environ.get("DSL_E2E_NATIVE_DPHYPER", "off")
+    if native_join not in ("on", "off"):
+        raise ValueError("DSL_E2E_NATIVE_DPHYPER must be on or off")
     roster, bundle = configure(args, cases, policy)
     results = {}
     for name in names:
         try:
-            results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster, bundle, policy)
+            results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster, bundle,
+                                    policy, native_dphyper=native_join == "on")
         except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:
             results[name] = {"status": "error", "reason": str(exc)[:500]}
-    report = {"replacements": roster, "policy": policy, "native_library": "empty", "cases": results}
+    report = {"replacements": roster, "policy": policy, "native_library": "empty",
+              "dphyper": {"native": native_join == "on", "dsl": True}, "cases": results}
     path.write_text(json.dumps(report, indent=2) + "\n")
     passed = sum(r["status"] == "pass" for r in results.values())
     print(f"{len(roster)} replacements, {passed}/{len(results)} passed. Report at {path}")
