@@ -2413,6 +2413,17 @@ CDSLUnionTest::EresUnittest_SharedBranchesUseCTE()
 	CAutoRef<CExpressionArray> remaining(ctes->PdrgPexpr(mp));
 	GPOS_UNITTEST_ASSERT(remaining->Size() == 1 && (*remaining.Value())[0] == producer);
 
+	// Overlapping declarations and transitive aliases share a single producer slot.
+	CAutoRef<CDSLRule> chain(PdslruleParseLocal(mp,
+		"Input<t0>|Union<a0 s0>(Input<t1>,Union<a1 s1>(Input<t2>,Input<t3>))|"
+		"t1 := t0;t2 := t1;t3 := t2;TableShared(t1,t2);TableShared(t2,t3);"
+		"OutputAttrs(a0,t0);SchemaFromAttrs(s0,a0);OutputAttrs(a1,t0);SchemaFromAttrs(s1,a1)"));
+	GPOS_UNITTEST_ASSERT(chain.Value() && !chain->PconInvalidSharedInput() &&
+		chain->SharedSources().size() == 1);
+	auto *target = chain->PfragTgt()->PopRoot();
+	for (const auto *input : {(*target)[0], (*(*target)[1])[0], (*(*target)[1])[1]})
+		GPOS_UNITTEST_ASSERT(chain->UlSharedSlot((*input->Pdrgpsym())[0]) == 0);
+
 	CAutoRef<CDSLRule> sharing(PdslruleParseLocal(mp,
 		"Input<t0>|Union<a0 s0>(Input<t1>,Input<t2>)|"
 		"t1 := t0;t2 := t0;OutputAttrs(a0,t0);SchemaFromAttrs(s0,a0);TableShared(t1,t2)"));
@@ -2442,7 +2453,10 @@ CDSLUnionTest::EresUnittest_SharedBranchesUseCTE()
 		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule.Value()).FMatch(
 			rule->PfragSrc()->PopRoot(), source.Value(), model.Value()));
 		// Different captures, source-side names, and self-sharing remain invalid.
-		GPOS_UNITTEST_ASSERT(!CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()));
+		const CDSLConstraint *failed = nullptr;
+		GPOS_UNITTEST_ASSERT(!CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value(), &failed));
+		GPOS_UNITTEST_ASSERT(failed && failed == rule->PconInvalidSharedInput());
+		GPOS_UNITTEST_ASSERT(!CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
 	}
 	return GPOS_OK;
 }

@@ -10,6 +10,7 @@
 //		Substitution.toString so that parse -> IR -> print -> parse is stable.
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRule.h"
+#include "gpopt/dsl/ir/CDSLOpTraversal.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 
 #include "gpos/io/COstreamString.h"
@@ -19,6 +20,16 @@ using namespace gpopt;
 
 namespace
 {
+BOOL
+FContainsInputSymbol(const CDSLOp *pop, const CDSLSymbol *psym)
+{
+	return dslir::FAnyOp(pop, [psym](const CDSLOp &node) {
+		const auto *ports = node.Pdrgpsym();
+		return EdslopInput == node.Edslop() && nullptr != ports &&
+			1 == ports->Size() && (*ports)[0] == psym;
+	});
+}
+
 void
 ComputeRuleIdentity(const BYTE *pbytes, ULONG ulLength, CHAR szIdentity[17])
 {
@@ -236,6 +247,42 @@ CDSLRule::FRecordOrigin(const CDSLSymbol *target, const CDSLSymbol *origin)
 	return true;
 }
 
+void
+CDSLRule::IndexSharedInputs()
+{
+	for (ULONG i = 0; i < m_pdrgpcon->Size(); ++i)
+	{
+		const auto *constraint = (*m_pdrgpcon)[i];
+		if (constraint->Edslcon() != EdslconTableShared) continue;
+		const auto *ports = constraint->Pdrgpsym();
+		if (!ports || ports->Size() != 2 || (*ports)[0] == (*ports)[1])
+		{
+			m_invalid_shared_input = constraint;
+			return;
+		}
+		const auto *source = PsymBindingOrigin((*ports)[0]);
+		for (const auto *target : {(*ports)[0], (*ports)[1]})
+		{
+			if (target->Esymkind() != EdslsymTable || target->Eside() != EdslsideTarget ||
+				source->Eside() != EdslsideSource || source != PsymBindingOrigin(target) ||
+				!FContainsInputSymbol(m_pfrag_tgt->PopRoot(), target))
+			{
+				m_invalid_shared_input = constraint;
+				return;
+			}
+		}
+		ULONG slot = 0;
+		while (slot < m_shared_sources.size() && m_shared_sources[slot] != source) ++slot;
+		if (slot == m_shared_sources.size()) m_shared_sources.push_back(source);
+		for (const auto *target : {(*ports)[0], (*ports)[1]})
+		{
+			if (target->Id() >= m_shared_slots.size())
+				m_shared_slots.resize(target->Id() + 1, gpos::ulong_max);
+			m_shared_slots[target->Id()] = slot;
+		}
+	}
+}
+
 CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 				   CDSLFragment *pfrag_tgt, CDSLConstraintArray *pdrgpcon,
 				   const CHAR *sz_verdict,
@@ -269,6 +316,8 @@ CDSLRule::CDSLRule(CMemoryPool *mp, CDSLFragment *pfrag_src,
 			FRecordOrigin(def->PsymOutput(), PsymBindingOrigin(root));
 		}
 	}
+
+	IndexSharedInputs();
 
 	if (nullptr != sz_verdict)
 	{

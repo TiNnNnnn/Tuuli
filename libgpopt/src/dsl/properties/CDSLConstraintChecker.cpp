@@ -82,7 +82,7 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 		case EdslconDeterministic:
 			return FCheckScalarProperty(prule, pcon, pmodel, materializer);
 		case EdslconTableShared:
-			return FCheckTableShared(prule, pcon);
+			return pcon != prule->PconInvalidSharedInput();
 		case EdslconDepsDisjoint:
 			return FCheckDepsDisjoint(pcon, pmodel);
 

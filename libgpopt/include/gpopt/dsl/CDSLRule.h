@@ -217,6 +217,12 @@ private:
 	BOOL FRecordOrigin(const CDSLSymbol *target, const CDSLSymbol *origin);
 	void IndexLegacyOrigins();
 
+	// TableShared slots follow declaration order. Only the producer IDs are query-local.
+	std::vector<const CDSLSymbol *> m_shared_sources;
+	std::vector<ULONG> m_shared_slots;
+	const CDSLConstraint *m_invalid_shared_input = nullptr;
+	void IndexSharedInputs();
+
 public:
 	CDSLRule(const CDSLRule &) = delete;
 
@@ -236,6 +242,12 @@ public:
 		if (!symbol || symbol->Id() >= m_binding_origins.size()) return symbol;
 		const auto *origin = m_binding_origins[symbol->Id()];
 		return origin ? origin : symbol;
+	}
+	const CDSLConstraint *PconInvalidSharedInput() const { return m_invalid_shared_input; }
+	const auto &SharedSources() const { return m_shared_sources; }
+	ULONG UlSharedSlot(const CDSLSymbol *target) const
+	{
+		return target->Id() < m_shared_slots.size() ? m_shared_slots[target->Id()] : gpos::ulong_max;
 	}
 	const CDSLExpressionDefinitions *Pexprdefs() const { return m_pexprdefs; }
 	const CWStringConst *PstrVerdict() const { return m_pstr_verdict; }

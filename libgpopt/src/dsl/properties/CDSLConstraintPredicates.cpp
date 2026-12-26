@@ -1,10 +1,8 @@
 // Predicate structure, scope partitions and dependencies of captured inputs.
 #include "gpopt/dsl/CDSLConstraintChecker.h"
-#include <unordered_set>
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
-#include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/operators/CPredicateUtils.h"
 
@@ -131,52 +129,6 @@ CDSLConstraintChecker::FCheckPredicateNullRejecting(
 		CPredicateUtils::FNullRejecting(m_mp, pexprPredicate, pcrsAttrs);
 	pcrsAttrs->Release();
 	return fRejecting;
-}
-
-BOOL
-CDSLConstraintChecker::FCheckTableShared(const CDSLRule *prule,
-									 const CDSLConstraint *pcon) const
-{
-	CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
-	if (2 != pdrgpsym->Size() || (*pdrgpsym)[0] == (*pdrgpsym)[1] ||
-		EdslsymTable != (*pdrgpsym)[0]->Esymkind() ||
-		EdslsymTable != (*pdrgpsym)[1]->Esymkind() ||
-		EdslsideTarget != (*pdrgpsym)[0]->Eside() ||
-		EdslsideTarget != (*pdrgpsym)[1]->Eside())
-	{
-		return false;
-	}
-
-	// References and legacy equalities describe the same shared-input identity.
-	const auto *definitions = prule->Pexprdefs();
-	std::unordered_set<const CDSLSymbol *> reachable{
-		definitions->PsymRefRoot((*pdrgpsym)[0])};
-	BOOL fChanged = true;
-	while (fChanged)
-	{
-		fChanged = false;
-		for (ULONG ul = 0; ul < prule->Pdrgpcon()->Size(); ul++)
-		{
-			const CDSLConstraint *peq = (*prule->Pdrgpcon())[ul];
-			if (EdslconTableEq != peq->Edslcon())
-			{
-				continue;
-			}
-			const CDSLSymbol *left =
-				definitions->PsymRefRoot((*peq->Pdrgpsym())[0]);
-			const CDSLSymbol *right =
-				definitions->PsymRefRoot((*peq->Pdrgpsym())[1]);
-			if (reachable.count(left))
-			{
-				fChanged = reachable.insert(right).second || fChanged;
-			}
-			if (reachable.count(right))
-			{
-				fChanged = reachable.insert(left).second || fChanged;
-			}
-		}
-	}
-	return 0 < reachable.count(definitions->PsymRefRoot((*pdrgpsym)[1]));
 }
 
 BOOL

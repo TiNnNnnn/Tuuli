@@ -84,9 +84,6 @@ private:
 	mutable std::unordered_map<const CDSLOp *, UlongToColRefMap *>
 		m_input_col_maps;
 
-	// Explicit TableShared groups are lowered to one CTE producer and separate
-	// consumer column identities. Keys are target Input symbols owned by RuleIR.
-	std::unordered_map<const CDSLSymbol *, ULONG> m_shared_index_by_target;
 	mutable CDSLPendingCTEs m_shared_ctes;
 
 	// Populated only for tracing: exact target-template Input anchors and the

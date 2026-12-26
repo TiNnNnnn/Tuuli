@@ -1,6 +1,5 @@
 // Source occurrences, fresh range variables and candidate-local CTE ownership.
 #include "gpopt/dsl/CDSLInstantiator.h"
-#include "gpopt/dsl/ir/CDSLOpTraversal.h"
 #include "CDSLInstantiatorUtils.h"
 
 #include "gpos/common/CAutoRef.h"
@@ -14,19 +13,6 @@
 
 using namespace gpopt;
 using namespace gpopt::dslinstantiator;
-
-namespace
-{
-BOOL
-FContainsInputSymbol(const CDSLOp *pop, const CDSLSymbol *psym)
-{
-	return dslir::FAnyOp(pop, [psym](const CDSLOp &node) {
-		const auto *ports = node.Pdrgpsym();
-		return EdslopInput == node.Edslop() && nullptr != ports &&
-			1 == ports->Size() && (*ports)[0] == psym;
-	});
-}
-}  // namespace
 
 CDSLPendingCTEs::~CDSLPendingCTEs()
 {
@@ -51,19 +37,9 @@ BOOL
 CDSLInstantiator::FPrepareSharedInputs(const CDSLRule *prule,
 									   const CDSLModel *pmodel)
 {
-	std::unordered_map<const CDSLSymbol *, ULONG> indexBySource;
-	for (ULONG ul = 0; ul < prule->Pdrgpcon()->Size(); ul++)
+	if (prule->PconInvalidSharedInput()) return false;
+	for (const auto *source : prule->SharedSources())
 	{
-		const CDSLConstraint *pcon = (*prule->Pdrgpcon())[ul];
-		if (EdslconTableShared != pcon->Edslcon())
-		{
-			continue;
-		}
-		const CDSLSymbol *targets[] = {
-			(*pcon->Pdrgpsym())[0], (*pcon->Pdrgpsym())[1]};
-		const CDSLSymbol *source = PsymResolve(targets[0]);
-		if (source != PsymResolve(targets[1]) || EdslsideSource != source->Eside())
-			return false;
 		CExpression *input = pmodel->PexprTable(source);
 		// A global producer cannot see outer parameters. Inlining may evaluate
 		// each consumer separately, so they must then produce the same bag.
@@ -71,29 +47,8 @@ CDSLInstantiator::FPrepareSharedInputs(const CDSLRule *prule,
 			(COptCtxt::PoctxtFromTLS()->Pcteinfo()->FEnableInlining() &&
 			 !dslproperties::FQueryDemandInsensitive(input)))
 			return false;
-		for (const CDSLSymbol *target : targets)
-		{
-			if (!FContainsInputSymbol(prule->PfragTgt()->PopRoot(), target))
-			{
-				return false;
-			}
-		}
-
-		auto sourceIndex = indexBySource.emplace(source, m_shared_ctes.ids.size());
-		if (sourceIndex.second)
-		{
-			m_shared_ctes.ids.push_back(gpos::ulong_max);
-		}
-		for (const CDSLSymbol *target : targets)
-		{
-			auto inserted =
-				m_shared_index_by_target.emplace(target, sourceIndex.first->second);
-			if (!inserted.second && inserted.first->second != sourceIndex.first->second)
-			{
-				return false;
-			}
-		}
 	}
+	m_shared_ctes.ids.resize(prule->SharedSources().size(), gpos::ulong_max);
 	return true;
 }
 
@@ -179,11 +134,11 @@ CDSLInstantiator::PexprBuildInput(const CDSLOp *pop,
 		if (!m_input_col_maps.emplace(pop, owned.Value()).second) return nullptr;
 		mapping = owned.Reset();
 	}
-	auto shared = m_shared_index_by_target.find(psymTarget);
-	if (shared != m_shared_index_by_target.end())
+	const ULONG slot = m_prule->UlSharedSlot(psymTarget);
+	if (slot != gpos::ulong_max)
 	{
 		CAutoRef<CColRefArray> output(PdrgpcrLiveOutput(m_mp, pexpr));
-		ULONG &id = m_shared_ctes.ids[shared->second];
+		ULONG &id = m_shared_ctes.ids[slot];
 		if (id == gpos::ulong_max)
 		{
 			// Preprocessing the next producer marks CTEs with no consumers unused.
