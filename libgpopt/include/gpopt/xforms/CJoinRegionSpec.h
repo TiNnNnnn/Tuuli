@@ -173,7 +173,7 @@ public:
 	explicit CJoinRegionSpec(CMemoryPool *mp);
 	~CJoinRegionSpec();
 
-	// Copy an expression tree while marking every maximal binary InnerJoin
+	// Share unchanged subtrees while marking every maximal binary InnerJoin
 	// region, or every CD-C-supported mixed join region when requested. Query
 	// preprocessing and DSL alternatives share this path so region ownership
 	// does not depend on which phase produced the tree. Native xform results

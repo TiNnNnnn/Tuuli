@@ -146,10 +146,8 @@ CJoinRegionSpec::PexprMarkDPHyperRegions(CMemoryPool *mp, CExpression *expr,
 {
 	GPOS_CHECK_STACK_SIZE;
 	GPOS_ASSERT(nullptr != mp && nullptr != expr);
-	// Native bindings refer to an equivalence group, not to a new expression
-	// to insert. Rebuilding their children loses that contract (including
-	// predicates represented by other alternatives of the same group).
-	if (preserve_bindings && nullptr != expr->Pgexpr())
+	// A bound leaf stays opaque even when its operator is a join.
+	if (0 == expr->Arity() || (preserve_bindings && nullptr != expr->Pgexpr()))
 	{
 		expr->AddRef();
 		return expr;
@@ -157,25 +155,37 @@ CJoinRegionSpec::PexprMarkDPHyperRegions(CMemoryPool *mp, CExpression *expr,
 	const COperator::EOperatorId op_id = expr->Pop()->Eopid();
 	const BOOL is_join_op = COperator::EopLogicalInnerJoin == op_id ||
 							(include_complex && FCDCSupportedJoin(op_id));
-	// A Memo group leaf may carry a join operator but deliberately has no
-	// children. Keep it as an opaque group reference; the region extractor
-	// reconstructs marked members from their owning groups later.
-	if (0 == expr->Arity() && nullptr != expr->Pgexpr())
-	{
-		expr->Pop()->AddRef();
-		return GPOS_NEW(mp) CExpression(mp, expr->Pop(), expr->Pgexpr());
-	}
 	// A subquery predicate is not a join-graph edge.  Keep this join as a
 	// region boundary until subquery unnesting turns it into relational input.
 	const BOOL is_join =
 		is_join_op &&
 		!(3 == expr->Arity() && (*expr)[2]->DeriveHasSubquery());
-	CExpressionArray *children = GPOS_NEW(mp) CExpressionArray(mp);
+	// Rebuild expanded bindings even without joins so insertion sees their children.
+	CAutoRef<CExpressionArray> children;
+	if (is_join || nullptr != expr->Pgexpr())
+		children = GPOS_NEW(mp) CExpressionArray(mp, expr->Arity());
 	for (ULONG child = 0; child < expr->Arity(); ++child)
 	{
-		children->Append(PexprMarkDPHyperRegions(
+		CAutoRef<CExpression> marked(PexprMarkDPHyperRegions(
 			mp, (*expr)[child], include_complex, is_join && child < 2,
 			preserve_bindings));
+		if (!children.Value())
+		{
+			if (marked.Value() == (*expr)[child])
+				continue;
+			children = GPOS_NEW(mp) CExpressionArray(mp, expr->Arity());
+			for (ULONG i = 0; i < child; ++i)
+			{
+				(*expr)[i]->AddRef();
+				children->Append((*expr)[i]);
+			}
+		}
+		children->Append(marked.Reset());
+	}
+	if (!children.Value())
+	{
+		expr->AddRef();
+		return expr;
 	}
 
 	COperator *op = nullptr;
@@ -232,7 +242,7 @@ CJoinRegionSpec::PexprMarkDPHyperRegions(CMemoryPool *mp, CExpression *expr,
 		expr->Pop()->AddRef();
 		op = expr->Pop();
 	}
-	return GPOS_NEW(mp) CExpression(mp, op, children);
+	return GPOS_NEW(mp) CExpression(mp, op, children.Reset());
 }
 
 BOOL

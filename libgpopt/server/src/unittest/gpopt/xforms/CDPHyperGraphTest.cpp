@@ -33,6 +33,7 @@
 #include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarProjectElement.h"
 #include "gpopt/operators/CScalarProjectList.h"
+#include "gpopt/operators/CScalarSubqueryExists.h"
 #include "gpopt/search/CBinding.h"
 #include "gpopt/search/CGroup.h"
 #include "gpopt/search/CGroupExpression.h"
@@ -1497,7 +1498,22 @@ CDPHyperGraphTest::EresUnittest_BinaryJoinRegionSpec()
 	GPOS_UNITTEST_ASSERT(marked_root->FDPHyperRegionRoot());
 	GPOS_UNITTEST_ASSERT(marked_child->FDPHyperRegionMember());
 	GPOS_UNITTEST_ASSERT(!marked_child->FDPHyperRegionRoot());
+	GPOS_UNITTEST_ASSERT(marked_outer != outer_root && (*marked_outer)[0] != loj01);
+	GPOS_UNITTEST_ASSERT((*marked_outer)[1] == get2 && (*marked_outer)[2] == pred12);
 	marked_outer->Release();
+
+	// A join in a later child changes the wrapper but leaves its prefix intact.
+	CExpression *probe = fix.PexprLogicalGet("dph_probe", 1, nullptr);
+	outer_root->AddRef();
+	CExpression *exists = GPOS_NEW(mp)
+		CExpression(mp, GPOS_NEW(mp) CScalarSubqueryExists(mp), outer_root);
+	CExpression *filter = CUtils::PexprLogicalSelect(mp, probe, exists);
+	CExpression *marked_filter = CJoinRegionSpec::PexprMarkDPHyperRegions(mp, filter, true);
+	GPOS_UNITTEST_ASSERT(marked_filter != filter && (*marked_filter)[0] == probe);
+	filter->Release();
+	auto *nested = (*(*marked_filter)[1])[0];
+	GPOS_UNITTEST_ASSERT(CLogicalJoin::PopConvert(nested->Pop())->FDPHyperRegionRoot());
+	marked_filter->Release();
 	CAutoRef<CBitSet> node0(Pbs(mp, {0}));
 	CAutoRef<CBitSet> node1(Pbs(mp, {1}));
 	CAutoRef<CBitSet> node2(Pbs(mp, {2}));
@@ -1955,7 +1971,10 @@ CDPHyperGraphTest::EresUnittest_EnumerationProvenance()
 		mp, bound, true, false, true /*preserve_bindings*/);
 	GPOS_UNITTEST_ASSERT(preserved == bound && preserved->Pgexpr() == base);
 	preserved->Release();
+	CExpression *opaque = CJoinRegionSpec::PexprMarkDPHyperRegions(mp, bound, true);
 	bound->Release();
+	GPOS_UNITTEST_ASSERT(opaque == bound && opaque->Pgexpr() == base);
+	opaque->Release();
 
 	CBinding before_enumeration(true /*skip_dphyper_provenance*/);
 	CExpression *enumerated_binding =
