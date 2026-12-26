@@ -147,6 +147,12 @@ UllRowBound(CExpression *input)
 		case COperator::EopLogicalGet:
 			// Visible rows in one local heap have distinct 32+16 bit item pointers.
 			return FLocalHeap(input) ? (1ULL << 48) : ullong_max;
+		case COperator::EopLogicalLeftSemiJoin:
+		case COperator::EopLogicalLeftAntiSemiJoin:
+		case COperator::EopLogicalLeftAntiSemiJoinNotIn:
+			// Multiple right matches cannot duplicate a left occurrence.
+			return input->Arity() == 3 && FQueryDemandInsensitive(input)
+				? UllRowBound((*input)[0]) : ullong_max;
 		case COperator::EopLogicalInnerJoin:
 		case COperator::EopLogicalLeftOuterJoin:
 		{

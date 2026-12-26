@@ -1,0 +1,85 @@
+{
+  "description": "The unmatched NULL key survives NOT EXISTS and contributes one occurrence to EXCEPT ALL.",
+  "plans": [
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifferenceAll2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_differenceall2antijoin.policy",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "WindowAgg",
+        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_DifferenceAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "17e736c7eac2c540",
+          "route_sequence": 9,
+          "source_fingerprint": "0952927f977e02dd",
+          "target_fingerprint": "31f95fdd822f4aba",
+          "operators": [
+            "CLogicalDifferenceAll",
+            "CLogicalConstTableGet",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalSequenceProject",
+            "CLogicalConstTableGet",
+            "CLogicalSequenceProject",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifferenceAll2LeftAntiSemiJoin",
+          "CXformImplementSetOp"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifferenceAll2LeftAntiSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_differenceall2antijoin.policy",
+    "output": [
+      "1",
+      "3",
+      "<null>",
+      "<null>",
+      "<null>"
+    ],
+    "postgres_output": [
+      "1",
+      "3",
+      "<null>",
+      "<null>",
+      "<null>"
+    ]
+  }
+}
