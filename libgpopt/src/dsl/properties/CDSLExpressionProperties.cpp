@@ -543,14 +543,29 @@ FIntegerArithmeticSafe(CExpression *expr)
 		if (wideRight <= id && id <= wideRight + 2)
 			return FInt4Domain((*expr)[0], GPDB_INT4) && FInt4Domain((*expr)[1], GPDB_INT8);
 	}
-	// PostgreSQL returns zero for min % -1, while min / -1 overflows.
-	LINT divisor;
-	if (!FIntegerConstant((*expr)[1], &divisor) || divisor == 0) return false;
 	IMDId *type = CScalar::PopConvert((*expr)[1]->Pop())->MdidType();
 	if (!IMDId::IsValid(type) || IMDId::EmdidGeneral != type->MdidType() ||
 		!type->Equals(CScalar::PopConvert((*expr)[0]->Pop())->MdidType()) ||
 		!type->Equals(CScalar::PopConvert(expr->Pop())->MdidType()))
 		return false;
+	if (GPDB_INT4 == CMDIdGPDB::CastMdid(type)->Oid())
+	{
+		const BOOL add = id == (is_operator ? 551 : 177);
+		const BOOL sub = id == (is_operator ? 555 : 181);
+		const BOOL mul = id == (is_operator ? 514 : 141);
+		if (add || sub || mul)
+		{
+			// This checks only the call. Both children must still be safe, even for x * 0.
+			const auto unit = [mul](CExpression *arg) {
+				LINT value;
+				return FIntegerConstant(arg, &value) && (value == 0 || (mul && value == 1));
+			};
+			return unit((*expr)[1]) || (!sub && unit((*expr)[0]));
+		}
+	}
+	// PostgreSQL returns zero for min % -1, while min / -1 overflows.
+	LINT divisor;
+	if (!FIntegerConstant((*expr)[1], &divisor) || divisor == 0) return false;
 	switch (CMDIdGPDB::CastMdid(type)->Oid())
 	{
 		case GPDB_INT2:

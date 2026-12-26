@@ -6,7 +6,7 @@ WHERE EXISTS (
   WHERE EXISTS (
     SELECT 1
     FROM (
-      SELECT c.id + 0 AS computed_id, c.parent_id
+      SELECT (c.id + 1) - 0 AS computed_id, c.parent_id
       FROM dsl_fk_child AS c) AS q
     WHERE q.computed_id = b.id
       AND q.parent_id = p.id))

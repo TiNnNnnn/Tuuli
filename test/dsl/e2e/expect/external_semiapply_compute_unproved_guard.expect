@@ -1,5 +1,5 @@
 {
-  "description": "The relational safety checker conservatively rejects unproved integer arithmetic, including addition by zero",
+  "description": "Subtracting zero cannot hide a possible overflow in the inner addition",
   "plans": [
     {
       "name": "guard",
@@ -23,12 +23,10 @@
     ],
     "policy": "isolate_external_semiapply_in_base.policy",
     "output": [
-      "10",
-      "20"
+      "10"
     ],
     "postgres_output": [
-      "10",
-      "20"
+      "10"
     ]
   }
 }
