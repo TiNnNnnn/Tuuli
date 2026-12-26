@@ -68,7 +68,7 @@ FDirectExistential(CExpression *pexpr, BOOL fNegated)
 }  // namespace
 
 BOOL
-CDSLExistsMatcher::FExistsLimitOne(CExpression *pexpr) const
+CDSLExistsMatcher::FExistsLimitOne(CExpression *pexpr)
 {
 	if (COperator::EopLogicalLimit != pexpr->Pop()->Eopid() ||
 		3 != pexpr->Arity())
@@ -79,6 +79,26 @@ CDSLExistsMatcher::FExistsLimitOne(CExpression *pexpr) const
 	CLogicalLimit *popLimit = CLogicalLimit::PopConvert(pexpr->Pop());
 	return popLimit->FGlobal() && popLimit->FHasCount() &&
 		   CUtils::FHasZeroOffset(pexpr) && FScalarConstIntOne((*pexpr)[2]);
+}
+
+CExpression *
+CDSLExistsMatcher::PexprInner(const CDSLOp *pattern, CExpression *expr)
+{
+	const BOOL negated = EdslopNotExists == pattern->Edslop();
+	const auto op = expr->Pop()->Eopid();
+	if (COperator::EopLogicalSelect == op)
+		return expr->Arity() == 2 && FDirectExistential((*expr)[1], negated)
+			? (*(*expr)[1])[0] : nullptr;
+
+	if (op != pattern->Eopid() || expr->Arity() != 3 || !CUtils::FScalarConstTrue((*expr)[2]))
+		return nullptr;
+	const auto *apply = dynamic_cast<CLogicalApply *>(expr->Pop());
+	const auto origin = negated ? COperator::EopScalarSubqueryNotExists
+								: COperator::EopScalarSubqueryExists;
+	if (!apply || apply->EopidOriginSubq() != origin) return nullptr;
+	// Uncorrelated EXISTS can acquire a native LIMIT 1 after unnesting.
+	auto *inner = (*expr)[1];
+	return !negated && FExistsLimitOne(inner) ? (*inner)[0] : inner;
 }
 
 BOOL
@@ -100,18 +120,7 @@ CDSLExistsMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		return false;
 	}
 
-	// Typed bindings preserve the scalar subquery's demand, including on the
-	// exact native existential carrier checked below. Do not split conjuncts.
 	const CDSLRule *rule = m_pmatcher->Prule();
-	if (nullptr != rule && rule->FUsesTypedBindings())
-	{
-		if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid())
-			return 0 == ulSymbols && 2 == pexpr->Arity() &&
-				FDirectExistential((*pexpr)[1], fNegated) &&
-				m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
-				m_pmatcher->FMatch((*pop)[1], (*(*pexpr)[1])[0], pmodel);
-	}
-
 	// The predicate-bearing form is the common view of a decorrelated
 	// semi-join whose condition has no extractable equality key. Equality-plus-
 	// residual conditions use InSubFilter<a a p a a>; keeping the shapes
@@ -148,7 +157,8 @@ CDSLExistsMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 	// Before native subquery unnesting, EXISTS is represented as
 	// Select(outer, ScalarSubqueryExists(inner)). Matching this shape is what
 	// lets the DSL rule replace CXformSelect2Apply instead of depending on it.
-	if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid())
+	if (COperator::EopLogicalSelect == pexpr->Pop()->Eopid() &&
+		(!rule || !rule->FUsesTypedBindings()))
 	{
 		if (2 != pexpr->Arity())
 		{
@@ -167,41 +177,10 @@ CDSLExistsMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 			m_pmatcher->FMatch((*pop)[1], (*exists)[0], pmodel);
 	}
 
-	// Keep accepting the post-unnesting representation as well. This allows
-	// rules to participate regardless of whether another exploration path has
-	// already introduced the Apply. LIMIT 1 is the native implementation detail
-	// used for an uncorrelated EXISTS and is transparent to the DSL.
-	const COperator::EOperatorId eopidApply =
-		fNegated ? COperator::EopLogicalLeftAntiSemiApply
-				 : COperator::EopLogicalLeftSemiApply;
-	const COperator::EOperatorId eopidOrigin =
-		fNegated ? COperator::EopScalarSubqueryNotExists
-				 : COperator::EopScalarSubqueryExists;
-	if (eopidApply == pexpr->Pop()->Eopid())
-	{
-		if (3 != pexpr->Arity() ||
-			!CUtils::FScalarConstTrue((*pexpr)[2]))
-		{
-			return false;
-		}
-
-		CLogicalApply *popApply = dynamic_cast<CLogicalApply *>(pexpr->Pop());
-		if (nullptr == popApply || eopidOrigin != popApply->EopidOriginSubq())
-		{
-			return false;
-		}
-
-		CExpression *pexprInner = (*pexpr)[1];
-		if (!fNegated && FExistsLimitOne(pexprInner))
-		{
-			pexprInner = (*pexprInner)[0];
-		}
-
-		return m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
-			   m_pmatcher->FMatch((*pop)[1], pexprInner, pmodel);
-	}
-
-	return false;
+	// Typed Select binds the entire predicate, including its evaluation demand.
+	auto *inner = PexprInner(pop, pexpr);
+	return inner && m_pmatcher->FMatch((*pop)[0], (*pexpr)[0], pmodel) &&
+		m_pmatcher->FMatch((*pop)[1], inner, pmodel);
 }
 
 // EOF

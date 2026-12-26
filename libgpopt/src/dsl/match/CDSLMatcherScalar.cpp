@@ -120,6 +120,8 @@ FScalarHeadMatches(EDslExpressionKind kind, CExpression *expr)
 	const auto op = expr->Pop()->Eopid();
 	switch (kind)
 	{
+		case EdslexprAnd: return CPredicateUtils::FAnd(expr);
+		case EdslexprOr: return CPredicateUtils::FOr(expr);
 		case EdslexprColumn: return op == COperator::EopScalarIdent && expr->Arity() == 0;
 		case EdslexprScalarSubquery: return op == COperator::EopScalarSubquery && expr->Arity() == 1;
 		case EdslexprExists: return op == COperator::EopScalarSubqueryExists && expr->Arity() == 1;
@@ -503,6 +505,14 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 }
 
 }  // namespace
+
+BOOL
+CDSLMatcher::FMayMatchPredicate(const CDSLRule *rule, const CDSLOp *root, CExpression *expr)
+{
+	const auto *predicate = rule->Pexprdefs()->Pdef((*root->Pdrgpsym())[0]);
+	return !predicate || predicate->Binding() != CDSLExpressionDefinitions::EMatch ||
+		FScalarHeadMatches(predicate->Edslexpr(), expr);
+}
 
 BOOL
 CDSLMatcher::FMatchPredicate(const CDSLSymbol *symbol, CExpression *expression,

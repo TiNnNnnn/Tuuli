@@ -309,18 +309,24 @@ CDSLProjMatcher::FMatchDistinct(const CDSLOp *pop, CExpression *group,
 }
 
 BOOL
+CDSLProjMatcher::FDistinctCarrier(COperator::EOperatorId op)
+{
+	return op == COperator::EopLogicalGbAgg || op == COperator::EopLogicalGbAggDeduplicate ||
+		op == COperator::EopLogicalLeftSemiJoin;
+}
+
+BOOL
 CDSLProjMatcher::FMatchDistinctProgram(const CDSLOp *popProj, CExpression *pexprAgg,
 								CDSLModel *pmodel) const
 {
+	if (!FDistinctCarrier(pexprAgg->Pop()->Eopid())) return false;
 	// Share the column-only SemiJoin identity and aggregate DISTINCT views.
 	if (COperator::EopLogicalLeftSemiJoin == pexprAgg->Pop()->Eopid() ||
 		(2 == popProj->Pdrgpsym()->Size() &&
 		 COperator::EopLogicalGbAgg == pexprAgg->Pop()->Eopid() && 2 == pexprAgg->Arity() &&
 		 0 != (*pexprAgg)[1]->Arity()))
 		return CDSLAggMatcher(m_mp, m_pmatcher).FMatch(popProj, pexprAgg, pmodel);
-	if ((COperator::EopLogicalGbAgg != pexprAgg->Pop()->Eopid() &&
-		 COperator::EopLogicalGbAggDeduplicate != pexprAgg->Pop()->Eopid()) ||
-		2 != pexprAgg->Arity() ||
+	if (2 != pexprAgg->Arity() ||
 		COperator::EopScalarProjectList != (*pexprAgg)[1]->Pop()->Eopid() ||
 		0 != (*pexprAgg)[1]->Arity())
 		return false;

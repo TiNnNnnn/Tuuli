@@ -87,6 +87,7 @@ public:
 
 	// Native expression bindings: a pure global grouping is DISTINCT over the
 	// ordered grouping columns, optionally computed by its immediate Project.
+	static BOOL FDistinctCarrier(COperator::EOperatorId op);
 	BOOL FMatchDistinct(const CDSLOp *popProj, CExpression *pexprAgg,
 						CDSLModel *pmodel) const;
 

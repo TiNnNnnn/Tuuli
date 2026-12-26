@@ -110,6 +110,7 @@ private:
 public:
 	CDSLMatcher(const CDSLMatcher &) = delete;
 
+	static BOOL FMayMatchPredicate(const CDSLRule *rule, const CDSLOp *root, CExpression *expr);
 	static BOOL FCanInlineCTEAnchor(CExpressionHandle &handle);
 
 	explicit CDSLMatcher(CMemoryPool *mp, const CDSLRule *prule = nullptr)

@@ -10,8 +10,8 @@
       "policy": "isolate_window_filter_qualified_notin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"100d5a4bfb44d544\"",
-        "\"expected_operator\":\"AntiApplyNotIn\",\"actual_operator\":\"CLogicalLeftAntiSemiCorrelatedApplyNotIn\""
+        "CLogicalLeftAntiSemiCorrelatedApplyNotIn/3 CLogicalGet/0 CLogicalSequenceProject/2",
+        "\"rule_hash\":\"100d5a4bfb44d544\",\"binding_attempts\":0,"
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"100d5a4bfb44d544\""

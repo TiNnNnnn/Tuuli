@@ -736,7 +736,7 @@ EresTypedDistinctExistence()
 			(removeProjection ? "" : ";a1 := a0;s1 := s0") +
 			(wrapped ? ";p3 := p2;a3 := a2" : "");
 		CWStringDynamic error(mp);
-		CDSLRule *rule = CDSLRuleParser::PdslruleParse(mp, text.c_str(), "EQ", &error);
+		CDSLRule *rule = CDSLRuleParser::PdslruleParse(mp, text.c_str(), "EQ", &error, EDslSyntax::V2);
 		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CColRefArray *columns = nullptr;
 		CExpression *outer = fix.PexprLogicalGet("typed_exists_outer", 2);
@@ -768,13 +768,13 @@ EresTypedDistinctExistence()
 		if (expected != matched)
 			GPOS_TRACE_FORMAT("typed existential carrier negated=%d shape=%lu matched=%d", negated, shape, matched);
 		ok &= expected == matched;
+		CDSLRulePrefixIndex index(mp);
+		index.Insert(rule, 0, source->Pop()->Eopid());
+		CAutoRef<CDSLRuleArray> candidates(index.PdrgpruleCandidates(mp, source));
+		if (!wrapped || matched)
+			GPOS_UNITTEST_ASSERT(candidates->Size() == ULONG(expected));
 		if (matched)
 		{
-			CDSLRulePrefixIndex index(mp);
-			index.Insert(rule, 0, source->Pop()->Eopid());
-			CDSLRuleArray *candidates = index.PdrgpruleCandidates(mp, source);
-			ok &= 1 == candidates->Size();
-			candidates->Release();
 			ok &= CDSLConstraintChecker(mp).FCheck(rule, model);
 			CExpression *target = CDSLInstantiator(mp).PexprInstantiate(rule, model);
 			CExpression *exists = nullptr != target && wrapped ? (*target)[0] : target;

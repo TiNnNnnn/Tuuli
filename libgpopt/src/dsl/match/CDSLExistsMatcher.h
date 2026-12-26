@@ -33,7 +33,7 @@ private:
 
 	// True only for the exact LIMIT 1/OFFSET 0 wrapper inserted by
 	// CSubqueryHandler::FRemoveExistentialSubquery.
-	BOOL FExistsLimitOne(CExpression *pexpr) const;
+	static BOOL FExistsLimitOne(CExpression *pexpr);
 
 public:
 	CDSLExistsMatcher(const CDSLExistsMatcher &) = delete;
@@ -44,6 +44,9 @@ public:
 		GPOS_ASSERT(nullptr != mp);
 		GPOS_ASSERT(nullptr != pmatcher);
 	}
+
+	// Borrow the exact RHS for a zero-slot existential, before or after unnesting.
+	static CExpression *PexprInner(const CDSLOp *pattern, CExpression *expr);
 
 	BOOL FMatch(const CDSLOp *pop, CExpression *pexpr,
 				CDSLModel *pmodel) const;

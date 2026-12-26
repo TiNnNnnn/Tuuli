@@ -35,6 +35,8 @@ public:
 		GPOS_ASSERT(nullptr != pmatcher);
 	}
 
+	static BOOL FApplyAlias(COperator::EOperatorId expected, COperator::EOperatorId actual);
+
 	BOOL FMatch(const CDSLOp *popJoin, CExpression *pexprJoin,
 				CDSLModel *pmodel) const;
 };

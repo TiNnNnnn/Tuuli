@@ -42,24 +42,7 @@ BOOL
 FJoinOperator(const CDSLOp *pattern, COperator::EOperatorId id)
 {
 	if (EdslopExists == pattern->Edslop()) return COperator::EopLogicalLeftSemiJoin == id;
-	if (pattern->Eopid() == id) return true;
-	switch (pattern->Edslop())
-	{
-		case EdslopSemiApply:
-			return COperator::EopLogicalLeftSemiCorrelatedApply == id ||
-				   COperator::EopLogicalLeftSemiApplyIn == id ||
-				   COperator::EopLogicalLeftSemiCorrelatedApplyIn == id;
-		case EdslopAntiApply:
-			return COperator::EopLogicalLeftAntiSemiCorrelatedApply == id;
-		case EdslopInnerApply:
-			return COperator::EopLogicalInnerCorrelatedApply == id;
-		case EdslopLeftOuterApply:
-			return COperator::EopLogicalLeftOuterCorrelatedApply == id;
-		case EdslopAntiApplyNotIn:
-			return COperator::EopLogicalLeftAntiSemiCorrelatedApplyNotIn == id;
-		default:
-			return false;
-	}
+	return pattern->Eopid() == id || CDSLJoinMatcher::FApplyAlias(pattern->Eopid(), id);
 }
 
 // A zero-slot Apply has no place to capture a predicate or hidden columns.
@@ -96,6 +79,29 @@ FBareApply(CMemoryPool *mp, const CDSLOp *pattern, CExpression *join)
 	return columns->Size() == inner->Size() && columns->Equals((*join)[1]->DeriveOutputColumns());
 }
 }  // namespace
+
+// The prefix index and the matcher must recognize the same native Apply carriers.
+BOOL
+CDSLJoinMatcher::FApplyAlias(COperator::EOperatorId expected, COperator::EOperatorId id)
+{
+	switch (expected)
+	{
+		case COperator::EopLogicalLeftSemiApply:
+			return COperator::EopLogicalLeftSemiCorrelatedApply == id ||
+				   COperator::EopLogicalLeftSemiApplyIn == id ||
+				   COperator::EopLogicalLeftSemiCorrelatedApplyIn == id;
+		case COperator::EopLogicalLeftAntiSemiApply:
+			return COperator::EopLogicalLeftAntiSemiCorrelatedApply == id;
+		case COperator::EopLogicalInnerApply:
+			return COperator::EopLogicalInnerCorrelatedApply == id;
+		case COperator::EopLogicalLeftOuterApply:
+			return COperator::EopLogicalLeftOuterCorrelatedApply == id;
+		case COperator::EopLogicalLeftAntiSemiApplyNotIn:
+			return COperator::EopLogicalLeftAntiSemiCorrelatedApplyNotIn == id;
+		default:
+			return false;
+	}
+}
 
 BOOL
 CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin, CDSLModel *pmodel) const

@@ -10,6 +10,10 @@
 #include <optional>
 
 #include "CDSLAggMatcher.h"
+#include "CDSLConjuncts.h"
+#include "CDSLExistsMatcher.h"
+#include "CDSLJoinMatcher.h"
+#include "CDSLProjMatcher.h"
 #include "CDSLFilterCarrier.h"
 #include "../ir/CDSLAggSymbols.h"
 #include "gpopt/base/COptCtxt.h"
@@ -18,7 +22,7 @@
 #include "gpopt/dsl/CDSLPolicy.h"
 #include "gpopt/dsl/CDSLRuleEngine.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
-#include "gpopt/operators/CPredicateUtils.h"
+#include "gpopt/base/CUtils.h"
 #include "gpopt/optimizer/COptimizerConfig.h"
 #include "gpos/common/CAutoRef.h"
 
@@ -172,33 +176,9 @@ CDSLRulePrefixIndex::FEdgeMatchesOperator(const SExactEdge *pedge,
 	const BOOL fDedupAggView =
 		COperator::EopLogicalGbAgg == pedge->m_eopid &&
 		COperator::EopLogicalGbAggDeduplicate == pop->Eopid();
-	// Filter-context NOT IN is lowered directly to the correlated carrier. Both
-	// carriers implement the same DSL AntiApplyNotIn semantics; the matcher
-	// normalizes their different stored-predicate polarity.
-	const BOOL fCorrelatedNotInApplyView =
-		COperator::EopLogicalLeftAntiSemiApplyNotIn == pedge->m_eopid &&
-		COperator::EopLogicalLeftAntiSemiCorrelatedApplyNotIn == pop->Eopid();
-	// LeftSemiApplyIn is the tagged live form of DSL SemiApply. Mirror the
-	// shared Join matcher so the trie can keep inspecting its child groups.
-	const BOOL fSemiApplyView =
-		COperator::EopLogicalLeftSemiApply == pedge->m_eopid &&
-		(COperator::EopLogicalLeftSemiCorrelatedApply == pop->Eopid() ||
-		 COperator::EopLogicalLeftSemiApplyIn == pop->Eopid() ||
-		 COperator::EopLogicalLeftSemiCorrelatedApplyIn == pop->Eopid());
-	const BOOL fAntiApplyView =
-		COperator::EopLogicalLeftAntiSemiApply == pedge->m_eopid &&
-		COperator::EopLogicalLeftAntiSemiCorrelatedApply == pop->Eopid();
-	const BOOL fCorrelatedJoinApplyView =
-		(COperator::EopLogicalInnerApply == pedge->m_eopid &&
-		 COperator::EopLogicalInnerCorrelatedApply == pop->Eopid()) ||
-		(COperator::EopLogicalLeftOuterApply == pedge->m_eopid &&
-		 COperator::EopLogicalLeftOuterCorrelatedApply == pop->Eopid());
-	if (pedge->m_eopid != pop->Eopid() &&
-		!fDedupAggView && !fCorrelatedNotInApplyView &&
-		!fSemiApplyView && !fAntiApplyView && !fCorrelatedJoinApplyView)
-	{
+	if (pedge->m_eopid != pop->Eopid() && !fDedupAggView &&
+		!CDSLJoinMatcher::FApplyAlias(pedge->m_eopid, pop->Eopid()))
 		return false;
-	}
 	if (0 != (pedge->m_ulAdapterFlags &
 			  SExactEdge::EafGbAggHasSubquery) &&
 		!fGbAggHasSubquery)
@@ -852,19 +832,6 @@ CDSLRulePrefixIndex::MatchOne(CMemoryPool *mp, const SNode *node,
 	}
 }
 
-// Only literal predicates expose their Boolean root before binding.
-static BOOL
-FMayMatchPredicate(const CDSLRule *rule, const CDSLOp *root, CExpression *expr)
-{
-	const auto *predicate = rule->Pexprdefs()->Pdef((*root->Pdrgpsym())[0]);
-	if (predicate && CDSLExpressionDefinitions::EMatch == predicate->Binding())
-	{
-		if (EdslexprAnd == predicate->Edslexpr() && !CPredicateUtils::FAnd(expr)) return false;
-		if (EdslexprOr == predicate->Edslexpr() && !CPredicateUtils::FOr(expr)) return false;
-	}
-	return true;
-}
-
 // A local ON can only expose a pushed chain of two-slot Filters over a keyed join.
 static BOOL
 FMayMatchJoinFilter(const CDSLOp *filter, CExpression *join, BOOL complete,
@@ -896,6 +863,15 @@ FMayMatchInput(const CDSLOp *pattern, CExpression *input)
 		case EdslopLeftJoin:
 		case EdslopFullJoin:
 			return pattern->Eopid() == op;
+		case EdslopInnerApply:
+			// A legacy inner Apply can lower a Select before matching.
+			if (op == COperator::EopLogicalSelect) return true;
+			[[fallthrough]];
+		case EdslopLeftOuterApply:
+		case EdslopSemiApply:
+		case EdslopAntiApply:
+		case EdslopAntiApplyNotIn:
+			return pattern->Eopid() == op || CDSLJoinMatcher::FApplyAlias(pattern->Eopid(), op);
 		case EdslopFilter:
 		{
 			if (dslfilter::FSubqueryCarrier(op))
@@ -927,18 +903,60 @@ FMayMatchInput(const CDSLOp *pattern, CExpression *input)
 	}
 }
 
+// Check only the relation visible to the membership matcher. A pushed
+// comparison or correlated EXISTS can synthesize a different inner input.
+static BOOL
+FMayMatchMembership(EDslOpKind kind, CExpression *expr)
+{
+	const auto op = expr->Pop()->Eopid();
+	if (op == COperator::EopLogicalSelect && expr->Arity() == 2)
+	{
+		const auto quantifier = kind == EdslopAll ? COperator::EopScalarSubqueryAll
+												: COperator::EopScalarSubqueryAny;
+		return dslmatch::FAnyConjunct((*expr)[1], [&](CExpression *term) {
+			if (kind == EdslopInSubFilter && CDSLMatchView::FDirectExists(term)) return true;
+			return term->Pop()->Eopid() == quantifier && term->Arity() == 2 &&
+				CDSLProjMatcher::FDistinctCarrier((*term)[0]->Pop()->Eopid());
+		});
+	}
+	if (expr->Arity() != 3) return true;
+	if (kind == EdslopInSubFilter && op != COperator::EopLogicalLeftSemiJoin &&
+		(op != COperator::EopLogicalLeftSemiApplyIn || CUtils::FScalarConstTrue((*expr)[2])))
+		return true;
+	return CDSLProjMatcher::FDistinctCarrier((*expr)[1]->Pop()->Eopid());
+}
+
 BOOL
 CDSLRulePrefixIndex::SRuleEntry::FMayMatchShape(CExpression *expr) const
 {
 	const auto *source = m_prule->PfragSrc()->PopRoot();
 	if (source->Edslop() == EdslopAgg)
 		return FMayMatchInput(source, expr);
+	if (m_prule->FUsesTypedBindings() && source->UlChildren() == 2 && !expr->Pop()->FPattern())
+	{
+		const auto kind = source->Edslop();
+		const auto op = expr->Pop()->Eopid();
+		const auto *rhs = (*source)[1];
+		const BOOL distinct = EdslopProj == rhs->Edslop() && rhs->FDistinct();
+		if ((EdslopExists == kind || EdslopNotExists == kind) && !source->Pdrgpsym()->Size())
+		{
+			auto *inner = CDSLExistsMatcher::PexprInner(source, expr);
+			return inner && FMayMatchInput((*source)[0], (*expr)[0]) &&
+				(distinct ? CDSLProjMatcher::FDistinctCarrier(inner->Pop()->Eopid()) :
+					FMayMatchInput(rhs, inner));
+		}
+		if (distinct && (kind == EdslopAny || kind == EdslopAll || kind == EdslopInSubFilter))
+			return FMayMatchMembership(kind, expr);
+		if (CDSLOpKindTable::FApply(kind) && expr->Arity() == 3 &&
+			CDSLJoinMatcher::FApplyAlias(source->Eopid(), op) && op != COperator::EopLogicalLeftSemiApplyIn)
+			return FMayMatchInput((*source)[0], (*expr)[0]) && FMayMatchInput(rhs, (*expr)[1]);
+	}
 	if (m_prule->FUsesTypedBindings() && source->Eopid() == expr->Pop()->Eopid())
 	{
 		if (source->Edslop() == EdslopCompute && expr->Arity() == 2 && source->UlChildren() == 1)
 			return FMayMatchInput((*source)[0], (*expr)[0]);
 		if (source->Edslop() == EdslopFilter && expr->Arity() == 2 && (*expr)[1]->Pop()->FScalar())
-			return FMayMatchPredicate(m_prule, source, (*expr)[1]) &&
+			return CDSLMatcher::FMayMatchPredicate(m_prule, source, (*expr)[1]) &&
 				FMayMatchInput((*source)[0], (*expr)[0]);
 		// FMatchOn keeps both inputs positional. Key-based inner joins can reverse them.
 		if (expr->Arity() == 3 && source->UlChildren() == 2 &&
@@ -984,7 +1002,7 @@ CDSLRulePrefixIndex::SRuleEntry::FMayMatchShape(CExpression *expr) const
 		if (m_emptyOn[side] && (*expr)[side]->Pop()->FLogical() &&
 			!on->DeriveUsedColumns()->IsDisjoint((*expr)[side]->DeriveOutputColumns()))
 			return false;
-	return EdslopAntiJoinNotIn == source->Edslop() || FMayMatchPredicate(m_prule, source, on);
+	return EdslopAntiJoinNotIn == source->Edslop() || CDSLMatcher::FMayMatchPredicate(m_prule, source, on);
 }
 
 CDSLRuleArray *
@@ -1037,12 +1055,12 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 		{
 			// Only two-port filters without source patterns can recover a pushed-down predicate.
 			const BOOL complete = rule->Pexprdefs()->FHasMatchBindings();
-			if (complete && !FMayMatchPredicate(rule, source, scalar)) continue;
+			if (complete && !CDSLMatcher::FMayMatchPredicate(rule, source, scalar)) continue;
 			if (!FMayMatchJoinFilter(source, pexpr, complete, localOn)) continue;
 		}
-		if (!entry->FMayMatchShape(pexpr)) continue;
 		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&
 			!scalar->DeriveHasSubquery()) continue;
+		if (!entry->FMayMatchShape(pexpr)) continue;
 		rule->AddRef();
 		rules->Append(rule);
 	}
