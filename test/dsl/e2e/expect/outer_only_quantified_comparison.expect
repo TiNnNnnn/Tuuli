@@ -1,0 +1,47 @@
+{
+  "description": "Outer-only ANY and ALL retain comparison direction, duplicates, NULLs and empty input semantics.",
+  "plans": [
+    {
+      "name": "correlated",
+      "dsl": false,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "ALL ((a < b) = (SubPlan"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
+    }
+  ],
+  "rows": {
+    "dsl": false,
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "output": [
+      "all,1,2",
+      "any,1,2",
+      "empty_all,1,1",
+      "empty_all,1,1",
+      "empty_all,1,2",
+      "empty_all,2,2",
+      "empty_all,2,",
+      "empty_all,,3"
+    ],
+    "postgres_output": [
+      "all,1,2",
+      "any,1,2",
+      "empty_all,1,1",
+      "empty_all,1,1",
+      "empty_all,1,2",
+      "empty_all,2,2",
+      "empty_all,2,",
+      "empty_all,,3"
+    ]
+  }
+}

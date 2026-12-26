@@ -647,7 +647,8 @@ private:
 									  CColRefArray *pdrgpcrRequired);
 
 	// helper to add a project of bool constant
-	CDXLNode *PdxlnProjectBoolConst(CDXLNode *dxlnode, BOOL value);
+	CDXLNode *PdxlnProjectBoolConst(CDXLNode *dxlnode, BOOL value,
+								  CColRef **output = nullptr);
 
 	// helper to build a Result expression with project list restricted to required column
 	CDXLNode *PdxlnRestrictResult(CDXLNode *dxlnode, const CColRef *colref);

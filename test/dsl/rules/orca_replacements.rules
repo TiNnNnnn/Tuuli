@@ -326,15 +326,15 @@ SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4>(InnerJoin<p1 a2 a3>(Input<t2>,L
 # Rocq checked BAG_OUTCOME_EQ on captured instances under the stated guards.
 AntiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|AntiJoin<p0 a0 a1>(Input<t0>,Limit<n0 n1>(Input<t1>))|AttrsSub(a0,t0);AttrsNonEmpty(a0);AttrsEmpty(a1);Deterministic(p0);ErrorFree(p0,t1,t0);ScalarOne(n0);ScalarZero(n1)
 
-# Replace CXformLeftAntiSemiJoinNotIn2CrossProduct for an ALL comparison that
-# does not depend on the inner input. A non-empty inner keeps TRUE outer rows;
-# an empty inner keeps every outer row. The legacy OUTCOME_EQ certificate
-# (2026-09-05) uses base-table Inputs; complete captured-query lowering is pending.
-# Before bounding both probes, the legacy spelling had hash 44094ceb70214301.
-# STRENGTHENED legacy_hash=f70361e9c881f014; native expression proof: UNKNOWN; added: ErrorFree(t0)
-# Native-off SQL covers empty and nonempty inputs; CTE reader prefixes are kernel-checked.
-# Sharing both inputs can evaluate an otherwise unused column of either producer.
-AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|Union<a2 a3 a4>(Exists(Filter<p1 a5>(Input<t2>),Limit<n0 n1>(Input<t3>)),NotExists(Input<t4>,Limit<n0 n1>(Input<t5>)))|t2 := t0;t4 := t0;TableShared(t2,t4);t3 := t1;t5 := t1;TableShared(t3,t5);p1 := p0;a5 := a0;AttrsSub(a0,t0);AttrsEmpty(a1);OutputAttrs(a2,t0);a3 := a2;a4 := a2;Deterministic(p0);ErrorFree(p0,t1,t0);ScalarOne(n0);ScalarZero(n1)
+# PARTIAL_BINDING CXformLeftAntiSemiJoinNotIn2CrossProduct
+# A comparison independent of the inner columns observes only whether a
+# right row exists. AntiJoinNotIn keeps the ALL comparison and its NULLs.
+# Bounding the right input avoids a UNION and two shared CTEs without
+# evaluating the comparison when the right input is empty.
+# Both inputs and the comparison retain their safety guards.
+# Rocq checked BAG_OUTCOME_EQ on captured source and target instances.
+# Replaces 32e7c1e66aa23b61.
+AntiJoinNotIn<p0 a0 a1>(Input<t0>,Input<t1>)|AntiJoinNotIn<p0 a0 a1>(Input<t0>,Limit<n0 n1>(Input<t1>))|AttrsSub(a0,t0);AttrsEmpty(a1);Deterministic(p0);ErrorFree(p0,t1,t0);ScalarOne(n0);ScalarZero(n1)
 
 # Replace CXformInlineCTEConsumer. The table symbol is the consumer's existing
 # column-remapped inline definition; the same rule composes under Filter.

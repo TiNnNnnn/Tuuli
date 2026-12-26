@@ -4,13 +4,13 @@
     "xforms": [
       "CXformLeftAntiSemiJoinNotIn2CrossProduct"
     ],
-    "scope": "Left-only ALL comparison over safe shareable inputs with an empty right relation",
+    "scope": "Left-only ALL comparison over safe inputs with an empty right relation",
     "status": "verified_partial_replacement",
     "excluded_native_domains": [
       "Inputs or comparisons whose evaluation can raise an error"
     ],
     "dsl_rule_hashes": [
-      "32e7c1e66aa23b61"
+      "5baee5ce239087a1"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "trace": true,
       "policy": "isolate_notin_crossproduct.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+        "\"status\":\"applied\",\"rule_hash\":\"5baee5ce239087a1\""
       ]
     },
     {
@@ -39,7 +39,7 @@
       ],
       "not_contains": [
         "Xform: CXformLeftAntiSemiJoinNotIn2CrossProduct",
-        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+        "\"status\":\"applied\",\"rule_hash\":\"5baee5ce239087a1\""
       ]
     },
     {
@@ -51,26 +51,18 @@
       ],
       "policy": "isolate_notin_crossproduct.policy",
       "stats_experiment": "notin_crossproduct_empty.yaml",
-      "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
-      "execution_observation": {
-        "append_output_source": "t0",
-        "reader_startup": true,
-        "first_row_readers": [
-          "r/0/1/0",
-          "r/1/1/0"
-        ]
-      },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+        "\"status\":\"applied\",\"rule_hash\":\"5baee5ce239087a1\""
       ],
       "not_contains": [
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "DSL_CTE_BINDING"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "32e7c1e66aa23b61",
+          "rule_hash": "5baee5ce239087a1",
           "operators": [
             "CLogicalLeftAntiSemiJoinNotIn",
             "CLogicalGet",
@@ -80,18 +72,12 @@
           ],
           "source_fingerprint": "f1844b8d4ce5d896",
           "target_operators": [
-            "CLogicalCTEAnchor",
-            "CLogicalCTEAnchor",
-            "CLogicalUnionAll",
-            "CLogicalSelect",
-            "CLogicalSelect",
-            "CLogicalCTEConsumer",
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
             "CLogicalLimit",
-            "CLogicalCTEConsumer",
-            "CLogicalSelect",
-            "CLogicalCTEConsumer",
             "CLogicalLimit",
-            "CLogicalCTEConsumer"
+            "CLogicalSelect",
+            "CLogicalGet"
           ]
         }
       ],
@@ -116,32 +102,22 @@
       ],
       "policy": "isolate_notin_crossproduct_chain.policy",
       "stats_experiment": "notin_crossproduct_empty.yaml",
-      "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
-      "execution_observation": {
-        "append_output_source": "t0",
-        "reader_startup": true,
-        "first_row_readers": [
-          "r/0/1/0",
-          "r/1/1/0"
-        ]
-      },
       "contains": [
-        "Nested Loop (actual rows=0.00 loops=1)",
-        "Materialize (actual rows=1.00 loops=1)",
-        "Limit (actual rows=0.00 loops=6)",
-        "Rows Removed by Filter: 5",
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
-        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+        "\"status\":\"applied\",\"rule_hash\":\"5baee5ce239087a1\"",
+        " = (SubPlan 1).col1))",
+        "Seq Scan on dsl_eq_right r (actual rows=0.00 loops=6)"
       ],
       "not_contains": [
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "DSL_CTE_BINDING"
       ],
       "rule_edges": [
         {
           "src_rule": "2341400db5967a6f",
-          "dst_rule": "32e7c1e66aa23b61",
+          "dst_rule": "5baee5ce239087a1",
           "target_path": "r",
           "dst_binding_path": "r",
           "relation": "memo_consumes",
@@ -153,7 +129,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "32e7c1e66aa23b61",
+          "rule_hash": "5baee5ce239087a1",
           "operators": [
             "CLogicalLeftAntiSemiJoinNotIn",
             "CLogicalGet",
@@ -163,18 +139,12 @@
           ],
           "source_fingerprint": "f1844b8d4ce5d896",
           "target_operators": [
-            "CLogicalCTEAnchor",
-            "CLogicalCTEAnchor",
-            "CLogicalUnionAll",
-            "CLogicalSelect",
-            "CLogicalSelect",
-            "CLogicalCTEConsumer",
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
             "CLogicalLimit",
-            "CLogicalCTEConsumer",
-            "CLogicalSelect",
-            "CLogicalCTEConsumer",
             "CLogicalLimit",
-            "CLogicalCTEConsumer"
+            "CLogicalSelect",
+            "CLogicalGet"
           ]
         }
       ],
@@ -201,7 +171,7 @@
         "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+        "\"status\":\"applied\",\"rule_hash\":\"5baee5ce239087a1\""
       ]
     },
     {
@@ -214,7 +184,7 @@
       "policy": "isolate_notin_crossproduct.policy",
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
-        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\""
+        "\"status\":\"applied\",\"rule_hash\":\"5baee5ce239087a1\""
       ]
     }
   ],

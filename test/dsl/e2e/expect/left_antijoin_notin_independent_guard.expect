@@ -13,11 +13,11 @@
       "native_observation": "source_row_stream",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
-        "\"rule_hash\":\"32e7c1e66aa23b61\",\"binding_attempts\":0,",
+        "\"rule_hash\":\"5baee5ce239087a1\",\"binding_attempts\":0,",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\"",
+        "\"status\":\"applied\",\"rule_hash\":\"5baee5ce239087a1\"",
         "Xform: CXformLeftAntiSemiJoinNotIn2CrossProduct",
         "Falling back to Postgres",
         "Xform: CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotInNoCorrelations"

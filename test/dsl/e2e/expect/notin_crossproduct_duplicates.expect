@@ -12,31 +12,23 @@
       ],
       "policy": "isolate_notin_crossproduct_chain.policy",
       "stats_experiment": "notin_crossproduct_nonempty.yaml",
-      "native_observation": "shared_input_prefixes",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
-      "execution_observation": {
-        "append_output_source": "t0",
-        "reader_startup": true,
-        "first_row_readers": [
-          "r/0/1/0",
-          "r/1/1/0"
-        ]
-      },
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"2341400db5967a6f\"",
-        "\"status\":\"applied\",\"rule_hash\":\"32e7c1e66aa23b61\"",
-        "Nested Loop (actual rows=4.00 loops=1)",
-        "Materialize (actual rows=4.00 loops=1)",
+        "\"status\":\"applied\",\"rule_hash\":\"5baee5ce239087a1\"",
+        "Nested Loop Anti Join (actual rows=4.00 loops=1)",
+        "Join Filter: ((l.a = l.b) IS NOT FALSE)",
         "Limit (actual rows=1.00 loops=7)"
       ],
       "not_contains": [
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "DSL_CTE_BINDING"
       ],
       "rule_edges": [
         {
           "src_rule": "2341400db5967a6f",
-          "dst_rule": "32e7c1e66aa23b61",
+          "dst_rule": "5baee5ce239087a1",
           "target_path": "r",
           "dst_binding_path": "r",
           "relation": "memo_consumes",
@@ -48,7 +40,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "32e7c1e66aa23b61",
+          "rule_hash": "5baee5ce239087a1",
           "operators": [
             "CLogicalLeftAntiSemiJoinNotIn",
             "CLogicalGet",
@@ -57,18 +49,11 @@
           ],
           "source_fingerprint": "1889078f22a43d7f",
           "target_operators": [
-            "CLogicalCTEAnchor",
-            "CLogicalCTEAnchor",
-            "CLogicalUnionAll",
-            "CLogicalSelect",
-            "CLogicalSelect",
-            "CLogicalCTEConsumer",
+            "CLogicalLeftAntiSemiJoinNotIn",
+            "CLogicalGet",
             "CLogicalLimit",
-            "CLogicalCTEConsumer",
-            "CLogicalSelect",
-            "CLogicalCTEConsumer",
             "CLogicalLimit",
-            "CLogicalCTEConsumer"
+            "CLogicalGet"
           ]
         }
       ]

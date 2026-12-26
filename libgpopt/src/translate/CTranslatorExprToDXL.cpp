@@ -3887,7 +3887,17 @@ CTranslatorExprToDXL::PdxlnQuantifiedSubplan(
 		}
 	}
 
-	CDXLNode *inner_dxlnode = PdxlnRestrictResult(pdxlnInnerChild, pcrInner);
+	// An outer-only ANY/ALL comparison still runs once per inner row. Project
+	// TRUE as its PARAM_EXEC witness: (test = TRUE) preserves UNKNOWN, and an
+	// empty input still produces no comparisons.
+	CColRef *witness = nullptr;
+	CDXLNode *inner_dxlnode = nullptr;
+	if (!fCorrelatedLOJ && COperator::EopScalarCmp == pexprScalar->Pop()->Eopid() &&
+		pexprInner->DeriveOutputColumns()->IsDisjoint(pexprScalar->DeriveUsedColumns()) &&
+		(*pexprCorrelatedNLJoin)[0]->DeriveOutputColumns()->ContainsAll(pexprScalar->DeriveUsedColumns()))
+		inner_dxlnode = PdxlnProjectBoolConst(pdxlnInnerChild, true, &witness);
+	else
+		inner_dxlnode = PdxlnRestrictResult(pdxlnInnerChild, pcrInner);
 	pcrInner->Release();
 	if (nullptr == inner_dxlnode)
 	{
@@ -3927,7 +3937,12 @@ CTranslatorExprToDXL::PdxlnQuantifiedSubplan(
 	// that boundary contract using the metadata commutator, not the same operator
 	// with swapped arguments (which would change inequalities).
 	CAutoRef<CExpression> oriented;
-	if (!outerParam && COperator::EopScalarCmp == pexprScalar->Pop()->Eopid())
+	if (witness)
+	{
+		pexprScalar->AddRef();
+		oriented = CUtils::PexprScalarEqCmp(m_mp, pexprScalar, witness);
+	}
+	else if (!outerParam && COperator::EopScalarCmp == pexprScalar->Pop()->Eopid())
 	{
 		CColRefSet *inner_columns = pexprInner->DeriveOutputColumns();
 		CColRefSet *left_used = (*pexprScalar)[0]->DeriveUsedColumns();
@@ -3961,7 +3976,7 @@ CTranslatorExprToDXL::PdxlnQuantifiedSubplan(
 
 	// add to hashmap
 	BOOL fRes GPOS_ASSERTS_ONLY =
-		m_phmcrdxln->Insert((*pdrgpcrInner)[0], pdxlnSubPlan);
+		m_phmcrdxln->Insert(witness ? witness : (*pdrgpcrInner)[0], pdxlnSubPlan);
 	GPOS_ASSERT(fRes);
 
 	return pdxlnSubPlan;
@@ -3976,7 +3991,7 @@ CTranslatorExprToDXL::PdxlnQuantifiedSubplan(
 //
 //---------------------------------------------------------------------------
 CDXLNode *
-CTranslatorExprToDXL::PdxlnProjectBoolConst(CDXLNode *dxlnode, BOOL value)
+CTranslatorExprToDXL::PdxlnProjectBoolConst(CDXLNode *dxlnode, BOOL value, CColRef **output)
 {
 	GPOS_ASSERT(nullptr != dxlnode);
 
@@ -3990,6 +4005,7 @@ CTranslatorExprToDXL::PdxlnProjectBoolConst(CDXLNode *dxlnode, BOOL value)
 	CDXLScalarConstValue *pdxlopConstValue =
 		GPOS_NEW(m_mp) CDXLScalarConstValue(m_mp, dxl_datum);
 	CColRef *colref = m_pcf->PcrCreate(pmdtypebool, default_type_modifier);
+	if (output) *output = colref;
 	CDXLNode *pdxlnPrEl =
 		PdxlnProjElem(colref, GPOS_NEW(m_mp) CDXLNode(m_mp, pdxlopConstValue));
 
