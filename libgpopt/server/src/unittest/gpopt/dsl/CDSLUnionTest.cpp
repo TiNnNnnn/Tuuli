@@ -88,17 +88,17 @@ static constexpr const CHAR *unionDedupRule =
 	"t2 := t0;t3 := t1;a3 := a0;s1 := s0;a4 := a0;s2 := s0;a5 := a1;a6 := a2";
 
 #define GPOPT_DSL_UNION_OUTPUT_DEDUP_RULE                              \
-	"Union*<a0 s0>(Input<t0>,Input<t1>)|"                               \
-	"Proj*<a1 s1>(Union<a2 s2>(Input<t2>,Input<t3>))|"                  \
-	"TableEq(t2,t0);TableEq(t3,t1);AttrsEq(a1,a0);SchemaEq(s1,s0);"    \
-	"AttrsEq(a2,a0);SchemaEq(s2,s0)"
+	"Union*<a0 s0>(Input<t0>,Input<t1>)|"                             \
+	"Proj*<a1 s1>(Union<a2 s2>(Input<t2>,Input<t3>))|"                \
+	"t2 := t0;t3 := t1;a1 := a0;s1 := s0;"                            \
+	"a2 := a0;s2 := s0"
 
 #define GPOPT_DSL_PUSH_DEDUP_BELOW_UNION_ALL_RULE                      \
-	"Union*<a0 s0>(Input<t0>,Input<t1>)|"                               \
-	"Union*<a1 s1>(Proj*<a2 s2>(Input<t2>),"                            \
-	"Proj*<a3 s3>(Input<t3>))|"                                        \
-	"TableEq(t2,t0);TableEq(t3,t1);AttrsEq(a1,a0);SchemaEq(s1,s0);"    \
-	"AttrsEq(a2,a0);SchemaEq(s2,s0);AttrsEq(a3,a0);SchemaEq(s3,s0)"
+	"Union*<a0 s0 a4 a5>(Input<t0>,Input<t1>)|"                       \
+	"Union*<a1 s1 a2 a3>(Proj*<a2 s2>(Input<t2>),"                    \
+	"Proj*<a3 s3>(Input<t3>))|"                                       \
+	"t2 := t0;t3 := t1;a1 := a0;s1 := s0;"                            \
+	"a2 := a4;a3 := a5;SchemaFromAttrs(s2,a2);SchemaFromAttrs(s3,a3)"
 
 #define GPOPT_DSL_PUSH_GROUPING_BELOW_UNION_RULE                       \
 	"Proj*<a0 s0>(Union*<a1 s1 a10 a11>(Input<t0>,Input<t1>))|"         \
@@ -147,10 +147,10 @@ static constexpr const CHAR *unionDedupRule =
 	"AttrsEq(a2,a0);AttrsEq(a3,a1);SchemaEq(s2,s0);SchemaEq(s3,s1)"
 
 static CDSLRule *
-PdslruleParseLocal(CMemoryPool *mp, const CHAR *szDsl)
+PdslruleParseLocal(CMemoryPool *mp, const CHAR *szDsl, EDslSyntax syntax = EDslSyntax::V2)
 {
 	CWStringDynamic strErr(mp);
-	return CDSLRuleParser::PdslruleParse(mp, szDsl, "EQ", &strErr);
+	return CDSLRuleParser::PdslruleParse(mp, szDsl, "EQ", &strErr, syntax);
 }
 
 static CColRefArray *
@@ -422,17 +422,18 @@ EresExplicitSetOpInputMaps()
 		COperator::EopLogicalIntersectAll, COperator::EopLogicalIntersect,
 		COperator::EopLogicalDifferenceAll, COperator::EopLogicalDifference};
 	for (ULONG k = 0; k < GPOS_ARRAY_SIZE(kinds); ++k)
-		for (ULONG variant = 0; variant < 4; ++variant)
+		for (ULONG variant = 0; variant < 5; ++variant)
 		{
 			CAutoMemoryPool amp;
 			CMemoryPool *mp = amp.Pmp();
 			CDSLTestFixture fix(mp);
 			const std::string text = std::string(names[k]) +
 				"<a0 s0 a1 a2>(Input<t0>,Input<t1>)|" + names[k] +
-				"<a3 s1 a4 a5>(Input<t2>,Input<t3>)|AttrsEq(a3,a0);SchemaEq(s1,s0);" +
+				"<a3 s1 a4 a5>(Input<t2>,Input<t3>)|s1 := s0;" +
+				(variant == 4 ? "a3 := a2;" : "a3 := a0;") +
 				(variant == 3
-				 ? "TableEq(t2,t1);TableEq(t3,t0);AttrsEq(a4,a2);AttrsEq(a5,a1)"
-				 : "TableEq(t2,t0);TableEq(t3,t1);AttrsEq(a4,a1);OutputAttrs(a5,t1)");
+				 ? "t2 := t1;t3 := t0;a4 := a2;a5 := a1"
+				 : "t2 := t0;t3 := t1;a4 := a1;OutputAttrs(a5,t1)");
 			CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, text.c_str()));
 			GPOS_UNITTEST_ASSERT(nullptr != rule.Value());
 			CColRefArray *left_cols = nullptr, *right_cols = nullptr;
@@ -452,7 +453,7 @@ EresExplicitSetOpInputMaps()
 			GPOS_UNITTEST_ASSERT(checker.FCheck(rule.Value(), model.Value()));
 			CDSLInstantiator instantiator(mp);
 			CAutoRef<CExpression> target(instantiator.PexprInstantiate(rule.Value(), model.Value()));
-			if (variant == 2)
+			if (variant == 2 || variant == 4)
 			{
 				GPOS_UNITTEST_ASSERT(nullptr == target.Value());
 				continue;
@@ -544,15 +545,11 @@ EresTypedGroupingSetMaps()
 		const std::string text = std::string("Proj*<a0 s0>(") +
 			(distinct ? "Union*" : "Union") + "<a1 s1 a10 a11>(Input<t0>,Input<t1>))|" +
 			(explicit_maps ? "Union*<a2 s2 a12 a13>" : "Union*<a2 s2>") +
-			"(Proj*<a3 s3>(Input<t2>),Proj*<a4 s4>(Input<t3>))|" +
-			(explicit_maps
-				? std::string("t2 := t0;t3 := t1;a3 := a0;s3 := s0;a4 := a0;s4 := s0;") +
-					(full_output ? "a2 := a1;s2 := s1" : "a2 := a0;s2 := s0") + ";a12 := a2;a13 := a2"
-				: std::string("TableEq(t2,t0);TableEq(t3,t1);AttrsEq(a3,a0);SchemaEq(s3,s0);AttrsEq(a4,a0);SchemaEq(s4,s0);") +
-					(full_output ? "AttrsEq(a2,a1);SchemaEq(s2,s1)" : "AttrsEq(a2,a0);SchemaEq(s2,s0)"));
-		CWStringDynamic error(mp);
-		CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, text.c_str(), "EQ", &error));
-		if (nullptr == rule.Value()) GPOS_TRACE(error.GetBuffer());
+			"(Proj*<a3 s3>(Input<t2>),Proj*<a4 s4>(Input<t3>))|"
+			"t2 := t0;t3 := t1;a3 := a0;s3 := s0;a4 := a0;s4 := s0;" +
+			(full_output ? "a2 := a1;s2 := s1" : "a2 := a0;s2 := s0") +
+			(explicit_maps ? ";a12 := a2;a13 := a2" : "");
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, text.c_str()));
 		GPOS_UNITTEST_ASSERT(nullptr != rule.Value());
 		CColRefArray *lc = nullptr, *rc = nullptr;
 		CAutoRef<CExpression> left(fix.PexprLogicalGet("group_set_left", 2, &lc));
@@ -1068,7 +1065,8 @@ CDSLUnionTest::EresUnittest_SetOpKindsMatchAndInstantiate()
 			CAutoRef<CDSLRule> rejected(PdslruleParseLocal(mp, unspecified.c_str()));
 			GPOS_UNITTEST_ASSERT(nullptr == rejected.Value());
 		}
-		CDSLRule *prule = PdslruleParseLocal(mp, text.c_str());
+		CDSLRule *prule = PdslruleParseLocal(mp, text.c_str(),
+			bindings ? EDslSyntax::V2 : EDslSyntax::Compat);
 		CColRefArray *pdrgpcrLeft = nullptr, *pdrgpcrRight = nullptr;
 		CExpression *pexprLeft =
 			fix.PexprLogicalGet("set_left", 2, &pdrgpcrLeft);
@@ -1705,9 +1703,9 @@ CDSLUnionTest::EresUnittest_MatchAndDistinctGate()
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
 	CDSLRule *pruleAll =
-		PdslruleParseLocal(mp, GPOPT_DSL_UNION_IDENTITY_RULE);
+		PdslruleParseLocal(mp, GPOPT_DSL_UNION_IDENTITY_RULE, EDslSyntax::Compat);
 	CDSLRule *pruleDistinct =
-		PdslruleParseLocal(mp, GPOPT_DSL_UNION_DISTINCT_RULE);
+		PdslruleParseLocal(mp, GPOPT_DSL_UNION_DISTINCT_RULE, EDslSyntax::Compat);
 	CExpression *pexprLeft = nullptr, *pexprRight = nullptr, *pexprAll = nullptr;
 	BuildTwoGetUnion(fix, false, &pexprLeft, &pexprRight, &pexprAll);
 	CDSLMatcher matcher(mp);
@@ -1964,7 +1962,7 @@ EresInstantiateSimpleUnion(BOOL fSwap)
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule = PdslruleParseLocal(
 		mp, fSwap ? GPOPT_DSL_UNION_SWAP_RULE
-				  : GPOPT_DSL_UNION_IDENTITY_RULE);
+				  : GPOPT_DSL_UNION_IDENTITY_RULE, EDslSyntax::Compat);
 	CExpression *pexprLeft = nullptr, *pexprRight = nullptr, *pexprSource = nullptr;
 	BuildTwoGetUnion(fix, false, &pexprLeft, &pexprRight, &pexprSource);
 	CDSLModel *pmodel = GPOS_NEW(mp) CDSLModel(mp);
@@ -2077,7 +2075,7 @@ CDSLUnionTest::EresUnittest_RejectsRemapAcrossOptimizerGbAgg()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
-	CDSLRule *prule = PdslruleParseLocal(mp, GPOPT_DSL_UNION_SWAP_RULE);
+	CDSLRule *prule = PdslruleParseLocal(mp, GPOPT_DSL_UNION_SWAP_RULE, EDslSyntax::Compat);
 	CColRefArray *pdrgpcr0 = nullptr, *pdrgpcr1 = nullptr;
 	CExpression *pexprGet0 = fix.PexprLogicalGet("ugb0", 1, &pdrgpcr0);
 	CExpression *pexprGet1 = fix.PexprLogicalGet("ugb1", 1, &pdrgpcr1);
@@ -2134,7 +2132,7 @@ EresCorpusProjectRule(BOOL fDistinctProjects)
 	CDSLTestFixture fix(mp);
 	CDSLRule *prule = PdslruleParseLocal(
 		mp, fDistinctProjects ? GPOPT_DSL_UNION_CORPUS_DEDUP_RULE
-						 : GPOPT_DSL_UNION_CORPUS_PROJ_RULE);
+						 : GPOPT_DSL_UNION_CORPUS_PROJ_RULE, EDslSyntax::Compat);
 	CColRefArray *pdrgpcr0 = nullptr, *pdrgpcr1 = nullptr;
 	CExpression *pexprGet0 = fix.PexprLogicalGet("cp0", 1, &pdrgpcr0);
 	CExpression *pexprGet1 = fix.PexprLogicalGet("cp1", 1, &pdrgpcr1);

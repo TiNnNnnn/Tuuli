@@ -342,12 +342,11 @@ CExpression *
 CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 								  const CDSLModel *pmodel) const
 {
-	if (2 != pop->UlChildren() || nullptr == pop->Pdrgpsym() ||
-		(0 != pop->Pdrgpsym()->Size() && 2 != pop->Pdrgpsym()->Size() &&
-		 4 != pop->Pdrgpsym()->Size()))
-	{
+	const auto *symbols = pop->Pdrgpsym();
+	if (2 != pop->UlChildren() || !symbols ||
+		(0 != symbols->Size() && 2 != symbols->Size() && 4 != symbols->Size()))
 		return nullptr;
-	}
+	const BOOL explicitMaps = 4 == symbols->Size();
 
 	CExpression *pexprLeft = PexprBuild((*pop)[0], pmodel);
 	CExpression *pexprRight = PexprBuild((*pop)[1], pmodel);
@@ -361,8 +360,19 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 	CExpressionArray *pdrgpexprBindings = pmodel->PdrgpexprUnionBindings();
 	CExpression *rgpexprTarget[2] = {pexprLeft, pexprRight};
 	CExpression *grouped = nullptr;
-	CColRefArray *declaredOutput = 2 <= pop->Pdrgpsym()->Size()
-		? PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[0]), pmodel) : nullptr;
+	// Check the ordered output once for both captured and newly constructed sets.
+	CColRefArray *declaredOutput = nullptr;
+	if (symbols->Size())
+	{
+		declaredOutput = PdrgpcrResolveCols((*symbols)[0], pmodel);
+		auto *schema = PdrgpcrResolveCols((*symbols)[1], pmodel);
+		if (!declaredOutput || !schema || !CColRef::Equals(declaredOutput, schema))
+		{
+			pexprLeft->Release();
+			pexprRight->Release();
+			return nullptr;
+		}
+	}
 	for (ULONG i = 0; declaredOutput && pdrgpexprBindings && i < pdrgpexprBindings->Size(); ++i)
 	{
 		auto *binding = (*pdrgpexprBindings)[i];
@@ -377,6 +387,24 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 		}
 		if (addsGrouping)
 			grouped = binding;
+	}
+
+	// Resolve positional maps once. An unchanged arm already has the ordered vector.
+	CAutoRef<CColRefArray> maps[2];
+	if (explicitMaps)
+	{
+		for (ULONG i = 0; i < 2; ++i)
+		{
+			auto *cols = PdrgpcrResolveCols((*symbols)[2 + i], pmodel);
+			if (!cols) continue;
+			if (FColSetContainsArray(rgpexprTarget[i]->DeriveOutputColumns(), cols))
+			{
+				cols->AddRef();
+				maps[i] = cols;
+			}
+			else
+				maps[i] = PdrgpcrMapToTarget((*pop)[i], rgpexprTarget[i], cols, pmodel);
+		}
 	}
 
 	CColRefArray *pdrgpcrOutput = nullptr;
@@ -400,133 +428,75 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 			popSource->PdrgpdrgpcrInput();
 		if (2 != pdrgpdrgpcrCandidateInput->Size() ||
 			(0 == pdrgpcrCandidateOutput->Size() &&
-			 (EdslopUnion != pop->Edslop() || 4 != pop->Pdrgpsym()->Size())))
-		{
+			 (EdslopUnion != pop->Edslop() || !explicitMaps)) ||
+			(declaredOutput && !CColRef::Equals(declaredOutput, pdrgpcrCandidateOutput)))
 			continue;
-		}
-		if (2 <= pop->Pdrgpsym()->Size())
-		{
-			if (nullptr == declaredOutput || !CColRef::Equals(declaredOutput, pdrgpcrCandidateOutput))
-			{
-				continue;
-			}
-		}
 
-		BOOL rgfFits[2][2];
-		for (ULONG ulTarget = 0; ulTarget < 2; ulTarget++)
+		auto fits = [&](ULONG target, ULONG source) {
+			auto *input = (*pdrgpdrgpcrCandidateInput)[source];
+			auto *mapped = maps[target].Value();
+			return input->Size() == pdrgpcrCandidateOutput->Size() &&
+				(!explicitMaps || (mapped && CColRef::Equals(mapped, input))) &&
+				FColSetContainsArray(rgpexprTarget[target]->DeriveOutputColumns(), input);
+		};
+		if (!(fits(0, 0) && fits(1, 1)))
 		{
-			CColRefSet *pcrsTarget =
-				rgpexprTarget[ulTarget]->DeriveOutputColumns();
-			// Four-slot templates declare the positional input maps. Reuse a
-			// source map only if it is the declared map, not merely available
-			// in the target's unordered output set.
-			CColRefArray *declared = 4 == pop->Pdrgpsym()->Size()
-				? PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[2 + ulTarget]), pmodel)
-				: nullptr;
-			CColRefArray *mapped = nullptr == declared ? nullptr
-				: PdrgpcrMapToTarget((*pop)[ulTarget], rgpexprTarget[ulTarget], declared, pmodel);
-			for (ULONG ulSource = 0; ulSource < 2; ulSource++)
-			{
-				CColRefArray *pdrgpcrInput =
-					(*pdrgpdrgpcrCandidateInput)[ulSource];
-				rgfFits[ulTarget][ulSource] =
-					pdrgpcrInput->Size() == pdrgpcrCandidateOutput->Size() &&
-					FColSetContainsArray(pcrsTarget, pdrgpcrInput) &&
-					(4 != pop->Pdrgpsym()->Size() ||
-					 (nullptr != mapped && CColRef::Equals(mapped, pdrgpcrInput)));
-			}
-			CRefCount::SafeRelease(mapped);
-		}
-
-		if (rgfFits[0][0] && rgfFits[1][1])
-		{
-			pdrgpcrOutput = pdrgpcrCandidateOutput;
-			rgpdrgpcrInput[0] = (*pdrgpdrgpcrCandidateInput)[0];
-			rgpdrgpcrInput[1] = (*pdrgpdrgpcrCandidateInput)[1];
-			break;
-		}
-		if (rgfFits[0][1] && rgfFits[1][0])
-		{
-			pdrgpcrOutput = pdrgpcrCandidateOutput;
-			// Keep the source maps until the swapped branches are built.
-			rgpdrgpcrInput[0] = (*pdrgpdrgpcrCandidateInput)[0];
-			rgpdrgpcrInput[1] = (*pdrgpdrgpcrCandidateInput)[1];
+			if (!fits(0, 1) || !fits(1, 0)) continue;
 			swapped = true;
-			break;
 		}
+		// Keep source order until the swapped branches are built.
+		pdrgpcrOutput = pdrgpcrCandidateOutput;
+		rgpdrgpcrInput[0] = (*pdrgpdrgpcrCandidateInput)[0];
+		rgpdrgpcrInput[1] = (*pdrgpdrgpcrCandidateInput)[1];
+		break;
 	}
 
-	// A target SetOp may be newly introduced rather than a reshaping of a
-	// source SetOp (Join-over-Union distribution is the canonical example).
-	// Its explicit full-row output binding supplies the stable output order;
-	// derive each input array by following Input-copy and source-SetOp positional
-	// correspondences through the already-built target branch.
-	if (nullptr == pdrgpcrOutput && 2 <= pop->Pdrgpsym()->Size())
+	// For a new set, two-slot templates map each arm from the output vector.
+	if (!pdrgpcrOutput && declaredOutput)
 	{
-		const CDSLSymbol *psymAttrs = PsymResolve((*pop->Pdrgpsym())[0]);
-		const CDSLSymbol *psymSchema = PsymResolve((*pop->Pdrgpsym())[1]);
-		CColRefArray *pdrgpcrAttrs =
-			PdrgpcrResolveCols(psymAttrs, pmodel);
-		CColRefArray *pdrgpcrSchema =
-			PdrgpcrResolveCols(psymSchema, pmodel);
-		if (nullptr != pdrgpcrAttrs && nullptr != pdrgpcrSchema &&
-			CColRef::Equals(pdrgpcrAttrs, pdrgpcrSchema))
+		for (ULONG i = 0; i < 2; ++i)
+			rgpdrgpcrInput[i] = explicitMaps ? maps[i].Reset()
+				: PdrgpcrMapToTarget((*pop)[i], rgpexprTarget[i], declaredOutput, pmodel);
+		BOOL valid = nullptr != rgpdrgpcrInput[0] && nullptr != rgpdrgpcrInput[1];
+		BOOL freshen_right = false;
+		for (ULONG child = 0; valid && child < 2; ++child)
 		{
-			CColRefArray *pdrgpcrLeftAttrs = 4 == pop->Pdrgpsym()->Size()
-				? PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[2]), pmodel)
-				: pdrgpcrAttrs;
-			CColRefArray *pdrgpcrRightAttrs = 4 == pop->Pdrgpsym()->Size()
-				? PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[3]), pmodel)
-				: pdrgpcrAttrs;
-			rgpdrgpcrInput[0] = nullptr == pdrgpcrLeftAttrs
-				? nullptr
-				: PdrgpcrMapToTarget((*pop)[0], pexprLeft,
-								 pdrgpcrLeftAttrs, pmodel);
-			rgpdrgpcrInput[1] = nullptr == pdrgpcrRightAttrs
-				? nullptr
-				: PdrgpcrMapToTarget((*pop)[1], pexprRight,
-								 pdrgpcrRightAttrs, pmodel);
-			BOOL valid = nullptr != rgpdrgpcrInput[0] && nullptr != rgpdrgpcrInput[1];
-			BOOL freshen_right = false;
-			for (ULONG child = 0; valid && child < 2; ++child)
+			valid = rgpdrgpcrInput[child]->Size() == declaredOutput->Size();
+			for (ULONG col = 0; valid && col < declaredOutput->Size(); ++col)
 			{
-				valid = rgpdrgpcrInput[child]->Size() == pdrgpcrAttrs->Size();
-				for (ULONG col = 0; valid && col < pdrgpcrAttrs->Size(); ++col)
-				{
-					CColRef *input = (*rgpdrgpcrInput[child])[col];
-					CColRef *output = (*pdrgpcrAttrs)[col];
-					valid = input->RetrieveType()->MDId()->Equals(output->RetrieveType()->MDId()) &&
-						input->TypeModifier() == output->TypeModifier();
-					for (ULONG i = 0; valid && child == 1 && i < pdrgpcrAttrs->Size(); ++i)
-						freshen_right |= input == (*pdrgpcrAttrs)[i];
-				}
+				CColRef *input = (*rgpdrgpcrInput[child])[col];
+				CColRef *output = (*declaredOutput)[col];
+				valid = input->RetrieveType()->MDId()->Equals(output->RetrieveType()->MDId()) &&
+					input->TypeModifier() == output->TypeModifier();
+				for (ULONG i = 0; valid && child == 1 && i < declaredOutput->Size(); ++i)
+					freshen_right |= input == (*declaredOutput)[i];
 			}
-			const BOOL aliasAggregate = valid && freshen_right && FContainsGbAgg(pexprRight);
-			// A source SetOp with overlapping input identities may map them to different
-			// positions. An alias on its rebuilt branch cannot resolve that ambiguity.
-			if (aliasAggregate && nullptr != pdrgpexprBindings && 0 != pdrgpexprBindings->Size())
-				valid = false;
-			if (valid)
+		}
+		const BOOL aliasAggregate = valid && freshen_right && FContainsGbAgg(pexprRight);
+		// A source SetOp with overlapping input identities may map them to different
+		// positions. An alias on its rebuilt branch cannot resolve that ambiguity.
+		if (aliasAggregate && nullptr != pdrgpexprBindings && 0 != pdrgpexprBindings->Size())
+			valid = false;
+		if (valid)
+		{
+			// Explicit projections can restore the same schema in both
+			// branches; ORCA requires fresh identities in non-first inputs.
+			if (freshen_right)
 			{
-				// Explicit projections can restore the same schema in both
-				// branches; ORCA requires fresh identities in non-first inputs.
-				if (freshen_right)
-				{
-					CColRefArray *fresh = aliasAggregate
-						? PdrgpcrAliasSetOpChild(m_mp, pexprRight, rgpdrgpcrInput[1])
-						: PdrgpcrFreshenSetOpChild(pop, pexprRight, rgpdrgpcrInput[1]);
-					rgpexprTarget[1] = pexprRight;
-					rgpdrgpcrInput[1]->Release();
-					rgpdrgpcrInput[1] = fresh;
-				}
-				pdrgpcrOutput = pdrgpcrAttrs;
-				fOwnsInputMappings = true;
+				CColRefArray *fresh = aliasAggregate
+					? PdrgpcrAliasSetOpChild(m_mp, pexprRight, rgpdrgpcrInput[1])
+					: PdrgpcrFreshenSetOpChild(pop, pexprRight, rgpdrgpcrInput[1]);
+				rgpexprTarget[1] = pexprRight;
+				rgpdrgpcrInput[1]->Release();
+				rgpdrgpcrInput[1] = fresh;
 			}
-			else
-			{
-				CRefCount::SafeRelease(rgpdrgpcrInput[0]);
-				CRefCount::SafeRelease(rgpdrgpcrInput[1]);
-			}
+			pdrgpcrOutput = declaredOutput;
+			fOwnsInputMappings = true;
+		}
+		else
+		{
+			CRefCount::SafeRelease(rgpdrgpcrInput[0]);
+			CRefCount::SafeRelease(rgpdrgpcrInput[1]);
 		}
 	}
 
@@ -535,28 +505,6 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 		pexprLeft->Release();
 		pexprRight->Release();
 		return nullptr;
-	}
-
-	// The optional Union output symbols describe the complete ordered set-op
-	// row.  Do not silently accept a target declaration that resolves to some
-	// other columns: that would make the textual rule stronger than the
-	// instantiated expression.  Legacy Union(...) rules have no such contract.
-	if (2 <= pop->Pdrgpsym()->Size())
-	{
-		const CDSLSymbol *psymAttrs = PsymResolve((*pop->Pdrgpsym())[0]);
-		const CDSLSymbol *psymSchema = PsymResolve((*pop->Pdrgpsym())[1]);
-		CColRefArray *pdrgpcrAttrs =
-			PdrgpcrResolveCols(psymAttrs, pmodel);
-		CColRefArray *pdrgpcrSchema =
-			PdrgpcrResolveCols(psymSchema, pmodel);
-		if (nullptr == pdrgpcrAttrs || nullptr == pdrgpcrSchema ||
-			!CColRef::Equals(pdrgpcrAttrs, pdrgpcrOutput) ||
-			!CColRef::Equals(pdrgpcrSchema, pdrgpcrOutput))
-		{
-			pexprLeft->Release();
-			pexprRight->Release();
-			return nullptr;
-		}
 	}
 
 	if (swapped)
