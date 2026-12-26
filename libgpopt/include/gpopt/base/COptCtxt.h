@@ -294,9 +294,8 @@ private:
 		m_dsl_group_expression_origins;
 	std::unordered_map<std::string, ULONG> m_dsl_selected_plan_rules;
 
-	// Immutable scheduling metadata compiled at query start. It is deliberately
-	// query-local; the process-global rule engine remains read-only.
-	CDSLPolicySnapshot *m_pdslPolicySnapshot;
+	// The query owns only its explicit policy. Budgets and trace counters stay local.
+	CDSLPolicySnapshot *m_explicitDSLPolicy;
 
 	CDSLStatsExperimentSnapshot *m_pdslStatsExperimentSnapshot;
 	CDSLStatsExperimentSnapshot *m_pendingDSLStatsExperiment = nullptr;
@@ -402,11 +401,7 @@ public:
 		return m_optimizer_config;
 	}
 
-	const CDSLPolicySnapshot *
-	PdslPolicySnapshot() const
-	{
-		return m_pdslPolicySnapshot;
-	}
+	const CDSLPolicySnapshot *PdslPolicySnapshot() const;
 
 	void InitializeDSLStatsExperiment(const CExpression *root);
 	BOOL

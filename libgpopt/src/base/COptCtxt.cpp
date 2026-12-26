@@ -103,7 +103,7 @@ COptCtxt::COptCtxt(CMemoryPool *mp, CColumnFactory *col_factory,
 	  m_rgulDSLRouteOutcomes{0, 0, 0, 0, 0, 0, 0},
 	  m_ulDSLMemoVersion(0),
 	  m_dsl_generated_alternatives_by_rule(nullptr),
-	  m_pdslPolicySnapshot(nullptr),
+	  m_explicitDSLPolicy(nullptr),
 	  m_pdslStatsExperimentSnapshot(nullptr)
 {
 	GPOS_ASSERT(nullptr != mp);
@@ -125,30 +125,26 @@ COptCtxt::COptCtxt(CMemoryPool *mp, CColumnFactory *col_factory,
 	m_dsl_generated_alternatives_by_rule =
 		GPOS_NEW(m_mp) UlongToUlongMap(m_mp);
 
-	CDSLRuleEngine *pengine = CDSLRuleEngine::Instance();
-	GPOS_ASSERT(nullptr != pengine);
-	CWStringDynamic strPolicyErrors(m_mp);
-	CDSLPolicy *ppolicy = nullptr;
-	const CHAR *szPolicyPath =
-		m_optimizer_config->GetHint()->SzDSLRulePolicyPath();
-	if (nullptr != szPolicyPath && '\0' != szPolicyPath[0])
+	const CHAR *path = m_optimizer_config->GetHint()->SzDSLRulePolicyPath();
+	if (nullptr == path || !*path)
+		return;
+
+	CWStringDynamic errors(m_mp);
+	CDSLPolicy *policy = CDSLPolicyLoader::PpolicyLoadFile(m_mp, path, &errors);
+	if (policy)
 	{
-		ppolicy = CDSLPolicyLoader::PpolicyLoadFile(
-			m_mp, szPolicyPath, &strPolicyErrors);
-		if (nullptr == ppolicy)
-		{
-			GPOS_RAISE(gpopt::ExmaGPOPT, gpopt::ExmiInvalidConfiguration,
-					   strPolicyErrors.GetBuffer());
-		}
+		m_explicitDSLPolicy = CDSLPolicySnapshot::PsnapshotCompile(
+			m_mp, CDSLRuleEngine::Instance()->PdrgpruleAll(), policy, &errors);
+		policy->Release();
 	}
-	m_pdslPolicySnapshot = CDSLPolicySnapshot::PsnapshotCompile(
-		m_mp, pengine->PdrgpruleAll(), ppolicy, &strPolicyErrors);
-	CRefCount::SafeRelease(ppolicy);
-	if (nullptr == m_pdslPolicySnapshot)
-	{
-		GPOS_RAISE(gpopt::ExmaGPOPT, gpopt::ExmiInvalidConfiguration,
-				   strPolicyErrors.GetBuffer());
-	}
+	if (!m_explicitDSLPolicy)
+		GPOS_RAISE(gpopt::ExmaGPOPT, gpopt::ExmiInvalidConfiguration, errors.GetBuffer());
+}
+
+const CDSLPolicySnapshot *
+COptCtxt::PdslPolicySnapshot() const
+{
+	return m_explicitDSLPolicy ? m_explicitDSLPolicy : CDSLRuleEngine::Instance()->DefaultPolicy();
 }
 
 
@@ -175,7 +171,7 @@ COptCtxt::~COptCtxt()
 	m_dsl_trace_events->Release();
 	m_dsl_rule_trace_counters->Release();
 	m_dsl_generated_alternatives_by_rule->Release();
-	GPOS_DELETE(m_pdslPolicySnapshot);
+	GPOS_DELETE(m_explicitDSLPolicy);
 	GPOS_DELETE(m_pdslStatsExperimentSnapshot);
 	GPOS_DELETE(m_pendingDSLStatsExperiment);
 }

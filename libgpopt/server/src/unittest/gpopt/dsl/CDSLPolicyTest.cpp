@@ -151,6 +151,11 @@ CDSLPolicyTest::EresUnittest_CascadesBudgets()
 	CAutoMemoryPool amp;
 	CDSLTestFixture fixture(amp.Pmp());
 	COptCtxt *context = COptCtxt::PoctxtFromTLS();
+	const auto *engine = CDSLRuleEngine::Instance();
+	const auto *snapshot = context->PdslPolicySnapshot();
+	GPOS_UNITTEST_ASSERT(snapshot && snapshot == engine->DefaultPolicy());
+	GPOS_UNITTEST_ASSERT(!snapshot->FExplicitPolicy() &&
+		snapshot->CboRules().size() == engine->PdrgpruleAll()->Size());
 	SDSLRulePolicy policy;
 
 	policy.m_ulBudgetPerQuery = 2;
@@ -461,6 +466,7 @@ CDSLPolicyTest::EresUnittest_SnapshotDefaultsAndAuto()
 			first == snapshot->RboRules(EdslphasePreJoin)[0] &&
 			1 == snapshot->CboRules().size() && second == snapshot->CboRules()[0] &&
 			!snapshot->FHasCBOSourceOperator(EdslopFilter) &&
+			snapshot->FHasCBOSourceOperator(EdslopInput) &&
 			snapshot->FHasCBOSourceOperator(EdslopProj);
 	}
 	GPOS_DELETE(snapshot);

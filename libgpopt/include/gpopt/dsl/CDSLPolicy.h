@@ -101,9 +101,8 @@ public:
 									CWStringDynamic *pstrErrors);
 };
 
-// Immutable query-local binding from every loaded rule pointer to its fully
-// resolved policy. Missing policy entries deliberately preserve legacy CBO
-// behavior. The global rule library is never mutated.
+// Immutable rule scheduling metadata. The engine owns the default snapshot;
+// an explicit policy is resolved separately for each optimization.
 class CDSLPolicySnapshot
 {
 private:
@@ -112,6 +111,9 @@ private:
 	std::vector<const CDSLRule *> m_rbo_rules[3];
 	std::vector<const CDSLRule *> m_cbo_rules;
 	BOOL m_fExplicitPolicy;
+	BOOL m_cboSources[EdslopSentinel]{};
+
+	void IndexSource(const CDSLOp *op);
 
 	CDSLPolicySnapshot() : m_fExplicitPolicy(false) {}
 
@@ -130,7 +132,10 @@ public:
 	ULONG UlRules() const { return (ULONG) m_policies.size(); }
 	const std::vector<const CDSLRule *> &RboRules(EDslRulePhase phase) const;
 	const std::vector<const CDSLRule *> &CboRules() const { return m_cbo_rules; }
-	BOOL FHasCBOSourceOperator(EDslOpKind edslop) const;
+	BOOL FHasCBOSourceOperator(EDslOpKind op) const
+	{
+		return static_cast<ULONG>(op) < EdslopSentinel && m_cboSources[op];
+	}
 };
 
 const CHAR *SzDSLPlacement(EDslRulePlacement placement);

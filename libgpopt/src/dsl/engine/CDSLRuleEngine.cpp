@@ -30,6 +30,7 @@ CDSLRuleEngine *CDSLRuleEngine::m_instance = nullptr;
 CDSLRuleEngine::CDSLRuleEngine(CMemoryPool *mp, CDSLRuleArray *rules)
 	: m_mp(mp),
 	  m_pdrgprule(nullptr == rules ? GPOS_NEW(mp) CDSLRuleArray(mp) : rules),
+	  m_defaultPolicy(CDSLPolicySnapshot::PsnapshotCompile(mp, m_pdrgprule, nullptr, nullptr)),
 	  m_phmRuleToId(GPOS_NEW(mp) CDSLRuleToIdMap(mp)),
 	  m_pdrgpruleEmpty(GPOS_NEW(mp) CDSLRuleArray(mp))
 {
@@ -48,6 +49,7 @@ CDSLRuleEngine::~CDSLRuleEngine()
 {
 	for (auto *index : m_indexes)
 		GPOS_DELETE(index);
+	GPOS_DELETE(m_defaultPolicy);
 	m_phmRuleToId->Release();
 	m_pdrgprule->Release();
 	m_pdrgpruleEmpty->Release();
@@ -211,7 +213,7 @@ CDSLRuleEngine::FHasEnabledCBORuleForRoot(COperator::EOperatorId eopid) const
 	const CDSLPolicySnapshot *snapshot = nullptr == opt_ctxt
 		? nullptr
 		: opt_ctxt->PdslPolicySnapshot();
-	if (nullptr == snapshot)
+	if (nullptr == snapshot || !snapshot->FExplicitPolicy())
 	{
 		return true;
 	}
@@ -248,7 +250,7 @@ CDSLRuleEngine::PdrgpruleCandidates(CMemoryPool *mp,
 	{
 		auto *context = COptCtxt::PoctxtFromTLS();
 		const auto *snapshot = nullptr == context ? nullptr : context->PdslPolicySnapshot();
-		if (nullptr != snapshot)
+		if (nullptr != snapshot && snapshot->FExplicitPolicy())
 			snapshot->FilterCBOCandidates(candidates.Value());
 	}
 	if (fTrace)

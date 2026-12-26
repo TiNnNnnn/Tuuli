@@ -39,6 +39,7 @@ namespace gpopt
 using namespace gpos;
 
 struct SDSLRulePolicy;
+class CDSLPolicySnapshot;
 
 // Rule pointer -> physical one-based line in the source rule file. Keys are
 // owned by m_pdrgprule; values are owned by this map. Rules not loaded from a
@@ -67,6 +68,7 @@ private:
 
 	// the whole admitted library (owns one ref per rule)
 	CDSLRuleArray *m_pdrgprule;
+	CDSLPolicySnapshot *m_defaultPolicy;
 
 	// Dense operator ids, including EopSentinel for non-logical DSL roots.
 	CDSLRulePrefixIndex *m_indexes[COperator::EopSentinel + 1]{};
@@ -138,6 +140,7 @@ public:
 
 	// total admitted rules (diagnostics)
 	ULONG UlRules() const { return m_pdrgprule->Size(); }
+	const CDSLPolicySnapshot *DefaultPolicy() const { return m_defaultPolicy; }
 	const CDSLRuleArray *PdrgpruleAll() const { return m_pdrgprule; }
 
 	// Stable physical source line. Returns zero only for a pointer that is not
