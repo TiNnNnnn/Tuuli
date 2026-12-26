@@ -179,10 +179,9 @@ private:
 	CExpression *PexprBuildNulls(const CDSLSymbol *symbol, CColRefArray *columns,
 								 const CDSLSymbol *outputAttrs = nullptr) const;
 
-	CExpression *PexprLegacyFilterPredicate(const CDSLSymbolArray *target, const CDSLSymbol *source,
-											CExpression *predicate, const CDSLModel *model) const;
-	CExpression *PexprBuildFilterPredicate(const CDSLOp *popFilter,
-										 const CDSLModel *pmodel) const;
+	CExpression *PexprLegacyFilterPredicate(const CDSLOp *filter, const CDSLModel *model) const;
+	CExpression *PexprBuildFilterPredicate(const CDSLOp *filter, const CDSLModel *model,
+										   const CColRefSet *local) const;
 	CExpression *PexprBuildFilterCarrier(const CDSLOp *popFilter,
 									 const CDSLModel *pmodel,
 									 CExpression *pexprOuter) const;

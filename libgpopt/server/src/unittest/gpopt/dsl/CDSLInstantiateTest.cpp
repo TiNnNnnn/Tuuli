@@ -92,10 +92,11 @@
 using namespace gpopt;
 
 static CDSLRule *
-PdslruleParseLocal(CMemoryPool *mp, const CHAR *sz_dsl)
+PdslruleParseLocal(CMemoryPool *mp, const CHAR *sz_dsl,
+				   EDslSyntax syntax = EDslSyntax::Compat)
 {
 	CWStringDynamic strErr(mp);
-	return CDSLRuleParser::PdslruleParse(mp, sz_dsl, "EQ" /*verdict*/, &strErr);
+	return CDSLRuleParser::PdslruleParse(mp, sz_dsl, "EQ" /*verdict*/, &strErr, syntax);
 }
 
 // build Select(Get t0[ulCols], AND(IsNull(c0..c(ulAtoms-1)))). See CDSLFilterSplitTest.
@@ -3191,7 +3192,7 @@ CDSLInstantiateTest::EresUnittest_CorrelatedFilterBindings()
 			: 2 == shape ? fix.PexprPredAtom(outer)
 			: CUtils::PexprScalarConstBool(mp, true);
 		CExpression *source = fix.PexprLogicalSelect(child, predicate);
-		for (ULONG variant = 0; variant < 4; ++variant)
+		for (ULONG variant = 0; variant < 5; ++variant)
 		{
 			const std::string source_text = 3 == variant
 				? "Filter<p0 a0>(Input<t0>)" : "Filter<p0 a0 a1>(Input<t0>)";
@@ -3200,8 +3201,10 @@ CDSLInstantiateTest::EresUnittest_CorrelatedFilterBindings()
 					: "Filter<Not(Not(p0)) a2 a3>(Input<t1>)") + "|t1 := t0;" +
 				(0 == variant ? "a2 := a0;a3 := a1"
 				 : 1 == variant ? "a2 := a1;a3 := a0"
-				 : 2 == variant ? "a2 := a0;a3 := a0" : "a2 := a0");
-			CDSLRule *rule = PdslruleParseLocal(mp, text.c_str());
+				 : 2 == variant ? "a2 := a0;a3 := a0"
+				 : 3 == variant ? "a2 := a0"
+				 : "a2 := a0;AttrsIntersect(a3,a0,a1)");
+			CDSLRule *rule = PdslruleParseLocal(mp, text.c_str(), EDslSyntax::V2);
 			if (nullptr == rule)
 			{
 				ok = false;
@@ -3218,7 +3221,9 @@ CDSLInstantiateTest::EresUnittest_CorrelatedFilterBindings()
 				CExpression *target = builder.PexprInstantiate(rule, model);
 				// Swapping or duplicating partitions must fail even if their union
 				// still equals all predicate dependencies. Both empty is valid.
-				const BOOL expected_target = 0 == variant || 3 == variant || 3 == shape;
+				// The intersection drops all outer dependencies.
+				const BOOL expected_target = 0 == variant || 3 == variant || 3 == shape ||
+					(4 == variant && 1 == shape);
 				ok &= (nullptr != target) == expected_target;
 				if (nullptr != target)
 				{
@@ -3260,7 +3265,8 @@ CDSLInstantiateTest::EresUnittest_CorrelatedFilterBindings()
 		CExpression *source = fix.PexprLogicalSelect(lower, upper_pred);
 		CDSLRule *rule = PdslruleParseLocal(mp,
 			"Filter<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>))|Filter<p2 a4 a5>(Input<t1>)|"
-			"t1 := t0;p2 := And(p0,p1);AttrsUnion(a4,a0,a2);AttrsUnion(a5,a1,a3)");
+			"t1 := t0;p2 := And(p0,p1);AttrsUnion(a4,a0,a2);AttrsUnion(a5,a1,a3)",
+			EDslSyntax::V2);
 		GPOS_UNITTEST_ASSERT(nullptr != rule);
 		CDSLModel *model = GPOS_NEW(mp) CDSLModel(mp);
 		GPOS_UNITTEST_ASSERT(CDSLMatcher(mp, rule).FMatch(rule->PfragSrc()->PopRoot(), source, model));

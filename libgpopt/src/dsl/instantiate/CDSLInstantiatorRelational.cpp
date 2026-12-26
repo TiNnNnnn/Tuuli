@@ -187,151 +187,73 @@ CDSLInstantiator::PdrgpcrFreshenSetOpChild(const CDSLOp *slot, CExpression *&chi
 }
 
 CExpression *
-CDSLInstantiator::PexprBuildFilterPredicate(
-	const CDSLOp *popFilter, const CDSLModel *pmodel) const
+CDSLInstantiator::PexprBuildFilterPredicate(const CDSLOp *filter, const CDSLModel *model,
+											const CColRefSet *local) const
 {
-	GPOS_ASSERT(nullptr != m_prule);
-	CDSLSymbolArray *pdrgpsymTarget = popFilter->Pdrgpsym();
-	if (nullptr == pdrgpsymTarget ||
-		(2 != pdrgpsymTarget->Size() && 3 != pdrgpsymTarget->Size()))
-	{
-		return nullptr;
-	}
+	const auto *slots = filter->Pdrgpsym();
+	if (!slots || (slots->Size() != 2 && slots->Size() != 3)) return nullptr;
+	CAutoRef<CExpression> predicate(PexprResolvePredicate((*slots)[0], model));
+	if (!predicate.Value()) return nullptr;
+	const auto *used = predicate->DeriveUsedColumns();
+	const BOOL correlated = 3 == slots->Size();
+	if (!correlated && local && !local->ContainsAll(used)) return nullptr;
 
-	const CDSLSymbol *psymSourcePred = PsymResolve((*pdrgpsymTarget)[0]);
-	CExpression *pexprBound = pmodel->PexprPred(psymSourcePred);
-	if (!m_prule->FUsesTypedBindings() && nullptr != pexprBound && !pmodel->FDerivedBinding(psymSourcePred))
-		return PexprLegacyFilterPredicate(pdrgpsymTarget, psymSourcePred, pexprBound, pmodel);
+	BOOL implicit = false;
+	auto *first = PdrgpcrResolveCols((*slots)[1], model, 0, &implicit);
+	// Only an undeclared two-slot dependency can be inferred from the predicate.
+	if (!first) return !correlated && implicit ? predicate.Reset() : nullptr;
+	auto *second = correlated ? PdrgpcrResolveCols((*slots)[2], model) : nullptr;
+	if ((correlated && !second) || !FExactDependencies(m_mp, used, first, second))
+		return nullptr;
 
-	// Resolve constructed predicates and explicit captured terms without
-	// assuming they came from an entire source Filter. Validate the exact
-	// declared dependency partitions against the resulting expression.
-	CExpression *pexprDerived =
-		PexprResolvePredicate((*pdrgpsymTarget)[0], pmodel);
-	if (nullptr == pexprDerived)
+	// Given an exact union, checking ownership proves both partitions.
+	if (local && correlated)
 	{
-		return nullptr;
+		if (!FColSetContainsArray(local, first)) return nullptr;
+		for (ULONG i = 0; i < second->Size(); ++i)
+			if (local->FMember((*second)[i])) return nullptr;
 	}
-	CColRefSet *pcrsDeclared = GPOS_NEW(m_mp) CColRefSet(m_mp);
-	for (ULONG ulPart = 1; ulPart < pdrgpsymTarget->Size(); ulPart++)
-	{
-		BOOL implicit = false;
-		CColRefArray *pdrgpcrPart = PdrgpcrResolveCols(
-			(*pdrgpsymTarget)[ulPart], pmodel, 0, &implicit);
-		if (nullptr == pdrgpcrPart)
-		{
-			if (2 != pdrgpsymTarget->Size() || !implicit)
-			{
-				pcrsDeclared->Release();
-				pexprDerived->Release();
-				return nullptr;
-			}
-			// An undeclared target-only Filter dependency vector is metadata;
-			// an explicit constructor failure must not take this fallback.
-			// Derive it from the predicate just constructed. If the symbol is
-			// consumed elsewhere it still has to be defined and resolved there.
-			pcrsDeclared->Include(pexprDerived->DeriveUsedColumns());
-			continue;
-		}
-		pcrsDeclared->Include(pdrgpcrPart);
-	}
-	const BOOL fDependenciesExact =
-		pcrsDeclared->Equals(pexprDerived->DeriveUsedColumns());
-	pcrsDeclared->Release();
-	if (!fDependenciesExact)
-	{
-		pexprDerived->Release();
-		return nullptr;
-	}
-	return pexprDerived;
+	return predicate.Reset();
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLInstantiator::PexprBuildFilter
-//
-//	@doc:
-//		Build the target Filter with its selected binding semantics.
-//---------------------------------------------------------------------------
 CExpression *
-CDSLInstantiator::PexprBuildFilter(const CDSLOp *pop,
-								   const CDSLModel *pmodel) const
+CDSLInstantiator::PexprBuildFilter(const CDSLOp *pop, const CDSLModel *model) const
 {
-	if (!m_prule->FUsesTypedBindings())
-		return PexprBuildLegacyFilter(pop, pmodel);
-	CExpression *child = PexprBuild((*pop)[0], pmodel);
-	CExpression *predicate = PexprBuildFilterPredicate(pop, pmodel);
-	const BOOL correlated = 3 == pop->Pdrgpsym()->Size();
+	if (!m_prule->FUsesTypedBindings()) return PexprBuildLegacyFilter(pop, model);
+	if (pop->UlChildren() != 1) return nullptr;
+	CAutoRef<CExpression> child(PexprBuild((*pop)[0], model));
+	if (!child.Value()) return nullptr;
 	const auto copy = m_input_col_maps.find((*pop)[0]);
-	CExpression *scope = child;
-	if (copy != m_input_col_maps.end())
-		scope = pmodel->PexprTable(PsymResolve((*(*pop)[0]->Pdrgpsym())[0]));
-	if (nullptr == child || nullptr == scope || nullptr == predicate ||
-		!CDSLExprListUtils::FRowScalar(predicate) ||
-		(!correlated &&
-		 !scope->DeriveOutputColumns()->ContainsAll(
-			 predicate->DeriveUsedColumns())))
-	{
-		CRefCount::SafeRelease(child);
-		CRefCount::SafeRelease(predicate);
-		return nullptr;
-	}
-	if (correlated)
-	{
-		// The union alone is insufficient: swapping local/outer vectors must
-		// not silently change the scope in which an actual column is read.
-		for (ULONG i = 1; i < 3; i++)
-		{
-			CColRefArray *declared = PdrgpcrResolveCols(
-				PsymResolve((*pop->Pdrgpsym())[i]), pmodel);
-			CColRefArray *actual = CDSLColumnDomain::PdrgpcrFilterDependencies(
-				m_mp, pop, predicate, scope, i);
-			// Dependency partitions are sets; AttrsUnion preserves construction
-			// order, which need not be the column-id order of DeriveUsedColumns.
-			CColRefSet *declaredSet = GPOS_NEW(m_mp) CColRefSet(m_mp);
-			if (nullptr != declared) declaredSet->Include(declared);
-			CColRefSet *actualSet = GPOS_NEW(m_mp) CColRefSet(m_mp, actual);
-			const BOOL valid =
-				nullptr != declared && declaredSet->Equals(actualSet);
-			declaredSet->Release();
-			actualSet->Release();
-			actual->Release();
-			if (!valid)
-			{
-				child->Release();
-				predicate->Release();
-				return nullptr;
-			}
-		}
-	}
+	auto *scope = copy == m_input_col_maps.end() ? child.Value()
+		: model->PexprTable(PsymResolve((*(*pop)[0]->Pdrgpsym())[0]));
+	if (!scope) return nullptr;
+	const auto *local = scope->DeriveOutputColumns();
+	CAutoRef<CExpression> predicate(PexprBuildFilterPredicate(pop, model, local));
+	if (!predicate.Value() || !CDSLExprListUtils::FRowScalar(predicate.Value())) return nullptr;
 	if (copy != m_input_col_maps.end())
 	{
-		// Only this range's visible columns may be renamed in the enclosing filter.
-		CAutoRef<UlongToColRefMap> ports(GPOS_NEW(m_mp) UlongToColRefMap(m_mp));
+		// Rename only local columns of this copy. Outer references keep their identities.
+		CAutoRef<UlongToColRefMap> ports;
 		CColRefSetIter used(*predicate->DeriveUsedColumns());
 		while (used.Advance())
 		{
 			CColRef *col = used.Pcr();
-			if (scope->DeriveOutputColumns()->FMember(col))
-			{
-				const ULONG id = col->Id();
-				CColRef *live = copy->second->Find(&id);
-				if (nullptr == live || !child->DeriveOutputColumns()->FMember(live))
-				{
-					child->Release();
-					predicate->Release();
-					return nullptr;
-				}
-				ports->Insert(GPOS_NEW(m_mp) ULONG(id), live);
-			}
+			if (!local->FMember(col)) continue;
+			const ULONG id = col->Id();
+			auto *live = copy->second->Find(&id);
+			if (!live || !child->DeriveOutputColumns()->FMember(live)) return nullptr;
+			if (!ports.Value()) ports = GPOS_NEW(m_mp) UlongToColRefMap(m_mp);
+			ports->InsertUnique(GPOS_NEW(m_mp) ULONG(id), live);
 		}
-		CExpression *mapped = PexprRemapPredicate(m_mp, predicate, ports.Value());
-		predicate->Release();
-		predicate = mapped;
+		if (ports.Value())
+		{
+			CAutoRef<CExpression> original(predicate.Reset());
+			predicate = PexprRemapPredicate(m_mp, original.Value(), ports.Value());
+			if (!predicate.Value()) return nullptr;
+		}
 	}
-	// Preserve the proved target tree, including nested filters and NOTs.
 	return GPOS_NEW(m_mp) CExpression(
-		m_mp, GPOS_NEW(m_mp) CLogicalSelect(m_mp), child, predicate);
+		m_mp, GPOS_NEW(m_mp) CLogicalSelect(m_mp), child.Reset(), predicate.Reset());
 }
 
 //---------------------------------------------------------------------------

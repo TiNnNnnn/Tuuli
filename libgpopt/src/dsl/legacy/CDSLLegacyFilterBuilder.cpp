@@ -38,48 +38,35 @@ PopSourceFilterForPredicate(
 }  // namespace
 
 CExpression *
-CDSLInstantiator::PexprLegacyFilterPredicate(const CDSLSymbolArray *pdrgpsymTarget,
-	const CDSLSymbol *psymSourcePred, CExpression *pexprBound, const CDSLModel *pmodel) const
+CDSLInstantiator::PexprLegacyFilterPredicate(const CDSLOp *filter, const CDSLModel *model) const
 {
-	const CDSLOp *popSourceFilter = PopSourceFilterForPredicate(
-		m_prule->PfragSrc()->PopRoot(), psymSourcePred);
-	if (nullptr == popSourceFilter ||
-		nullptr == popSourceFilter->Pdrgpsym() ||
-		popSourceFilter->Pdrgpsym()->Size() != pdrgpsymTarget->Size())
+	const auto *slots = filter->Pdrgpsym();
+	if (!slots || (slots->Size() != 2 && slots->Size() != 3)) return nullptr;
+	const auto *symbol = PsymResolve((*slots)[0]);
+	auto *bound = model->PexprPred(symbol);
+	if (!bound || model->FDerivedBinding(symbol))
+		return PexprBuildFilterPredicate(filter, model, nullptr);
+
+	const auto *source = PopSourceFilterForPredicate(m_prule->PfragSrc()->PopRoot(), symbol);
+	if (!source || source->Pdrgpsym()->Size() != slots->Size())
 	{
-		// A target Filter may reuse a complete predicate bound by another source
-		// operator (for example Apply). No remap is needed when its declared
-		// dependency vector is already the predicate's exact column set.
-		CColRefSet *pcrsDeclared = GPOS_NEW(m_mp) CColRefSet(m_mp);
-		for (ULONG ulPart = 1; ulPart < pdrgpsymTarget->Size(); ulPart++)
-		{
-			CColRefArray *pdrgpcrPart = PdrgpcrResolveCols(
-				PsymResolve((*pdrgpsymTarget)[ulPart]), pmodel);
-			if (nullptr == pdrgpcrPart)
-			{
-				pcrsDeclared->Release();
-				return nullptr;
-			}
-			pcrsDeclared->Include(pdrgpcrPart);
-		}
-		const BOOL fDependenciesExact =
-			pcrsDeclared->Equals(pexprBound->DeriveUsedColumns());
-		pcrsDeclared->Release();
-		if (!fDependenciesExact)
-		{
+		// A predicate captured outside a Filter has no source ports to remap.
+		auto *first = PdrgpcrResolveCols((*slots)[1], model);
+		auto *second = slots->Size() == 3 ? PdrgpcrResolveCols((*slots)[2], model) : nullptr;
+		if (!first || (slots->Size() == 3 && !second) ||
+			!FExactDependencies(m_mp, bound->DeriveUsedColumns(), first, second))
 			return nullptr;
-		}
-		pexprBound->AddRef();
-		return pexprBound;
+		bound->AddRef();
+		return bound;
 	}
 
 	const auto port = [&](ULONG i) -> SInputColumns {
-		return {PdrgpcrResolveCols((*popSourceFilter->Pdrgpsym())[i], pmodel),
-				PdrgpcrResolveCols(PsymResolve((*pdrgpsymTarget)[i]), pmodel)};
+		return {PdrgpcrResolveCols((*source->Pdrgpsym())[i], model),
+				PdrgpcrResolveCols((*slots)[i], model)};
 	};
-	return 2 == pdrgpsymTarget->Size()
-		? PexprRemapPredicateInputs(m_mp, pexprBound, {port(1)})
-		: PexprRemapPredicateInputs(m_mp, pexprBound, {port(1), port(2)});
+	return 2 == slots->Size()
+		? PexprRemapPredicateInputs(m_mp, bound, {port(1)})
+		: PexprRemapPredicateInputs(m_mp, bound, {port(1), port(2)});
 }
 
 CExpression *
@@ -96,7 +83,7 @@ CDSLInstantiator::PexprBuildFilterCarrier(
 	const CDSLSymbol *psymSourcePred = PsymResolve((*pdrgpsym)[0]);
 	CExpression *pexprCarrier =
 		pmodel->PexprFilterCarrier(psymSourcePred);
-	CExpression *pexprPred = PexprBuildFilterPredicate(popFilter, pmodel);
+	CExpression *pexprPred = PexprLegacyFilterPredicate(popFilter, pmodel);
 	if (nullptr == pexprCarrier || nullptr == pexprPred ||
 		3 != pexprCarrier->Arity())
 	{
@@ -170,7 +157,7 @@ CDSLInstantiator::PexprBuildLegacyFilter(const CDSLOp *pop, const CDSLModel *pmo
 		else
 		{
 			CExpression *pexprPredBound =
-				PexprBuildFilterPredicate(popCurrent, pmodel);
+				PexprLegacyFilterPredicate(popCurrent, pmodel);
 			if (nullptr == pexprPredBound)
 			{
 				pdrgpexpr->Release();

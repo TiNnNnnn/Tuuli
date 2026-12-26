@@ -38,6 +38,24 @@ FColSetContainsArray(const CColRefSet *pcrs,
 	return true;
 }
 
+// Dependency vectors denote sets. The common single-column pair needs no bitset.
+BOOL
+FExactDependencies(CMemoryPool *mp, const CColRefSet *used,
+				   const CColRefArray *first, const CColRefArray *second)
+{
+	if (first->Size() <= 1 && (!second || second->Size() <= 1))
+	{
+		const auto *a = first->Size() ? (*first)[0] : nullptr;
+		const auto *b = second && second->Size() ? (*second)[0] : nullptr;
+		const ULONG count = (a != nullptr) + (b && (!a || a->Id() != b->Id()));
+		return used->Size() == count && (!a || used->FMember(a)) && (!b || used->FMember(b));
+	}
+	CAutoRef<CColRefSet> declared(GPOS_NEW(mp) CColRefSet(mp));
+	declared->Include(first);
+	if (second) declared->Include(second);
+	return declared->Equals(used);
+}
+
 BOOL
 FMapInputs(CMemoryPool *mp, UlongToColRefMap *mapping, std::initializer_list<SInputColumns> inputs,
 		   BOOL *rebuildComparisons)

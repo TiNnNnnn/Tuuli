@@ -17,6 +17,10 @@ FColSetContainsArray(const CColRefSet *pcrs,
 					 const CColRefArray *pdrgpcr);
 
 BOOL
+FExactDependencies(CMemoryPool *mp, const CColRefSet *used,
+				   const CColRefArray *first, const CColRefArray *second);
+
+BOOL
 FSameGlobalDedup(CMemoryPool *mp, CExpression *expression, CColRefArray *grouping);
 
 inline BOOL

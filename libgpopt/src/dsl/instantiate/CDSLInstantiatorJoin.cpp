@@ -156,13 +156,11 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) cons
 	SScope onScope, extraScope;
 	const auto resolve = [&](ULONG offset, SScope &scope) -> CExpression * {
 		CAutoRef<CExpression> pred(PexprResolvePredicate(symbols[offset], model));
-		scope.lhs = PdrgpcrResolveCols(PsymResolve(symbols[offset + 1]), model);
-		scope.rhs = PdrgpcrResolveCols(PsymResolve(symbols[offset + 2]), model);
+		scope.lhs = PdrgpcrResolveCols(symbols[offset + 1], model);
+		scope.rhs = PdrgpcrResolveCols(symbols[offset + 2], model);
 		if (!pred.Value() || !scope.lhs || !scope.rhs) return nullptr;
-		CAutoRef<CColRefSet> declared(GPOS_NEW(m_mp) CColRefSet(m_mp));
-		declared->Include(scope.lhs);
-		declared->Include(scope.rhs);
-		return declared->Equals(pred->DeriveUsedColumns()) ? pred.Reset() : nullptr;
+		return FExactDependencies(m_mp, pred->DeriveUsedColumns(), scope.lhs, scope.rhs)
+			? pred.Reset() : nullptr;
 	};
 	const ULONG extraOffset = qualified ? 3 : (5 == count ? 2 : 4);
 	CAutoRef<CExpression> source, extra;
