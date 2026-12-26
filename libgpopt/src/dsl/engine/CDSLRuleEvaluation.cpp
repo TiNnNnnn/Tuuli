@@ -131,8 +131,9 @@ CDSLRuleEngine::Evaluate(CMemoryPool *mp, const CDSLRule *prule,
 		pexprTarget->Release();
 		pexprTarget = nullptr;
 	}
-	if (nullptr != pexprTarget && nullptr != pexpr->Pgexpr() &&
-		!pexprTarget->Matches(pexpr) &&
+	// Matches walks the whole tree on equality. Recheck only if the carrier changes.
+	BOOL same = nullptr != pexprTarget && pexprTarget->Matches(pexpr);
+	if (nullptr != pexprTarget && nullptr != pexpr->Pgexpr() && !same &&
 		FMatchesMemoDescendant(pexpr, pexprTarget))
 	{
 		// Removing an existing identity carrier must not manufacture a different
@@ -157,6 +158,7 @@ CDSLRuleEngine::Evaluate(CMemoryPool *mp, const CDSLRule *prule,
 			pexprTarget = CUtils::PexprLogicalSelect(
 				mp, pexprTarget, CUtils::PexprScalarConstBool(mp, true));
 		}
+		same = pexprTarget->Matches(pexpr);
 		for (SDSLTargetInputOrigin &input : details.inputOrigins)
 		{
 			input.m_expression_path.insert(1, "/0");
@@ -171,7 +173,7 @@ CDSLRuleEngine::Evaluate(CMemoryPool *mp, const CDSLRule *prule,
 	}
 	if (fFingerprint)
 		details.targetFingerprint = CExpression::HashValue(pexprTarget);
-	const BOOL duplicate = pexprTarget->Matches(pexpr) ||
+	const BOOL duplicate = same ||
 		(pexpr->Pgexpr() && (FMovesCarrier(pexpr, pexprTarget) || FMovesCarrier(pexprTarget, pexpr)));
 	const auto status = duplicate ? EdsldecisionDuplicate : EdsldecisionReady;
 	return CDSLRewriteDecision(pmodel, status, std::move(details), pexprTarget, &pending);
