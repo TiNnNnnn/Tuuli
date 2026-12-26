@@ -1,5 +1,6 @@
 experiment: apply-filter-join-source
 discover: false
+trace_rule_edges: true
 template_route: 10
 template_fingerprint: b72fa8756e0519b4
 template_root: r

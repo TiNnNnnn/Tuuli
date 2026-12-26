@@ -1,5 +1,5 @@
 {
-  "description": "Guarded DSL decorrelation composes Filter fusion and independent InnerApply-to-Join",
+  "description": "Adjacent correlated filters must be fused before the remaining independent input can be decorrelated.",
   "replacement": {
     "xforms": [
       "CXformInnerApply2InnerJoin"
@@ -49,6 +49,17 @@
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"307e9b61f726a180\""
       ],
+      "rule_edges": [
+        {
+          "src_rule": "397081c4258773d1",
+          "dst_rule": "307e9b61f726a180",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r/1",
+          "candidate_status": "ready_cbo",
+          "to_captured_candidate": true
+        }
+      ],
       "rule_source_routes": [
         {
           "rule_hash": "307e9b61f726a180",
@@ -89,5 +100,19 @@
       "1,10",
       "2,30"
     ]
+  },
+  "rule_subset_check": {
+    "candidates": [
+      "397081c4258773d1",
+      "307e9b61f726a180"
+    ],
+    "minimal_for_operator": {
+      "CLogicalInnerJoin": [
+        [
+          "397081c4258773d1",
+          "307e9b61f726a180"
+        ]
+      ]
+    }
   }
 }
