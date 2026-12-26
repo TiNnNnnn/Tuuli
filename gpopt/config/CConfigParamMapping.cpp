@@ -6,6 +6,9 @@
 //	for a single-node PostgreSQL 18 deployment.
 //---------------------------------------------------------------------------
 
+#include <array>
+#include <string>
+
 extern "C" {
 #include "postgres.h"
 #include "optimizer/cost.h"
@@ -31,6 +34,10 @@ extern bool pg_orca_enable_dphyper;
 extern char *pg_orca_dsl_only_xforms;
 extern bool pg_orca_trace_dsl_rule;
 #include "gpopt/config/CConfigParamMapping.h"
+#include "gpopt/gpdbwrappers.h"
+#ifndef PG_FUNCNAME_MACRO
+#define PG_FUNCNAME_MACRO __func__
+#endif
 #include "gpopt/search/CJobJoinEnumeration.h"
 #include "gpopt/xforms/CXform.h"
 #include "gpopt/xforms/CXformFactory.h"
@@ -356,6 +363,60 @@ CConfigParamMapping::SConfigMappingElem CConfigParamMapping::m_elements[] = {
 	// transaction restoration can restore GUC values without running check hooks.
 };
 
+// Cache only the most recent validated GUC in this PostgreSQL backend.
+// Compare the live value so SET LOCAL, rollback and RESET take effect immediately.
+using XformMask = std::array<bool, CXform::ExfSentinel>;
+
+static const XformMask &
+DisabledNativeXforms(const CHAR *names)
+{
+	static std::string previous;
+	static XformMask disabled{};
+	if (previous != names)
+	{
+		XformMask parsed{};
+		const CHAR *szCursor = names;
+		while ('\0' != *szCursor)
+		{
+			while (' ' == *szCursor || '\t' == *szCursor || ',' == *szCursor)
+			{
+				szCursor++;
+			}
+			if ('\0' == *szCursor)
+			{
+				break;
+			}
+
+			const CHAR *szBegin = szCursor;
+			while ('\0' != *szCursor && ',' != *szCursor)
+			{
+				szCursor++;
+			}
+			const CHAR *szEnd = szCursor;
+			while (szBegin < szEnd &&
+				   (' ' == szEnd[-1] || '\t' == szEnd[-1]))
+			{
+				szEnd--;
+			}
+
+			const std::string name(szBegin, szEnd);
+			CXform *pxform = CXformFactory::Pxff()->Pxf(name.c_str());
+			if (!pxform || CXform::FPGORCAExploration(pxform->Exfid()))
+			{
+				// Let the GPOS task unwind before PostgreSQL reports the error.
+				const std::string message = (!pxform
+					? "unrecognized xform in pg_orca.dsl_only_xforms: "
+					: "pg_orca.dsl_only_xforms accepts native xforms only: ") + name;
+				GpdbEreport(ERRCODE_INVALID_PARAMETER_VALUE, ERROR, message.c_str(), nullptr);
+			}
+			parsed[pxform->Exfid()] = true;
+		}
+		previous = names;
+		disabled = parsed;
+	}
+	return disabled;
+}
+
 //---------------------------------------------------------------------------
 //	CConfigParamMapping::PackConfigParamInBitset
 //---------------------------------------------------------------------------
@@ -397,7 +458,9 @@ CConfigParamMapping::PackConfigParamInBitset(CMemoryPool *mp, ULONG xform_id)
 		}
 	}
 
-	// pack disable flags of xforms
+	const auto &suppressed = DisabledNativeXforms(
+		pg_orca_dsl_only_xforms ? pg_orca_dsl_only_xforms : "");
+	GPOS_ASSERT(xform_id <= suppressed.size());
 	for (ULONG ul = 0; ul < xform_id; ul++)
 	{
 		GPOS_ASSERT(!traceflag_bitset->Get(EopttraceDisableXformBase + ul) &&
@@ -406,7 +469,7 @@ CConfigParamMapping::PackConfigParamInBitset(CMemoryPool *mp, ULONG xform_id)
 		// DPHyper owns join enumeration for the whole optimization, including
 		// joins introduced later by DSL/native rewrites and fallback regions.
 		// Keep physical implementations and semantic join rewrites available.
-		if (optimizer_xforms[ul] ||
+		if (optimizer_xforms[ul] || suppressed[ul] ||
 			(pg_orca_enable_dphyper &&
 			 CJobJoinEnumeration::FNativeJoinEnumerationXform(
 				 static_cast<CXform::EXformId>(ul))))
@@ -414,67 +477,6 @@ CConfigParamMapping::PackConfigParamInBitset(CMemoryPool *mp, ULONG xform_id)
 			BOOL is_traceflag_set GPOS_ASSERTS_ONLY =
 				traceflag_bitset->ExchangeSet(EopttraceDisableXformBase + ul);
 			GPOS_ASSERT(!is_traceflag_set);
-		}
-	}
-
-	// A DSL-only experiment names only the native xforms whose capability is
-	// under replacement.  Apply this list to the current optimization task's
-	// trace flags (not optimizer_xforms[]) so RESET immediately restores the
-	// normal native set and independent sessions cannot leak state.
-	if (nullptr != pg_orca_dsl_only_xforms &&
-		'\0' != pg_orca_dsl_only_xforms[0])
-	{
-		const CHAR *szCursor = pg_orca_dsl_only_xforms;
-		while ('\0' != *szCursor)
-		{
-			while (' ' == *szCursor || '\t' == *szCursor || ',' == *szCursor)
-			{
-				szCursor++;
-			}
-			if ('\0' == *szCursor)
-			{
-				break;
-			}
-
-			const CHAR *szBegin = szCursor;
-			while ('\0' != *szCursor && ',' != *szCursor)
-			{
-				szCursor++;
-			}
-			const CHAR *szEnd = szCursor;
-			while (szBegin < szEnd &&
-				   (' ' == szEnd[-1] || '\t' == szEnd[-1]))
-			{
-				szEnd--;
-			}
-
-			const SIZE_T length = static_cast<SIZE_T>(szEnd - szBegin);
-			CHAR *szName = GPOS_NEW_ARRAY(mp, CHAR, length + 1);
-			for (SIZE_T ul = 0; ul < length; ul++)
-			{
-				szName[ul] = szBegin[ul];
-			}
-			szName[length] = '\0';
-
-			CXform *pxform = CXformFactory::Pxff()->Pxf(szName);
-			if (nullptr == pxform)
-			{
-				ereport(ERROR,
-						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-						 errmsg("unrecognized xform in pg_orca.dsl_only_xforms: %s",
-								szName)));
-			}
-			if (CXform::FPGORCAExploration(pxform->Exfid()))
-			{
-				ereport(ERROR,
-						(errcode(ERRCODE_INVALID_PARAMETER_VALUE),
-						 errmsg("pg_orca.dsl_only_xforms accepts native xforms only: %s",
-								szName)));
-			}
-
-			traceflag_bitset->ExchangeSet(EopttraceDisableXformBase +
-									   pxform->Exfid());
-			GPOS_DELETE_ARRAY(szName);
 		}
 	}
 
