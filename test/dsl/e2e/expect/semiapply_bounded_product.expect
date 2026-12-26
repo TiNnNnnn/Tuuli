@@ -1,0 +1,71 @@
+{
+  "description": "Truncating division before scaling keeps both int4 endpoints in range",
+  "plans": [
+    {
+      "name": "chain",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "isolate_typed_membership.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "eb808b80935652d6",
+          "dst_rule": "c83cc9b54086d16c",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        },
+        {
+          "src_rule": "c83cc9b54086d16c",
+          "dst_rule": "a261a04c12ff6cb5",
+          "relation": "memo_consumes",
+          "src_target_path": "r"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c83cc9b54086d16c",
+          "route_sequence": 3,
+          "source_fingerprint": "aaf04901c3d57727",
+          "target_fingerprint": "be12b72eb9b07dd6",
+          "operators": [
+            "CLogicalLeftSemiApplyIn",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "policy": "isolate_typed_membership.policy",
+    "output": [
+      "2"
+    ],
+    "postgres_output": [
+      "2"
+    ]
+  }
+}

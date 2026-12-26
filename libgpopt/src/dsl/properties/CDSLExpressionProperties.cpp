@@ -1,5 +1,6 @@
 // Native expression properties shared by DSL matching, checks and construction.
 #include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "CDSLIntegerRange.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -527,78 +528,58 @@ FNonnegativeLimitBound(CExpression *expr, LINT *bound)
 	return true;
 }
 
-static BOOL
-FInt4Domain(CExpression *arg, OID type)
-{
-	if (!FOperatorOid(CScalar::PopConvert(arg->Pop())->MdidType(), type)) return false;
-	if (GPDB_INT4 == type) return true;
-	LINT value;
-	if (FIntegerConstant(arg, &value)) return gpos::int_min <= value && value <= gpos::int_max;
-	// Only value-preserving integer widening, never a binary relabel.
-	return COperator::EopScalarCast == arg->Pop()->Eopid() && 1 == arg->Arity() &&
-		!CScalarCast::PopConvert(arg->Pop())->IsBinaryCoercible() &&
-		FScalarCastProvablyErrorFree(arg);
-}
+static BOOL FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput,
+	CExpression *groupInput, SIntegerRange *range = nullptr);
 
 static BOOL
-FIntegerArithmeticSafe(CExpression *expr)
+FIntegerArithmeticSafe(CExpression *expr, const CMaxCard &aggregateInput,
+	CExpression *groupInput, SIntegerRange *range)
 {
 	if (2 != expr->Arity() || !(*expr)[0]->Pop()->FScalar() || !(*expr)[1]->Pop()->FScalar())
 		return false;
-	const BOOL is_operator = COperator::EopScalarOp == expr->Pop()->Eopid();
-	IMDId *head = is_operator ? CScalarOp::PopConvert(expr->Pop())->MdIdOp()
-							  : CScalarFunc::PopConvert(expr->Pop())->FuncMdId();
+	const BOOL isOperator = COperator::EopScalarOp == expr->Pop()->Eopid();
+	IMDId *head = isOperator ? CScalarOp::PopConvert(expr->Pop())->MdIdOp()
+							: CScalarFunc::PopConvert(expr->Pop())->FuncMdId();
 	if (!IMDId::IsValid(head) || IMDId::EmdidGeneral != head->MdidType()) return false;
 	const OID id = CMDIdGPDB::CastMdid(head)->Oid();
-	// Sums, differences and products of two signed int4 values fit in int8.
-	// pg_operator and pg_proc list +, -, * consecutively for int8, int84, int48.
-	if (FOperatorOid(CScalar::PopConvert(expr->Pop())->MdidType(), GPDB_INT8))
+
+	// pg_operator and pg_proc identities in +, -, *, /, %, mod order.
+	static constexpr struct
 	{
-		const OID same = is_operator ? 684 : 463;
-		const OID wideLeft = is_operator ? 688 : 1274;
-		const OID wideRight = is_operator ? 692 : 1278;
-		if (same <= id && id <= same + 2)
-			return FInt4Domain((*expr)[0], GPDB_INT8) && FInt4Domain((*expr)[1], GPDB_INT8);
-		if (wideLeft <= id && id <= wideLeft + 2)
-			return FInt4Domain((*expr)[0], GPDB_INT8) && FInt4Domain((*expr)[1], GPDB_INT4);
-		if (wideRight <= id && id <= wideRight + 2)
-			return FInt4Domain((*expr)[0], GPDB_INT4) && FInt4Domain((*expr)[1], GPDB_INT8);
-	}
-	IMDId *type = CScalar::PopConvert((*expr)[1]->Pop())->MdidType();
-	if (!IMDId::IsValid(type) || IMDId::EmdidGeneral != type->MdidType() ||
-		!type->Equals(CScalar::PopConvert((*expr)[0]->Pop())->MdidType()) ||
-		!type->Equals(CScalar::PopConvert(expr->Pop())->MdidType()))
-		return false;
-	if (GPDB_INT4 == CMDIdGPDB::CastMdid(type)->Oid())
+		OID left, right, result;
+		OID operators[5], functions[6];
+	} signatures[] = {
+		{GPDB_INT2, GPDB_INT2, GPDB_INT2, {550,554,526,527,529}, {176,180,152,153,155,940}},
+		{GPDB_INT4, GPDB_INT4, GPDB_INT4, {551,555,514,528,530}, {177,181,141,154,156,941}},
+		{GPDB_INT8, GPDB_INT8, GPDB_INT8, {684,685,686,687,439}, {463,464,465,466,945,947}},
+		{GPDB_INT8, GPDB_INT4, GPDB_INT8, {688,689,690,691}, {1274,1275,1276,1277}},
+		{GPDB_INT4, GPDB_INT8, GPDB_INT8, {692,693,694,695}, {1278,1279,1280,1281}},
+	};
+	for (const auto &sig : signatures)
 	{
-		const BOOL add = id == (is_operator ? 551 : 177);
-		const BOOL sub = id == (is_operator ? 555 : 181);
-		const BOOL mul = id == (is_operator ? 514 : 141);
-		if (add || sub || mul)
+		if (!FOperatorOid(CScalar::PopConvert((*expr)[0]->Pop())->MdidType(), sig.left) ||
+			!FOperatorOid(CScalar::PopConvert((*expr)[1]->Pop())->MdidType(), sig.right) ||
+			!FOperatorOid(CScalar::PopConvert(expr->Pop())->MdidType(), sig.result))
+			continue;
+		const auto *ids = isOperator ? sig.operators : sig.functions;
+		for (ULONG i = 0; i < (isOperator ? 5u : 6u); ++i)
 		{
-			// This checks only the call. Both children must still be safe, even for x * 0.
-			const auto unit = [mul](CExpression *arg) {
-				LINT value;
-				return FIntegerConstant(arg, &value) && (value == 0 || (mul && value == 1));
-			};
-			return unit((*expr)[1]) || (!sub && unit((*expr)[0]));
+			if (!ids[i] || ids[i] != id) continue;
+			SIntegerRange left = SIntegerRange::Domain(sig.left);
+			SIntegerRange right = SIntegerRange::Domain(sig.right);
+			SIntegerRange result;
+			const auto domain = SIntegerRange::Domain(sig.result);
+			// Validate both operands even when the enclosing result is constant.
+			if (!FScalarErrorFree((*expr)[0], aggregateInput, groupInput, &left) ||
+				!FScalarErrorFree((*expr)[1], aggregateInput, groupInput, &right) ||
+				!result.Apply("+-*/%%"[i], left, right) ||
+				result.lo < domain.lo || result.hi > domain.hi)
+				return false;
+			if (range) *range = result;
+			return true;
 		}
 	}
-	// PostgreSQL returns zero for min % -1, while min / -1 overflows.
-	LINT divisor;
-	if (!FIntegerConstant((*expr)[1], &divisor) || divisor == 0) return false;
-	switch (CMDIdGPDB::CastMdid(type)->Oid())
-	{
-		case GPDB_INT2:
-			return divisor != -1 && id == (is_operator ? 527 : 153);
-		case GPDB_INT4:
-			return (divisor != -1 && id == (is_operator ? 528 : 154)) ||
-				id == (is_operator ? 530 : 156) || (!is_operator && id == 941);
-		case GPDB_INT8:
-			return (divisor != -1 && id == (is_operator ? 687 : 466)) ||
-				id == (is_operator ? 439 : 945) || (!is_operator && id == 947);
-		default: return false;
-	}
+	return false;
 }
 
 // Polymorphic equality delegates to the concrete type's catalog support functions.
@@ -617,15 +598,22 @@ FCatalogKeyEquality(CExpression *expr, IMDId *op)
 }
 
 static BOOL
-FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput, CExpression *groupInput)
+FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput,
+	CExpression *groupInput, SIntegerRange *range)
 {
+	GPOS_CHECK_STACK_SIZE;
 	// An opaque memo leaf may hide operands that throw or have side effects.
 	if (pexpr->Pgexpr() && pexpr->Arity() != pexpr->Pgexpr()->Arity()) return false;
 	switch (pexpr->Pop()->Eopid())
 	{
 		case COperator::EopScalarIdent:
-		case COperator::EopScalarConst:
 			return true;
+		case COperator::EopScalarConst:
+		{
+			LINT value;
+			if (range && FIntegerConstant(pexpr, &value)) *range = {value, value};
+			return true;
+		}
 		case COperator::EopScalarSubquery:
 		{
 			const auto *subquery = CScalarSubquery::PopConvert(pexpr->Pop());
@@ -685,13 +673,19 @@ FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput, CExpression
 			{
 				return false;
 			}
+			if (range && !CScalarCast::PopConvert(pexpr->Pop())->IsBinaryCoercible())
+			{
+				// Only whitelisted integer widening casts preserve these bounds.
+				auto *input = CScalar::PopConvert((*pexpr)[0]->Pop());
+				*range = SIntegerRange::Domain(CMDIdGPDB::CastMdid(input->MdidType())->Oid());
+				return FScalarErrorFree((*pexpr)[0], aggregateInput, groupInput, range);
+			}
 			break;
 		case COperator::EopScalarFunc:
 			if (FStringLengthCoercionProvablyErrorFree(pexpr)) break;
 			[[fallthrough]];
 		case COperator::EopScalarOp:
-			if (!FIntegerArithmeticSafe(pexpr)) return false;
-			break;
+			return FIntegerArithmeticSafe(pexpr, aggregateInput, groupInput, range);
 		case COperator::EopScalarAggFunc:
 		{
 			// A total transition alone does not establish safety of DISTINCT.
