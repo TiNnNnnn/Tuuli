@@ -13,28 +13,15 @@ using namespace gpopt;
 
 CDPHyperEnumerator::CNeighborhoodCache::CNeighborhoodCache(
 	CMemoryPool *mp, const CBitSet *neighborhood)
-	: m_mp(mp),
-	  m_taboo(GPOS_NEW(mp) CBitSet(mp)),
-	  m_last_grown(GPOS_NEW(mp) CBitSet(mp)),
-	  m_last_neighborhood(GPOS_NEW(mp) CBitSet(mp)),
-	  m_last_full_neighborhood(GPOS_NEW(mp) CBitSet(mp)),
-	  m_initialized(false)
+	: m_mp(mp), m_taboo(LowestBit(neighborhood))
 {
-	if (0 < neighborhood->Size())
-	{
-		CBitSetIter iter(*neighborhood);
-		const BOOL advanced GPOS_ASSERTS_ONLY = iter.Advance();
-		GPOS_ASSERT(advanced);
-		(void) m_taboo->ExchangeSet(iter.Bit());
-	}
 }
 
 CDPHyperEnumerator::CNeighborhoodCache::~CNeighborhoodCache()
 {
-	m_taboo->Release();
-	m_last_grown->Release();
-	m_last_neighborhood->Release();
-	m_last_full_neighborhood->Release();
+	CRefCount::SafeRelease(m_last_grown);
+	CRefCount::SafeRelease(m_last_neighborhood);
+	CRefCount::SafeRelease(m_last_full_neighborhood);
 }
 
 CBitSet *
@@ -42,13 +29,11 @@ CDPHyperEnumerator::CNeighborhoodCache::PbsToSearch(
 	const CBitSet *just_grown, CBitSet *neighborhood,
 	CBitSet *full_neighborhood)
 {
+	if (!m_last_grown || !just_grown->ContainsAll(m_last_grown)) return nullptr;
+	neighborhood->Union(m_last_neighborhood);
+	full_neighborhood->Union(m_last_full_neighborhood);
 	CBitSet *to_search = GPOS_NEW(m_mp) CBitSet(m_mp, *just_grown);
-	if (m_initialized && just_grown->ContainsAll(m_last_grown))
-	{
-		neighborhood->Union(m_last_neighborhood);
-		full_neighborhood->Union(m_last_full_neighborhood);
-		to_search->Difference(m_last_grown);
-	}
+	to_search->Difference(m_last_grown);
 	return to_search;
 }
 
@@ -57,18 +42,16 @@ CDPHyperEnumerator::CNeighborhoodCache::Store(
 	const CBitSet *just_grown, const CBitSet *neighborhood,
 	const CBitSet *full_neighborhood)
 {
-	if (!just_grown->IsDisjoint(m_taboo))
-	{
-		return;
-	}
-	m_last_grown->Release();
-	m_last_neighborhood->Release();
-	m_last_full_neighborhood->Release();
-	m_last_grown = GPOS_NEW(m_mp) CBitSet(m_mp, *just_grown);
-	m_last_neighborhood = GPOS_NEW(m_mp) CBitSet(m_mp, *neighborhood);
-	m_last_full_neighborhood =
-		GPOS_NEW(m_mp) CBitSet(m_mp, *full_neighborhood);
-	m_initialized = true;
+	if (just_grown->Get(m_taboo)) return;
+	CAutoRef<CBitSet> grown(GPOS_NEW(m_mp) CBitSet(m_mp, *just_grown));
+	CAutoRef<CBitSet> neighbors(GPOS_NEW(m_mp) CBitSet(m_mp, *neighborhood));
+	CAutoRef<CBitSet> full(GPOS_NEW(m_mp) CBitSet(m_mp, *full_neighborhood));
+	CRefCount::SafeRelease(m_last_grown);
+	CRefCount::SafeRelease(m_last_neighborhood);
+	CRefCount::SafeRelease(m_last_full_neighborhood);
+	m_last_grown = grown.Reset();
+	m_last_neighborhood = neighbors.Reset();
+	m_last_full_neighborhood = full.Reset();
 }
 
 CDPHyperGraph::SEdge::SEdge(CMemoryPool *mp, const CBitSet *left,
@@ -274,19 +257,13 @@ CDPHyperEnumerator::PbsLowerNodes(ULONG upper_bound) const
 }
 
 ULONG
-CDPHyperEnumerator::LowestBit(const CBitSet *set) const
+CDPHyperEnumerator::LowestBit(const CBitSet *set)
 {
 	GPOS_ASSERT(nullptr != set && 0 < set->Size());
 	CBitSetIter iter(*set);
 	const BOOL advanced GPOS_ASSERTS_ONLY = iter.Advance();
 	GPOS_ASSERT(advanced);
 	return iter.Bit();
-}
-
-CBitSet *
-CDPHyperEnumerator::PbsLowestBit(const CBitSet *set) const
-{
-	return PbsSingleton(LowestBit(set));
 }
 
 BOOL
@@ -316,6 +293,9 @@ BOOL
 CDPHyperEnumerator::EnumerateSubsets(const CBitSet *set,
 									 const SubsetCallback &callback)
 {
+	GPOS_CHECK_ABORT;
+	if (!set->Size()) return false;
+	if (set->Size() == 1) return callback(set);
 	std::vector<ULONG> bits;
 	bits.reserve(set->Size());
 	CBitSetIter iter(*set);
@@ -340,10 +320,9 @@ CDPHyperEnumerator::PbsNeighborhood(const CBitSet *subgraph,
 {
 	GPOS_ASSERT(subgraph->ContainsAll(just_grown));
 	CBitSet *neighborhood = GPOS_NEW(m_mp) CBitSet(m_mp);
-	CAutoRef<CBitSet> to_search(cache->PbsToSearch(
-		just_grown, neighborhood, full_neighborhood));
-
-	CBitSetIter grown_iter(*to_search.Value());
+	CAutoRef<CBitSet> delta(cache ? cache->PbsToSearch(
+		just_grown, neighborhood, full_neighborhood) : nullptr);
+	CBitSetIter grown_iter(delta.Value() ? *delta.Value() : *just_grown);
 	while (grown_iter.Advance())
 	{
 		const CDPHyperGraph::SNode *node = m_graph->Node(grown_iter.Bit());
@@ -362,8 +341,7 @@ CDPHyperEnumerator::PbsNeighborhood(const CBitSet *subgraph,
 			full_neighborhood->Union(edge->m_right);
 			if (edge->m_right->IsDisjoint(neighborhood))
 			{
-				CAutoRef<CBitSet> representative(PbsLowestBit(edge->m_right));
-				neighborhood->Union(representative.Value());
+				(void) neighborhood->ExchangeSet(LowestBit(edge->m_right));
 			}
 		}
 	}
@@ -371,7 +349,7 @@ CDPHyperEnumerator::PbsNeighborhood(const CBitSet *subgraph,
 	neighborhood->Difference(subgraph);
 	neighborhood->Difference(forbidden);
 	full_neighborhood->Union(neighborhood);
-	cache->Store(just_grown, neighborhood, full_neighborhood);
+	if (cache) cache->Store(just_grown, neighborhood, full_neighborhood);
 	return neighborhood;
 }
 
@@ -428,6 +406,7 @@ CDPHyperEnumerator::ExpandComplement(
 {
 	GPOS_ASSERT(forbidden->ContainsAll(subgraph));
 	GPOS_ASSERT(!forbidden->ContainsAll(complement));
+	if (!neighborhood->Size()) return false;
 
 	if (EnumerateSubsets(neighborhood, [&](const CBitSet *grow_by) {
 			CAutoRef<CBitSet> grown(
@@ -441,6 +420,9 @@ CDPHyperEnumerator::ExpandComplement(
 		return true;
 	}
 
+	// The current cut was emitted above. Deeper growth needs one more free node.
+	if (lowest_node + subgraph->Size() + complement->Size() + 1 >= m_graph->NodeCount())
+		return false;
 	CNeighborhoodCache cache(m_mp, neighborhood);
 	return EnumerateSubsets(neighborhood, [&](const CBitSet *grow_by) {
 		CAutoRef<CBitSet> grown(
@@ -471,7 +453,6 @@ CDPHyperEnumerator::EnumerateComplements(
 		GPOS_NEW(m_mp) CBitSet(m_mp, *input_neighborhood));
 	neighborhood->Difference(subgraph);
 	CAutoRef<CBitSet> forbidden(PbsLowerNodes(lowest_node));
-	CNeighborhoodCache cache(m_mp, neighborhood.Value());
 
 	std::vector<ULONG> seeds;
 	CBitSetIter seed_iter(*neighborhood);
@@ -510,6 +491,7 @@ CDPHyperEnumerator::EnumerateComplements(
 			}
 		}
 
+		if (lowest_node + subgraph->Size() + 1 >= m_graph->NodeCount()) continue;
 		CAutoRef<CBitSet> lower_seed(PbsLowerNodes(seed_id));
 		CAutoRef<CBitSet> new_forbidden(
 			GPOS_NEW(m_mp) CBitSet(m_mp, *forbidden));
@@ -519,7 +501,7 @@ CDPHyperEnumerator::EnumerateComplements(
 
 		CAutoRef<CBitSet> new_full(GPOS_NEW(m_mp) CBitSet(m_mp));
 		CAutoRef<CBitSet> new_neighborhood(PbsNeighborhood(
-			seed.Value(), new_forbidden.Value(), seed.Value(), &cache,
+			seed.Value(), new_forbidden.Value(), seed.Value(), nullptr,
 			new_full.Value()));
 		if (ExpandComplement(lowest_node, subgraph, full_neighborhood,
 							 seed.Value(), new_neighborhood.Value(),
@@ -537,6 +519,9 @@ CDPHyperEnumerator::ExpandSubgraph(
 	const CBitSet *full_neighborhood, const CBitSet *neighborhood,
 	const CBitSet *forbidden)
 {
+	// Growing the left side must leave a nonempty complement above the seed.
+	if (!neighborhood->Size() || lowest_node + subgraph->Size() + 1 >= m_graph->NodeCount())
+		return false;
 	CNeighborhoodCache cache(m_mp, neighborhood);
 	if (EnumerateSubsets(neighborhood, [&](const CBitSet *grow_by) {
 			CAutoRef<CBitSet> grown(
@@ -552,12 +537,10 @@ CDPHyperEnumerator::ExpandSubgraph(
 			CAutoRef<CBitSet> new_neighborhood(PbsNeighborhood(
 				grown.Value(), forbidden, grow_by, &cache, new_full.Value()));
 
-			CAutoRef<CBitSet> high_nodes(PbsLowerNodes(m_graph->NodeCount()));
 			CAutoRef<CBitSet> low_nodes(PbsLowerNodes(lowest_node));
-			high_nodes->Difference(low_nodes.Value());
 			CAutoRef<CBitSet> previously_forbidden(
 				GPOS_NEW(m_mp) CBitSet(m_mp, *forbidden));
-			previously_forbidden->Intersection(high_nodes.Value());
+			previously_forbidden->Difference(low_nodes.Value());
 			new_neighborhood->Union(previously_forbidden.Value());
 			new_neighborhood->Union(neighborhood);
 
@@ -602,11 +585,10 @@ CDPHyperEnumerator::Enumerate()
 		CAutoRef<CBitSet> forbidden(PbsLowerNodes(node_id));
 		CAutoRef<CBitSet> full_neighborhood(
 			GPOS_NEW(m_mp) CBitSet(m_mp));
-		CAutoRef<CBitSet> empty(GPOS_NEW(m_mp) CBitSet(m_mp));
-		CNeighborhoodCache cache(m_mp, empty.Value());
 		CAutoRef<CBitSet> neighborhood(PbsNeighborhood(
 			seed.Value(), forbidden.Value(), seed.Value(),
-			&cache, full_neighborhood.Value()));
+			nullptr, full_neighborhood.Value()));
+		if (!neighborhood->Size()) continue;
 		if (EnumerateComplements(node_id, seed.Value(),
 							 full_neighborhood.Value(), neighborhood.Value()))
 		{

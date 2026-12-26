@@ -128,11 +128,10 @@ private:
 	{
 	private:
 		CMemoryPool *m_mp;
-		CBitSet *m_taboo;
-		CBitSet *m_last_grown;
-		CBitSet *m_last_neighborhood;
-		CBitSet *m_last_full_neighborhood;
-		BOOL m_initialized;
+		const ULONG m_taboo;
+		CBitSet *m_last_grown = nullptr;
+		CBitSet *m_last_neighborhood = nullptr;
+		CBitSet *m_last_full_neighborhood = nullptr;
 
 	public:
 		CNeighborhoodCache(CMemoryPool *mp, const CBitSet *neighborhood);
@@ -151,8 +150,7 @@ private:
 
 	CBitSet *PbsSingleton(ULONG node_id) const;
 	CBitSet *PbsLowerNodes(ULONG upper_bound) const;
-	CBitSet *PbsLowestBit(const CBitSet *set) const;
-	ULONG LowestBit(const CBitSet *set) const;
+	static ULONG LowestBit(const CBitSet *set);
 
 	BOOL EnumerateSubsets(const CBitSet *set, const SubsetCallback &callback);
 	BOOL EnumerateSubsetsRecursive(const std::vector<ULONG> &bits, ULONG pos,

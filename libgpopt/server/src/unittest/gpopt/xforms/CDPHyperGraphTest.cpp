@@ -596,6 +596,15 @@ CDPHyperGraphTest::EresUnittest_Chain()
 	GPOS_UNITTEST_ASSERT(10 == receiver.SeenCount());
 	GPOS_UNITTEST_ASSERT(FSeen(mp, receiver, {0, 1, 2, 3}));
 	GPOS_UNITTEST_ASSERT(!FSeen(mp, receiver, {0, 2}));
+
+	// Even the terminal seed cut must report all parallel edges before stopping.
+	AddSimpleEdge(mp, &graph, 2, 3, 3);
+	CDPHyperPlan plan(mp, 10);
+	CDPHyperEnumerator parallel(mp, &graph, &plan);
+	GPOS_UNITTEST_ASSERT(!parallel.Enumerate() && plan.PairCount() == 10);
+	const auto *first = plan.Pairs().front();
+	GPOS_UNITTEST_ASSERT(first->m_left->Get(2) && first->m_right->Get(3));
+	GPOS_UNITTEST_ASSERT(first->m_connecting_edges == std::vector<ULONG>({2, 3}));
 	return GPOS_OK;
 }
 
