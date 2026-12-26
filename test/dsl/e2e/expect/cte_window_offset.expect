@@ -1,0 +1,39 @@
+{
+  "description": "A negative ROWS offset must still raise an error.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_window.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"afa1ad23b764c058\"",
+        "Falling back to Postgres"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_window.policy",
+    "error_sqlstate": "22013",
+    "output": [
+      "SQLSTATE 22013"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22013"
+    ],
+    "off_output": [
+      "SQLSTATE 22013"
+    ]
+  }
+}

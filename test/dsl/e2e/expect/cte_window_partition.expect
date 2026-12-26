@@ -1,0 +1,84 @@
+{
+  "description": "Filter whole window partitions after CTE inlining.",
+  "plans": [
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_window.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"afa1ad23b764c058\""
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "afa1ad23b764c058",
+          "relation": "input_exposes",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "afa1ad23b764c058",
+          "route_sequence": 3,
+          "source_fingerprint": "6a28af0f4107282d",
+          "target_fingerprint": "db2bbbdfbf707bb9",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSequenceProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_window.policy",
+    "output": [
+      "1,",
+      "2,-5",
+      "3,8"
+    ],
+    "postgres_output": [
+      "1,",
+      "2,-5",
+      "3,8"
+    ],
+    "off_output": [
+      "1,",
+      "2,-5",
+      "3,8"
+    ]
+  }
+}

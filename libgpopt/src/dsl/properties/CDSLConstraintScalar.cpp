@@ -350,6 +350,9 @@ CDSLConstraintChecker::FCheckScalarProperty(const CDSLRule *prule,
 			pexpr = pmodel->PexprExpr(psymBound);
 			break;
 		case EdslsymWindow:
+			if (!deterministic &&
+				!dslproperties::FWindowSpecProvablyErrorFree(pmodel->PexprWindowCarrier(psymBound)))
+				return false;
 			pexpr = pmodel->PexprWindow(psymBound);
 			break;
 		case EdslsymRank:

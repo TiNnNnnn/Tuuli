@@ -870,6 +870,43 @@ FAggregateTreeProvablyErrorFree(CExpression *pexpr, CExpression *inputBound)
 }
 
 BOOL
+FWindowSpecProvablyErrorFree(CExpression *expr)
+{
+	if (!expr || COperator::EopLogicalSequenceProject != expr->Pop()->Eopid() ||
+		2 != expr->Arity() || !(*expr)[0]->Pop()->FLogical() ||
+		COperator::EopScalarProjectList != (*expr)[1]->Pop()->Eopid()) return false;
+	const auto *window = CLogicalSequenceProject::PopConvert(expr->Pop());
+	if (COperator::EsptypeGlobalOneStep != window->Pspt()) return false;
+	for (ULONG i = 0; i < window->Pdrgpos()->Size(); ++i)
+		if (!FOrderComparisonsProvablyErrorFree((*window->Pdrgpos())[i])) return false;
+	// Filtering out a partition may skip a failing offset or RANGE support call.
+	for (ULONG i = 0; i < window->Pdrgpwf()->Size(); ++i)
+	{
+		auto *frame = (*window->Pdrgpwf())[i];
+		if (CWindowFrame::IsEmpty(frame)) continue;
+		for (auto *offset : {frame->PexprLeading(), frame->PexprTrailing()})
+			if (offset && (frame->Efs() != CWindowFrame::EfsRows ||
+						   !FNonnegativeLimitBound(offset))) return false;
+	}
+	CDistributionSpec *partition = window->Pds();
+	if (CDistributionSpec::EdtHashed == partition->Edt())
+	{
+		const CExpressionArray *keys =
+			CDistributionSpecHashed::PdsConvert(partition)->Pdrgpexpr();
+		for (ULONG i = 0; i < keys->Size(); ++i)
+		{
+			if (COperator::EopScalarIdent != (*keys)[i]->Pop()->Eopid()) return false;
+			IMDId *equality = CScalarIdent::PopConvert((*keys)[i]->Pop())->Pcr()
+				->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq);
+			if (!IMDId::IsValid(equality) || IMDId::EmdidGeneral != equality->MdidType() ||
+				!FKeyComparisonProvablyErrorFree(equality)) return false;
+		}
+	}
+	else if (CDistributionSpec::EdtSingleton != partition->Edt()) return false;
+	return true;
+}
+
+BOOL
 FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL observableOnly)
 {
 	if (nullptr == pexpr) return false;
@@ -987,15 +1024,12 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 		{
 			// A full-partition MIN/MAX is unaffected by the order of tied rows.
 			const auto *window = CLogicalSequenceProject::PopConvert(pexpr->Pop());
-			if (2 != pexpr->Arity() || !(*pexpr)[0]->Pop()->FLogical() ||
-				COperator::EopScalarProjectList != (*pexpr)[1]->Pop()->Eopid() ||
-				COperator::EsptypeGlobalOneStep != window->Pspt()) return false;
+			if (!FWindowSpecProvablyErrorFree(pexpr)) return false;
 			if (window->FHasOrderSpecs())
 			{
 				if (1 != window->Pdrgpos()->Size() || 1 != window->Pdrgpwf()->Size() ||
 					CWindowFrame::IsEmpty((*window->Pdrgpwf())[0])) return false;
 				const COrderSpec *order = (*window->Pdrgpos())[0];
-				if (!FOrderComparisonsProvablyErrorFree(order)) return false;
 				for (ULONG i = 0; i < order->UlSortColumns(); ++i)
 				{
 					const IMDType *type = order->Pcr(i)->RetrieveType();
@@ -1017,21 +1051,6 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 					(CWindowFrame::EfesNone != frame->Efes() &&
 					 CWindowFrame::EfesNulls != frame->Efes())) return false;
 			}
-			CDistributionSpec *partition = window->Pds();
-			if (CDistributionSpec::EdtHashed == partition->Edt())
-			{
-				const CExpressionArray *keys =
-					CDistributionSpecHashed::PdsConvert(partition)->Pdrgpexpr();
-				for (ULONG i = 0; i < keys->Size(); ++i)
-				{
-					if (COperator::EopScalarIdent != (*keys)[i]->Pop()->Eopid()) return false;
-					IMDId *equality = CScalarIdent::PopConvert((*keys)[i]->Pop())->Pcr()
-						->RetrieveType()->GetMdidForCmpType(IMDType::EcmptEq);
-					if (!IMDId::IsValid(equality) || IMDId::EmdidGeneral != equality->MdidType() ||
-						!FKeyComparisonProvablyErrorFree(equality)) return false;
-				}
-			}
-			else if (CDistributionSpec::EdtSingleton != partition->Edt()) return false;
 			break;
 		}
 		case COperator::EopLogicalUnion:

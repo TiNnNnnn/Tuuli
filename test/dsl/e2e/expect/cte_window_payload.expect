@@ -1,0 +1,44 @@
+{
+  "description": "A predicate on a nonpartition column must stay above the window.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_window.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"afa1ad23b764c058\"",
+        "Falling back to Postgres"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_window.policy",
+    "output": [
+      "2,-5",
+      "5,-3",
+      "7,"
+    ],
+    "postgres_output": [
+      "2,-5",
+      "5,-3",
+      "7,"
+    ],
+    "off_output": [
+      "2,-5",
+      "5,-3",
+      "7,"
+    ]
+  }
+}

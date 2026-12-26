@@ -838,3 +838,6 @@ AntiApplyNotIn<p0 a0 a1 a2>(Input<t0>,Input<t1>)|AntiApply<NotTrue(p0) a0 a1 a2>
 # Remove only the padded rows rejected by the filter. Both Apply inputs,
 # the original ON predicate and the filter evaluation order stay in place.
 Filter<p0 a0>(LeftApply<p1 a1 a2 a3>(Input<t0>,Input<t1>))|Filter<p0 a0>(InnerApply<p1 a1 a2 a3>(Input<t0>,Input<t1>))|OutputAttrs(a4,t1);PredicateNullRejecting(p0,a4);ErrorFree(p0);Deterministic(p0)
+
+# Only whole partitions can move through a window without changing its rows.
+Filter<p0 a1>(Window<a0 o0 m0 w0>(Input<t0>))|Window<a0 o0 m0 w0>(Filter<p0 a1>(Input<t0>))|AttrsNonEmpty(a1);AttrsSub(a1,a0);Deterministic(p0);ErrorFree(p0,w0)
