@@ -732,6 +732,19 @@ CDSLRulePrefixIndex::MatchOne(CMemoryPool *mp, const SNode *node,
 	}
 }
 
+// Only literal predicates expose their Boolean root before binding.
+static BOOL
+FMayMatchPredicate(const CDSLRule *rule, const CDSLOp *root, CExpression *expr)
+{
+	const auto *predicate = rule->Pexprdefs()->Pdef((*root->Pdrgpsym())[0]);
+	if (predicate && CDSLExpressionDefinitions::EMatch == predicate->Binding())
+	{
+		if (EdslexprAnd == predicate->Edslexpr() && !CPredicateUtils::FAnd(expr)) return false;
+		if (EdslexprOr == predicate->Edslexpr() && !CPredicateUtils::FOr(expr)) return false;
+	}
+	return true;
+}
+
 // Only a concrete Select exposes both the complete predicate and its input.
 // Legacy filters may consume multiple conjuncts from a single Select.
 static BOOL
@@ -739,12 +752,7 @@ FMayMatchFilter(const CDSLRule *rule, CExpression *select)
 {
 	if (!rule->FUsesTypedBindings()) return true;
 	const auto *root = rule->PfragSrc()->PopRoot();
-	const auto *predicate = rule->Pexprdefs()->Pdef((*root->Pdrgpsym())[0]);
-	if (predicate && CDSLExpressionDefinitions::EMatch == predicate->Binding())
-	{
-		if (EdslexprAnd == predicate->Edslexpr() && !CPredicateUtils::FAnd((*select)[1])) return false;
-		if (EdslexprOr == predicate->Edslexpr() && !CPredicateUtils::FOr((*select)[1])) return false;
-	}
+	if (!FMayMatchPredicate(rule, root, (*select)[1])) return false;
 
 	auto *input = (*select)[0];
 	const auto op = input->Pop()->Eopid();
@@ -762,6 +770,32 @@ FMayMatchFilter(const CDSLRule *rule, CExpression *select)
 		default:
 			return true;
 	}
+}
+
+static BOOL
+FMayMatchShape(const CDSLRule *rule, const CDSLOp *source, CExpression *expr)
+{
+	// A two-slot DISTINCT matches its relational input without absorbing a Project.
+	if (EdslopProj == source->Edslop() && source->FDistinct() &&
+		2 == source->Pdrgpsym()->Size() && 2 == expr->Arity())
+	{
+		source = (*source)[0];
+		expr = (*expr)[0];
+		if (EdslopProj == source->Edslop() && source->FDistinct() && !expr->Pop()->FPattern())
+		{
+			// Keep identity carriers which may hide a local dedup stage.
+			const auto op = expr->Pop()->Eopid();
+			return COperator::EopLogicalGbAgg == op || COperator::EopLogicalGbAggDeduplicate == op ||
+				COperator::EopLogicalSelect == op || COperator::EopLogicalProject == op ||
+				COperator::EopLogicalLeftSemiJoin == op;
+		}
+	}
+	if (3 != expr->Arity() || !(*expr)[2]->Pop()->FScalar() ||
+		!CDSLOpKindTable::FJoin(source->Edslop()) || source->Eopid() != expr->Pop()->Eopid() ||
+		EdslopAntiJoinNotIn == source->Edslop() || 3 != source->Pdrgpsym()->Size() ||
+		!rule->FUsesTypedBindings())
+		return true;
+	return FMayMatchPredicate(rule, source, (*expr)[2]);
 }
 
 CDSLRuleArray *
@@ -814,6 +848,7 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 			(minimal || 2 != pexpr->Arity() || scalar->Arity() ||
 			 COperator::EopLogicalUnionAll != (*pexpr)[0]->Pop()->Eopid()))
 			continue;
+		if (!FMayMatchShape(rule, source, pexpr)) continue;
 		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&
 			!scalar->DeriveHasSubquery()) continue;
 		rule->AddRef();

@@ -909,6 +909,51 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		}
 	for (auto *rule : {chain, group, both, either}) rule->Release();
 
+	// The dedicated dedup bucket stops before a nested DISTINCT. Preserve
+	// Select carriers here so the matcher can inspect a hidden Local stage.
+	auto *nested = PrulePrefix(mp,
+		"Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a1 s1>(Input<t0>)|AttrsSub(a1,s0)");
+	GPOS_UNITTEST_ASSERT(nested);
+	CDSLRulePrefixIndex nestedIndex(mp);
+	nestedIndex.Insert(nested, 0, COperator::EopLogicalGbAggDeduplicate);
+	nested->Release();
+	for (auto *child : {PexprPrefixJoin(mp, PexprPrefixLeaf(mp), PexprPrefixLeaf(mp)),
+			PexprPrefixGbAgg(mp, COperator::EgbaggtypeGlobal, PexprPrefixLeaf(mp)),
+			GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp),
+				PexprPrefixLeaf(mp), CUtils::PexprScalarConstBool(mp, true))})
+	{
+		auto *expr = PexprPrefixGbAggDeduplicate(mp, child);
+		auto *rules = nestedIndex.PdrgpruleCandidates(mp, expr);
+		const BOOL possible = child->Pop()->Eopid() != COperator::EopLogicalInnerJoin;
+		GPOS_UNITTEST_ASSERT(rules->Size() == ULONG(possible));
+		rules->Release();
+		expr->Release();
+	}
+
+	// A complete ON predicate is visible both directly and under DISTINCT.
+	for (BOOL grouped : {false, true})
+	{
+		auto *rule = PrulePrefix(mp, grouped
+			? "Proj*<a2 s0>(InnerJoin<And(p0,p1) a0 a1>(Input<t0>,Input<t1>))|Input<t0>|"
+			: "InnerJoin<And(p0,p1) a0 a1>(Input<t0>,Input<t1>)|Input<t0>|");
+		GPOS_UNITTEST_ASSERT(rule);
+		CDSLRulePrefixIndex index(mp);
+		index.Insert(rule, 0, rule->EopidSrcRoot());
+		rule->Release();
+		for (auto op : {CScalarBoolOp::EboolopAnd, CScalarBoolOp::EboolopOr})
+		{
+			auto *predicate = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarBoolOp(mp, op),
+				CUtils::PexprScalarConstBool(mp, true), CUtils::PexprScalarConstBool(mp, false));
+			auto *expr = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalInnerJoin(mp),
+				PexprPrefixLeaf(mp), PexprPrefixLeaf(mp), predicate);
+			if (grouped) expr = PexprPrefixGbAgg(mp, COperator::EgbaggtypeGlobal, expr);
+			auto *rules = index.PdrgpruleCandidates(mp, expr);
+			GPOS_UNITTEST_ASSERT(rules->Size() == ULONG(op == CScalarBoolOp::EboolopAnd));
+			rules->Release();
+			expr->Release();
+		}
+	}
+
 	// The required right child can arrive after the first binding attempt.
 	auto *right = PrulePrefix(mp,
 		"InnerJoin<p0 a0 a1>(Input<t0>,MaxOneRow(Input<t1>))|Input<t0>|");
