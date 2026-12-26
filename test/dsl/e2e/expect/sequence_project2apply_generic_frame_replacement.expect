@@ -1,16 +1,16 @@
 {
-  "description": "Scalar Bind preserves GROUPS/RANGE frames and exclusion at runtime; canonical native phase proof remains pending",
+  "description": "Scalar Bind preserves two window frames. The checked route extracts the inner GROUPS argument.",
   "replacement": {
     "xforms": [
       "CXformSequenceProject2Apply"
     ],
-    "scope": "Correlated scalar aggregates in arbitrary preserved Window frames",
+    "scope": "Correlated aggregate in GROUPS with EXCLUDE CURRENT ROW below a RANGE window",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "c6b2138483b028a0"
     ],
     "excluded_native_domains": [
-      "Canonical source/target proof for subqueries inside aggregate/window argument evaluation is not yet implemented"
+      "The outer RANGE value offset and physical SubPlan demand are outside the restored inner program."
     ]
   },
   "plans": [
@@ -55,10 +55,38 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "policy": "isolate_sequence_project2apply_bounded.policy",
+      "native_observation": "restored_function_program",
+      "native_receipt_fields": {
+        "rule_instance_checked": true,
+        "observation": "restored_function_program"
+      },
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
         "\"status\":\"applied\",\"rule_hash\":\"c6b2138483b028a0\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c6b2138483b028a0",
+          "route_sequence": 1,
+          "source_fingerprint": "9ffe952b9df2c3d5",
+          "target_fingerprint": "3aa885187e522b8e",
+          "operators": [
+            "CLogicalSequenceProject",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSequenceProject",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
       ],
       "provenance": {
         "required_sources": [
