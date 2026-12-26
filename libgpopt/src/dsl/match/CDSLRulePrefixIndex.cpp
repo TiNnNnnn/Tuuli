@@ -645,8 +645,10 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 	{
 		m_ulFallbackRules++;
 	}
-	pnodeTerminal->m_pdrgpentry->Append(
-		GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, requiresSubquery));
+	auto *entry = GPOS_NEW(m_mp) SRuleEntry(prule, ulOrdinal, requiresSubquery);
+	pnodeTerminal->m_pdrgpentry->Append(entry);
+	for (ULONG side = 0; side < 2; ++side)
+		m_allRequireEmptyOn[side] &= popRoot->Eopid() == eopidBucket && entry->m_emptyOn[side];
 }
 
 BOOL

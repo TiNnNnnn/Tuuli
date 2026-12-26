@@ -955,6 +955,27 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	}
 
 	// Only the side referenced by ON violates AttrsEmpty. A constant uses neither side.
+	auto *onGroup = GPOS_NEW(mp) CGroup(mp, true);
+	{
+		auto *cols = CDrvdPropRelational::GetRelationalProperties(pgroupLeft->Pdp())->GetOutputColumns();
+		auto *ident = CUtils::PexprScalarIdent(mp, cols->PcrAny());
+		CGroupProxy gp(onGroup);
+		ident->PdpDerive()->AddRef();
+		gp.InitProperties(ident->PdpDerive());
+		ident->Pop()->AddRef();
+		gp.Insert(GPOS_NEW(mp) CGroupExpression(mp, ident->Pop(),
+			GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr, false));
+		ident->Release();
+	}
+	onGroup->CreateScalarExpression();
+	auto *onChildren = GPOS_NEW(mp) CGroupArray(mp);
+	for (auto *child : {pgroupLeft, pgroupRight, onGroup}) onChildren->Append(child);
+	auto *onJoin = GPOS_NEW(mp) CGroupExpression(mp, GPOS_NEW(mp) CLogicalInnerJoin(mp),
+		onChildren, CXform::ExfInvalid, nullptr, false);
+	{
+		CGroupProxy gp(pgroupRoot);
+		gp.Insert(onJoin);
+	}
 	CDSLRulePrefixIndex onIndex(mp);
 	for (const auto *text : {
 			 "InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Input<t0>|AttrsEmpty(a0)",
@@ -964,6 +985,9 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		GPOS_UNITTEST_ASSERT(rule);
 		onIndex.Insert(rule, onIndex.UlRules(), rule->EopidSrcRoot());
 		rule->Release();
+		auto *matches = onIndex.PdrgpexprBindings(mp, onJoin);
+		GPOS_UNITTEST_ASSERT((matches->Size() != 0) == (onIndex.UlRules() == 2));
+		matches->Release();
 	}
 	for (ULONG side = 0; side < 3; ++side)
 	{
@@ -1009,6 +1033,7 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	aggGroup->Release();
 	aggFilter->Release();
 	pgroupRoot->Release();
+	onGroup->Release();
 	pgroupScalar->Release();
 	pgroupRight->Release();
 	pgroupLeft->Release();

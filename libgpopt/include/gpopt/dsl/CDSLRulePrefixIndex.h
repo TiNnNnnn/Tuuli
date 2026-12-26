@@ -121,6 +121,7 @@ private:
 	BOOL m_requiresSubquery = true;
 	BOOL m_distinctOnly = true;
 	BOOL m_requiresUncorrelatedApply = true;
+	BOOL m_allRequireEmptyOn[2] = {true, true};
 
 	SNode *PnodeNew();
 	SNode *PnodeInput(SNode *pnode);

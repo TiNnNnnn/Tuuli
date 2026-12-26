@@ -7,6 +7,7 @@
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
 
 #include "gpopt/base/CDrvdPropRelational.h"
+#include "gpopt/base/CDrvdPropScalar.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLMatcher.h"
 #include "gpopt/dsl/CDSLMatchView.h"
@@ -593,13 +594,31 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 						   COperator::EopLogicalGbAggDeduplicate == op) &&
 		!CLogicalGbAgg::PopConvert(pgexprRoot->Pop())->FGlobal())
 		return pdrgpexpr;
-	if (pgexprRoot->Arity() && (m_requiresSubquery ||
+	// Detailed traces number every binding, including routes with no candidates.
+	const BOOL checkOn = pgexprRoot->Arity() == 3 &&
+		(m_allRequireEmptyOn[0] || m_allRequireEmptyOn[1]) && !GPOS_FTRACE(EopttracePrintDSLRule);
+	if (pgexprRoot->Arity() && (checkOn || m_requiresSubquery ||
 		(m_distinctOnly && COperator::EopLogicalGbAgg == op)))
 	{
 		auto *last = (*pgexprRoot)[pgexprRoot->Arity() - 1];
 		auto *scalar = last->FScalar() ? last->PexprScalarRep() : nullptr;
 		if (scalar && last->FScalarRepIsExact())
 		{
+			// A shared AttrsEmpty requirement can reject the whole bucket before
+			// constructing either input. Mixed buckets still check each rule.
+			if (checkOn && last->Pdp() && last->Pdp()->IsComplete())
+			{
+				const auto *used = CDrvdPropScalar::GetDrvdScalarProps(last->Pdp())->GetUsedColumns();
+				for (ULONG side = 0; side < 2; ++side)
+				{
+					if (!m_allRequireEmptyOn[side]) continue;
+					auto *props = (*pgexprRoot)[side]->Pdp();
+					if (props && props->IsComplete() &&
+						!used->IsDisjoint(
+							CDrvdPropRelational::GetRelationalProperties(props)->GetOutputColumns()))
+						return pdrgpexpr;
+				}
+			}
 			if (m_requiresSubquery && !scalar->DeriveHasSubquery())
 				return pdrgpexpr;
 			// Proj* can also represent the input of a DISTINCT aggregate.
