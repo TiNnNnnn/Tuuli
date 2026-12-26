@@ -7,7 +7,7 @@
     "scope": "Safe LeftJoin ON predicate over a left UnionAll with explicit branch maps and a safe repeatable RHS; partial native xform coverage",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "d3c4238efedfb6ec"
+      "f953a9afe5af06ff"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"d3c4238efedfb6ec\""
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\""
       ],
       "alternative": [
         "CXformPushJoinBelowLeftUnionAll",
@@ -52,11 +52,11 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"d3c4238efedfb6ec\""
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "d3c4238efedfb6ec",
+          "rule_hash": "f953a9afe5af06ff",
           "operators": [
             "CLogicalLeftOuterJoin",
             "CLogicalUnionAll",

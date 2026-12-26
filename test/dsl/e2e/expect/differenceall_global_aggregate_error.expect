@@ -11,7 +11,7 @@
       "policy": "isolate_differenceall2antijoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0a0e5e24535a040a\"",
         "WindowAgg"
       ],
       "not_contains": [

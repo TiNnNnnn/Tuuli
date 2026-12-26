@@ -7,7 +7,7 @@
     "scope": "InnerJoin over n-ary left UnionAll by repeated binary applications with safe repeatable RHS and predicate",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "3da20b1af3fae6c3"
+      "9e948405ef040b82"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "xform_trace": false,
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ],
       "provenance": {
         "required_sources": [
@@ -57,7 +57,7 @@
         "CXformPushJoinBelowLeftUnionAll"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ],
       "provenance": {
         "required_sources": [

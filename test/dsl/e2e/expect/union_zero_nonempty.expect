@@ -10,7 +10,7 @@
       "Short-circuiting inputs with errors or observable side effects"
     ],
     "dsl_rule_hashes": [
-      "ce27c1ee32ac38dc"
+      "9f65272a2c9fb15c"
     ]
   },
   "plans": [
@@ -28,7 +28,7 @@
       "trace": true,
       "policy": "isolate_union2unionall.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"9f65272a2c9fb15c\""
       ],
       "alternative": [
         "CXformUnion2UnionAll",
@@ -65,14 +65,14 @@
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"9f65272a2c9fb15c\""
       ],
       "alternative": [
         "CXformDSLRule_Union"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "ce27c1ee32ac38dc",
+          "rule_hash": "9f65272a2c9fb15c",
           "route_sequence": 2,
           "candidate_sequence": 1,
           "operators": [

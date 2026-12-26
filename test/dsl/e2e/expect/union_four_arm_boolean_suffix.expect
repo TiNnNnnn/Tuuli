@@ -14,14 +14,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"9f65272a2c9fb15c\""
       ],
       "alternative": [
         "CXformDSLRule_Union"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "ce27c1ee32ac38dc",
+          "rule_hash": "9f65272a2c9fb15c",
           "route_sequence": 5,
           "candidate_sequence": 1,
           "operators": [

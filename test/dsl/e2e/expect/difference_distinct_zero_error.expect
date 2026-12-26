@@ -27,7 +27,7 @@
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
+        "\"status\":\"applied\",\"rule_hash\":\"eb26e512e36d9212\""
       ],
       "alternative": [
         "CXformImplementSetOp"

@@ -38,7 +38,7 @@
       "native_observation": "sql_value_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"eb26e512e36d9212\"",
         "Optimizer: pg_orca"
       ],
       "alternative": [
@@ -46,7 +46,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "4f1106349f31fd0e",
+          "rule_hash": "eb26e512e36d9212",
           "route_sequence": 1,
           "operators": [
             "CLogicalDifference",

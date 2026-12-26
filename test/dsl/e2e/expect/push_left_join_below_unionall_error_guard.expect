@@ -9,11 +9,11 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"d3c4238efedfb6ec\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"f953a9afe5af06ff\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"d3c4238efedfb6ec\""
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\""
       ]
     }
   ],

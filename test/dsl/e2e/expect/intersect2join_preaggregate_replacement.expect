@@ -7,7 +7,7 @@
     "scope": "Nonempty nullable composite integer keys with duplicates in both inputs",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "33db04f31d749c40"
+      "0e2f2a9dfd487ef6"
     ],
     "excluded_native_domains": [
       "Zero-column inputs and other comparison types"
@@ -27,7 +27,7 @@
       "trace": true,
       "policy": "isolate_intersect2join_preaggregate.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"33db04f31d749c40\""
+        "\"status\":\"applied\",\"rule_hash\":\"0e2f2a9dfd487ef6\""
       ],
       "alternative": [
         "CXformIntersect2Join",
@@ -57,14 +57,14 @@
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"33db04f31d749c40\""
+        "\"status\":\"applied\",\"rule_hash\":\"0e2f2a9dfd487ef6\""
       ],
       "alternative": [
         "CXformDSLRule_Intersect"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "33db04f31d749c40",
+          "rule_hash": "0e2f2a9dfd487ef6",
           "route_sequence": 1,
           "operators": [
             "CLogicalIntersect",

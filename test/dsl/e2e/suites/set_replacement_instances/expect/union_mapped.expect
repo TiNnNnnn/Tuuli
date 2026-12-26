@@ -13,7 +13,7 @@
       "stats_experiment": "source-route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"9f65272a2c9fb15c\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -23,7 +23,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "ce27c1ee32ac38dc",
+          "rule_hash": "9f65272a2c9fb15c",
           "route_sequence": 1,
           "operators": [
             "CLogicalUnion",

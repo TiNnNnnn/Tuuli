@@ -7,7 +7,7 @@
     "scope": "Bounded VALUES grouped on nonempty keys, with MAX/HAVING and projected duplicate or NULL set values.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "17e736c7eac2c540"
+      "0a0e5e24535a040a"
     ]
   },
   "plans": [
@@ -34,7 +34,7 @@
       "policy": "isolate_differenceall2antijoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\""
+        "\"status\":\"applied\",\"rule_hash\":\"0a0e5e24535a040a\""
       ],
       "alternative": [
         "CXformDifferenceAll2LeftAntiSemiJoin",
@@ -52,7 +52,7 @@
       "not_contains": [
         "Xform: CXformDifferenceAll2LeftAntiSemiJoin",
         "Xform: CXformImplementSetOp",
-        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\""
+        "\"status\":\"applied\",\"rule_hash\":\"0a0e5e24535a040a\""
       ]
     },
     {
@@ -70,7 +70,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "WindowAgg",
-        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\""
+        "\"status\":\"applied\",\"rule_hash\":\"0a0e5e24535a040a\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -80,7 +80,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "17e736c7eac2c540",
+          "rule_hash": "0a0e5e24535a040a",
           "operators": [
             "CLogicalDifferenceAll",
             "CLogicalSelect",

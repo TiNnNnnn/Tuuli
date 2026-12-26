@@ -7,7 +7,7 @@
     "scope": "InnerJoin over a left binary UnionAll with safe repeatable RHS and predicate, explicit positional projections, and disjoint input columns",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "3da20b1af3fae6c3"
+      "9e948405ef040b82"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ],
       "alternative": [
         "CXformPushJoinBelowLeftUnionAll",
@@ -52,11 +52,11 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "3da20b1af3fae6c3",
+          "rule_hash": "9e948405ef040b82",
           "operators": [
             "CLogicalInnerJoin",
             "CLogicalUnionAll",

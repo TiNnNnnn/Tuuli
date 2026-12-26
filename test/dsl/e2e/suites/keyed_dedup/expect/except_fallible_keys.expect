@@ -10,11 +10,11 @@
       "policy": "isolate_difference2antijoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"4f1106349f31fd0e\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"eb26e512e36d9212\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
+        "\"status\":\"applied\",\"rule_hash\":\"eb26e512e36d9212\""
       ],
       "alternative": [
         "CXformImplementSetOp"

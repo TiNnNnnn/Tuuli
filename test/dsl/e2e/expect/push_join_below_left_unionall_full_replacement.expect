@@ -7,8 +7,8 @@
     "scope": "Safe InnerJoin and LeftJoin predicates over left binary or n-ary UnionAll with explicit branch maps; copied RHS evaluation must be safe and repeatable",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "3da20b1af3fae6c3",
-      "d3c4238efedfb6ec"
+      "9e948405ef040b82",
+      "f953a9afe5af06ff"
     ]
   },
   "plans": [
@@ -24,8 +24,8 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\"",
-        "\"status\":\"applied\",\"rule_hash\":\"d3c4238efedfb6ec\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\""
       ],
       "alternative": [
         "CXformPushJoinBelowLeftUnionAll",
@@ -51,8 +51,8 @@
         "CXformPushJoinBelowLeftUnionAll"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\"",
-        "\"status\":\"applied\",\"rule_hash\":\"d3c4238efedfb6ec\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\""
       ],
       "alternative": [
         "CXformDSLRule_InnerJoin",

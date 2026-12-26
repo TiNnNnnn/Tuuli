@@ -10,7 +10,7 @@
       ],
       "policy": "isolate_intersectall2semijoin.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"1c97c09c804a110c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6e8399acbb7e595e\"",
         "Optimizer: pg_orca"
       ],
       "alternative": [

@@ -7,7 +7,7 @@
     "scope": "Union distinct of any arity with the complete nonempty ordered output row bound by the DSL",
     "status": "verified_full_replacement",
     "dsl_rule_hashes": [
-      "ce27c1ee32ac38dc"
+      "9f65272a2c9fb15c"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "policy": "isolate_union2unionall.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\""
+        "\"status\":\"applied\",\"rule_hash\":\"9f65272a2c9fb15c\""
       ],
       "alternative": [
         "CXformUnion2UnionAll",
@@ -58,7 +58,7 @@
       ],
       "policy": "isolate_union2unionall.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"ce27c1ee32ac38dc\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9f65272a2c9fb15c\"",
         "\"generated_alternatives\":1,",
         "\"memo_inserted_alternatives\":1,\"memo_duplicate_alternatives\":0,",
         "Xform: CXformSimplifyGbAgg"

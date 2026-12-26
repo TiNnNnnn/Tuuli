@@ -7,7 +7,7 @@
     "scope": "InnerJoin over a three-arm right UnionAll with a repeatable, error-free duplicated input",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "cd14cb3d4979e06b"
+      "f48efcbaeab62ebb"
     ]
   },
   "plans": [
@@ -23,7 +23,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"cd14cb3d4979e06b\""
+        "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\""
       ],
       "alternative": [
         "CXformPushJoinBelowRightUnionAll",
@@ -39,7 +39,7 @@
       ],
       "not_contains": [
         "Xform: CXformPushJoinBelowRightUnionAll",
-        "\"status\":\"applied\",\"rule_hash\":\"cd14cb3d4979e06b\""
+        "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\""
       ]
     },
     {
@@ -55,11 +55,11 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"cd14cb3d4979e06b\""
+        "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "cd14cb3d4979e06b",
+          "rule_hash": "f48efcbaeab62ebb",
           "route_sequence": 4,
           "operators": [
             "CLogicalInnerJoin",
@@ -114,8 +114,8 @@
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "cd14cb3d4979e06b",
-          "dst_rule": "cd14cb3d4979e06b",
+          "src_rule": "f48efcbaeab62ebb",
+          "dst_rule": "f48efcbaeab62ebb",
           "target_path": "r/1",
           "dst_binding_path": "r",
           "path_kind": "instantiated_expression",
@@ -124,7 +124,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "cd14cb3d4979e06b",
+          "rule_hash": "f48efcbaeab62ebb",
           "route_sequence": 9,
           "operators": [
             "CLogicalInnerJoin",

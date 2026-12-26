@@ -23,7 +23,7 @@
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ]
     }
   ],

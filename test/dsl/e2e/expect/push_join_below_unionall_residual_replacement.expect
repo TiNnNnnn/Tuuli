@@ -13,7 +13,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ],
       "alternative": [
         "CXformPushJoinBelowLeftUnionAll",
@@ -40,7 +40,7 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ],
       "provenance": {
         "required_sources": [

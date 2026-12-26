@@ -3,58 +3,58 @@
 # FormalSQL/Rocq OUTCOME_EQ: kernel-checked; source digest 86ac258d2ece86ab8cc8a25a3dac8aafe5631f71cbed05362e29456ae551bb53. Replaces d0edd1db3ce9b8a8 and permits outer grouping keys.
 Proj*<a1 s1>(Proj*<a0 s0>(Input<t0>))|Proj*<a1 s1>(Input<t0>)|AttrsSub(a1,s0)
 
-# Native FormalSQL OUTCOME_EQ: exact output columns are captured from the set
-# producer; both input maps remain explicit and arbitrary subqueries stay opaque.
-# FORMALSQL_PROVED legacy_hash=08733bf6fdba832c; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate 39e9dc9f8bf2443dd4087706f51ed3f0b190ada6fe242e21074d8369c1e8420e. Generic set-output projection contract.
-Union*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a3 s1>(Union<a4 s2 a5 a6>(Input<t2>,Input<t3>))|t2 := t0;t3 := t1;a3 := a0;s1 := s0;a4 := a0;s2 := s0;a5 := a1;a6 := a2
+# Replace CXformUnion2UnionAll. Keep both positional input maps and the full
+# output row for deduplication. Arbitrary input queries remain opaque.
+# FormalSQL/Rocq OUTCOME_EQ. Source digest cbd19f6fe6a07231c475b7839376233202684acf4e34b190ff57bdfcb38ab035.
+Union*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a0 s0>(Union<a0 s0 a1 a2>(Input<t0>,Input<t1>))|
 
 # Replace CXformIntersect2Join. Four-symbol SetOp bindings preserve each
 # input's ordered columns; NullSafeEq constructs positional IS NOT
 # DISTINCT FROM comparisons, and the outer Proj* restores set multiplicity.
-# Legacy WeTune ProveDslRule: EQ, SQLSOLVER, verified 2026-09-05.
-# FORMALSQL_PROVED legacy_hash=225a620133238247; FormalSQL/Rocq BAG_EQ: kernel-checked 2026-10-13. Certificate ea041e42e0e53b1e2c839ea0f530d799687f185d7bd24639d016cb3989d3a743. The shared DISTINCT set contract covers both positional set inputs and the projected inner join.
-Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a5 s1>(InnerJoin<p0 a3 a4>(Input<t2>,Input<t3>))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a3 := a1;a4 := a2;a5 := a1;s1 := s0;p0 := NullSafeEq(a3,a4);ErrorFree(p0);Deterministic(p0)
+# The projected keys use the left input order and the output schema of the set.
+# FormalSQL/Rocq BAG_OUTCOME_EQ. Source digest a3fe5c3c5c8e7cee205afa3cffa9d6cc803835c49225dd2704f168795804417a.
+Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a1 s0>(InnerJoin<p0 a1 a2>(Input<t0>,Input<t1>))|AttrsSub(a1,t0);AttrsSub(a2,t1);p0 := NullSafeEq(a1,a2);ErrorFree(p0);Deterministic(p0)
 
 # Replace CXformDifference2LeftAntiSemiJoin with the anti-existence sibling of
 # the Intersect rule. The same ordered null-safe equality definition handles
 # duplicate and nullable composite rows without an operator-specific matcher.
-# STRENGTHENED legacy_hash=8d2c9ab8c0754c3d; added: ErrorFree(t0) Deterministic(t0) ErrorFree(t1) Deterministic(t1)
-# Early termination requires total and repeatable inputs. FormalSQL/Rocq BAG_EQ: kernel-checked 2026-12-05. Certificate 296c28abb5434db74f21b8b29d3c6c10032167f40e10b8c6d171fd272cccf005. The same shared DISTINCT set contract covers anti-membership without an Except-specific proof.
-Except*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a5 s1>(AntiJoin<p0 a3 a4>(Input<t2>,Input<t3>))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a3 := a1;a4 := a2;a5 := a1;s1 := s0;p0 := NullSafeEq(a3,a4);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
+# APPENDED source_sha256=ef81eaec0480cd2f75389e24992fecd12147c820352e2dc9365fe648699e8f93; legacy_hash=8d2c9ab8c0754c3d; added: ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
+# Early termination requires total and repeatable inputs. FormalSQL/Rocq BAG_OUTCOME_EQ. Source digest f2d6241c2f2873bc999732cffaf0a18922290baa8be60033f98be237f3446bde.
+Except*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a1 s0>(AntiJoin<p0 a1 a2>(Input<t0>,Input<t1>))|AttrsSub(a1,t0);AttrsSub(a2,t1);p0 := NullSafeEq(a1,a2);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);ErrorFree(t1);Deterministic(t1)
 
 # Replace CXformIntersectAll2LeftSemiJoin. ROW_NUMBER gives each duplicate an
 # occurrence tag, so the null-safe semi join retains min(left_count,right_count).
 # Compare the original key vectors positionally. AttrsUnion only describes
 # predicate dependencies and can discard a repeated input column.
-Intersect<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a9 s0>(SemiJoin<p0 a3 a4>(RowNumber<a5 o0 r0>(Input<t2>),RowNumber<a6 o1 r1>(Input<t3>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a5 := a1;a6 := a2;OrderEmpty(o0);OrderEmpty(o1);OutputAttrs(a7,r0);OutputAttrs(a8,r1);AttrsUnion(a3,a5,a7);AttrsUnion(a4,a6,a8);p1 := NullSafeEq(a5,a6);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);a9 := a5;ErrorFree(r0,r1)
+Intersect<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(SemiJoin<p0 a3 a4>(RowNumber<a1 o0 r0>(Input<t0>),RowNumber<a2 o1 r1>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);OrderEmpty(o0);OrderEmpty(o1);OutputAttrs(a7,r0);OutputAttrs(a8,r1);AttrsUnion(a3,a1,a7);AttrsUnion(a4,a2,a8);p1 := NullSafeEq(a1,a2);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);ErrorFree(r0,r1)
 
 # The anti-join sibling retains max(left_count-right_count,0), replacing
 # CXformDifferenceAll2LeftAntiSemiJoin with the same occurrence-tag encoding.
-Except<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a9 s0>(AntiJoin<p0 a3 a4>(RowNumber<a5 o0 r0>(Input<t2>),RowNumber<a6 o1 r1>(Input<t3>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);t2 := t0;t3 := t1;a5 := a1;a6 := a2;OrderEmpty(o0);OrderEmpty(o1);OutputAttrs(a7,r0);OutputAttrs(a8,r1);AttrsUnion(a3,a5,a7);AttrsUnion(a4,a6,a8);p1 := NullSafeEq(a5,a6);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);a9 := a5;ErrorFree(r0,r1)
+Except<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(AntiJoin<p0 a3 a4>(RowNumber<a1 o0 r0>(Input<t0>),RowNumber<a2 o1 r1>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);OrderEmpty(o0);OrderEmpty(o1);OutputAttrs(a7,r0);OutputAttrs(a8,r1);AttrsUnion(a3,a1,a7);AttrsUnion(a4,a2,a8);p1 := NullSafeEq(a1,a2);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);ErrorFree(r0,r1)
 
 # Explicit left-Union InnerJoin distribution retains the complete ON predicate
 # and both positional input maps. Repeated RHS evaluation must be safe.
 # Replaces 8423cca3e71db53d without an implicit key-only Join/Union contract.
-# PARTIAL_BINDING: native expression proof: UNKNOWN without source contracts;
-# source-conditional BAG_OUTCOME_EQ and a captured native instance kernel-checked
-# 2026-11-05 (proof 7cb1c7485c4e648df1157f88ab1febc5e5ff88648f11b3ea88a294137ea33373).
-# This conditional instance is not a deployment certificate or FULL xform coverage.
-InnerJoin<p0 a0 a1>(Union<a2 s0 a3 a4>(Input<t0>,Input<t1>),Input<t2>)|Union<a5 a6 a7>(InnerJoin<p1 a8 a9>(Proj<a10 s2>(Input<t3>),Input<t4>),InnerJoin<p2 a11 a12>(Proj<a13 s3>(Input<t5>),Input<t6>))|t3 := t0;t5 := t1;t4 := t2;t6 := t2;p1 := p0;p2 := p0;a8 := a0;a11 := a0;a9 := a1;a12 := a1;a10 := a3;s2 := s0;a13 := a4;s3 := s0;OutputAttrs(a14,t2);AttrsUnion(a5,a2,a14);a6 := a5;a7 := a5;AttrsSub(p0,a2,t2);ErrorFree(p0);Deterministic(p0);ErrorFree(t2);Deterministic(t2);DepsDisjoint(a2,a14)
+# Each branch projects its local set columns into the same output schema.
+# The output and both input ports of UNION ALL use that column vector.
+# Conditional BAG_OUTCOME_EQ on the original output columns.
+# Source digest 80cb50d56f429106aeb4cc0b1ddfcc804693533b278a9ddddf2a88e466065581.
+InnerJoin<p0 a0 a1>(Union<a2 s0 a3 a4>(Input<t0>,Input<t1>),Input<t2>)|Union<a5 a5 a5>(InnerJoin<p0 a0 a1>(Proj<a3 s0>(Input<t0>),Input<t2>),InnerJoin<p0 a0 a1>(Proj<a4 s0>(Input<t1>),Input<t2>))|OutputAttrs(a14,t2);AttrsUnion(a5,a2,a14);AttrsSub(p0,a2,t2);ErrorFree(p0);Deterministic(p0);ErrorFree(t2);Deterministic(t2);DepsDisjoint(a2,a14)
 
 # Explicit LeftJoin distribution retains the full ON and positional Union maps.
-# Matched and NULL-padded rows have separately checked SELECT observations.
-# Replaces b2f799f43c075320; source-conditional BAG_OUTCOME_EQ and a captured
-# native instance kernel-checked 2026-11-05. Not a deployment certificate or
-# FULL CXformPushJoinBelowLeftUnionAll coverage.
-LeftJoin<p0 a0 a1>(Union<a2 s0 a3 a4>(Input<t0>,Input<t1>),Input<t2>)|Union<a5 a6 a7>(LeftJoin<p1 a8 a9>(Proj<a10 s2>(Input<t3>),Input<t4>),LeftJoin<p2 a11 a12>(Proj<a13 s3>(Input<t5>),Input<t6>))|t3 := t0;t5 := t1;t4 := t2;t6 := t2;p1 := p0;p2 := p0;a8 := a0;a11 := a0;a9 := a1;a12 := a1;a10 := a3;s2 := s0;a13 := a4;s3 := s0;OutputAttrs(a14,t2);AttrsUnion(a5,a2,a14);a6 := a5;a7 := a5;AttrsSub(p0,a2,t2);ErrorFree(p0);Deterministic(p0);ErrorFree(t2);Deterministic(t2);DepsDisjoint(a2,a14)
+# Keep the preserved side on the left in both branches.
+# Repeated evaluation of the right input and ON must be safe.
+# Conditional BAG_OUTCOME_EQ on the original output columns.
+# Source digest 8679ad3777d399cfa9ac5ad1ae08791279ea40f078590f15b335f5389d1b348c.
+LeftJoin<p0 a0 a1>(Union<a2 s0 a3 a4>(Input<t0>,Input<t1>),Input<t2>)|Union<a5 a5 a5>(LeftJoin<p0 a0 a1>(Proj<a3 s0>(Input<t0>),Input<t2>),LeftJoin<p0 a0 a1>(Proj<a4 s0>(Input<t1>),Input<t2>))|OutputAttrs(a14,t2);AttrsUnion(a5,a2,a14);AttrsSub(p0,a2,t2);ErrorFree(p0);Deterministic(p0);ErrorFree(t2);Deterministic(t2);DepsDisjoint(a2,a14)
 
 # Explicit right-input Union distribution preserves the full safe ON predicate
 # and positional branch maps. The copied LHS must be safe and repeatable.
-# Replaces f2ac7b4091944c8e; no implicit equality-only Join/Union contract.
-# PARTIAL_BINDING: source-conditional BAG_OUTCOME_EQ and a captured native
-# source/target instance kernel-checked 2026-11-05. Not a deployment certificate
-# or FULL CXformPushJoinBelowRightUnionAll coverage.
-InnerJoin<p0 a0 a1>(Input<t0>,Union<a2 s0 a3 a4>(Input<t1>,Input<t2>))|Union<a5 a6 a7>(InnerJoin<p1 a8 a9>(Input<t3>,Proj<a10 s2>(Input<t4>)),InnerJoin<p2 a11 a12>(Input<t5>,Proj<a13 s3>(Input<t6>)))|t3 := t0;t5 := t0;t4 := t1;t6 := t2;p1 := p0;p2 := p0;a8 := a0;a11 := a0;a9 := a1;a12 := a1;a10 := a3;s2 := s0;a13 := a4;s3 := s0;OutputAttrs(a14,t0);AttrsUnion(a5,a14,a2);a6 := a5;a7 := a5;AttrsSub(p0,t0,a2);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);DepsDisjoint(a14,a2)
+# Align each right arm with the set schema before evaluating ON.
+# Keep left columns first when assembling the UNION ALL row.
+# Conditional BAG_OUTCOME_EQ on the original output columns.
+# Source digest e2fc211ee78aa951f8ad9750a271d44c4a6b6f13cda6690bd0503f20cb19f647.
+InnerJoin<p0 a0 a1>(Input<t0>,Union<a2 s0 a3 a4>(Input<t1>,Input<t2>))|Union<a5 a5 a5>(InnerJoin<p0 a0 a1>(Input<t0>,Proj<a3 s0>(Input<t1>)),InnerJoin<p0 a0 a1>(Input<t0>,Proj<a4 s0>(Input<t2>)))|OutputAttrs(a14,t0);AttrsUnion(a5,a14,a2);AttrsSub(p0,t0,a2);ErrorFree(p0);Deterministic(p0);ErrorFree(t0);Deterministic(t0);DepsDisjoint(a14,a2)
 
 # Relational membership conversion keeps the actual ON and RHS query.
 # Existing Any/Exists/Filter/Apply rules expose this operator before unnesting;
@@ -770,7 +770,7 @@ InnerApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a5 f0 s0 p1>(Filter<p2 a6 a2>(Input<
 LeftJoin<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>),Input<t1>)|Filter<p1 a2 a3>(LeftJoin<p3 a6 a7>(Input<t2>,Input<t3>))|t2 := t0;t3 := t1;p3 := p0;a6 := a0;a7 := a1;AttrsSub(a0,t0);ErrorFree(p1);Deterministic(p1);ErrorFree(p0);Deterministic(p0);ErrorFree(t1);Deterministic(t1)
 
 # Deduplicate both nonempty intersection keys before the NULL-safe inner join.
-Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a5 s1>(InnerJoin<p0 a3 a4>(Proj*<a6 s2>(Input<t2>),Proj*<a7 s3>(Input<t3>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);AttrsNonEmpty(a1);t2 := t0;t3 := t1;a3 := a1;a4 := a2;a5 := a1;s1 := s0;a6 := a1;a7 := a2;SchemaFromAttrs(s2,a6);SchemaFromAttrs(s3,a7);p0 := NullSafeEq(a3,a4);ErrorFree(p0);Deterministic(p0)
+Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(InnerJoin<p0 a1 a2>(Proj*<a1>(Input<t0>),Proj*<a2>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);AttrsNonEmpty(a1);p0 := NullSafeEq(a1,a2);ErrorFree(p0);Deterministic(p0)
 
 # Distribute a total, deterministic filter over UNION ALL after aligning both branch schemas.
 Filter<p0 a0>(Union<a1 s0 a2 a3>(Input<t0>,Input<t1>))|Union<a4 s1 a5 a6>(Filter<p1 a7>(Proj<a8 s2>(Input<t2>)),Filter<p2 a9>(Proj<a10 s3>(Input<t3>)))|t2 := t0;t3 := t1;p1 := p0;p2 := p0;a7 := a0;a9 := a0;a8 := a2;a10 := a3;s2 := s0;s3 := s0;a4 := a1;s1 := s0;a5 := a1;a6 := a1;AttrsSub(a0,a1);Deterministic(p0);ErrorFree(p0)

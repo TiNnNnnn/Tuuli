@@ -22,10 +22,10 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"9e948405ef040b82\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"3da20b1af3fae6c3\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ]
     }
   ],

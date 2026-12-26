@@ -7,7 +7,7 @@
     "scope": "Zero-column EXCEPT DISTINCT over total, repeatable scans and filters",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "4f1106349f31fd0e"
+      "eb26e512e36d9212"
     ]
   },
   "plans": [
@@ -31,7 +31,7 @@
       "policy": "isolate_difference2antijoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
+        "\"status\":\"applied\",\"rule_hash\":\"eb26e512e36d9212\""
       ],
       "alternative": [
         "CXformDifference2LeftAntiSemiJoin",
@@ -64,14 +64,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\""
+        "\"status\":\"applied\",\"rule_hash\":\"eb26e512e36d9212\""
       ],
       "alternative": [
         "CXformDSLRule_Difference"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "4f1106349f31fd0e",
+          "rule_hash": "eb26e512e36d9212",
           "operators": [
             "CLogicalDifference",
             "CLogicalGet",
@@ -111,7 +111,7 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"eb26e512e36d9212\"",
         "\"status\":\"duplicate\",\"rule_hash\":\"f4f88c66b44af0d7\"",
         "\"status\":\"applied\",\"rule_hash\":\"b9343117273e6d47\""
       ],

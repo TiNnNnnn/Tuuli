@@ -6,12 +6,12 @@
 
 # These equivalences duplicate one or both inputs. Bound their workload search
 # breadth while retaining the unbounded mode for explicit diagnostics.
-- rule: 3da20b1af3fae6c3
+- rule: 9e948405ef040b82
   budget:
     per_node: 1
     per_rule: 1
     per_query: 128
-- rule: cd14cb3d4979e06b
+- rule: f48efcbaeab62ebb
   budget:
     per_node: 1
     per_rule: 1
