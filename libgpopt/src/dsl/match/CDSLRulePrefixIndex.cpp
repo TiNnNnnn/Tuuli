@@ -19,6 +19,7 @@
 #include "gpopt/dsl/CDSLRuleEngine.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CPredicateUtils.h"
+#include "gpopt/optimizer/COptimizerConfig.h"
 #include "gpos/common/CAutoRef.h"
 
 using namespace gpopt;
@@ -694,6 +695,14 @@ CDSLRulePrefixIndex::FNodeHasAvailableRule(const SNode *pnode)
 	{
 		return true;
 	}
+	if (!pnode->m_pnodeInput && !pnode->m_pdrgpedgeExact->Size()) return false;
+	// Every inserted edge leads to a terminal. Only a budget can make it unavailable.
+	auto *context = COptCtxt::PoctxtFromTLS();
+	if (!context) return true;
+	const auto *hint = context->GetOptimizerConfig()->GetHint();
+	if (!hint->UlDSLRuleMaxAlternatives() && !hint->UlDSLRuleMaxAlternativesPerRule())
+		return true;
+
 	if (nullptr != pnode->m_pnodeInput &&
 		FNodeHasAvailableRule(pnode->m_pnodeInput))
 	{
