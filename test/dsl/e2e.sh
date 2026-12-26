@@ -26,6 +26,9 @@ usage()
 Usage: $0 [-t CASE]...
 
   -t, --test CASE  Run one case name or pattern; may be repeated
+  --check-planning-time
+                   Compare native and equal-count replacement libraries per SQL
+                   (main replacement cases, DPHyper on, no execution or golden checks)
   --suite NAME    Run an isolated fixture library under e2e/suites/NAME
   -x, --disable-xform XFORM
                    Disable one native xform in every state; may be repeated
@@ -49,8 +52,13 @@ DISABLED_XFORMS=()
 AUDIT_ARGS=()
 NATIVE_CHECK_ARGS=()
 SUITE=""
+RUNNER=run_e2e_cases.py
 while (( $# > 0 )); do
     case "$1" in
+        --check-planning-time)
+            RUNNER=check_planning_time.py
+            shift
+            ;;
         --suite)
             (( $# >= 2 )) || fail "$1 requires a suite name"
             [[ "$2" =~ ^[a-zA-Z0-9_]+$ ]] || fail "invalid suite name: $2"
@@ -96,6 +104,13 @@ while (( $# > 0 )); do
             ;;
     esac
 done
+
+if [[ "$RUNNER" == check_planning_time.py ]]; then
+    [[ -z "$SUITE" && ${#DISABLED_XFORMS[@]} == 0 && ${#AUDIT_ARGS[@]} == 0 && ${#NATIVE_CHECK_ARGS[@]} == 0 ]] ||
+        fail "--check-planning-time accepts only -t selectors"
+    RULE_FILE="$REPLACEMENT_RULE_FILE"
+    REPLACEMENT_RULE_FILE=""
+fi
 
 if [[ -n "$SUITE" ]]; then
     SUITE_DIR="$SCRIPT_DIR/e2e/suites/$SUITE"
@@ -192,7 +207,7 @@ for xform in "${DISABLED_XFORMS[@]}"; do
     CASE_ARGS+=(--disable-xform "$xform")
 done
 
-python3 "$SCRIPT_DIR/run_e2e_cases.py" \
+DSL_E2E_BUNDLE="$RULE_BUNDLE" python3 "$SCRIPT_DIR/$RUNNER" \
     --psql "$PG_BINDIR/psql" \
     --host "$SOCKET_DIR" \
     --port "$PORT" \
