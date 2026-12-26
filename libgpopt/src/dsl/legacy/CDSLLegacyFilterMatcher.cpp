@@ -209,10 +209,10 @@ CDSLLegacyFilterMatcher::FBaseAssignmentCompatible(
 	{
 		const CDSLSymbol *psymFilterAttrs = (*pdrgpsymFilter)[ulSymbol];
 		const BOOL fLinkedLeft = FDirectEquality(
-			m_prule, EdslconAttrsEq, psymFilterAttrs,
+			m_prule, psymFilterAttrs,
 			(*popBase->Pdrgpsym())[0]);
 		const BOOL fLinkedRight = FDirectEquality(
-			m_prule, EdslconAttrsEq, psymFilterAttrs,
+			m_prule, psymFilterAttrs,
 			(*popBase->Pdrgpsym())[1]);
 		if (!fLinkedLeft && !fLinkedRight)
 		{
@@ -285,7 +285,7 @@ CDSLLegacyFilterMatcher::FAssignmentCompatible(
 				 ulPreviousSym < pdrgpsymPrevious->Size(); ulPreviousSym++)
 			{
 				if (FDirectEquality(
-						m_prule, EdslconAttrsEq,
+						m_prule,
 						(*pdrgpsymCandidate)[ulCandidate],
 						(*pdrgpsymPrevious)[ulPreviousSym]))
 				{
@@ -308,7 +308,7 @@ CDSLLegacyFilterMatcher::FAssignmentCompatible(
 				}
 			}
 		}
-		if (FDirectEquality(m_prule, EdslconPredicateEq,
+		if (FDirectEquality(m_prule,
 						psymPredCandidate, (*pdrgpsymPrevious)[0]) &&
 			!pexprCandidate->Matches(pexprPrevious))
 		{

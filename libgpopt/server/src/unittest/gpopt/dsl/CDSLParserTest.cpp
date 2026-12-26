@@ -130,9 +130,30 @@ EresVersionedLibrary()
 			CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, text, nullptr, &errors, syntax));
 			const bool valid = syntax == EDslSyntax::Compat ||
 				(syntax == EDslSyntax::V1 && text == v1) || (syntax == EDslSyntax::V2 && text == v2);
-			if (valid != (nullptr != rule.Value()) || (valid && rule->FUsesTypedBindings() != (text != v1)))
+			if (valid != (nullptr != rule.Value()) ||
+				(valid && (rule->FUsesTypedBindings() != (text != v1) ||
+						   rule->Pexprdefs()->FHasLegacyEqualities() != (text != v2))))
 				return GPOS_FAILED;
 		}
+	}
+	// Equality declarations are symmetric, but do not imply direct edges through a third symbol.
+	CAutoRef<CDSLRule> chain(Parse(mp,
+		"Filter<p0 a0>(Filter<p1 a1>(Filter<p2 a2>(Input<t0>)))|Input<t1>|"
+		"AttrsEq(a0,a1);AttrsEq(a2,a1);TableEq(t1,t0)"));
+	if (!chain.Value()) return GPOS_FAILED;
+	const auto *first = chain->PfragSrc()->PopRoot();
+	const auto *a0 = (*first->Pdrgpsym())[1];
+	const auto *a1 = (*(*first)[0]->Pdrgpsym())[1];
+	const auto *a2 = (*(*(*first)[0])[0]->Pdrgpsym())[1];
+	const auto *peers = chain->Pexprdefs()->EqualityPeers(a1);
+	const auto *end = chain->Pexprdefs()->EqualityPeers(a0);
+	if (!peers || peers->size() != 2 || (*peers)[0] != a0 || (*peers)[1] != a2 ||
+		!end || end->size() != 1 || (*end)[0] != a1) return GPOS_FAILED;
+	for (const auto *bad : {"Input<t0>|Input<t1>|AttrsEq(t1,t0)",
+						   "Filter<p0 a0>(Input<t0>)|Input<t1>|PredicateEq(a0,p0)"})
+	{
+		CAutoRef<CDSLRule> rule(Parse(mp, bad));
+		if (rule.Value()) return GPOS_FAILED;
 	}
 	// Unbound targets, old operator aliases and old constructors must stay out of strict v2.
 	for (auto text : {"Input<t0>|Input<t1>", "SimpleFilter<p0 a0>(Input<t0>)|Input<t1>|t1 := t0",

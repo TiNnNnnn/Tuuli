@@ -60,7 +60,8 @@ private:
 
 	void ImportLegacyDefinitions(CMemoryPool *mp, const CDSLConstraintArray *constraints);
 
-	BOOL m_hasLegacyEqualities = false;
+	// Direct peers only, in declaration order. Strict V2 never allocates this index.
+	std::vector<std::vector<const CDSLSymbol *>> m_equalityPeers;
 	BOOL m_hasLegacyLists = false;
 	CDefinitionIndex *m_pdrgpdefByOutput;
 	CDefinitionArray *m_pdrgpdefDefinitions;
@@ -92,7 +93,16 @@ public:
 	BOOL FAppendBinding(CMemoryPool *mp, EDslExpressionKind kind,
 						EBinding binding, const CDSLSymbolArray *symbols);
 	BOOL FHasBindings() const;
-	BOOL FHasLegacyEqualities() const { return m_hasLegacyEqualities; }
+	BOOL FHasLegacyEqualities() const { return !m_equalityPeers.empty(); }
+	const std::vector<const CDSLSymbol *> *EqualityPeers(const CDSLSymbol *symbol) const
+	{
+		if (symbol && symbol->Id() < m_equalityPeers.size())
+		{
+			const auto &peers = m_equalityPeers[symbol->Id()];
+			if (!peers.empty()) return &peers;
+		}
+		return nullptr;
+	}
 	BOOL FHasLegacyLists() const { return m_hasLegacyLists; }
 	// Only source-side structure restricts matching views; target builders do not.
 	BOOL FHasMatchBindings() const;

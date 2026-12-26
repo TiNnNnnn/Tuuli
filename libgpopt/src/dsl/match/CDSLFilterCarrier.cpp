@@ -1,5 +1,8 @@
 // Recover the Select representation and re-enter the rule's own matcher.
 #include "CDSLFilterCarrier.h"
+
+#include <algorithm>
+
 #include "CDSLConjuncts.h"
 
 #include "../legacy/CDSLLegacyFilterMatcher.h"
@@ -55,34 +58,11 @@ dslfilter::PopCarrierBase(const CDSLOp *filter, COperator::EOperatorId carrier)
 }
 
 BOOL
-dslfilter::FDirectEquality(const CDSLRule *prule, EDslConstraintKind edslcon,
-				const CDSLSymbol *psymFirst, const CDSLSymbol *psymSecond)
+dslfilter::FDirectEquality(const CDSLRule *rule, const CDSLSymbol *first, const CDSLSymbol *second)
 {
-	if (psymFirst == psymSecond)
-	{
-		return true;
-	}
-	if (nullptr == prule || !prule->Pexprdefs()->FHasLegacyEqualities())
-	{
-		return false;
-	}
-	CDSLConstraintArray *pdrgpcon = prule->Pdrgpcon();
-	for (ULONG ul = 0; ul < pdrgpcon->Size(); ul++)
-	{
-		const CDSLConstraint *pcon = (*pdrgpcon)[ul];
-		if (edslcon != pcon->Edslcon())
-		{
-			continue;
-		}
-		CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
-		if (2 == pdrgpsym->Size() &&
-			((psymFirst == (*pdrgpsym)[0] && psymSecond == (*pdrgpsym)[1]) ||
-			 (psymFirst == (*pdrgpsym)[1] && psymSecond == (*pdrgpsym)[0])))
-		{
-			return true;
-		}
-	}
-	return false;
+	if (first == second) return true;
+	const auto *peers = rule ? rule->Pexprdefs()->EqualityPeers(first) : nullptr;
+	return peers && std::find(peers->begin(), peers->end(), second) != peers->end();
 }
 
 BOOL
@@ -104,7 +84,7 @@ CDSLFilterCarrier::FMatchPushedDownInnerJoin(
 	const auto linked = [&](ULONG side) {
 		const CDSLSymbol *key = (*popBase->Pdrgpsym())[side];
 		for (auto *filter = popFilterRoot; filter != popBase; filter = (*filter)[0])
-			if (!FDirectEquality(m_prule, EdslconAttrsEq, (*filter->Pdrgpsym())[1], key))
+			if (!FDirectEquality(m_prule, (*filter->Pdrgpsym())[1], key))
 				return false;
 		return true;
 	};

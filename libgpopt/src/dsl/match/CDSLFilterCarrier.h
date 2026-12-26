@@ -16,7 +16,7 @@ FSubqueryCarrier(COperator::EOperatorId op)
 
 const CDSLOp *PopCollectChain(const CDSLOp *root, const CDSLOp **filters, ULONG capacity, ULONG *count);
 const CDSLOp *PopCarrierBase(const CDSLOp *filter, COperator::EOperatorId carrier);
-BOOL FDirectEquality(const CDSLRule *rule, EDslConstraintKind kind, const CDSLSymbol *first, const CDSLSymbol *second);
+BOOL FDirectEquality(const CDSLRule *rule, const CDSLSymbol *first, const CDSLSymbol *second);
 
 class CDSLFilterCarrier
 {

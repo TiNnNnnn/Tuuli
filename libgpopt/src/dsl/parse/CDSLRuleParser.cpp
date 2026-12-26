@@ -329,19 +329,13 @@ PdrgpconBuild(SBuildCtx &bctx, CDSLSymbolArray *pdrgpsymTarget)
 			pdrgpcon->Release();
 			return nullptr;
 		}
-		const EDslSymbolKind esymEq =
-			EdslconOrderEq == edslcon ? EdslsymOrder
-			: (EdslconWindowEq == edslcon ? EdslsymWindow
-				 : (EdslconRankEq == edslcon ? EdslsymRank
-											 : (EdslconFrameEq == edslcon
-													? EdslsymFrame
-													: EdslsymSentinel)));
+		const auto esymEq = CDSLConstraintKindTable::EsymkindEquality(edslcon);
 		if (EdslsymSentinel != esymEq &&
 			(esymEq != (*pdrgpsym)[0]->Esymkind() ||
 			 esymEq != (*pdrgpsym)[1]->Esymkind()))
 		{
 			bctx.Fail(std::string(CDSLConstraintKindTable::SzName(edslcon)) +
-					  " expects two matching window-metadata symbols");
+					  " expects two symbols of its declared type");
 			pdrgpsym->Release();
 			pdrgpcon->Release();
 			return nullptr;

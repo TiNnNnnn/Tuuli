@@ -24,50 +24,15 @@ PdrgpcrExpectedJoinKeys(const CDSLRule *prule, const CDSLSymbol *psymJoin,
 					const CDSLModel *pmodel)
 {
 	const CColRefArray *pdrgpcrExpected = pmodel->PdrgpcrAttrs(psymJoin);
-	if (nullptr == prule || !prule->Pexprdefs()->FHasLegacyEqualities())
+	const auto *peers = prule ? prule->Pexprdefs()->EqualityPeers(psymJoin) : nullptr;
+	if (!peers) return pdrgpcrExpected;
+	for (const auto *psymPeer : *peers)
 	{
-		return pdrgpcrExpected;
-	}
-
-	CDSLConstraintArray *pdrgpcon = prule->Pdrgpcon();
-	for (ULONG ul = 0; ul < pdrgpcon->Size(); ul++)
-	{
-		const CDSLConstraint *pcon = (*pdrgpcon)[ul];
-		if (EdslconAttrsEq != pcon->Edslcon() ||
-			2 != pcon->Pdrgpsym()->Size())
-		{
-			continue;
-		}
-		const CDSLSymbol *psymFirst = (*pcon->Pdrgpsym())[0];
-		const CDSLSymbol *psymSecond = (*pcon->Pdrgpsym())[1];
-		const CDSLSymbol *psymPeer = nullptr;
-		if (psymJoin == psymFirst)
-		{
-			psymPeer = psymSecond;
-		}
-		else if (psymJoin == psymSecond)
-		{
-			psymPeer = psymFirst;
-		}
-		if (nullptr == psymPeer || EdslsideSource != psymPeer->Eside())
-		{
-			continue;
-		}
-
-		CColRefArray *pdrgpcrPeer = pmodel->PdrgpcrAttrs(psymPeer);
-		if (nullptr == pdrgpcrPeer)
-		{
-			continue;
-		}
-		if (nullptr == pdrgpcrExpected)
-		{
-			pdrgpcrExpected = pdrgpcrPeer;
-			continue;
-		}
-		if (!pdrgpcrExpected->Equals(pdrgpcrPeer))
-		{
-			return nullptr;
-		}
+		if (EdslsideSource != psymPeer->Eside()) continue;
+		const auto *columns = pmodel->PdrgpcrAttrs(psymPeer);
+		if (!columns) continue;
+		if (pdrgpcrExpected && !pdrgpcrExpected->Equals(columns)) return nullptr;
+		pdrgpcrExpected = columns;
 	}
 	return pdrgpcrExpected;
 }

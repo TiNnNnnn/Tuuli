@@ -4,6 +4,7 @@
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLInstantiator.h"
 
+#include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 
 using namespace gpopt;
@@ -12,39 +13,18 @@ CColRefArray *
 CDSLInstantiator::PdrgpcrFromLegacyEquality(const CDSLSymbol *psym,
 	const CDSLModel *pmodel, ULONG ulDepth, BOOL *implicit) const
 {
-	BOOL hasEquality = false;
-	CDSLConstraintArray *pdrgpcon = m_prule->Pdrgpcon();
-	// An equality may name another target-side value that is itself derived
-	// (for example, a Union input row equal to its derived output row).
-	// Source aliases are indexed by the rule; follow only the remaining
-	// target equality here, with the existing depth bound preventing cycles.
-	const EDslConstraintKind edslconEq =
-		EdslsymAttrs == psym->Esymkind() ? EdslconAttrsEq
-										  : EdslconSchemaEq;
-	for (ULONG ul = 0; ul < pdrgpcon->Size(); ul++)
+	const auto *peers = m_prule->Pexprdefs()->EqualityPeers(psym);
+	if (!peers)
 	{
-		const CDSLConstraint *pcon = (*pdrgpcon)[ul];
-		if (edslconEq != pcon->Edslcon() ||
-			2 != pcon->Pdrgpsym()->Size())
-		{
-			continue;
-		}
-		for (ULONG side = 0; side < 2; side++)
-		{
-			if ((*pcon->Pdrgpsym())[side] == psym)
-			{
-				hasEquality = true;
-				CColRefArray *pdrgpcrPeer = PdrgpcrResolveCols(
-					(*pcon->Pdrgpsym())[1 - side], pmodel, ulDepth + 1);
-				if (nullptr != pdrgpcrPeer)
-				{
-					return pdrgpcrPeer;
-				}
-			}
-		}
+		// Only an undeclared target slot may inherit operator metadata.
+		if (implicit) *implicit = EdslsideTarget == psym->Eside();
+		return nullptr;
 	}
-	// Only an undeclared target slot may inherit metadata from its operator.
-	if (nullptr != implicit) *implicit = !hasEquality && EdslsideTarget == psym->Eside();
+	for (const auto *peer : *peers)
+	{
+		if (peer == psym) continue;
+		if (auto *columns = PdrgpcrResolveCols(peer, pmodel, ulDepth + 1)) return columns;
+	}
 	return nullptr;
 }
 

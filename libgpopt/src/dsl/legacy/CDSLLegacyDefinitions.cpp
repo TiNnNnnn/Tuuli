@@ -90,7 +90,16 @@ CDSLExpressionDefinitions::ImportLegacyDefinitions(CMemoryPool *mp,
 	{
 		const CDSLConstraint *pcon = (*pdrgpcon)[ul];
 		const auto kind = pcon->Edslcon();
-		m_hasLegacyEqualities |= EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(kind);
+		if (EdslsymSentinel != CDSLConstraintKindTable::EsymkindEquality(kind) &&
+			pcon->Pdrgpsym()->Size() == 2)
+		{
+			const auto *a = (*pcon->Pdrgpsym())[0];
+			const auto *b = (*pcon->Pdrgpsym())[1];
+			const auto last = std::max(a->Id(), b->Id());
+			if (last >= m_equalityPeers.size()) m_equalityPeers.resize(last + 1);
+			m_equalityPeers[a->Id()].push_back(b);
+			if (a != b) m_equalityPeers[b->Id()].push_back(a);
+		}
 		m_hasLegacyLists |= EdslconExprConcat == kind || EdslconExprSplit == kind || EdslconExprNulls == kind;
 		const CDSLSymbol *psym = PsymOutput(pcon);
 		if (nullptr == psym)
