@@ -387,7 +387,7 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 	CAutoRef<CExpression> list;
 	CColRefArray *attrs = p.attrs;
 	CColRefArray *schema = p.schema;
-	BOOL identityPort = false;
+	BOOL identity = false;
 	if (items)
 	{
 		list = PexprResolveExpr(items, model);
@@ -402,59 +402,69 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 	}
 	else if (attrs && schema && attrs->Size() == schema->Size())
 	{
+		identity = CColRef::Equals(attrs, schema);
 		const BOOL setPort = !p.source && PopSetProjectionSource(
 			m_prule->PfragSrc()->PopRoot(), p.attrsSymbol, p.schemaSymbol);
 		if (setPort)
 		{
-			identityPort = p.joinInput && !distinct && CColRef::Equals(attrs, schema);
 			// Preserve the remaining UNION ALL for subsequent matches.
 			auto *set = model->PexprNaryUnionSource(input);
 			if (!distinct && set && CColRef::Equals(attrs,
 					CLogicalSetOp::PopConvert(input->Pop())->PdrgpcrOutput()))
 				if (auto *tail = CDSLMatchView::PexprUnionAllTail(m_mp, set, schema)) return tail;
 		}
-		else if ((p.source && !p.carrier) || !CColRef::Equals(attrs, schema))
+		else if ((p.source && !p.carrier) || !identity)
 			return nullptr;
-		else if (distinct && CUtils::FHasDuplicates(schema))
-		{
-			// Grouping may repeat a key, a scalar list cannot define it twice.
-			if (!FColSetContainsArray(input->DeriveOutputColumns(), schema)) return nullptr;
-			if (FSameGlobalDedup(m_mp, input, schema)) return child.Reset();
-			schema->AddRef();
-			return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, child.Reset(),
-				GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
-		}
 
-		CAutoRef<CExpressionArray> aliases(GPOS_NEW(m_mp) CExpressionArray(m_mp));
+		if (identity)
+		{
+			// Validate the same scope and unique outputs without building x := x for every column.
+			CAutoRef<CColRefSet> columns(GPOS_NEW(m_mp) CColRefSet(m_mp, schema));
+			if (!input->DeriveOutputColumns()->ContainsAll(columns.Value())) return nullptr;
+			if (columns->Size() != schema->Size())
+			{
+				// Only a grouping key may repeat a column.
+				if (setPort || !distinct) return nullptr;
+				if (FSameGlobalDedup(m_mp, input, schema)) return child.Reset();
+				schema->AddRef();
+				return CUtils::PexprLogicalGbAggGlobal(m_mp, schema, child.Reset(),
+					GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp)));
+			}
+			if (setPort && p.joinInput && !distinct) return child.Reset();
+			list = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp));
+		}
+		else
+		{
+			CAutoRef<CExpressionArray> aliases(GPOS_NEW(m_mp) CExpressionArray(m_mp));
+			for (ULONG i = 0; i < schema->Size(); ++i)
+			{
+				if (!FSameColumnType((*attrs)[i], (*schema)[i])) return nullptr;
+				aliases->Append(CUtils::PexprScalarProjectElement(m_mp, (*schema)[i],
+					CUtils::PexprScalarIdent(m_mp, (*attrs)[i])));
+			}
+			list = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), aliases.Reset());
+		}
+	}
+
+	if (!identity)
+	{
+		if (!CDSLExprListUtils::FTypedProjectList(list.Value()) ||
+			!CDSLExprListUtils::FRowScalar(list.Value()) ||
+			!CDSLExprListUtils::FProjectListColumns(m_mp, list.Value(), attrs, schema))
+			return nullptr;
+		const auto *outputs = input->DeriveOutputColumns();
 		for (ULONG i = 0; i < schema->Size(); ++i)
 		{
-			if (!FSameColumnType((*attrs)[i], (*schema)[i])) return nullptr;
-			aliases->Append(CUtils::PexprScalarProjectElement(m_mp, (*schema)[i],
-				CUtils::PexprScalarIdent(m_mp, (*attrs)[i])));
+			auto *value = (*(*list.Value())[i])[0];
+			if (outputs->FMember((*schema)[i]) &&
+				(COperator::EopScalarIdent != value->Pop()->Eopid() ||
+				 CScalarIdent::PopConvert(value->Pop())->Pcr() != (*schema)[i]))
+				return nullptr;
 		}
-		list = GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CScalarProjectList(m_mp), aliases.Reset());
-	}
-
-	if (!CDSLExprListUtils::FTypedProjectList(list.Value()) ||
-		!CDSLExprListUtils::FRowScalar(list.Value()) ||
-		!CDSLExprListUtils::FProjectListColumns(m_mp, list.Value(), attrs, schema))
-		return nullptr;
-	const auto *outputs = input->DeriveOutputColumns();
-	for (ULONG i = 0; i < schema->Size(); ++i)
-	{
-		auto *value = (*(*list.Value())[i])[0];
-		if (outputs->FMember((*schema)[i]) &&
-			(COperator::EopScalarIdent != value->Pop()->Eopid() ||
-			 CScalarIdent::PopConvert(value->Pop())->Pcr() != (*schema)[i]))
+		if (items ? !FProjectListScope(PsymResolve(items), model, list.Value(), input, attrs, schema)
+				  : !outputs->ContainsAll(list->DeriveUsedColumns()))
 			return nullptr;
 	}
-	if (items ? !FProjectListScope(PsymResolve(items), model, list.Value(), input, attrs, schema)
-			  : !outputs->ContainsAll(list->DeriveUsedColumns()))
-		return nullptr;
-
-	// The join checks both input scopes after remapping. Avoid an empty
-	// Project group when this arm already exports the exact ordered columns.
-	if (identityPort) return child.Reset();
 
 	// LIMIT 1 implements zero-column DISTINCT only when early termination is safe.
 	if (distinct && !schema->Size())

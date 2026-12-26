@@ -3493,13 +3493,14 @@ CDSLProjTest::EresUnittest_TypedVirtualIdentityProject()
 	GPOS_UNITTEST_ASSERT(nullptr != rule);
 	CDSLOp *root = rule->PfragSrc()->PopRoot();
 	GPOS_RESULT result = GPOS_OK;
-	for (ULONG variant = 0; variant < 4; ++variant)
+	for (ULONG variant = 0; variant < 5; ++variant)
 	{
 		CColRefArray *columns = nullptr;
 		CExpression *input = fix.PexprLogicalGet("typed_virtual_project", 2, &columns);
 		CColRefArray *attrs = GPOS_NEW(mp) CColRefArray(mp);
 		CColRefArray *schema = GPOS_NEW(mp) CColRefArray(mp);
 		CColRef *first = 3 == variant ? fix.PcrCreateInt4("missing") : (*columns)[0];
+		if (4 == variant) first = (*columns)[1];  // Duplicate output in both vectors.
 		attrs->Append(first);
 		attrs->Append((*columns)[1]);
 		schema->Append(2 == variant ? (*columns)[1] : first);
