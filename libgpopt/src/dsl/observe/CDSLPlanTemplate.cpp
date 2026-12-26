@@ -43,7 +43,9 @@
 #include "gpopt/operators/CLogicalCTEProducer.h"
 #include "gpopt/operators/CLogicalAssert.h"
 #include "gpopt/operators/CLogicalApply.h"
+#include "gpopt/operators/CLogicalBitmapTableGet.h"
 #include "gpopt/operators/CLogicalGet.h"
+#include "gpopt/operators/CLogicalIndexGet.h"
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalGbAggDeduplicate.h"
 #include "gpopt/operators/CLogicalLimit.h"
@@ -51,6 +53,7 @@
 #include "gpopt/operators/CLogicalSetOp.h"
 #include "gpopt/operators/CScalarAggFunc.h"
 #include "gpopt/operators/CScalarArray.h"
+#include "gpopt/operators/CScalarBitmapIndexProbe.h"
 #include "gpopt/operators/CScalarArrayCmp.h"
 #include "gpopt/operators/CScalarBoolOp.h"
 #include "gpopt/operators/CScalarBooleanTest.h"
@@ -417,6 +420,9 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 		*out << ']';
 		// A column set is not a row layout; preserve declared positional ports.
 		const CColRefArray *layout = nullptr;
+		const auto *get = dynamic_cast<const CLogicalGet *>(expr->Pop());
+		const auto *index = dynamic_cast<const CLogicalIndexGet *>(expr->Pop());
+		const auto *bitmap = dynamic_cast<const CLogicalBitmapTableGet *>(expr->Pop());
 		if (const auto *consumer = dynamic_cast<const CLogicalCTEConsumer *>(expr->Pop()))
 		{
 			*out << ",\"cte_id\":" << consumer->UlCTEId();
@@ -554,10 +560,39 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 			}
 			*out << ']';
 		}
-		else if (const auto *get = dynamic_cast<const CLogicalGet *>(expr->Pop()))
+		else if (get || index || bitmap)
 		{
-			layout = get->PdrgpcrOutput();
-			*out << ",\"relation_mdid\":" << MetadataId(mp, get->Ptabdesc()->MDId());
+			const CTableDescriptor *table = nullptr;
+			const CIndexDescriptor *access = nullptr;
+			if (get)
+			{
+				layout = get->PdrgpcrOutput();
+				table = get->Ptabdesc();
+			}
+			else if (index)
+			{
+				layout = index->PdrgpcrOutput();
+				table = index->Ptabdesc();
+				access = index->Pindexdesc();
+				*out << ",\"index_direction\":" << index->ScanDirection();
+			}
+			else
+			{
+				layout = bitmap->PdrgpcrOutput();
+				table = bitmap->Ptabdesc();
+				if (2 == expr->Arity() && COperator::EopScalarBitmapIndexProbe == (*expr)[1]->Pop()->Eopid())
+				{
+					const auto *probe = CScalarBitmapIndexProbe::PopConvert((*expr)[1]->Pop());
+					if (table->MDId()->Equals(probe->Ptabdesc()->MDId()))
+						access = probe->Pindexdesc();
+				}
+			}
+			*out << ",\"relation_mdid\":" << MetadataId(mp, table->MDId());
+			if (access)
+			{
+				*out << ",\"index_mdid\":" << MetadataId(mp, access->MDId())
+					 << ",\"index_btree\":" << (IMDIndex::EmdindBtree == access->IndexType() ? "true" : "false");
+			}
 			*out << ",\"base_attribute_numbers\":[";
 			for (ULONG i = 0; i < layout->Size(); ++i)
 			{

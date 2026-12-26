@@ -114,6 +114,68 @@
           "CXformInlineCTEConsumerUnderSelect"
         ]
       }
+    },
+    {
+      "name": "indexed",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_window.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "afa1ad23b764c058",
+          "route_sequence": 5,
+          "source_fingerprint": "4fafb657e13e7d6c",
+          "target_fingerprint": "3ccffa39dded3fa1",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalIndexGet"
+          ],
+          "target_operators": [
+            "CLogicalSequenceProject",
+            "CLogicalSelect",
+            "CLogicalIndexGet"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "bitmap",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_window.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "afa1ad23b764c058",
+          "route_sequence": 6,
+          "source_fingerprint": "1dc3bd1f5697bd88",
+          "target_fingerprint": "ab435f9a9ebffb01",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalBitmapTableGet"
+          ],
+          "target_operators": [
+            "CLogicalSequenceProject",
+            "CLogicalSelect",
+            "CLogicalBitmapTableGet"
+          ]
+        }
+      ]
     }
   ],
   "rows": {
