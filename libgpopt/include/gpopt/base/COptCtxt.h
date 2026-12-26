@@ -12,6 +12,7 @@
 #ifndef GPOPT_COptCtxt_H
 #define GPOPT_COptCtxt_H
 
+#include <memory>
 #include <sstream>
 #include <string>
 #include <unordered_map>
@@ -294,8 +295,8 @@ private:
 		m_dsl_group_expression_origins;
 	std::unordered_map<std::string, ULONG> m_dsl_selected_plan_rules;
 
-	// The query owns only its explicit policy. Budgets and trace counters stay local.
-	CDSLPolicySnapshot *m_explicitDSLPolicy;
+	// Pin this query's policy across reloads. Budgets and counters stay local.
+	std::shared_ptr<const CDSLPolicySnapshot> m_explicitDSLPolicy;
 
 	CDSLStatsExperimentSnapshot *m_pdslStatsExperimentSnapshot;
 	CDSLStatsExperimentSnapshot *m_pendingDSLStatsExperiment = nullptr;

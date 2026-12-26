@@ -130,13 +130,10 @@ COptCtxt::COptCtxt(CMemoryPool *mp, CColumnFactory *col_factory,
 		return;
 
 	CWStringDynamic errors(m_mp);
-	CDSLPolicy *policy = CDSLPolicyLoader::PpolicyLoadFile(m_mp, path, &errors);
-	if (policy)
-	{
-		m_explicitDSLPolicy = CDSLPolicySnapshot::PsnapshotCompile(
-			m_mp, CDSLRuleEngine::Instance()->PdrgpruleAll(), policy, &errors);
-		policy->Release();
-	}
+	std::string text;
+	if (CDSLPolicyLoader::FReadFile(path, text, &errors))
+		m_explicitDSLPolicy = CDSLRuleEngine::Instance()->ResolvePolicy(
+			m_mp, std::move(text), &errors);
 	if (!m_explicitDSLPolicy)
 		GPOS_RAISE(gpopt::ExmaGPOPT, gpopt::ExmiInvalidConfiguration, errors.GetBuffer());
 }
@@ -144,7 +141,7 @@ COptCtxt::COptCtxt(CMemoryPool *mp, CColumnFactory *col_factory,
 const CDSLPolicySnapshot *
 COptCtxt::PdslPolicySnapshot() const
 {
-	return m_explicitDSLPolicy ? m_explicitDSLPolicy : CDSLRuleEngine::Instance()->DefaultPolicy();
+	return m_explicitDSLPolicy ? m_explicitDSLPolicy.get() : CDSLRuleEngine::Instance()->DefaultPolicy();
 }
 
 
@@ -171,7 +168,6 @@ COptCtxt::~COptCtxt()
 	m_dsl_trace_events->Release();
 	m_dsl_rule_trace_counters->Release();
 	m_dsl_generated_alternatives_by_rule->Release();
-	GPOS_DELETE(m_explicitDSLPolicy);
 	GPOS_DELETE(m_pdslStatsExperimentSnapshot);
 	GPOS_DELETE(m_pendingDSLStatsExperiment);
 }

@@ -80,6 +80,7 @@ CDSLPolicyTest::EresUnittest()
 	CUnittest tests[] = {
 		GPOS_UNITTEST_FUNC(CDSLPolicyTest::EresUnittest_CanonicalIdentity),
 		GPOS_UNITTEST_FUNC(CDSLPolicyTest::EresUnittest_StrictLoader),
+		GPOS_UNITTEST_FUNC(CDSLPolicyTest::EresUnittest_PolicyReload),
 		GPOS_UNITTEST_FUNC(
 			CDSLPolicyTest::EresUnittest_SnapshotDefaultsAndAuto),
 		GPOS_UNITTEST_FUNC(CDSLPolicyTest::EresUnittest_WildcardDefaults),
@@ -143,6 +144,32 @@ CDSLPolicyTest::EresUnittest_CBOPriority()
 	}
 	rules->Release();
 	return valid ? GPOS_OK : GPOS_FAILED;
+}
+
+GPOS_RESULT
+CDSLPolicyTest::EresUnittest_PolicyReload()
+{
+	CAutoMemoryPool amp;
+	CDSLTestFixture fixture(amp.Pmp());
+	auto *engine = CDSLRuleEngine::Instance();
+	const char *first = "- rule: '*'\n  priority: 1\n";
+	{
+		CAutoMemoryPool query;
+		GPOS_UNITTEST_ASSERT(engine->ResolvePolicy(query.Pmp(), first, nullptr));
+	}
+	const auto pinned = engine->ResolvePolicy(amp.Pmp(), first, nullptr);
+	GPOS_UNITTEST_ASSERT(pinned && pinned->FExplicitPolicy());
+	GPOS_UNITTEST_ASSERT(pinned == engine->ResolvePolicy(amp.Pmp(), first, nullptr));
+	GPOS_UNITTEST_ASSERT(!engine->ResolvePolicy(amp.Pmp(), "- rule: '*'\n  bad: 1\n", nullptr));
+	GPOS_UNITTEST_ASSERT(!engine->ResolvePolicy(amp.Pmp(), "- rule: 0000000000000000\n", nullptr));
+	const auto next = engine->ResolvePolicy(amp.Pmp(), "- rule: '*'\n  priority: 2\n", nullptr);
+	GPOS_UNITTEST_ASSERT(next && next != pinned);
+	for (const auto *rule : pinned->CboRules())
+	{
+		GPOS_UNITTEST_ASSERT(1 == pinned->Policy(rule).m_iPriority);
+		GPOS_UNITTEST_ASSERT(2 == next->Policy(rule).m_iPriority);
+	}
+	return GPOS_OK;
 }
 
 GPOS_RESULT

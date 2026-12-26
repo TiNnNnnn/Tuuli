@@ -13,6 +13,7 @@
 #define GPOPT_CDSLPolicy_H
 
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -105,10 +106,10 @@ public:
 									  CWStringDynamic *pstrErrors);
 	static CDSLPolicy *PpolicyLoadFile(CMemoryPool *mp, const CHAR *szPath,
 									CWStringDynamic *pstrErrors);
+	static BOOL FReadFile(const CHAR *path, std::string &text, CWStringDynamic *errors);
 };
 
-// Immutable rule scheduling metadata. The engine owns the default snapshot;
-// an explicit policy is resolved separately for each optimization.
+// Immutable scheduling metadata bound to one loaded rule library.
 class CDSLPolicySnapshot
 {
 private:
@@ -125,6 +126,7 @@ private:
 
 public:
 	CDSLPolicySnapshot(const CDSLPolicySnapshot &) = delete;
+	CDSLPolicySnapshot(CDSLPolicySnapshot &&) = default;
 
 	static CDSLPolicySnapshot *PsnapshotCompile(
 		CMemoryPool *mp, const CDSLRuleArray *pdrgRules,

@@ -27,6 +27,33 @@ using namespace gpopt;
 // global instance
 CDSLRuleEngine *CDSLRuleEngine::m_instance = nullptr;
 
+struct CDSLRuleEngine::SCachedPolicy
+{
+	std::string text;
+	CDSLPolicySnapshot snapshot;
+};
+
+std::shared_ptr<const CDSLPolicySnapshot>
+CDSLRuleEngine::ResolvePolicy(CMemoryPool *mp, std::string text, CWStringDynamic *errors)
+{
+	// Compare the actual bytes on every optimization, including same-path edits.
+	auto entry = std::atomic_load(&m_lastPolicy);
+	if (!entry || entry->text != text)
+	{
+		CAutoRef<CDSLPolicy> policy(CDSLPolicyLoader::PpolicyLoadBuffer(mp, text.c_str(), errors));
+		if (!policy.Value())
+			return nullptr;
+		CAutoP<CDSLPolicySnapshot> compiled(
+			CDSLPolicySnapshot::PsnapshotCompile(mp, m_pdrgprule, policy.Value(), errors));
+		if (!compiled.Value())
+			return nullptr;
+		// Only value containers and library rule pointers outlive the query pool.
+		entry = std::make_shared<SCachedPolicy>(SCachedPolicy{std::move(text), std::move(*compiled)});
+		std::atomic_store(&m_lastPolicy, entry);
+	}
+	return {entry, &entry->snapshot};
+}
+
 CDSLRuleEngine::CDSLRuleEngine(CMemoryPool *mp, CDSLRuleArray *rules)
 	: m_mp(mp),
 	  m_pdrgprule(nullptr == rules ? GPOS_NEW(mp) CDSLRuleArray(mp) : rules),

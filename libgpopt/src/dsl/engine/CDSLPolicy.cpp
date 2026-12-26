@@ -506,6 +506,14 @@ CDSLPolicy *
 CDSLPolicyLoader::PpolicyLoadFile(CMemoryPool *mp, const CHAR *szPath,
 								  CWStringDynamic *pstrErrors)
 {
+	std::string text;
+	return FReadFile(szPath, text, pstrErrors)
+		? PpolicyLoadBuffer(mp, text.c_str(), pstrErrors) : nullptr;
+}
+
+BOOL
+CDSLPolicyLoader::FReadFile(const CHAR *szPath, std::string &text, CWStringDynamic *pstrErrors)
+{
 	GPOS_ASSERT(nullptr != szPath);
 	std::ifstream input(szPath);
 	if (!input.is_open())
@@ -515,11 +523,15 @@ CDSLPolicyLoader::PpolicyLoadFile(CMemoryPool *mp, const CHAR *szPath,
 			pstrErrors->AppendCharArray("cannot open DSL policy file: ");
 			pstrErrors->AppendCharArray(szPath);
 		}
-		return nullptr;
+		return false;
 	}
-	std::ostringstream content;
-	content << input.rdbuf();
-	return PpolicyLoadBuffer(mp, content.str().c_str(), pstrErrors);
+	// A partial read or an embedded NUL must not silently select a prefix.
+	std::getline(input, text, '\0');
+	if (input.eof() && !input.bad())
+		return true;
+	if (pstrErrors)
+		pstrErrors->AppendCharArray("cannot read complete DSL policy file");
+	return false;
 }
 
 CDSLPolicySnapshot *

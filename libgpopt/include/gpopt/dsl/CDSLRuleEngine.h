@@ -24,6 +24,9 @@
 #ifndef GPOPT_CDSLRuleEngine_H
 #define GPOPT_CDSLRuleEngine_H
 
+#include <memory>
+#include <string>
+
 #include "gpos/base.h"
 #include "gpos/common/CHashMap.h"
 
@@ -69,6 +72,8 @@ private:
 	// the whole admitted library (owns one ref per rule)
 	CDSLRuleArray *m_pdrgprule;
 	CDSLPolicySnapshot *m_defaultPolicy;
+	struct SCachedPolicy;
+	std::shared_ptr<const SCachedPolicy> m_lastPolicy;
 
 	// Dense operator ids, including EopSentinel for non-logical DSL roots.
 	CDSLRulePrefixIndex *m_indexes[COperator::EopSentinel + 1]{};
@@ -141,6 +146,8 @@ public:
 	// total admitted rules (diagnostics)
 	ULONG UlRules() const { return m_pdrgprule->Size(); }
 	const CDSLPolicySnapshot *DefaultPolicy() const { return m_defaultPolicy; }
+	std::shared_ptr<const CDSLPolicySnapshot> ResolvePolicy(
+		CMemoryPool *mp, std::string text, CWStringDynamic *errors);
 	const CDSLRuleArray *PdrgpruleAll() const { return m_pdrgprule; }
 
 	// Stable physical source line. Returns zero only for a pointer that is not
