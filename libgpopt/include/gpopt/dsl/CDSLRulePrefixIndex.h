@@ -175,13 +175,14 @@ private:
 	// Consume one relational memo group (or one fixed root group expression)
 	// while advancing through the serialized source-template trie.
 	void AppendGroupStates(CMemoryPool *mp, const SNode *node, CGroup *group,
-						   Bindings &states, BOOL opaqueOnly = false) const;
+						   Bindings &states, BOOL opaqueOnly = false,
+						   CExpression *witness = nullptr) const;
 	void AppendGExprStates(CMemoryPool *mp, const SNode *node,
 						   CGroupExpression *pgexpr, Bindings &states,
-						   CExpression *view = nullptr) const;
+						   CExpression *view = nullptr, CExpression *witness = nullptr) const;
 	static void AppendChildStates(CMemoryPool *mp, SBinding<CExpressionArray> &prefix,
 								  Bindings &matches, ChildBindings &next,
-								  CExpression *tail = nullptr);
+								  CExpression *tail = nullptr, BOOL reuse = false);
 
 	// Consume the relation below native wrappers and rebuild each original shell.
 	void AppendAdaptedChild(CMemoryPool *mp, const SNode *node, CGroup *group,

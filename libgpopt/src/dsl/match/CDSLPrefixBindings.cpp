@@ -222,7 +222,7 @@ CDSLRulePrefixIndex::PdrgpexprAdapterBindings(CMemoryPool *mp,
 void
 CDSLRulePrefixIndex::AppendGroupStates(CMemoryPool *mp, const SNode *node,
 									   CGroup *group, Bindings &states,
-									   BOOL opaqueOnly) const
+									   BOOL opaqueOnly, CExpression *witness) const
 {
 	GPOS_ASSERT(mp && node && group);
 	if (!FNodeHasAvailableRule(node))
@@ -242,7 +242,13 @@ CDSLRulePrefixIndex::AppendGroupStates(CMemoryPool *mp, const SNode *node,
 	// memo order, but only one stable representative below each alternative.
 	auto appendOpaque = [&](const SNode *state) {
 		forEachAlternative([&](CGroupExpression *expr) {
-			states.push_back({state, PexprRepresentative(mp, expr)});
+			if (witness && witness->Pgexpr() == expr)
+			{
+				witness->AddRef();
+				states.push_back({state, witness});
+			}
+			else
+				states.push_back({state, PexprRepresentative(mp, expr)});
 		});
 	};
 	if (FNodeHasAvailableTerminal(node))
@@ -306,7 +312,7 @@ CDSLRulePrefixIndex::AppendAdaptedChild(CMemoryPool *mp, const SNode *node,
 void
 CDSLRulePrefixIndex::AppendChildStates(
 	CMemoryPool *mp, SBinding<CExpressionArray> &prefix, Bindings &matches,
-	ChildBindings &next, CExpression *tail)
+	ChildBindings &next, CExpression *tail, BOOL reuse)
 {
 	if (next.empty()) next.reserve(matches.size());
 	for (auto &match : matches)
@@ -335,19 +341,24 @@ CDSLRulePrefixIndex::AppendChildStates(
 				children->Append(bound);
 			}
 		}
+		else if (reuse)
+		{
+			match.value->AddRef();
+			children->Append(match.value.get());
+		}
 		else
 		{
 			children->Append(match.value.release());
 		}
 		next.push_back({match.node, children});
 	}
-	matches.clear();
+	if (!reuse) matches.clear();
 }
 
 void
 CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 									   CGroupExpression *pgexpr, Bindings &states,
-									   CExpression *view) const
+									   CExpression *view, CExpression *witness) const
 {
 	GPOS_ASSERT(mp && pnode);
 	GPOS_ASSERT((nullptr != pgexpr) != (nullptr != view));
@@ -395,8 +406,9 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 
 		for (ULONG ulChild = 0; ulChild < pedge->m_ulChildren && !children.empty(); ++ulChild)
 		{
-			for (auto &prefix : children)
+			for (size_t i = 0; i < children.size(); ++i)
 			{
+				auto &prefix = children[i];
 				const SNode *state = prefix.node;
 				CExpression *childView = view ? (*view)[ulChild] : nullptr;
 				const BOOL inspectTail = FInspectUnionTail(op->Eopid(), arity, ulChild, state);
@@ -427,9 +439,17 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 					if (0 == ulChild && pedge->HasWrapper())
 						AppendAdaptedChild(mp, state, group, pedge, matches);
 					else
-						AppendGroupStates(mp, state, group, matches, inspectTail);
+						AppendGroupStates(mp, state, group, matches, inspectTail,
+							witness ? (*witness)[ulChild] : nullptr);
 				}
-				AppendChildStates(mp, prefix, matches, next);
+				// Equal trie states at this child have the same suffix alternatives.
+				// A synthetic UNION tail must still precede each flat arm.
+				while (!inspectTail && i + 1 < children.size() && children[i + 1].node == state)
+				{
+					AppendChildStates(mp, children[i], matches, next, nullptr, true);
+					++i;
+				}
+				AppendChildStates(mp, children[i], matches, next);
 			}
 			children.swap(next);
 			next.clear();
@@ -437,8 +457,8 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 
 		// Uninspected children are fixed for this group expression. A flat UNION
 		// may consume more arms in one branch, so never reuse a matched child.
-		CExpression *fixed = view;
-		ULONG fixedFrom = view ? 0 : arity;
+		CExpression *fixed = view ? view : witness;
+		ULONG fixedFrom = fixed ? 0 : arity;
 		if (states.empty()) states.reserve(children.size());
 		for (auto &[state, inputs] : children)
 		{
@@ -489,7 +509,7 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 	{
 		firstComplete = true;
 		CExpression *pexprRepresentative =
-			PexprRepresentative(mp, pgexprRoot, 0, emptyDistinct ? &firstComplete : nullptr);
+			PexprRepresentative(mp, pgexprRoot, 0, &firstComplete);
 		pdrgpexpr->Append(pexprRepresentative);
 		// A complete representative is the sole binding for a fallback-only root.
 		if (firstComplete && !m_pnodeRoot->m_pdrgpedgeExact->Size())
@@ -498,7 +518,10 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 	}
 
 	Bindings states;
-	AppendGExprStates(mp, m_pnodeRoot, pgexprRoot, states);
+	// Only a complete representative can be reused at a shallower depth:
+	// a depth-limited leaf could hide a subtree required by a binding.
+	AppendGExprStates(mp, m_pnodeRoot, pgexprRoot, states, nullptr,
+		firstComplete ? (*pdrgpexpr)[0] : nullptr);
 	for (auto &[state, expr] : states)
 	{
 		// A partial prefix without a terminal must not invoke the shell.

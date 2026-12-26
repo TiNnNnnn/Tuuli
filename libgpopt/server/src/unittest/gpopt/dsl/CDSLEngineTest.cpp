@@ -740,6 +740,26 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		(*fallbackBindings)[0]->Pgexpr() == pgexprRoot &&
 		(*fallbackBindings)[0]->Matches((*pdrgpexprBindings)[0]);
 	fallbackBindings->Release();
+
+	// Two left alternatives reach the same trie state. Keep both ordered
+	// pairs per left input, sharing the right Select across the two pairs.
+	{
+		CGroupProxy gp(pgroupLeft);
+		gp.Insert(GPOS_NEW(mp) CGroupExpression(
+			mp, GPOS_NEW(mp) CLogicalProject(mp),
+			GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr, false));
+	}
+	auto *pairs = pindex->PdrgpexprBindings(mp, pgexprRoot);
+	fValid = fValid && 4 == pairs->Size() &&
+		(*pairs)[0]->Matches((*pdrgpexprBindings)[0]) &&
+		(*pairs)[1]->Matches((*pdrgpexprBindings)[1]) &&
+		(*(*pairs)[2])[0]->Pop()->Eopid() == COperator::EopLogicalProject &&
+		(*(*pairs)[0])[0] == (*(*pairs)[1])[0] &&
+		(*(*pairs)[0])[1] == (*(*pairs)[2])[1] &&
+		(*(*pairs)[0])[2] == (*(*pairs)[3])[2] &&
+		(*(*pairs)[3])[0] == (*(*pairs)[2])[0] &&
+		(*(*pairs)[3])[1] == (*(*pairs)[1])[1];
+	pairs->Release();
 	pdrgpexprBindings->Release();
 	GPOS_DELETE(pindex);
 	pruleAdapter->Release();
