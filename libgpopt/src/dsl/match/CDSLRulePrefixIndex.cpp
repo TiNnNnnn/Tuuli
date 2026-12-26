@@ -907,7 +907,17 @@ CDSLRulePrefixIndex::SRuleEntry::FMayMatchShape(CExpression *expr) const
 		2 == source->Pdrgpsym()->Size() && 2 == expr->Arity())
 	{
 		source = (*source)[0];
-		expr = (*expr)[0];
+		const BOOL grouping = expr->Pop()->Eopid() == COperator::EopLogicalGbAgg ||
+			expr->Pop()->Eopid() == COperator::EopLogicalGbAggDeduplicate;
+		// A compatible local stage and its identity carriers are transparent to Proj*.
+		if (m_prule->FUsesTypedBindings() && grouping && !expr->Pop()->FPattern() &&
+			!(*expr)[1]->Arity() && CLogicalGbAgg::PopConvert(expr->Pop())->FGlobal())
+		{
+			expr = CDSLMatchView::PexprDedupInput(expr);
+			if (!FMayMatchInput(source, expr)) return false;
+		}
+		else
+			expr = (*expr)[0];
 		if (EdslopProj == source->Edslop() && source->FDistinct() && !expr->Pop()->FPattern())
 		{
 			// Keep identity carriers which may hide a local dedup stage.
@@ -963,9 +973,16 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 		if (rule == previous) continue;
 		previous = rule;
 		const auto *source = rule->PfragSrc()->PopRoot();
-		if (minimal && EdslopProj == source->Edslop() && source->FDistinct() &&
-			!rule->PfragTgt()->PopRoot()->FDistinct())
-			continue;
+		if (EdslopProj == source->Edslop() && source->FDistinct())
+		{
+			if (minimal && !rule->PfragTgt()->PopRoot()->FDistinct()) continue;
+			// Mixed Agg/Proj* buckets cannot reject an ordinary aggregate until
+			// dispatch. Only a DISTINCT aggregate exposes a virtual dedup.
+			if (op == COperator::EopLogicalGbAgg && pexpr->Arity() == 2 &&
+				scalar->Pop()->Eopid() == COperator::EopScalarProjectList &&
+				scalar->Arity() && !scalar->DeriveTotalDistinctAggs())
+				continue;
+		}
 		// The only GbAgg carrier of Union* is a dedup over UNION ALL.
 		if (COperator::EopLogicalGbAgg == op && EdslopUnion == source->Edslop() &&
 			(minimal || 2 != pexpr->Arity() || scalar->Arity() ||

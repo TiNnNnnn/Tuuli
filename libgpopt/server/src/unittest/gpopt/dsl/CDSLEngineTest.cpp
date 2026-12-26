@@ -941,6 +941,13 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	CDSLRulePrefixIndex nestedIndex(mp);
 	nestedIndex.Insert(nested, 0, COperator::EopLogicalGbAggDeduplicate);
 	nested->Release();
+	// A dedicated dedup bucket has no literal trie edge for its child.
+	auto *groupedJoin = PrulePrefix(mp,
+		"Proj*<a2 s0>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|Input<t0>|");
+	GPOS_UNITTEST_ASSERT(groupedJoin);
+	CDSLRulePrefixIndex groupedJoinIndex(mp);
+	groupedJoinIndex.Insert(groupedJoin, 0, COperator::EopLogicalGbAggDeduplicate);
+	groupedJoin->Release();
 	for (auto *child : {PexprPrefixJoin(mp, PexprPrefixLeaf(mp), PexprPrefixLeaf(mp)),
 			PexprPrefixGbAgg(mp, COperator::EgbaggtypeGlobal, PexprPrefixLeaf(mp)),
 			GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp),
@@ -950,6 +957,9 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		auto *rules = nestedIndex.PdrgpruleCandidates(mp, expr);
 		const BOOL possible = child->Pop()->Eopid() != COperator::EopLogicalInnerJoin;
 		GPOS_UNITTEST_ASSERT(rules->Size() == ULONG(possible));
+		rules->Release();
+		rules = groupedJoinIndex.PdrgpruleCandidates(mp, expr);
+		GPOS_UNITTEST_ASSERT(rules->Size() == ULONG(child->Pop()->Eopid() == COperator::EopLogicalInnerJoin));
 		rules->Release();
 		expr->Release();
 	}

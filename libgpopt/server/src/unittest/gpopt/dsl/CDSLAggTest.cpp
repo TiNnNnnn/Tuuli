@@ -315,6 +315,9 @@ EresDistinctBucketBindings()
 	GPOS_UNITTEST_ASSERT(dedup.Value() && agg.Value());
 	CDSLRulePrefixIndex index(mp);
 	index.Insert(dedup.Value(), 0, COperator::EopLogicalGbAgg);
+	CDSLRulePrefixIndex mixedIndex(mp);
+	mixedIndex.Insert(dedup.Value(), 0, COperator::EopLogicalGbAgg);
+	mixedIndex.Insert(agg.Value(), 1, COperator::EopLogicalGbAgg);
 	CEngine engine(mp);
 	for (BOOL distinct : {true, false})
 	{
@@ -329,6 +332,9 @@ EresDistinctBucketBindings()
 			nullptr, group.Value(), CXform::ExfInvalid, nullptr, false));
 		CAutoRef<CExpressionArray> bindings(index.PdrgpexprBindings(mp, root));
 		GPOS_UNITTEST_ASSERT(distinct == (0 < bindings->Size()));
+		CAutoRef<CDSLRuleArray> candidates(mixedIndex.PdrgpruleCandidates(mp, group.Value()));
+		GPOS_UNITTEST_ASSERT(candidates->Size() == 1 + ULONG(distinct));
+		GPOS_UNITTEST_ASSERT((*candidates.Value())[ULONG(distinct)] == agg.Value());
 		if (!distinct)
 		{
 			columns->AddRef();
@@ -341,8 +347,7 @@ EresDistinctBucketBindings()
 			CAutoRef<CExpressionArray> skipped(index.PdrgpexprBindings(mp, partial));
 			GPOS_UNITTEST_ASSERT(0 == skipped->Size());
 
-			index.Insert(agg.Value(), 1, COperator::EopLogicalGbAgg);
-			CAutoRef<CExpressionArray> mixed(index.PdrgpexprBindings(mp, root));
+			CAutoRef<CExpressionArray> mixed(mixedIndex.PdrgpexprBindings(mp, root));
 			GPOS_UNITTEST_ASSERT(mixed->Size());
 		}
 	}
