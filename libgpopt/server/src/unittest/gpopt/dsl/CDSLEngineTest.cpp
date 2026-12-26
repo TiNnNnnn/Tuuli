@@ -954,6 +954,31 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		}
 	}
 
+	// Only the side referenced by ON violates AttrsEmpty. A constant uses neither side.
+	CDSLRulePrefixIndex onIndex(mp);
+	for (const auto *text : {
+			 "InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Input<t0>|AttrsEmpty(a0)",
+			 "InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Input<t0>|AttrsEmpty(a1)"})
+	{
+		auto *rule = PrulePrefix(mp, text);
+		GPOS_UNITTEST_ASSERT(rule);
+		onIndex.Insert(rule, onIndex.UlRules(), rule->EopidSrcRoot());
+		rule->Release();
+	}
+	for (ULONG side = 0; side < 3; ++side)
+	{
+		auto *left = CUtils::PexprLogicalCTGDummy(mp);
+		auto *right = CUtils::PexprLogicalCTGDummy(mp);
+		auto *pred = 2 == side ? CUtils::PexprScalarConstBool(mp, true)
+			: fix.PexprPredAtom((side ? right : left)->DeriveOutputColumns()->PcrAny());
+		auto *join = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalInnerJoin(mp), left, right, pred);
+		auto *rules = onIndex.PdrgpruleCandidates(mp, join);
+		GPOS_UNITTEST_ASSERT(2 == side ? 2 == rules->Size() :
+			1 == rules->Size() && (*rules)[0] == (*onIndex.Rules())[1 - side]);
+		rules->Release();
+		join->Release();
+	}
+
 	// The required right child can arrive after the first binding attempt.
 	auto *right = PrulePrefix(mp,
 		"InnerJoin<p0 a0 a1>(Input<t0>,MaxOneRow(Input<t1>))|Input<t0>|");

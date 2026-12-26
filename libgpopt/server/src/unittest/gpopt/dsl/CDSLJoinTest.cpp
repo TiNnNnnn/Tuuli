@@ -1610,7 +1610,9 @@ CheckIndependentSemiJoinMemo(CXform::EXformId native, BOOL enable_dsl, BOOL read
 	GPOS_UNITTEST_ASSERT(nullptr != plan.Value() && plan->Pop()->FPhysical());
 	const ULONG id = rules->UlRuleId(rule);
 	const auto *counts = COptCtxt::PoctxtFromTLS()->PdrgDSLRuleTraceCounters()->Find(&id);
-	GPOS_UNITTEST_ASSERT((nullptr != counts && counts->UlAttempts() > 0) == enable_dsl);
+	// A right dependency rules out the independent pattern before evaluation.
+	GPOS_UNITTEST_ASSERT((nullptr != counts && counts->UlAttempts() > 0) ==
+		(enable_dsl && !reads_right));
 	GPOS_UNITTEST_ASSERT((nullptr != counts && counts->m_memo_inserted > 0) ==
 		(enable_dsl && !reads_right));
 	return GPOS_OK;

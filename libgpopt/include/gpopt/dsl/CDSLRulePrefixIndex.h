@@ -43,11 +43,10 @@ private:
 		CDSLRule *m_prule;  // borrowed from m_rules
 		ULONG m_ulOrdinal;
 		BOOL m_requiresSubquery;
+		BOOL m_emptyOn[2];
 
-		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal, BOOL requiresSubquery)
-			: m_prule(prule), m_ulOrdinal(ulOrdinal), m_requiresSubquery(requiresSubquery)
-		{
-		}
+		SRuleEntry(CDSLRule *prule, ULONG ulOrdinal, BOOL requiresSubquery);
+		BOOL FMayMatchShape(CExpression *expr) const;
 	};
 
 	struct SExactEdge

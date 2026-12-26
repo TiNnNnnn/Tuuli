@@ -456,6 +456,30 @@ FRequiresSubquery(const CDSLRule *rule, COperator::EOperatorId bucket)
 }
 
 static BOOL
+FRequiresEmpty(const CDSLRule *rule, const CDSLSymbol *symbol)
+{
+	const auto *constraints = rule->Pdrgpcon();
+	for (ULONG i = 0; i < constraints->Size(); ++i)
+	{
+		const auto *con = (*constraints)[i];
+		if (con->Edslcon() == EdslconAttrsEmpty && (*con->Pdrgpsym())[0] == symbol)
+			return true;
+	}
+	return false;
+}
+
+CDSLRulePrefixIndex::SRuleEntry::SRuleEntry(CDSLRule *rule, ULONG ordinal, BOOL requiresSubquery)
+	: m_prule(rule), m_ulOrdinal(ordinal), m_requiresSubquery(requiresSubquery), m_emptyOn{}
+{
+	const auto *root = rule->PfragSrc()->PopRoot();
+	const auto *symbols = root->Pdrgpsym();
+	if (rule->FUsesTypedBindings() && CDSLOpKindTable::FJoin(root->Edslop()) &&
+		symbols && 3 == symbols->Size())
+		for (ULONG side = 0; side < 2; ++side)
+			m_emptyOn[side] = FRequiresEmpty(rule, (*symbols)[side + 1]);
+}
+
+static BOOL
 FRequiresUncorrelatedApply(const CDSLRule *rule, COperator::EOperatorId bucket)
 {
 	const auto *root = rule->PfragSrc()->PopRoot();
@@ -465,14 +489,7 @@ FRequiresUncorrelatedApply(const CDSLRule *rule, COperator::EOperatorId bucket)
 		!symbols || symbols->Size() != 4 || bucket == COperator::EopLogicalSelect ||
 		bucket == COperator::EopLogicalLeftSemiApplyIn)
 		return false;
-	const auto *constraints = rule->Pdrgpcon();
-	for (ULONG i = 0; i < constraints->Size(); ++i)
-	{
-		const auto *con = (*constraints)[i];
-		if (con->Edslcon() == EdslconAttrsEmpty && (*con->Pdrgpsym())[0] == (*symbols)[3])
-			return true;
-	}
-	return false;
+	return FRequiresEmpty(rule, (*symbols)[3]);
 }
 
 void
@@ -772,9 +789,10 @@ FMayMatchFilter(const CDSLRule *rule, CExpression *select)
 	}
 }
 
-static BOOL
-FMayMatchShape(const CDSLRule *rule, const CDSLOp *source, CExpression *expr)
+BOOL
+CDSLRulePrefixIndex::SRuleEntry::FMayMatchShape(CExpression *expr) const
 {
+	const auto *source = m_prule->PfragSrc()->PopRoot();
 	// A two-slot DISTINCT matches its relational input without absorbing a Project.
 	if (EdslopProj == source->Edslop() && source->FDistinct() &&
 		2 == source->Pdrgpsym()->Size() && 2 == expr->Arity())
@@ -792,10 +810,17 @@ FMayMatchShape(const CDSLRule *rule, const CDSLOp *source, CExpression *expr)
 	}
 	if (3 != expr->Arity() || !(*expr)[2]->Pop()->FScalar() ||
 		!CDSLOpKindTable::FJoin(source->Edslop()) || source->Eopid() != expr->Pop()->Eopid() ||
-		EdslopAntiJoinNotIn == source->Edslop() || 3 != source->Pdrgpsym()->Size() ||
-		!rule->FUsesTypedBindings())
+		3 != source->Pdrgpsym()->Size() || !m_prule->FUsesTypedBindings())
 		return true;
-	return FMayMatchPredicate(rule, source, (*expr)[2]);
+
+	// FJoinDependencies intersects ON references with each input. Inverting a
+	// NOT IN comparison preserves both operands, but changes the predicate.
+	auto *on = (*expr)[2];
+	for (ULONG side = 0; side < 2; ++side)
+		if (m_emptyOn[side] && (*expr)[side]->Pop()->FLogical() &&
+			!on->DeriveUsedColumns()->IsDisjoint((*expr)[side]->DeriveOutputColumns()))
+			return false;
+	return EdslopAntiJoinNotIn == source->Edslop() || FMayMatchPredicate(m_prule, source, on);
 }
 
 CDSLRuleArray *
@@ -848,7 +873,7 @@ CDSLRulePrefixIndex::PdrgpruleCandidates(CMemoryPool *mp, CExpression *pexpr) co
 			(minimal || 2 != pexpr->Arity() || scalar->Arity() ||
 			 COperator::EopLogicalUnionAll != (*pexpr)[0]->Pop()->Eopid()))
 			continue;
-		if (!FMayMatchShape(rule, source, pexpr)) continue;
+		if (!entry->FMayMatchShape(pexpr)) continue;
 		if (entry->m_requiresSubquery && scalar && scalar->Pop()->FScalar() &&
 			!scalar->DeriveHasSubquery()) continue;
 		rule->AddRef();
