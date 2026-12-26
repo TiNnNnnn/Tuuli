@@ -1614,6 +1614,22 @@ CDPHyperGraphTest::EresUnittest_BinaryJoinRegionSpec()
 	GPOS_UNITTEST_ASSERT(right_outer_spec.Build(right_outer_root));
 	GPOS_UNITTEST_ASSERT(FSet(right_outer_spec.Edge(1)->SES(), {0, 1}));
 	GPOS_UNITTEST_ASSERT(FSet(right_outer_spec.Edge(1)->TES(), {0, 1, 2}));
+	// For A LOJ (B JOIN C), the outer edge requires both B and C on one
+	// side. Check every ordered pair of subsets, including overlap.
+	const auto *outerEdge = right_outer_spec.Edge(1);
+	CAutoRef<CBitSet> emptySet(Pbs(mp, {}));
+	const CBitSet *subsets[] = {emptySet.Value(), node0.Value(), node1.Value(), node2.Value(),
+								nodes01.Value(), nodes02.Value(), nodes12.Value(), outerEdge->All()};
+	for (const auto *left : subsets)
+		for (const auto *right : subsets)
+		{
+			const BOOL forward = left == node0.Value() && right == nodes12.Value();
+			const BOOL reverse = right == node0.Value() && left == nodes12.Value();
+			BOOL swapped = true;
+			GPOS_UNITTEST_ASSERT(outerEdge->FMatchCut(left, right, swapped) == (forward || reverse));
+			GPOS_UNITTEST_ASSERT(swapped == reverse);
+			GPOS_UNITTEST_ASSERT(outerEdge->FApplicable(left, right) == forward);
+		}
 	CDPHyperJoinRegion right_outer_eligibility(mp, &right_outer_spec, 100);
 	GPOS_UNITTEST_ASSERT(right_outer_eligibility.Build());
 	CEligibilityReceiver right_outer_receiver(mp,

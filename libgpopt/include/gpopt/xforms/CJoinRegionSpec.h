@@ -56,7 +56,6 @@ public:
 		friend class CJoinRegionSpec;
 
 	private:
-		CMemoryPool *m_mp;
 		COperator::EOperatorId m_join_type;
 		CBitSet *m_left;
 		CBitSet *m_right;
@@ -130,7 +129,14 @@ public:
 
 		// Test whether this original join edge may connect the candidate inputs.
 		// Non-inner joins preserve the orientation of their TES partitions.
-		BOOL FApplicable(const CBitSet *left, const CBitSet *right) const;
+		BOOL FMatchCut(const CBitSet *left, const CBitSet *right, BOOL &swapped) const;
+
+		BOOL
+		FApplicable(const CBitSet *left, const CBitSet *right) const
+		{
+			BOOL swapped;
+			return FMatchCut(left, right, swapped) && !swapped;
+		}
 	};
 
 private:

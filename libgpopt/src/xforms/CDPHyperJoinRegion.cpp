@@ -863,20 +863,10 @@ CDPHyperJoinRegion::FPairApplicable(const CBitSet *left,
 		return true;
 	}
 	GPOS_ASSERT(edge_id < m_spec->EdgeCount());
-	const CJoinRegionSpec::CEdge *edge = m_spec->Edge(edge_id);
-	if (edge->FApplicable(left, right))
-	{
-		return true;
-	}
-	if (edge->FApplicable(right, left))
-	{
-		if (nullptr != swapped)
-		{
-			*swapped = true;
-		}
-		return true;
-	}
-	return false;
+	BOOL reversed;
+	const BOOL matched = m_spec->Edge(edge_id)->FMatchCut(left, right, reversed);
+	if (swapped) *swapped = reversed;
+	return matched;
 }
 
 std::vector<CDPHyperJoinRegion::SApplicableEdge>
@@ -922,37 +912,29 @@ CDPHyperJoinRegion::FBuildJoinRequest(const CBitSet *left,
 		return true;
 	}
 
-	std::vector<SApplicableEdge> applicable = ApplicableEdges(left, right);
-	if (applicable.empty())
-	{
-		return false;
-	}
-	ULONG non_inner_count = 0;
+	// Dependencies were checked for this cut above. Collect all matching
+	// edges directly in the request, preserving their original order.
 	BOOL non_inner_swapped = false;
-	for (const SApplicableEdge &candidate : applicable)
+	for (ULONG id = 0; id < m_spec->EdgeCount(); ++id)
 	{
-		const COperator::EOperatorId join_type =
-			m_spec->Edge(candidate.m_edge_id)->JoinType();
-		request->m_edge_ids.push_back(candidate.m_edge_id);
-		if (COperator::EopLogicalInnerJoin != join_type)
+		const auto *edge = m_spec->Edge(id);
+		BOOL swapped;
+		if (!edge->FMatchCut(left, right, swapped)) continue;
+		request->m_edge_ids.push_back(id);
+		if (COperator::EopLogicalInnerJoin != edge->JoinType())
 		{
-			++non_inner_count;
-			request->m_join_type = join_type;
-			non_inner_swapped = candidate.m_swapped;
-			request->m_notin_comparison =
-				m_spec->Edge(candidate.m_edge_id)->NotInComparison();
+			request->m_join_type = edge->JoinType();
+			non_inner_swapped = swapped;
+			request->m_notin_comparison = edge->NotInComparison();
 		}
 	}
+	if (request->m_edge_ids.empty()) return false;
 	// Combining an Inner predicate into the ON clause of a non-inner join can
 	// change null-extension semantics. Until edge-state sequencing represents
 	// both operators explicitly, only a sole non-inner edge is materializable.
-	if (0 != non_inner_count &&
-		!(1 == non_inner_count && 1 == applicable.size()))
+	if (COperator::EopLogicalInnerJoin != request->m_join_type)
 	{
-		return false;
-	}
-	if (1 == non_inner_count)
-	{
+		if (1 != request->m_edge_ids.size()) return false;
 		const BOOL commutative =
 			COperator::EopLogicalFullOuterJoin == request->m_join_type;
 		if (request->m_dependency_directional && !commutative &&

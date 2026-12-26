@@ -37,8 +37,7 @@ CJoinRegionSpec::CEdge::CEdge(CMemoryPool *mp,
 								  const CBitSet *left, const CBitSet *right,
 								  CExpression *predicate,
 								  CExpression *notin_comparison)
-	: m_mp(mp),
-	  m_join_type(join_type),
+	: m_join_type(join_type),
 	  m_left(GPOS_NEW(mp) CBitSet(mp, *left)),
 	  m_right(GPOS_NEW(mp) CBitSet(mp, *right)),
 	  m_all(GPOS_NEW(mp) CBitSet(mp, *left)),
@@ -72,44 +71,46 @@ CJoinRegionSpec::CEdge::~CEdge()
 }
 
 BOOL
-CJoinRegionSpec::CEdge::FApplicable(const CBitSet *left,
-									const CBitSet *right) const
+CJoinRegionSpec::CEdge::FMatchCut(const CBitSet *left, const CBitSet *right,
+								  BOOL &swapped) const
 {
 	GPOS_ASSERT(nullptr != m_tes);
-	if (nullptr == left || nullptr == right || !left->IsDisjoint(right))
-	{
+	swapped = false;
+	if (!left || !right || !left->IsDisjoint(right) ||
+		m_tes->IsDisjoint(left) || m_tes->IsDisjoint(right))
 		return false;
-	}
-	CAutoRef<CBitSet> joined(GPOS_NEW(m_mp) CBitSet(m_mp, *left));
-	joined->Union(right);
-	if (!joined->ContainsAll(m_tes) || m_tes->IsDisjoint(left) ||
-		m_tes->IsDisjoint(right))
+
+	// Coverage and conflict rules depend on the union, not its orientation.
+	// Inspect the required nodes once without allocating a union per edge.
+	BOOL forward = true, reverse = true;
+	CBitSetIter tes(*m_tes);
+	while (tes.Advance())
 	{
-		return false;
+		const ULONG node = tes.Bit();
+		const BOOL inLeft = left->Get(node);
+		if (!inLeft && !right->Get(node)) return false;
+		if (COperator::EopLogicalInnerJoin == m_join_type) continue;
+		if (m_left->Get(node))
+		{
+			forward &= inLeft;
+			reverse &= !inLeft;
+		}
+		if (m_right->Get(node))
+		{
+			forward &= !inLeft;
+			reverse &= inLeft;
+		}
+		if (!forward && !reverse) return false;
 	}
 	for (const CConflictRule *rule : m_conflict_rules)
 	{
-		if (!joined->IsDisjoint(rule->Activate()) &&
-			!joined->ContainsAll(rule->Required()))
-		{
-			return false;
-		}
+		if (left->IsDisjoint(rule->Activate()) && right->IsDisjoint(rule->Activate()))
+			continue;
+		CBitSetIter required(*rule->Required());
+		while (required.Advance())
+			if (!left->Get(required.Bit()) && !right->Get(required.Bit())) return false;
 	}
-	if (COperator::EopLogicalInnerJoin == m_join_type)
-	{
-		return true;
-	}
-
-	CBitSetIter tes_iter(*m_tes);
-	while (tes_iter.Advance())
-	{
-		const ULONG node = tes_iter.Bit();
-		if ((m_left->Get(node) && !left->Get(node)) ||
-			(m_right->Get(node) && !right->Get(node)))
-		{
-			return false;
-		}
-	}
+	swapped = !forward;
 	return true;
 }
 
