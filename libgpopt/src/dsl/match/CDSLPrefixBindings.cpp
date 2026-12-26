@@ -288,7 +288,8 @@ CDSLRulePrefixIndex::AppendGroupStates(CMemoryPool *mp, const SNode *node,
 
 	if (!opaqueOnly && node->m_pdrgpedgeExact->Size())
 		forEachAlternative([&](CGroupExpression *expr) {
-			AppendGExprStates(mp, node, expr, states);
+			AppendGExprStates(mp, node, expr, states, nullptr,
+				witness && witness->Pgexpr() == expr ? witness : nullptr);
 		});
 }
 
@@ -492,6 +493,22 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 		for (auto &[state, inputs] : children)
 		{
 			const ULONG matched = inputs->Size();
+			// The complete root is already emitted. Nested prefixes still need
+			// their continuation, but identical children can share its subtree.
+			if (witness)
+			{
+				ULONG i = 0;
+				while (i < matched && (*inputs)[i] == (*witness)[i]) ++i;
+				if (i == matched)
+				{
+					if (pnode != m_pnodeRoot)
+					{
+						witness->AddRef();
+						states.push_back({state, witness});
+					}
+					continue;
+				}
+			}
 			for (ULONG i = matched; i < arity; ++i)
 			{
 				if (i >= fixedFrom)

@@ -769,6 +769,30 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		(*(*pairs)[0])[2] == (*(*pairs)[3])[2] &&
 		(*(*pairs)[3])[0] == (*(*pairs)[2])[0] &&
 		(*(*pairs)[3])[1] == (*(*pairs)[1])[1];
+	// The first exact subtree also participates in the next sibling binding.
+	auto *nestedJoin = PrulePrefix(mp,
+		"InnerJoin<p0 a0 a1>(InnerJoin<p1 a2 a3>(Input<t0>,Input<t1>),Input<t2>)|Input<t0>|");
+	GPOS_UNITTEST_ASSERT(nestedJoin);
+	CDSLRulePrefixIndex nestedJoinIndex(mp);
+	nestedJoinIndex.Insert(nestedJoin, 0, COperator::EopLogicalInnerJoin);
+	nestedJoin->Release();
+	auto *parent = GPOS_NEW(mp) CGroup(mp);
+	auto *children = GPOS_NEW(mp) CGroupArray(mp);
+	for (auto *child : {pgroupRoot, pgroupRight, pgroupScalar}) children->Append(child);
+	auto *join = GPOS_NEW(mp) CGroupExpression(mp, GPOS_NEW(mp) CLogicalInnerJoin(mp),
+		children, CXform::ExfInvalid, nullptr, false);
+	{
+		CGroupProxy gp(parent);
+		gp.InitProperties(GPOS_NEW(mp) CDrvdPropRelational(mp));
+		gp.Insert(join);
+	}
+	auto *trees = nestedJoinIndex.PdrgpexprBindings(mp, join);
+	GPOS_UNITTEST_ASSERT(8 == trees->Size() && (*(*trees)[0])[0] == (*(*trees)[1])[0]);
+	for (ULONG i = 0; i < trees->Size(); ++i)
+		GPOS_UNITTEST_ASSERT((*(*trees)[i])[0]->Matches((*pairs)[i / 2]) &&
+			(*(*trees)[i])[1]->Matches((*(*pairs)[i % 2])[1]));
+	trees->Release();
+	parent->Release();
 	pairs->Release();
 	pdrgpexprBindings->Release();
 	GPOS_DELETE(pindex);
