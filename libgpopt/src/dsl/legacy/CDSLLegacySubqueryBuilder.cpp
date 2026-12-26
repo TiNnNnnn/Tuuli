@@ -70,7 +70,7 @@ CDSLInstantiator::FVerifyLegacyInSub(const CDSLOp *pop, const CDSLModel *model,
 {
 	const auto &slots = *pop->Pdrgpsym();
 	const auto matches = [&](ULONG port, ULONG slot, const CColRefArray *actual) {
-		const auto *source = PdrgpcrResolveCols(PsymResolve(slots[slot]), model);
+		auto *source = PdrgpcrResolveCols(slots[slot], model);
 		if (!source) return false;
 		CAutoRef<CColRefArray> mapped(PdrgpcrMapToTarget((*pop)[port],
 			0 == port ? outer : inner, source, model));

@@ -351,7 +351,7 @@ public:
 	// set-op mappings (set-op match produces, instantiator consumes)
 	//------------------------------------------------------------------
 
-	// Add one matched logical set-op expression. AddRefs it.
+	// Retain each set after its children. Column remapping relies on this order.
 	void AddUnionBinding(CExpression *pexprUnion);
 	void AddNaryUnionTail(CExpression *tail, CExpression *source);
 	CExpression *PexprNaryUnionSource(CExpression *tail) const;

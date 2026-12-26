@@ -530,6 +530,47 @@ EresTypedOutputColumnProjection()
 
 // A moved grouping exposes only its keys, even when the underlying Input
 // still has the complete SetOp row. Test both implicit and explicit maps.
+// Constructor probe. A shared, permuted arm cannot supply an unrelated
+// input. A nested independent arm must still follow both positional maps.
+static GPOS_RESULT
+EresNestedSetMaps()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CColRefArray *lc = nullptr, *rc = nullptr, *tc = nullptr;
+	CAutoRef<CExpression> left(fix.PexprLogicalGet("set_left", 2, &lc));
+	CAutoRef<CExpression> right(fix.PexprLogicalGet("set_right", 2, &rc));
+	CAutoRef<CExpression> third(fix.PexprLogicalGet("set_third", 2, &tc));
+	for (BOOL cycle : {false, true})
+	{
+		auto *last = cycle ? rc : tc;
+		CAutoRef<CColRefArray> reversed(GPOS_NEW(mp) CColRefArray(mp));
+		reversed->Append((*last)[1]);
+		reversed->Append((*last)[0]);
+		CAutoRef<CExpression> tail(PexprSetOp(mp, false, right.Value(), rc,
+			cycle ? right.Value() : third.Value(), reversed.Value()));
+		CAutoRef<CExpression> source(PexprSetOp(mp, false, left.Value(), lc, tail.Value(), rc));
+		const std::string text = std::string(
+			"Union<a0 s0 a1 a2>(Input<t0>,Union<a2 s1 a3 a4>(Input<t1>,Input<t2>))|"
+			"Union<a5 s2 a6 a7>(Input<t3>,Input<t4>)|"
+			"t3 := t0;t4 := t2;a5 := a0;s2 := s0;a7 := a0;") + (cycle ? "a6 := a2" : "a6 := a1");
+		CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, text.c_str()));
+		CAutoRef<CDSLModel> model(GPOS_NEW(mp) CDSLModel(mp));
+		GPOS_UNITTEST_ASSERT(rule.Value() && CDSLMatcher(mp, rule.Value()).FMatch(
+			rule->PfragSrc()->PopRoot(), source.Value(), model.Value()));
+		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()));
+		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
+		GPOS_UNITTEST_ASSERT(cycle == (target.Value() == nullptr));
+		if (!cycle)
+		{
+			auto *inputs = CLogicalSetOp::PopConvert(target->Pop())->PdrgpdrgpcrInput();
+			GPOS_UNITTEST_ASSERT(CColRef::Equals((*inputs)[1], reversed.Value()));
+		}
+	}
+	return GPOS_OK;
+}
+
 static GPOS_RESULT
 EresTypedGroupingSetMaps()
 {
@@ -788,6 +829,7 @@ CDSLUnionTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(EresNativeGroupingSetBindingColumns),
 		GPOS_UNITTEST_FUNC(EresEmptyUnionMemoBindings),
 		GPOS_UNITTEST_FUNC(EresTypedGroupingSetMaps),
+		GPOS_UNITTEST_FUNC(EresNestedSetMaps),
 		GPOS_UNITTEST_FUNC(EresExplicitSetOpInputMaps),
 		GPOS_UNITTEST_FUNC(EresTypedOutputColumnProjection),
 		GPOS_UNITTEST_FUNC(EresExpressionSetBindings),

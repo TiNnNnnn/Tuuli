@@ -178,7 +178,7 @@ CColRef *
 CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 								 CExpression *pexprTarget,
 								 CColRef *pcrSource,
-								 const CDSLModel *pmodel) const
+								 const CDSLModel *pmodel, ULONG before) const
 {
 	CColRefSet *output = pexprTarget->DeriveOutputColumns();
 	if (output->FMember(pcrSource))
@@ -188,7 +188,7 @@ CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 
 	// A removed unary wrapper consumes a template level but no expression level.
 	if (std::find(m_elided_unary.begin(), m_elided_unary.end(), popTarget) != m_elided_unary.end())
-		return PcrMapToTarget((*popTarget)[0], pexprTarget, pcrSource, pmodel);
+		return PcrMapToTarget((*popTarget)[0], pexprTarget, pcrSource, pmodel, before);
 
 	if (EdslopInput == popTarget->Edslop())
 	{
@@ -216,7 +216,7 @@ CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 		 ul < popTarget->UlChildren() && ul < pexprTarget->Arity(); ul++)
 	{
 		CColRef *pcrMapped = PcrMapToTarget(
-			(*popTarget)[ul], (*pexprTarget)[ul], pcrSource, pmodel);
+			(*popTarget)[ul], (*pexprTarget)[ul], pcrSource, pmodel, before);
 		// A child can still own columns removed by this node (for example
 		// grouping keys omit part of a SetOp row). Do not export those columns
 		// to a parent predicate or positional SetOp map.
@@ -226,10 +226,10 @@ CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 		}
 	}
 
-	// Follow matching SetOp outputs by position. The first arm often uses
-	// the output identity itself, which must not recurse.
+	// The matcher records children before their parent. A positional step
+	// can only descend to earlier sets, even when an arm permutes output IDs.
 	const auto *bindings = pmodel->PdrgpexprUnionBindings();
-	for (ULONG i = 0; bindings && i < bindings->Size(); ++i)
+	for (ULONG i = 0; bindings && i < before && i < bindings->Size(); ++i)
 	{
 		auto *set = CLogicalSetOp::PopConvert((*bindings)[i]->Pop());
 		const ULONG pos = set->PdrgpcrOutput()->IndexOf(pcrSource);
@@ -239,7 +239,7 @@ CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 		{
 			const auto *columns = (*inputs)[arm];
 			if (pos >= columns->Size() || (*columns)[pos] == pcrSource) continue;
-			if (auto *mapped = PcrMapToTarget(popTarget, pexprTarget, (*columns)[pos], pmodel))
+			if (auto *mapped = PcrMapToTarget(popTarget, pexprTarget, (*columns)[pos], pmodel, i))
 				return mapped;
 		}
 	}
@@ -249,15 +249,18 @@ CDSLInstantiator::PcrMapToTarget(const CDSLOp *popTarget,
 CColRefArray *
 CDSLInstantiator::PdrgpcrMapToTarget(
 	const CDSLOp *popTarget, CExpression *pexprTarget,
-	const CColRefArray *pdrgpcrSource, const CDSLModel *pmodel,
-	const CColRefSet *parameters) const
+	CColRefArray *pdrgpcrSource, const CDSLModel *pmodel) const
 {
+	if (FColSetContainsArray(pexprTarget->DeriveOutputColumns(), pdrgpcrSource))
+	{
+		pdrgpcrSource->AddRef();
+		return pdrgpcrSource;
+	}
 	CAutoRef<CColRefArray> mapped(GPOS_NEW(m_mp) CColRefArray(m_mp, pdrgpcrSource->Size()));
 	for (ULONG i = 0; i < pdrgpcrSource->Size(); ++i)
 	{
 		auto *source = (*pdrgpcrSource)[i];
-		auto *column = parameters && parameters->FMember(source)
-			? source : PcrMapToTarget(popTarget, pexprTarget, source, pmodel);
+		auto *column = PcrMapToTarget(popTarget, pexprTarget, source, pmodel);
 		if (!column || !source->RetrieveType()->MDId()->Equals(column->RetrieveType()->MDId()))
 			return nullptr;
 		mapped->Append(column);

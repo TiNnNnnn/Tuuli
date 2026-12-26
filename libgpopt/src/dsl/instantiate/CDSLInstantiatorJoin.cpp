@@ -119,7 +119,7 @@ CDSLInstantiator::FJoinScopes(const CDSLOp *pop, const CDSLModel *model, CExpres
 	CExpression *children[] = {left, right};
 	for (ULONG i = 0; i < 2; ++i)
 	{
-		const auto *declared = PdrgpcrResolveCols(PsymResolve((*pop->Pdrgpsym())[offset + i + 1]), model);
+		auto *declared = PdrgpcrResolveCols((*pop->Pdrgpsym())[offset + i + 1], model);
 		if (!declared) return false;
 		CAutoRef<CColRefArray> mapped(PdrgpcrMapToTarget((*pop)[i], children[i], declared, model));
 		if (!mapped.Value()) return false;

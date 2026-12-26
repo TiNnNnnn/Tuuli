@@ -389,22 +389,12 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 			grouped = binding;
 	}
 
-	// Resolve positional maps once. An unchanged arm already has the ordered vector.
 	CAutoRef<CColRefArray> maps[2];
 	if (explicitMaps)
 	{
 		for (ULONG i = 0; i < 2; ++i)
-		{
-			auto *cols = PdrgpcrResolveCols((*symbols)[2 + i], pmodel);
-			if (!cols) continue;
-			if (FColSetContainsArray(rgpexprTarget[i]->DeriveOutputColumns(), cols))
-			{
-				cols->AddRef();
-				maps[i] = cols;
-			}
-			else
+			if (auto *cols = PdrgpcrResolveCols((*symbols)[2 + i], pmodel))
 				maps[i] = PdrgpcrMapToTarget((*pop)[i], rgpexprTarget[i], cols, pmodel);
-		}
 	}
 
 	CColRefArray *pdrgpcrOutput = nullptr;

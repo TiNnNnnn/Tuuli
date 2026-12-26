@@ -214,12 +214,13 @@ private:
 	CColRef *PcrMapToTarget(const CDSLOp *popTarget,
 						   CExpression *pexprTarget,
 						   CColRef *pcrSource,
-						   const CDSLModel *pmodel) const;
+						   const CDSLModel *pmodel,
+						   ULONG before = gpos::ulong_max) const;
+	// The caller owns one reference. Unchanged maps retain the original vector.
 	CColRefArray *PdrgpcrMapToTarget(const CDSLOp *popTarget,
-								CExpression *pexprTarget,
-								const CColRefArray *pdrgpcrSource,
-								const CDSLModel *pmodel,
-								const CColRefSet *parameters = nullptr) const;
+									CExpression *pexprTarget,
+									CColRefArray *pdrgpcrSource,
+									const CDSLModel *pmodel) const;
 
 	// Remap an exact source predicate over a rebuilt binary target. Every used
 	// column must be supplied by one target child or the explicit parameter scope.
