@@ -71,7 +71,6 @@
             "CLogicalUnionAll",
             "CLogicalInnerJoin",
             "CLogicalGet",
-            "CLogicalProject",
             "CLogicalSelect",
             "CLogicalGet",
             "CLogicalInnerJoin",

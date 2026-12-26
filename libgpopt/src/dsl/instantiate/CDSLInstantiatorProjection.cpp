@@ -305,6 +305,7 @@ struct CDSLInstantiator::SProjection
 	CColRefArray *schema;
 	CExpression *list;
 	CExpression *carrier;
+	BOOL joinInput;
 
 	BOOL FCapturedGrouping() const
 	{
@@ -316,7 +317,7 @@ struct CDSLInstantiator::SProjection
 };
 
 CExpression *
-CDSLInstantiator::PexprBuildProj(const CDSLOp *pop, const CDSLModel *model) const
+CDSLInstantiator::PexprBuildProj(const CDSLOp *pop, const CDSLModel *model, BOOL joinInput) const
 {
 	const auto *symbols = pop->Pdrgpsym();
 	const BOOL typed = m_prule->FUsesTypedBindings();
@@ -333,7 +334,7 @@ CDSLInstantiator::PexprBuildProj(const CDSLOp *pop, const CDSLModel *model) cons
 	const auto *source = (typed || shell || list)
 		? PopSourceProjForSchema(m_prule->PfragSrc()->PopRoot(), schema) : nullptr;
 	SProjection p{pop, source, attrs, schema, PdrgpcrResolveCols(attrs, model),
-		PdrgpcrResolveCols(schema, model), list, model->PexprVirtualIdentityProj(schema)};
+		PdrgpcrResolveCols(schema, model), list, model->PexprVirtualIdentityProj(schema), joinInput};
 
 	// A captured two-slot Proj* keeps the original grouping operator.
 	if (typed && !p.FCapturedGrouping())
@@ -386,6 +387,7 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 	CAutoRef<CExpression> list;
 	CColRefArray *attrs = p.attrs;
 	CColRefArray *schema = p.schema;
+	BOOL identityPort = false;
 	if (items)
 	{
 		list = PexprResolveExpr(items, model);
@@ -404,6 +406,7 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 			m_prule->PfragSrc()->PopRoot(), p.attrsSymbol, p.schemaSymbol);
 		if (setPort)
 		{
+			identityPort = p.joinInput && !distinct && CColRef::Equals(attrs, schema);
 			// Preserve the remaining UNION ALL for subsequent matches.
 			auto *set = model->PexprNaryUnionSource(input);
 			if (!distinct && set && CColRef::Equals(attrs,
@@ -448,6 +451,10 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 	if (items ? !FProjectListScope(PsymResolve(items), model, list.Value(), input, attrs, schema)
 			  : !outputs->ContainsAll(list->DeriveUsedColumns()))
 		return nullptr;
+
+	// The join checks both input scopes after remapping. Avoid an empty
+	// Project group when this arm already exports the exact ordered columns.
+	if (identityPort) return child.Reset();
 
 	// LIMIT 1 implements zero-column DISTINCT only when early termination is safe.
 	if (distinct && !schema->Size())

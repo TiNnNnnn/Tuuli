@@ -70,7 +70,6 @@
           "target_operators": [
             "CLogicalUnionAll",
             "CLogicalInnerJoin",
-            "CLogicalProject",
             "CLogicalSelect",
             "CLogicalGet",
             "CLogicalGet",

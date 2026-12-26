@@ -176,9 +176,14 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) cons
 		if (!source.Value()) return nullptr;
 	}
 
-	CAutoRef<CExpression> left(PexprBuild((*pop)[0], model));
+	const auto buildInput = [&](const CDSLOp *input) {
+		if (typed && completeOn && !apply && EdslopProj == input->Edslop())
+			return PexprBuildProj(input, model, true /*joinInput*/);
+		return PexprBuild(input, model);
+	};
+	CAutoRef<CExpression> left(buildInput((*pop)[0]));
 	if (!left.Value()) return nullptr;
-	CAutoRef<CExpression> right(PexprBuild((*pop)[1], model));
+	CAutoRef<CExpression> right(buildInput((*pop)[1]));
 	if (!right.Value()) return nullptr;
 	if (!count && (EdslopSemiApply == kind || EdslopAntiApply == kind))
 		return PexprBuildApply(pop, model, left.Reset(), right.Reset(), nullptr);

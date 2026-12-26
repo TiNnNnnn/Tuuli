@@ -251,7 +251,7 @@ private:
 	// over the target child, remapping source attrs to the target attrs while
 	// preserving the project element output/schema columns.
 	CExpression *PexprBuildProj(const CDSLOp *pop,
-								const CDSLModel *pmodel) const;
+								const CDSLModel *pmodel, BOOL joinInput = false) const;
 
 	struct SProjection;
 	CExpression *PexprBuildTypedProj(const SProjection &p,

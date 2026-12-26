@@ -75,7 +75,6 @@
           "target_operators": [
             "CLogicalUnionAll",
             "CLogicalLeftOuterJoin",
-            "CLogicalProject",
             "CLogicalSelect",
             "CLogicalGet",
             "CLogicalGet",
@@ -140,7 +139,6 @@
           "target_operators": [
             "CLogicalUnionAll",
             "CLogicalLeftOuterJoin",
-            "CLogicalProject",
             "CLogicalProject",
             "CLogicalSelect",
             "CLogicalGet",
