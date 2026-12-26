@@ -78,7 +78,8 @@ CDSLInstantiator::PcrCopyOutput(const CDSLOp *slot, CColRef *column,
 	const ULONG id = column->Id();
 	if (auto *existing = mapping->Find(&id)) return existing;
 	auto *ctx = COptCtxt::PoctxtFromTLS();
-	auto *copy = m_origin ? ctx->PcrDSLCopy(m_origin, slot, column) : ctx->Pcf()->PcrCopy(column);
+	auto create = [&]() { return ctx->Pcf()->PcrCopy(column); };
+	auto *copy = m_origin ? ctx->PcrDSLColumn(m_origin, slot, id, create) : create();
 	mapping->InsertUnique(GPOS_NEW(m_mp) ULONG(id), copy);
 	return copy;
 }

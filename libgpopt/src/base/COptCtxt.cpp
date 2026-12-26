@@ -1068,22 +1068,6 @@ COptCtxt::RecordDSLCandidateTiming(ULONG ulElapsedUs, ULONG ulCandidates)
 	m_ulDSLCandidatesFound += ulCandidates;
 }
 
-CColRef *
-COptCtxt::PcrDSLCopy(const CGroupExpression *origin, const CDSLOp *slot,
-					 CColRef *source)
-{
-	GPOS_ASSERT(nullptr != origin && nullptr != slot);
-	if (m_dsl_copy_origin != origin)
-	{
-		m_dsl_copy_origin = origin;
-		m_dsl_copy_columns.clear();
-	}
-	auto &copy = m_dsl_copy_columns[slot][source->Id()];
-	if (!copy)
-		copy = Pcf()->PcrCopy(source);
-	return copy;
-}
-
 void
 COptCtxt::RegisterDSLPendingAlternative(const CExpression *pexpr,
 										const CDSLRule *prule,

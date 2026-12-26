@@ -14,6 +14,8 @@
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/search/CGroupExpression.h"
 #include "gpopt/search/CGroupProxy.h"
+#include "gpopt/base/CUtils.h"
+#include "gpopt/xforms/CXformUtils.h"
 #include "naucrates/md/IMDTypeBool.h"
 
 using namespace gpopt;
@@ -338,6 +340,23 @@ CDSLModel::FDerivedBinding(const CDSLSymbol *psym) const
 		}
 	}
 	return false;
+}
+
+CColRef *
+CDSLModel::PcrCreateRank(const CDSLOp *source, const CDSLSymbol *rank) const
+{
+	// Direct set inputs have fixed positional maps across bindings. Name a fresh
+	// rank by its source template and symbol, independently of target Input copies.
+	auto create = [&]() { return CXformUtils::PcrCreateRowNumber(m_mp); };
+	if (!m_pgexprSource || !m_pexprMatchedSource ||
+		m_pexprMatchedSource->Pop() != m_pgexprSource->Pop() ||
+		!CUtils::FLogicalSetOp(m_pgexprSource->Pop()) ||
+		source->Eopid() != m_pgexprSource->Pop()->Eopid() ||
+		source->UlChildren() != 2 || m_pexprMatchedSource->Arity() != 2 ||
+		(*source)[0]->Edslop() != EdslopInput || (*source)[1]->Edslop() != EdslopInput)
+		return create();
+
+	return COptCtxt::PoctxtFromTLS()->PcrDSLColumn(m_pgexprSource, source, rank->Id(), create);
 }
 
 CColRef *

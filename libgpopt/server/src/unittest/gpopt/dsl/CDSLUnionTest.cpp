@@ -1275,6 +1275,27 @@ CDSLUnionTest::EresUnittest_SetInputBindingsBuildJoin()
 			CDSLInstantiator instantiator(mp);
 			pexprTarget = instantiator.PexprInstantiate(prule, pmodel);
 		}
+		if (all)
+		{
+			auto occurrence = [&]() {
+				pexprSource->Pop()->AddRef();
+				return GPOS_NEW(mp) CGroupExpression(mp, pexprSource->Pop(),
+					GPOS_NEW(mp) CGroupArray(mp), CXform::ExfInvalid, nullptr, false);
+			};
+			CAutoRef<CGroupExpression> origin(occurrence()), other(occurrence());
+			CAutoRef<CExpression> first;
+			for (auto *scope : {origin.Value(), origin.Value(), other.Value()})
+			{
+				CAutoRef<CDSLModel> next(GPOS_NEW(mp) CDSLModel(mp, scope));
+				GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), pexprSource, next.Value()));
+				GPOS_UNITTEST_ASSERT(checker.FCheck(prule, next.Value()));
+				CDSLInstantiator build(mp, scope);
+				CAutoRef<CExpression> result(build.PexprInstantiate(prule, next.Value()));
+				GPOS_UNITTEST_ASSERT(result.Value() && !result->Matches(pexprTarget));
+				if (!first.Value()) first = result.Reset();
+				else GPOS_UNITTEST_ASSERT(result->Matches(first.Value()) == (scope == origin.Value()));
+			}
+		}
 		CExpression *join = pexprTarget;
 		while (nullptr != join && (COperator::EopLogicalProject == join->Pop()->Eopid() ||
 								   COperator::EopLogicalGbAgg == join->Pop()->Eopid()))

@@ -329,8 +329,20 @@ public:
 						   const CHAR *szActual, ULONG ulRouteSequence);
 	void RecordDSLBindingTiming(ULONG ulElapsedUs, ULONG ulBindings);
 	void RecordDSLCandidateTiming(ULONG ulElapsedUs, ULONG ulCandidates);
-	CColRef *PcrDSLCopy(const CGroupExpression *origin, const CDSLOp *slot,
-					    CColRef *source);
+	template <typename Create>
+	CColRef *PcrDSLColumn(const CGroupExpression *origin, const CDSLOp *slot,
+						  ULONG id, Create create)
+	{
+		GPOS_ASSERT(origin && slot);
+		if (m_dsl_copy_origin != origin)
+		{
+			m_dsl_copy_origin = origin;
+			m_dsl_copy_columns.clear();
+		}
+		auto &column = m_dsl_copy_columns[slot][id];
+		if (!column) column = create();
+		return column;
+	}
 	void RegisterDSLPendingAlternative(const CExpression *pexpr,
 									 const CDSLRule *prule,
 									 const CDSLTargetInputOriginArray &inputOrigins);

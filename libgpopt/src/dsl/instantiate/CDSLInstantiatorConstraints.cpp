@@ -8,7 +8,6 @@
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLConstraintChecker.h"
 #include "gpopt/operators/CScalarConst.h"
-#include "gpopt/xforms/CXformUtils.h"
 #include "naucrates/base/IDatumInt8.h"
 
 using namespace gpopt;
@@ -135,7 +134,7 @@ CDSLInstantiator::FBindRank(const CDSLSymbolArray *ports, CDSLModel *model)
 	if (!columns && !ranking)
 	{
 		CAutoRef<CColRefArray> fresh(GPOS_NEW(m_mp) CColRefArray(m_mp));
-		fresh->Append(CXformUtils::PcrCreateRowNumber(m_mp));
+		fresh->Append(model->PcrCreateRank(m_prule->PfragSrc()->PopRoot(), rank));
 		return model->FBindDerived(rank, fresh.Value()) && model->FBindDerived(attrs, fresh.Value());
 	}
 

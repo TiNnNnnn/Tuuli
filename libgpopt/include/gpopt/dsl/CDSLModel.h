@@ -175,6 +175,7 @@ public:
 	// provenance. The value ownership contract is identical to FBind().
 	BOOL FBindDerived(const CDSLSymbol *psym, CRefCount *pval);
 	BOOL FDerivedBinding(const CDSLSymbol *psym) const;
+	CColRef *PcrCreateRank(const CDSLOp *source, const CDSLSymbol *rank) const;
 	CColRef *PcrCreateSubqueryResult(const void *constructor_slot,
 		CExpression *subquery) const;
 
