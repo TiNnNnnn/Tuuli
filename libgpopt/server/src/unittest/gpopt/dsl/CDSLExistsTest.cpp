@@ -30,6 +30,10 @@
 #include "gpopt/dsl/CDSLRulePrefixIndex.h"
 #include "gpopt/dsl/CDSLRuleEngine.h"
 #include "gpopt/dsl/CDSLRewriteDecision.h"
+#include "gpopt/engine/CEngine.h"
+#include "gpopt/metadata/CName.h"
+#include "gpopt/operators/CLogicalBitmapTableGet.h"
+#include "gpopt/operators/CLogicalGet.h"
 #include "gpopt/search/CMemo.h"
 #include "gpopt/search/CGroupExpression.h"
 #include "gpopt/operators/CLogicalApply.h"
@@ -860,6 +864,56 @@ EresSubquerySimplificationAlternatives()
 	return GPOS_OK;
 }
 
+static GPOS_RESULT
+EresApplyAccessPaths()
+{
+	CAutoMemoryPool amp;
+	CMemoryPool *mp = amp.Pmp();
+	CDSLTestFixture fix(mp);
+	CEngine engine(mp);
+	CColRefArray *columns = nullptr;
+	auto access = [&](const CHAR *name) {
+		CAutoRef<CExpression> get(fix.PexprLogicalGet(name, 2, &columns));
+		auto *scan = CLogicalGet::PopConvert(get->Pop());
+		columns->AddRef();
+		auto *rows = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalConstTableGet(
+			mp, columns, GPOS_NEW(mp) IDatum2dArray(mp)));
+		auto *select = CUtils::PexprLogicalSelect(mp, rows, CUtils::PexprScalarConstBool(mp, true));
+		auto *group = engine.PgroupInsert(nullptr, select, CXform::ExfInvalid, nullptr, false);
+		scan->Ptabdesc()->AddRef();
+		columns->AddRef();
+		CAutoRef<CExpression> bitmap(GPOS_NEW(mp) CExpression(mp,
+			GPOS_NEW(mp) CLogicalBitmapTableGet(mp, scan->Ptabdesc(), select->Pop()->UlOpId(),
+				GPOS_NEW(mp) CName(mp, scan->Name()), columns),
+			CUtils::PexprScalarConstBool(mp, true), CUtils::PexprScalarConstBool(mp, true)));
+		engine.PgroupInsert(group, bitmap.Value(), CXform::ExfSelect2BitmapBoolOp,
+			CEngine::PgexprFirst(group), false);
+		return select;
+	};
+	auto *left = access("outer_port");
+	auto *right = access("inner_port");
+	CAutoRef<CExpression> apply(CUtils::PexprLogicalApply<CLogicalLeftSemiApply>(
+		mp, left, right, (*columns)[0], COperator::EopScalarSubqueryExists));
+	auto *root = CEngine::PgexprFirst(engine.PgroupInsert(
+		nullptr, apply.Value(), CXform::ExfInvalid, nullptr, false));
+
+	CDSLRulePrefixIndex index(mp);
+	for (ULONG guarded = 0; guarded < 2; ++guarded)
+	{
+		std::string text = "SemiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|"
+			"SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|AttrsEmpty(a2);ErrorFree(t1)";
+		if (guarded) text += ";ErrorFree(t0)";
+		CWStringDynamic error(mp);
+		CAutoRef<CDSLRule> rule(CDSLRuleParser::PdslruleParse(mp, text.c_str(), "EQ", &error, EDslSyntax::V2));
+		GPOS_UNITTEST_ASSERT(rule.Value());
+		index.Insert(rule.Value(), guarded, root->Pop()->Eopid());
+		CAutoRef<CExpressionArray> bindings(index.PdrgpexprBindings(mp, root));
+		// Both inner paths remain visible. One outer guard reopens both outer paths.
+		GPOS_UNITTEST_ASSERT(bindings->Size() == (guarded ? 4 : 2));
+	}
+	return GPOS_OK;
+}
+
 GPOS_RESULT
 CDSLExistsTest::EresUnittest()
 {
@@ -868,6 +922,7 @@ CDSLExistsTest::EresUnittest()
 		GPOS_UNITTEST_FUNC(EresSafeFilterMerge),
 		GPOS_UNITTEST_FUNC(EresNestedFilterSplit),
 		GPOS_UNITTEST_FUNC(EresIndependentFilterDependencies),
+		GPOS_UNITTEST_FUNC(EresApplyAccessPaths),
 		GPOS_UNITTEST_FUNC(EresExplicitExistentialApply),
 		GPOS_UNITTEST_FUNC(EresCompleteExistentialApply),
 		GPOS_UNITTEST_FUNC(EresMemoSubqueryMarkerIdentity),

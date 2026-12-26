@@ -245,7 +245,7 @@ CDSLRulePrefixIndex::AppendGroupStates(CMemoryPool *mp, const SNode *node,
 	};
 
 	// Wildcards retain top-level alternatives in memo order. For opaque
-	// set ports a previously visited Select also covers its index scans.
+	// inputs a previously visited Select also covers its index scans.
 	auto appendOpaque = [&](const SNode *state) {
 		const CGroupExpression *scan = nullptr;
 		forEachAlternative([&](CGroupExpression *expr) {
@@ -435,14 +435,16 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 		}
 
 		Bindings matches;
-		// Do not form a Cartesian product of access paths for opaque set
+		// Do not form a Cartesian product of access paths for opaque
 		// ports. All accesses remain available in the original memo group.
 		const auto *left = pedge->m_pnodeChild;
 		const auto *right = left->m_pnodeInput;
 		const auto *end = right ? right->m_pnodeInput : nullptr;
+		const BOOL outerOnly = end && arity == 3 && pnode == m_pnodeRoot && CUtils::FApply(op);
+		const BOOL set = op->Eopid() == COperator::EopLogicalUnion ||
+			op->Eopid() == COperator::EopLogicalUnionAll;
 		const BOOL shareScans = end && !view && !op->FPattern() &&
-			(op->Eopid() == COperator::EopLogicalUnion || op->Eopid() == COperator::EopLogicalUnionAll) &&
-			CLogicalSetOp::PopConvert(op)->PdrgpcrOutput()->Size() &&
+			(outerOnly || (set && CLogicalSetOp::PopConvert(op)->PdrgpcrOutput()->Size())) &&
 			!m_pnodeRoot->m_pnodeInput && !pnode->m_pnodeInput &&
 			m_pnodeRoot->FPortTerminals() && pnode->FPortTerminals() &&
 			!left->m_pdrgpentry->Size() && !left->m_pdrgpedgeExact->Size() &&
@@ -487,7 +489,8 @@ CDSLRulePrefixIndex::AppendGExprStates(CMemoryPool *mp, const SNode *pnode,
 						AppendAdaptedChild(mp, state, group, pedge, matches);
 					else
 						AppendGroupStates(mp, state, group, matches, inspectTail,
-							witness ? (*witness)[ulChild] : nullptr, shareScans);
+							witness ? (*witness)[ulChild] : nullptr,
+							shareScans && (!outerOnly || 0 == ulChild));
 				}
 				// Equal trie states at this child have the same suffix alternatives.
 				// A synthetic UNION tail must still precede each flat arm.
