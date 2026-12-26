@@ -978,6 +978,25 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 		}
 	}
 
+	// HAVING changes the aggregate shell, never the required join below it.
+	auto *groupJoin = PrulePrefix(mp,
+		"Agg<a0 a1 a2 f0 s0 p0>(InnerJoin<p1 a3 a4>(Input<t0>,Input<t1>))|Input<t0>|");
+	GPOS_UNITTEST_ASSERT(groupJoin);
+	CDSLRulePrefixIndex havingIndex(mp);
+	havingIndex.Insert(groupJoin, 0, COperator::EopLogicalSelect);
+	groupJoin->Release();
+	for (BOOL joined : {false, true})
+	{
+		auto *input = joined ? PexprPrefixJoin(mp, PexprPrefixLeaf(mp), PexprPrefixLeaf(mp))
+			: CUtils::PexprLogicalCTGDummy(mp);
+		auto *expr = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp),
+			PexprPrefixGbAgg(mp, COperator::EgbaggtypeGlobal, input), CUtils::PexprScalarConstBool(mp, true));
+		auto *rules = havingIndex.PdrgpruleCandidates(mp, expr);
+		GPOS_UNITTEST_ASSERT(rules->Size() == ULONG(joined));
+		rules->Release();
+		expr->Release();
+	}
+
 	// Only the side referenced by ON violates AttrsEmpty. A constant uses neither side.
 	auto *onGroup = GPOS_NEW(mp) CGroup(mp, true);
 	{

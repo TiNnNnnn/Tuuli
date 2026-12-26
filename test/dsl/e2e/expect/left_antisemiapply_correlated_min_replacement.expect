@@ -111,7 +111,7 @@
           "relation": "memo_consumes",
           "producer_outcome": "memo_inserted",
           "candidate_status": "ready_cbo",
-          "dst_candidate_sequence": 12
+          "dst_candidate_sequence": 5
         }
       ],
       "rule_source_routes": [
@@ -133,7 +133,7 @@
             "CLogicalGbAgg",
             "CLogicalGet"
           ],
-          "candidate_sequence": 12
+          "candidate_sequence": 5
         }
       ],
       "provenance": {

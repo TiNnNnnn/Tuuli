@@ -847,6 +847,17 @@ FMayMatchInput(const CDSLOp *pattern, CExpression *input)
 	const auto op = input->Pop()->Eopid();
 	switch (pattern->Edslop())
 	{
+		case EdslopUnion:
+			// UNION DISTINCT also admits an aggregate over UNION ALL.
+			return pattern->FDistinct() || pattern->Eopid() == op;
+		case EdslopIntersect:
+		case EdslopExcept:
+		case EdslopCompute:
+		case EdslopProjectSet:
+		case EdslopInnerJoin:
+		case EdslopLeftJoin:
+		case EdslopFullJoin:
+			return pattern->Eopid() == op;
 		case EdslopFilter:
 			return COperator::EopLogicalSelect == op || COperator::EopLogicalInnerJoin == op ||
 				dslfilter::FSubqueryCarrier(op);
@@ -855,6 +866,11 @@ FMayMatchInput(const CDSLOp *pattern, CExpression *input)
 			CDSLMatchView::SAggregate view;
 			if (!CDSLMatchView::FAggregate(input, true, &view)) return false;
 			auto *agg = view.m_pexprAgg;
+			// Subquery lowering can supply a compensation chain absent from the live child.
+			if (pattern->UlChildren() == 1 &&
+				!CDSLAggMatcher::FCompensationChainEndsInLeftApply((*pattern)[0]) &&
+				!FMayMatchInput((*pattern)[0], (*agg)[0]))
+				return false;
 			// Nonempty grouping without aggregate functions is Proj*. GROUP BY () can be Agg.
 			if (agg->Pop()->FPattern() || (*agg)[1]->Pop()->Eopid() != COperator::EopScalarProjectList ||
 				(*agg)[1]->Arity()) return true;
@@ -874,6 +890,8 @@ CDSLRulePrefixIndex::SRuleEntry::FMayMatchShape(CExpression *expr) const
 		return FMayMatchInput(source, expr);
 	if (m_prule->FUsesTypedBindings() && source->Eopid() == expr->Pop()->Eopid())
 	{
+		if (source->Edslop() == EdslopCompute && expr->Arity() == 2 && source->UlChildren() == 1)
+			return FMayMatchInput((*source)[0], (*expr)[0]);
 		if (source->Edslop() == EdslopFilter && expr->Arity() == 2 && (*expr)[1]->Pop()->FScalar())
 			return FMayMatchPredicate(m_prule, source, (*expr)[1]) &&
 				FMayMatchInput((*source)[0], (*expr)[0]);
