@@ -1,0 +1,6 @@
+experiment: differenceall_bounded_product
+discover: false
+template_source_tree: CLogicalDifferenceAll/2 CLogicalConstTableGet/0 CLogicalInnerJoin/3 CLogicalGet/0 CLogicalConstTableGet/0 CScalarConst/0
+template_root: r
+template_bindings: true
+cardinalities:

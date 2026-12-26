@@ -1,0 +1,151 @@
+{
+  "description": "EXCEPT ALL numbers duplicates from a join bounded by its input product.",
+  "replacement": {
+    "xforms": [
+      "CXformDifferenceAll2LeftAntiSemiJoin"
+    ],
+    "scope": "Independent inner join of a local heap and a constant relation, with a safe predicate and an int8 product bound.",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "17e736c7eac2c540"
+    ],
+    "excluded_native_domains": [
+      "Inputs whose ROW_NUMBER positions have no verified int8 bound"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformDifferenceAll2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_differenceall2antijoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\""
+      ],
+      "alternative": [
+        "CXformDifferenceAll2LeftAntiSemiJoin",
+        "CXformDSLRule_DifferenceAll"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifferenceAll2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "not_contains": [
+        "Xform: CXformDifferenceAll2LeftAntiSemiJoin",
+        "Xform: CXformImplementSetOp",
+        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\""
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifferenceAll2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_differenceall2antijoin.policy",
+      "stats_experiment": "differenceall_bounded_product.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "WindowAgg",
+        "\"status\":\"applied\",\"rule_hash\":\"17e736c7eac2c540\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_DifferenceAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "17e736c7eac2c540",
+          "operators": [
+            "CLogicalDifferenceAll",
+            "CLogicalConstTableGet",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalSequenceProject",
+            "CLogicalConstTableGet",
+            "CLogicalSequenceProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifferenceAll2LeftAntiSemiJoin",
+          "CXformImplementSetOp"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifferenceAll2LeftAntiSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_differenceall2antijoin.policy",
+    "output": [
+      "3",
+      "<null>"
+    ],
+    "postgres_output": [
+      "3",
+      "<null>"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3",
+        "<null>"
+      ],
+      "shadow": [
+        "3",
+        "<null>"
+      ],
+      "negative": [
+        "3",
+        "<null>"
+      ],
+      "replacement": [
+        "3",
+        "<null>"
+      ]
+    }
+  }
+}
