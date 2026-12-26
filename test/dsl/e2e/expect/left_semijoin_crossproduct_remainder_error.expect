@@ -10,11 +10,11 @@
       "policy": "isolate_left_semijoin_crossproduct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"be07607876138dbc\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"b9343117273e6d47\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+        "\"status\":\"applied\",\"rule_hash\":\"b9343117273e6d47\""
       ]
     }
   ],

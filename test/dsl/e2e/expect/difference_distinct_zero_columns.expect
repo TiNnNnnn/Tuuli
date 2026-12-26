@@ -113,14 +113,14 @@
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"4f1106349f31fd0e\"",
         "\"status\":\"duplicate\",\"rule_hash\":\"f4f88c66b44af0d7\"",
-        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+        "\"status\":\"applied\",\"rule_hash\":\"b9343117273e6d47\""
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f4f88c66b44af0d7\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "be07607876138dbc",
+          "rule_hash": "b9343117273e6d47",
           "operators": [
             "CLogicalLeftSemiJoin",
             "CLogicalConstTableGet",

@@ -12,14 +12,14 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+        "\"status\":\"applied\",\"rule_hash\":\"b9343117273e6d47\""
       ],
       "not_contains": [
         "Xform: CXformLeftSemiJoin2CrossProduct"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "be07607876138dbc",
+          "rule_hash": "b9343117273e6d47",
           "route_sequence": 13,
           "source_fingerprint": "b7ea65304198327f",
           "target_fingerprint": "54137d0a19364da4",

@@ -7,7 +7,7 @@
     "scope": "A scalar MIN on the left with a repeatable comparison independent of the right input",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "be07607876138dbc"
+      "b9343117273e6d47"
     ],
     "excluded_native_domains": [
       "Inputs or predicates with observable errors or side effects",
@@ -28,7 +28,7 @@
       "trace": true,
       "policy": "isolate_left_semijoin_crossproduct.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+        "\"status\":\"applied\",\"rule_hash\":\"b9343117273e6d47\""
       ]
     },
     {
@@ -54,11 +54,11 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "native_template_proof_route": "automatic",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"be07607876138dbc\""
+        "\"status\":\"applied\",\"rule_hash\":\"b9343117273e6d47\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "be07607876138dbc",
+          "rule_hash": "b9343117273e6d47",
           "operators": [
             "CLogicalLeftSemiJoin",
             "CLogicalGbAgg",
