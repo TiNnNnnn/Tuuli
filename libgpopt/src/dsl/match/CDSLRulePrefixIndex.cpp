@@ -606,7 +606,15 @@ CDSLRulePrefixIndex::Insert(CDSLRule *prule, ULONG ulOrdinal,
 		 COperator::EopLogicalLeftSemiCorrelatedApply == eopidBucket) ||
 		(EdslopAntiApply == popRoot->Edslop() &&
 		 COperator::EopLogicalLeftAntiSemiCorrelatedApply == eopidBucket);
-	if ((popRoot->Eopid() == eopidBucket || fCorrelatedApply) &&
+	if (EdslopUnion == popRoot->Edslop() && popRoot->FDistinct() &&
+		COperator::EopLogicalGbAgg == eopidBucket)
+	{
+		// PexprDistinctUnion needs a direct UNION ALL child. Follow all its
+		// memo alternatives and leave grouping keys and arm maps to the view.
+		auto *group = PnodeExact(m_pnodeRoot, eopidBucket, 1, SExactEdge::EafGbAggGlobal);
+		pnodeTerminal = PnodeExact(group, COperator::EopLogicalUnionAll, 0);
+	}
+	else if ((popRoot->Eopid() == eopidBucket || fCorrelatedApply) &&
 		prule->FUsesTypedBindings())
 	{
 		// Retain literal relational levels, including Filters below both Join

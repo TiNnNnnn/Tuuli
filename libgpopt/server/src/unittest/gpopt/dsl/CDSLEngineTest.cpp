@@ -13,8 +13,10 @@
 #include "gpos/base.h"
 #include "gpos/common/CAutoRef.h"
 #include "gpos/memory/CAutoMemoryPool.h"
+#include "gpos/task/CAutoTraceFlag.h"
 #include "gpos/test/CUnittest.h"
 
+#include "naucrates/traceflags/traceflags.h"
 #include "gpopt/base/CDrvdPropRelational.h"
 #include "gpopt/base/CDrvdPropScalar.h"
 #include "gpopt/base/CUtils.h"
@@ -792,6 +794,13 @@ CDSLEngineTest::EresUnittest_PrefixIndex()
 	CDSLRulePrefixIndex nestedJoinIndex(mp);
 	nestedJoinIndex.Insert(nestedJoin, 0, COperator::EopLogicalInnerJoin);
 	nestedJoin->Release();
+	// No left alternative is a join. Only detailed tracing needs the rejected tree.
+	for (BOOL trace : {false, true})
+	{
+		CAutoTraceFlag flag(EopttracePrintDSLRule, trace);
+		CAutoRef<CExpressionArray> rejected(nestedJoinIndex.PdrgpexprBindings(mp, pgexprRoot));
+		GPOS_UNITTEST_ASSERT(rejected->Size() == ULONG(trace));
+	}
 	auto *parent = GPOS_NEW(mp) CGroup(mp);
 	auto *children = GPOS_NEW(mp) CGroupArray(mp);
 	for (auto *child : {pgroupRoot, pgroupRight, pgroupScalar}) children->Append(child);

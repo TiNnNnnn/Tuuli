@@ -82,6 +82,11 @@ using namespace gpopt;
 	"Union*(Input<t0>,Input<t1>)|Union*(Input<t2>,Input<t3>)|"          \
 	"TableEq(t2,t0);TableEq(t3,t1)"
 
+static constexpr const CHAR *unionDedupRule =
+	"Union*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|"
+	"Proj*<a3 s1>(Union<a4 s2 a5 a6>(Input<t2>,Input<t3>))|"
+	"t2 := t0;t3 := t1;a3 := a0;s1 := s0;a4 := a0;s2 := s0;a5 := a1;a6 := a2";
+
 #define GPOPT_DSL_UNION_OUTPUT_DEDUP_RULE                              \
 	"Union*<a0 s0>(Input<t0>,Input<t1>)|"                               \
 	"Proj*<a1 s1>(Union<a2 s2>(Input<t2>,Input<t3>))|"                  \
@@ -699,10 +704,7 @@ EresEmptyUnionMemoBindings()
 	CAutoMemoryPool amp;
 	CMemoryPool *mp = amp.Pmp();
 	CDSLTestFixture fix(mp);
-	CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp,
-		"Union*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|"
-		"Proj*<a3 s1>(Union<a4 s2 a5 a6>(Input<t2>,Input<t3>))|"
-		"t2 := t0;t3 := t1;a3 := a0;s1 := s0;a4 := a0;s2 := s0;a5 := a1;a6 := a2"));
+	CAutoRef<CDSLRule> rule(PdslruleParseLocal(mp, unionDedupRule));
 	GPOS_UNITTEST_ASSERT(nullptr != rule.Value());
 	CDSLRulePrefixIndex index(mp);
 	index.Insert(rule.Value(), 0, COperator::EopLogicalUnion);
@@ -1762,7 +1764,31 @@ CDSLUnionTest::EresUnittest_NarySetOpUsesAssociativeView()
 	CAutoRef<CExpression> middleSelect(fix.PexprLogicalSelect(middle.Value(), yes.Value()));
 	CAutoRef<CExpression> middleUnion(PexprSetOp(mp, false, middle.Value(), pdrgpcr1, middle.Value(), pdrgpcr1));
 	CGroup *middleGroup = engine.PgroupInsert(nullptr, middleSelect.Value(), CXform::ExfInvalid, nullptr, false);
+	// UNION* can appear later as a full-row dedup over a new UNION ALL alternative.
+	CAutoRef<CDSLRule> distinct(PdslruleParseLocal(mp, unionDedupRule));
+	GPOS_UNITTEST_ASSERT(distinct.Value());
+	CDSLRulePrefixIndex routed(mp);
+	routed.Insert(distinct.Value(), 0, COperator::EopLogicalGbAgg);
+	CAutoRef<CExpression> dedup(fix.PexprLogicalGbAgg(middleSelect.Value(), pdrgpcr1));
+	auto *agg = CEngine::PgexprFirst(engine.PgroupInsert(
+		nullptr, dedup.Value(), CXform::ExfInvalid, nullptr, false));
+	auto matchesUnion = [&]() {
+		CAutoRef<CExpressionArray> trees(routed.PdrgpexprBindings(mp, agg));
+		for (ULONG i = 0; i < trees->Size(); ++i)
+		{
+			auto *tree = (*trees.Value())[i];
+			CAutoRef<CDSLRuleArray> hits(routed.PdrgpruleCandidates(mp, tree));
+			if (!hits->Size()) continue;
+			auto *decision = CDSLRuleEngine::Instance()->PdecisionEvaluate(mp, distinct.Value(), tree);
+			const BOOL ready = nullptr != decision->PexprTarget();
+			GPOS_DELETE(decision);
+			if (ready) return true;
+		}
+		return false;
+	};
+	GPOS_UNITTEST_ASSERT(!matchesUnion());
 	GPOS_UNITTEST_ASSERT(middleGroup == engine.PgroupInsert(middleGroup, middleUnion.Value(), CXform::ExfInvalid, nullptr, false));
+	GPOS_UNITTEST_ASSERT(matchesUnion());
 	pexprNary->Pop()->AddRef();
 	middleSelect->AddRef();
 	select->AddRef();

@@ -577,8 +577,9 @@ CDSLRulePrefixIndex::SExactEdge::FMayBindChildren(CGroupExpression *root) const
 			state = state->m_pnodeInput;
 			continue;
 		}
-		// The normal traversal already tests a literal first child directly.
-		if (!i || FInspectUnionTail(m_eopid, root->Arity(), i, state) || (*root)[i]->FScalar())
+		// Keep the first representative for detailed traces of empty routes.
+		if ((!i && GPOS_FTRACE(EopttracePrintDSLRule)) || (*root)[i]->FScalar() ||
+			FInspectUnionTail(m_eopid, root->Arity(), i, state))
 			return true;
 		CGroupProxy group((*root)[i]);
 		for (auto *alt = group.PgexprNextLogical(nullptr); alt; alt = group.PgexprNextLogical(alt))
@@ -666,7 +667,7 @@ CDSLRulePrefixIndex::PdrgpexprBindings(CMemoryPool *mp,
 		1 == m_pnodeRoot->m_pdrgpedgeExact->Size())
 	{
 		const auto *edge = (*m_pnodeRoot->m_pdrgpedgeExact)[0];
-		if (edge->m_ulChildren > 1 && pgexprRoot->Arity() >= edge->m_ulChildren &&
+		if (edge->m_ulChildren && pgexprRoot->Arity() >= edge->m_ulChildren &&
 			!edge->HasWrapper() && !edge->FMayBindChildren(pgexprRoot))
 			return pdrgpexpr;
 	}
