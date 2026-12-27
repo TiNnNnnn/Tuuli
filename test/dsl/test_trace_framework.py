@@ -375,6 +375,7 @@ class TraceFrameworkTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate_execution_trace(output, disabled)
 
+    @patch.dict("os.environ", {"DSL_NATIVE_JOBS": "1"})  # The checker mock is local to this process.
     def test_e2e_timeout_fails_case_preserves_diagnostics_and_continues(self) -> None:
         from run_e2e_cases import canonical, main
         with tempfile.TemporaryDirectory() as directory:
@@ -3998,14 +3999,31 @@ class TraceFrameworkTest(unittest.TestCase):
             # Shared arms had separate slots for each occurrence of a predicate or column.
             bindings = []
 
+            def fresh(name):
+                alias = next(f'{name[0]}{i}' for i in range(len(reserved) + 1)
+                             if f'{name[0]}{i}' not in reserved)
+                reserved.add(alias)
+                return alias
+
+            # Historical set operations gave the first input its own slot
+            # even when its ordered columns were also the output vector.
+            ports = re.findall(r'((?:Union|Intersect|Except)\*?)<(a\d+) \2 ', target)
+            for op, output in ports:
+                if output in captured:
+                    continue
+                alias = fresh(output)
+                target = target.replace(f'{op}<{output} {output} ', f'{op}<{output} {alias} ', 1)
+                clauses, count = re.subn(
+                    rf'(?:OutputAttrs|AttrsUnion|AttrsIntersect)\({output},[^)]+\)',
+                    lambda m: f'{m[0]};{alias} := {output}', clauses)
+                self.assertEqual(count, 1)
+
             def restore(match):
                 name = match[0]
                 if name not in captured:
                     return name
-                alias = next(f'{name[0]}{i}' for i in range(len(reserved) + 1)
-                             if f'{name[0]}{i}' not in reserved)
+                alias = fresh(name)
                 bindings.append(f'{alias} := {name}')
-                reserved.add(alias)
                 return alias
 
             target = symbol.sub(restore, target)
