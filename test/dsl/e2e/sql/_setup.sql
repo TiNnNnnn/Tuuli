@@ -382,3 +382,8 @@ INSERT INTO dsl_numeric_pair_left VALUES
     ('NaN', 1), ('NaN', 1), ('Infinity', 2), ('-Infinity', 2), (1.00, 3), (2.50, 4), (NULL, 3);
 INSERT INTO dsl_numeric_pair_right VALUES
     ('NaN', 1), ('-Infinity', 2), (1.0, 3), (NULL, 3);
+
+CREATE TABLE dsl_untrusted_checks(k int NOT NULL, j int NOT NULL);
+INSERT INTO dsl_untrusted_checks VALUES (2,2);
+ALTER TABLE dsl_untrusted_checks ADD CHECK (k = 1) NOT VALID;
+ALTER TABLE dsl_untrusted_checks ADD CHECK (j = 1) NOT ENFORCED;

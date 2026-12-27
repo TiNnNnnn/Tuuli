@@ -1,0 +1,27 @@
+{
+  "description": "Unchecked constraints cannot exclude rows inserted before ALTER TABLE.",
+  "plans": [
+    {
+      "name": "filter",
+      "policy": "any_computed_semijoin_chain.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
+    }
+  ],
+  "rows": {
+    "policy": "any_computed_semijoin_chain.policy",
+    "output": [
+      "2,2"
+    ],
+    "postgres_output": [
+      "2,2"
+    ],
+    "off_output": [
+      "2,2"
+    ]
+  }
+}

@@ -1420,7 +1420,7 @@ gpdb::GetCheckConstraintOids(Oid rel_oid)
 		while (HeapTupleIsValid(tuple_cc = systable_getnext(scan_cc)))
 		{
 			Form_pg_constraint con = (Form_pg_constraint) GETSTRUCT(tuple_cc);
-			if (con->contype == CONSTRAINT_CHECK)
+			if (con->contype == CONSTRAINT_CHECK && con->convalidated && con->conenforced)
 				result_cc = lappend_oid(result_cc, con->oid);
 		}
 		systable_endscan(scan_cc);
