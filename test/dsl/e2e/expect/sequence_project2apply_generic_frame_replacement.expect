@@ -7,7 +7,7 @@
     "scope": "Correlated aggregate in GROUPS with EXCLUDE CURRENT ROW below a RANGE window",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "6bd6c7fc5cdc3810"
+      "baaf0f615dd12f74"
     ],
     "excluded_native_domains": [
       "The outer RANGE value offset and physical SubPlan demand are outside the restored inner program."
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"rule_hash\":\"6bd6c7fc5cdc3810\""
+        "\"rule_hash\":\"baaf0f615dd12f74\""
       ],
       "alternative": [
         "CXformSequenceProject2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\""
+        "\"status\":\"applied\",\"rule_hash\":\"baaf0f615dd12f74\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "6bd6c7fc5cdc3810",
+          "rule_hash": "baaf0f615dd12f74",
           "route_sequence": 1,
           "source_fingerprint": "9ffe952b9df2c3d5",
           "target_fingerprint": "3aa885187e522b8e",

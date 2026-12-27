@@ -22,7 +22,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"12fae28bd56cd641\""
+        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -30,7 +30,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "12fae28bd56cd641",
+          "rule_hash": "29c41b3abac36855",
           "route_sequence": 1,
           "operators": [
             "CLogicalSelect",

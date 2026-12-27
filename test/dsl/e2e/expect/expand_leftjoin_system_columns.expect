@@ -10,7 +10,7 @@
       "policy": "isolate_expand_leftjoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"1184183dca72ffcf\""
+        "\"status\":\"applied\",\"rule_hash\":\"03dc4e027143ccf6\""
       ],
       "not_contains": [
         "Falling back to Postgres"

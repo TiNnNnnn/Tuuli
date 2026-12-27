@@ -4,10 +4,10 @@
   external_correlated_apply: false
 - rule: f4f88c66b44af0d7
   simple_inner_equality: false
-- rule: 1184183dca72ffcf
+- rule: 03dc4e027143ccf6
   simple_inner_equality: true
   require_input_stats: true
   min_inner_outer_ratio: 1000
 # Keep shared CTEs for cardinality estimation when the direct hash join is available.
-- rule: 7f077400f818262a
+- rule: 83772306a74f8513
   stats_only_if_hashable: true

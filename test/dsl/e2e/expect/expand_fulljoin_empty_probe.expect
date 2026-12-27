@@ -7,7 +7,7 @@
     "scope": "Deterministic, error-free binary FullJoin predicate with independently shareable, error-free inputs",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "7f077400f818262a"
+      "83772306a74f8513"
     ],
     "excluded_native_domains": [
       "The left-join branch or a shared producer could force a deferred error earlier",
@@ -29,7 +29,7 @@
       "trace": true,
       "policy": "isolate_expand_fulljoin.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\""
+        "\"status\":\"applied\",\"rule_hash\":\"83772306a74f8513\""
       ],
       "alternative": [
         "CXformExpandFullOuterJoin",
@@ -66,7 +66,7 @@
         "hash_join_members": true
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\"",
+        "\"status\":\"applied\",\"rule_hash\":\"83772306a74f8513\"",
         "Append (actual rows=5.00 loops=1)",
         "Join (actual rows=0.00 loops=1)",
         "Anti Join (actual rows=5.00 loops=1)"
@@ -76,7 +76,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "7f077400f818262a",
+          "rule_hash": "83772306a74f8513",
           "operators": [
             "CLogicalFullOuterJoin",
             "CLogicalSelect",
@@ -87,7 +87,7 @@
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "7f077400f818262a",
+          "rule_hash": "83772306a74f8513",
           "symbols": [
             {
               "symbol": "t0",

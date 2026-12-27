@@ -7,7 +7,7 @@
     "scope": "The RHS returns MAX and MIN. The scalar read selects MIN and preserves all outer rows",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "0ba6df458ee213e0"
+      "96b837e490a9ece2"
     ],
     "excluded_native_domains": [
       "Physical Apply row encoding and cross-frame reuse remain unverified"
@@ -62,11 +62,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"0ba6df458ee213e0\""
+        "\"status\":\"applied\",\"rule_hash\":\"96b837e490a9ece2\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0ba6df458ee213e0",
+          "rule_hash": "96b837e490a9ece2",
           "route_sequence": 1,
           "source_fingerprint": "ef538962f1540685",
           "target_fingerprint": "230af7049e5689d3",

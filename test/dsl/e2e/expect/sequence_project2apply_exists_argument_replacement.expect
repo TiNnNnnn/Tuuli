@@ -7,7 +7,7 @@
     "scope": "Correlated exists in a full-partition Window argument",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a1b07f79e9ef8301"
+      "bec686a8446ba0b5"
     ],
     "excluded_native_domains": [
       "Physical Bind demand and cache/executor correspondence remain unproved"
@@ -62,11 +62,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"status\":\"applied\",\"rule_hash\":\"a1b07f79e9ef8301\""
+        "\"status\":\"applied\",\"rule_hash\":\"bec686a8446ba0b5\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "a1b07f79e9ef8301",
+          "rule_hash": "bec686a8446ba0b5",
           "route_sequence": 1,
           "source_fingerprint": "c5ee7ca57bd69851",
           "operators": [

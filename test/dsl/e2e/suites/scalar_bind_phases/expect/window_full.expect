@@ -13,7 +13,7 @@
       "native_observation": "restored_function_program",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\"",
+        "\"status\":\"applied\",\"rule_hash\":\"baaf0f615dd12f74\"",
         "CXformDSLRule_Window",
         "CLogicalLeftOuterCorrelatedApply"
       ],
@@ -22,7 +22,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "6bd6c7fc5cdc3810",
+          "rule_hash": "baaf0f615dd12f74",
           "route_sequence": 1,
           "operators": [
             "CLogicalSequenceProject",
@@ -43,7 +43,7 @@
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "6bd6c7fc5cdc3810",
+          "rule_hash": "baaf0f615dd12f74",
           "symbols": [
             {
               "symbol": "w0",

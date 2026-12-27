@@ -7,7 +7,7 @@
     "scope": "Two correlated scalar aggregates in an inner-join predicate",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "12fae28bd56cd641"
+      "29c41b3abac36855"
     ],
     "excluded_native_domains": [
       "Whole-rule native observation proof for residual predicate extraction remains pending"
@@ -31,7 +31,7 @@
       "policy": "isolate_subq_join2apply_scalar_chain_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_hash\":\"12fae28bd56cd641\""
+        "\"rule_hash\":\"29c41b3abac36855\""
       ],
       "alternative": []
     },
@@ -52,7 +52,7 @@
       "policy": "isolate_subq_join2apply_scalar_chain_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"12fae28bd56cd641\""
+        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\""
       ],
       "alternative": [],
       "no_alternative": [

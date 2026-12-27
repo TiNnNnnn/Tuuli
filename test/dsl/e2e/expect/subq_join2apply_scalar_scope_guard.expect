@@ -9,8 +9,8 @@
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"ae9d2141bf4a15aa\"",
-        "\"status\":\"applied\",\"rule_hash\":\"bc0646b5817aba67\""
+        "\"status\":\"applied\",\"rule_hash\":\"7bca544953cfc2ad\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f205d5ba464653f6\""
       ],
       "alternative": [
         "CXformSubqJoin2Apply"

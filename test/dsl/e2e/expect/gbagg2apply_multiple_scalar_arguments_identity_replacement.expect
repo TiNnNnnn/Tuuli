@@ -7,7 +7,7 @@
     "scope": "Two correlated scalar subqueries used in one outer aggregate expression",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "0ba6df458ee213e0"
+      "96b837e490a9ece2"
     ],
     "excluded_native_domains": [
       "The logical program checks do not certify physical SubPlan execution or cache behavior"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"rule_hash\":\"0ba6df458ee213e0\""
+        "\"rule_hash\":\"96b837e490a9ece2\""
       ],
       "alternative": [
         "CXformGbAgg2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"0ba6df458ee213e0\""
+        "\"status\":\"applied\",\"rule_hash\":\"96b837e490a9ece2\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0ba6df458ee213e0",
+          "rule_hash": "96b837e490a9ece2",
           "route_sequence": 1,
           "source_fingerprint": "68201be961200997",
           "operators": [
@@ -121,11 +121,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"0ba6df458ee213e0\""
+        "\"status\":\"applied\",\"rule_hash\":\"96b837e490a9ece2\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0ba6df458ee213e0",
+          "rule_hash": "96b837e490a9ece2",
           "route_sequence": 5,
           "source_fingerprint": "a885104e4a4c4409",
           "operators": [

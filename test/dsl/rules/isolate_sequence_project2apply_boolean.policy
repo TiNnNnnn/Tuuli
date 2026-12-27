@@ -1,22 +1,22 @@
 - rule: '*'
   enabled: false
-- rule: 4d02b96286f2e246
+- rule: 09bf6ed038fe2c9c
   enabled: true
-- rule: 6bd6c7fc5cdc3810
+- rule: baaf0f615dd12f74
   enabled: true
-- rule: ce3d1fc75200479d
+- rule: 45052124923b5e8b
   enabled: true
-- rule: a1b07f79e9ef8301
+- rule: bec686a8446ba0b5
   enabled: true
-- rule: ddd33562652802a3
+- rule: 4dde21570515cac9
   enabled: true
-- rule: 11fefe828cdba973
+- rule: c03138aa5260ab57
   enabled: true
-- rule: 99e1da3492404f0d
+- rule: 01a5c086cc15107b
   enabled: true
-- rule: 061e28900f9432bf
+- rule: 7270b7a53c4bd313
   enabled: true
-- rule: 2b7b6ca5fded16dc
+- rule: f0249d84b8b340c6
   enabled: true
-- rule: f1c84b35c9b33140
+- rule: b5a8735aff097360
   enabled: true

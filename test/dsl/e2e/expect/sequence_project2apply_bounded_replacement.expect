@@ -7,7 +7,7 @@
     "scope": "One correlated scalar aggregate used with a bounded ROWS Window frame",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "6bd6c7fc5cdc3810"
+      "baaf0f615dd12f74"
     ],
     "excluded_native_domains": [
       "Canonical source/target proof for subqueries inside aggregate/window argument evaluation is not yet implemented"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"rule_hash\":\"6bd6c7fc5cdc3810\""
+        "\"rule_hash\":\"baaf0f615dd12f74\""
       ],
       "alternative": [
         "CXformSequenceProject2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\""
+        "\"status\":\"applied\",\"rule_hash\":\"baaf0f615dd12f74\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "6bd6c7fc5cdc3810",
+          "rule_hash": "baaf0f615dd12f74",
           "route_sequence": 1,
           "source_fingerprint": "326e7078b9be3905",
           "operators": [

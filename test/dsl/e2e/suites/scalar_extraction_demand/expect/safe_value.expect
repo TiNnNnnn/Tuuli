@@ -11,7 +11,7 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\"",
         "CLogicalLeftOuterApply"
       ],
       "not_contains": [

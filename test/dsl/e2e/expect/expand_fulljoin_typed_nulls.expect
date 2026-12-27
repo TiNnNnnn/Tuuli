@@ -12,7 +12,7 @@
       "policy": "isolate_expand_fulljoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\""
+        "\"status\":\"applied\",\"rule_hash\":\"83772306a74f8513\""
       ],
       "not_contains": [
         "Falling back to Postgres"

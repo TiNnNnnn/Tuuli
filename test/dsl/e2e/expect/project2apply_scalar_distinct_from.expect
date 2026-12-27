@@ -7,7 +7,7 @@
     "scope": "Scalar subquery in a nullable comparison with an independently checked physical consumer",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "f09acc64ca594d4e"
+      "1a41425d7cf3a7a0"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\""
+        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -104,14 +104,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\""
+        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "f09acc64ca594d4e",
+          "rule_hash": "1a41425d7cf3a7a0",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

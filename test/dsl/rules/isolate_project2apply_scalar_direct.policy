@@ -1,13 +1,13 @@
 # Keep the Project2Apply family causal; native whole-rule proofs remain pending.
 - rule: '*'
   enabled: false
-- rule: f09acc64ca594d4e
+- rule: 1a41425d7cf3a7a0
   enabled: true
-- rule: 6f0d69392f6c6a8d
+- rule: b1e6cebbf518a9a3
   enabled: true
-- rule: f5100cbad4f0c013
+- rule: f58a1129c6b93301
   enabled: true
-- rule: f7714c721731cad1
+- rule: 46996715864e3b17
   enabled: true
-- rule: e241673256c58f94
+- rule: 05d49478e18ecf6e
   enabled: true

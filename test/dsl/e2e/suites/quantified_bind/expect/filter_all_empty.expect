@@ -14,7 +14,7 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"51046fcee2173cb1\""
+        "\"status\":\"applied\",\"rule_hash\":\"e3368a8c76cae8ef\""
       ],
       "not_contains": [
         "Falling back to Postgres"

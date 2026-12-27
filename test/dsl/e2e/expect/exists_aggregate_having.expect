@@ -7,7 +7,7 @@
     "scope": "Correlated EXISTS with an empty SELECT list and multiple counts referenced only by HAVING",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "290f567aafdec564"
+      "7d159fcf2f1b0fda"
     ]
   },
   "plans": [
@@ -28,7 +28,7 @@
       "policy": "isolate_select2apply_predicate_exists_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"290f567aafdec564\""
+        "\"status\":\"applied\",\"rule_hash\":\"7d159fcf2f1b0fda\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -59,11 +59,11 @@
       "native_observation": "deferred_rule",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"290f567aafdec564\""
+        "\"status\":\"applied\",\"rule_hash\":\"7d159fcf2f1b0fda\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "290f567aafdec564",
+          "rule_hash": "7d159fcf2f1b0fda",
           "route_sequence": 1,
           "operators": [
             "CLogicalSelect",

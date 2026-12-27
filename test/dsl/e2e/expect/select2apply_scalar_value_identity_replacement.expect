@@ -10,7 +10,7 @@
       "Whole-rule native observation proof for residual predicate extraction remains pending"
     ],
     "dsl_rule_hashes": [
-      "12fae28bd56cd641"
+      "29c41b3abac36855"
     ]
   },
   "plans": [
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "Xform: CXformDSLRule_Select",
-        "\"rule_hash\":\"12fae28bd56cd641\""
+        "\"rule_hash\":\"29c41b3abac36855\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -103,14 +103,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"12fae28bd56cd641\""
+        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\""
       ],
       "alternative": [
         "CXformDSLRule_Select"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "12fae28bd56cd641",
+          "rule_hash": "29c41b3abac36855",
           "route_sequence": 1,
           "operators": [
             "CLogicalSelect",
@@ -151,14 +151,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"12fae28bd56cd641\""
+        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\""
       ],
       "alternative": [
         "CXformDSLRule_Select"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "12fae28bd56cd641",
+          "rule_hash": "29c41b3abac36855",
           "route_sequence": 1,
           "operators": [
             "CLogicalSelect",

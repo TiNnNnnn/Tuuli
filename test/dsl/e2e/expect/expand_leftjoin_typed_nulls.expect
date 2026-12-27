@@ -12,11 +12,11 @@
       "policy": "join_search.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"1184183dca72ffcf\",\"reason\":\"min_inner_outer_ratio\""
+        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"03dc4e027143ccf6\",\"reason\":\"min_inner_outer_ratio\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"1184183dca72ffcf\""
+        "\"status\":\"applied\",\"rule_hash\":\"03dc4e027143ccf6\""
       ]
     },
     {
@@ -32,7 +32,7 @@
       "policy": "isolate_expand_leftjoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"1184183dca72ffcf\""
+        "\"status\":\"applied\",\"rule_hash\":\"03dc4e027143ccf6\""
       ],
       "not_contains": [
         "Falling back to Postgres"

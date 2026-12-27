@@ -71,13 +71,13 @@
       "policy": "isolate_filtered_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"290f567aafdec564\"",
+        "\"status\":\"applied\",\"rule_hash\":\"7d159fcf2f1b0fda\"",
         "\"status\":\"applied\",\"rule_hash\":\"d0e5ef999644b79e\"",
         "\"status\":\"applied\",\"rule_hash\":\"89f3e67ef03908c5\""
       ],
       "rule_edges": [
         {
-          "src_rule": "290f567aafdec564",
+          "src_rule": "7d159fcf2f1b0fda",
           "dst_rule": "d0e5ef999644b79e",
           "relation": "memo_consumes",
           "src_target_path": "r"

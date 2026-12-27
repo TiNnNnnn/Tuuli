@@ -7,7 +7,7 @@
     "scope": "Correlated scalar aggregate in bounded GROUPS with duplicate and NULL order keys",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "6bd6c7fc5cdc3810"
+      "baaf0f615dd12f74"
     ],
     "excluded_native_domains": [
       "Physical SubPlan demand and execution order require separate evidence."
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"rule_hash\":\"6bd6c7fc5cdc3810\""
+        "\"rule_hash\":\"baaf0f615dd12f74\""
       ],
       "alternative": [
         "CXformSequenceProject2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\""
+        "\"status\":\"applied\",\"rule_hash\":\"baaf0f615dd12f74\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "6bd6c7fc5cdc3810",
+          "rule_hash": "baaf0f615dd12f74",
           "route_sequence": 1,
           "source_fingerprint": "12aaa92ae18e8b21",
           "target_fingerprint": "ef714f59ffb0c3f9",

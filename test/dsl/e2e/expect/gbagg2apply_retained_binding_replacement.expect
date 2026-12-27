@@ -7,7 +7,7 @@
     "scope": "Two correlated extrema in one int4 aggregate argument; the second extraction retains the first binding",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "0ba6df458ee213e0"
+      "96b837e490a9ece2"
     ],
     "excluded_native_domains": [
       "Canonical source/target proof for subqueries inside aggregate/window argument evaluation is not yet implemented"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"rule_hash\":\"0ba6df458ee213e0\""
+        "\"rule_hash\":\"96b837e490a9ece2\""
       ],
       "alternative": [
         "CXformGbAgg2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"0ba6df458ee213e0\""
+        "\"status\":\"applied\",\"rule_hash\":\"96b837e490a9ece2\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0ba6df458ee213e0",
+          "rule_hash": "96b837e490a9ece2",
           "route_sequence": 1,
           "source_fingerprint": "70dd43f13fe75422",
           "operators": [

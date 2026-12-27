@@ -7,7 +7,7 @@
     "scope": "Scalar value selected from a correlated multi-column input with at most one row",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a82aee75cad7366b"
+      "452afc61e1ea4cc8"
     ]
   },
   "plans": [
@@ -37,7 +37,7 @@
       "policy": "isolate_project_selected_scalar.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"a82aee75cad7366b\""
+        "\"status\":\"applied\",\"rule_hash\":\"452afc61e1ea4cc8\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -72,14 +72,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterApply",
-        "\"status\":\"applied\",\"rule_hash\":\"a82aee75cad7366b\""
+        "\"status\":\"applied\",\"rule_hash\":\"452afc61e1ea4cc8\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "a82aee75cad7366b",
+          "rule_hash": "452afc61e1ea4cc8",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",
@@ -122,7 +122,7 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"a82aee75cad7366b\""
+        "\"status\":\"applied\",\"rule_hash\":\"452afc61e1ea4cc8\""
       ],
       "not_contains": [
         "Falling back to Postgres"

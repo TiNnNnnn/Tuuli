@@ -14,7 +14,7 @@
       "native_observation": "deferred_rule",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"12fae28bd56cd641\"",
+        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\"",
         "CLogicalLeftOuterCorrelatedApply"
       ],
       "not_contains": [
@@ -25,7 +25,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "12fae28bd56cd641",
+          "rule_hash": "29c41b3abac36855",
           "route_sequence": 1,
           "operators": [
             "CLogicalSelect",

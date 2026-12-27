@@ -12,7 +12,7 @@
       "assert_maxonerow": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"12fae28bd56cd641\""
+        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\""
       ],
       "not_contains": [
         "Falling back to Postgres"

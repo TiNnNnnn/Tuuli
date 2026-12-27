@@ -7,7 +7,7 @@
     "scope": "Source-conditional independent total deterministic Item at any position and safe lower list; nonempty ordered residual; maximal subset and SRFs remain uncovered",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "b515dbc8fa74ab75"
+      "da8f95bb5a0845c5"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "policy": "isolate_compute_prefix_bindings.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b515dbc8fa74ab75\""
+        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\""
       ],
       "alternative": [
         "CXformCollapseProject",
@@ -53,7 +53,7 @@
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b515dbc8fa74ab75\""
+        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\""
       ],
       "not_contains": [
         "Xform: CXformCollapseProject"
@@ -63,7 +63,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b515dbc8fa74ab75",
+          "rule_hash": "da8f95bb5a0845c5",
           "route_sequence": 2,
           "operators": [
             "CLogicalProject",

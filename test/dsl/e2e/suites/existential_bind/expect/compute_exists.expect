@@ -16,14 +16,14 @@
       "native_observation": "deferred_rule",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"6f0d69392f6c6a8d\""
+        "\"status\":\"applied\",\"rule_hash\":\"b1e6cebbf518a9a3\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "6f0d69392f6c6a8d",
+          "rule_hash": "b1e6cebbf518a9a3",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

@@ -8,7 +8,7 @@
     "scope": "One simplified Boolean quantified test in a Project value context",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "f7714c721731cad1"
+      "46996715864e3b17"
     ]
   },
   "plans": [
@@ -29,7 +29,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"f7714c721731cad1\""
+        "\"status\":\"applied\",\"rule_hash\":\"46996715864e3b17\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -59,7 +59,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"f7714c721731cad1\""
+        "\"status\":\"applied\",\"rule_hash\":\"46996715864e3b17\""
       ],
       "alternative": [
         "CXformDSLRule_Project"

@@ -7,7 +7,7 @@
     "scope": "Scalar projection movement above independent immutable finite calls with unequal lengths and typed NULL padding.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "b515dbc8fa74ab75"
+      "da8f95bb5a0845c5"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "policy": "isolate_compute_prefix_bindings.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b515dbc8fa74ab75\""
+        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\""
       ],
       "alternative": [
         "CXformCollapseProject",
@@ -60,7 +60,7 @@
         "source_set_calls": 2
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b515dbc8fa74ab75\"",
+        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\"",
         "ProjectSet"
       ],
       "not_contains": [
@@ -71,7 +71,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b515dbc8fa74ab75",
+          "rule_hash": "da8f95bb5a0845c5",
           "source_fingerprint": "dd98c7825830f1a6",
           "operators": [
             "CLogicalProject",
@@ -90,7 +90,7 @@
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "b515dbc8fa74ab75",
+          "rule_hash": "da8f95bb5a0845c5",
           "symbols": [
             {
               "symbol": "t0",
