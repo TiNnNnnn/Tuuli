@@ -1,0 +1,50 @@
+{
+  "description": "Keep division above the join that excludes zero denominators.",
+  "plans": [
+    {
+      "name": "fallible_predicate",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_join_condition.policy",
+      "outer_join_reduction": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"52387b39a09aa237\"",
+        "Filter: ((l.a / (r.id - l.b)) > 0)",
+        "Join Filter: (l.b < r.id)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"52387b39a09aa237\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_join_condition.policy",
+    "outer_join_reduction": false,
+    "output": [
+      "1,1,2,20",
+      "1,1,2,20",
+      "1,1,2,20",
+      "1,2,3,30",
+      "2,2,3,30",
+      "2,2,3,30"
+    ],
+    "postgres_output": [
+      "1,1,2,20",
+      "1,1,2,20",
+      "1,1,2,20",
+      "1,2,3,30",
+      "2,2,3,30",
+      "2,2,3,30"
+    ]
+  }
+}

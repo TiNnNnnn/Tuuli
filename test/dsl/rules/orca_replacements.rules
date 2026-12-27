@@ -847,3 +847,7 @@ Filter<p0 a1>(Window<a0 o0 m0 w0>(Input<t0>))|Window<a0 o0 m0 w0>(Filter<p0 a1>(
 Filter<p1 a2>(LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>))|LeftJoin<p0 a0 a1>(Filter<p1 a2>(Input<t0>),Input<t1>)|AttrsSub(a0,t0);AttrsSub(a2,t0);AttrsNonEmpty(a2);ErrorFree(p0,p1,t1);Deterministic(p0,p1,t1)
 Filter<p1 a2>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|InnerJoin<p0 a0 a1>(Filter<p1 a2>(Input<t0>),Input<t1>)|AttrsSub(a0,t0);AttrsSub(a2,t0);AttrsNonEmpty(a2);ErrorFree(p0,p1,t1);Deterministic(p0,p1,t1)
 Filter<p1 a2>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|InnerJoin<p0 a0 a1>(Input<t0>,Filter<p1 a2>(Input<t1>))|AttrsSub(a1,t1);AttrsSub(a2,t1);AttrsNonEmpty(a2);ErrorFree(p0,p1,t0);Deterministic(p0,p1,t0)
+
+# Merge a safe mixed filter into ON when its right-hand reads cover a key.
+# The key guard limits re-expansion of joins introduced by scalar decorrelation.
+Filter<p1 a2>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|InnerJoin<And(p0,p1) a3 a4>(Input<t0>,Input<t1>)|AttrsIntersect(a5,a2,t0);AttrsIntersect(a6,a2,t1);AttrsNonEmpty(a5);AttrsNonEmpty(a6);Unique(t1,a6);AttrsUnion(a3,a0,a5);AttrsUnion(a4,a1,a6);ErrorFree(p0,p1);Deterministic(p0,p1)

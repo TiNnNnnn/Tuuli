@@ -1,0 +1,250 @@
+{
+  "description": "Merge a mixed filter into a join after CTE inlining and null rejection.",
+  "replacement": {
+    "xforms": [
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "scope": "A safe mixed predicate reading a right-side key over an inlined left join reduced to an inner join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0fab0293bf556f94",
+      "3fc92f7acaaac96c",
+      "52387b39a09aa237"
+    ],
+    "excluded_native_domains": [
+      "Right-side reads with no known key, single-input and outer reads, volatile or potentially failing predicates, NULL-accepting predicates",
+      "Captured ANY or ALL predicates that would change input scope"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "not_contains": [
+        "Xform: CXformInlineCTEConsumer\n",
+        "Xform: CXformInlineCTEConsumerUnderSelect\n"
+      ]
+    },
+    {
+      "name": "without_merge",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_reduce_left.policy",
+      "outer_join_reduction": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\"",
+        "Filter: (l.a < r.id)"
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"52387b39a09aa237\"",
+        "Falling back to Postgres",
+        "Join Filter: ((l.b <= r.id) AND (l.a < r.id))"
+      ]
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_join_condition.policy",
+      "outer_join_reduction": false,
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"52387b39a09aa237\"",
+        "Join Filter: ((l.b <= r.id) AND (l.a < r.id))"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Left Join",
+        "Right Join"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "3fc92f7acaaac96c",
+          "relation": "input_exposes",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "3fc92f7acaaac96c",
+          "source_fingerprint": "d35dde9e2c2d2668",
+          "target_fingerprint": "7e3e8fd509c8dd70",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    },
+    {
+      "name": "join_condition",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_join_condition.policy",
+      "outer_join_reduction": false,
+      "native_observation": "exact_tree",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"52387b39a09aa237\"",
+        "Join Filter: ((l.b <= r.id) AND (l.a < r.id))"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Left Join",
+        "Right Join"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "3fc92f7acaaac96c",
+          "dst_rule": "52387b39a09aa237",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "52387b39a09aa237",
+          "source_fingerprint": "7e3e8fd509c8dd70",
+          "target_fingerprint": "40e6d84fb99266d4",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_join_condition.policy",
+    "outer_join_reduction": false,
+    "output": [
+      "1,1,2,20",
+      "1,1,2,20",
+      "1,1,2,20",
+      "1,1,3,30",
+      "1,1,3,30",
+      "1,1,3,30",
+      "1,2,2,20",
+      "1,2,3,30",
+      "2,2,3,30",
+      "2,2,3,30"
+    ],
+    "postgres_output": [
+      "1,1,2,20",
+      "1,1,2,20",
+      "1,1,2,20",
+      "1,1,3,30",
+      "1,1,3,30",
+      "1,1,3,30",
+      "1,2,2,20",
+      "1,2,3,30",
+      "2,2,3,30",
+      "2,2,3,30"
+    ]
+  }
+}
