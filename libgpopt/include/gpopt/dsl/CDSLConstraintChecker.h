@@ -145,7 +145,7 @@ private:
 							 const CDSLModel *pmodel, LINT value) const;
 
 	// Reference(t0,a0,t1,a1): a0 -> a1 foreign key (see header note)
-	BOOL FCheckReference(const CDSLConstraint *pcon,
+	BOOL FCheckReference(const CDSLRule *prule, const CDSLConstraint *pcon,
 						 const CDSLModel *pmodel) const;
 
 	// ErrorFree/Deterministic(x): conservatively validate the scalar expression

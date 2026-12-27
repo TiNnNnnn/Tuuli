@@ -73,7 +73,7 @@ CDSLConstraintChecker::FCheckOne(const CDSLRule *prule,
 		case EdslconScalarZero:
 			return FCheckScalarConstant(pcon, pmodel, 0);
 		case EdslconReference:
-			return FCheckReference(pcon, pmodel);
+			return FCheckReference(prule, pcon, pmodel);
 		case EdslconNullOnEmpty:
 			return FCheckNullOnEmpty(pcon, pmodel);
 		case EdslconEmptyInputCompensation:

@@ -1,6 +1,9 @@
 // Join key extraction, predicate scope and transient Apply/Join views.
 #include "gpopt/dsl/CDSLMatchView.h"
 
+#include <utility>
+#include <vector>
+
 #include "../CDSLExpressionTree.h"
 #include "CDSLConjuncts.h"
 #include "gpopt/base/CCastUtils.h"
@@ -75,6 +78,46 @@ CDSLMatchView::FSplitJoinPredicate(CExpression *predicate, CExpression *left,
 		dest->Append(term);
 		return true;
 	});
+}
+
+// A prebound vector orders whole equality pairs. Check both sides together so
+// a commuted join cannot combine the first column of one pair with another.
+BOOL
+CDSLMatchView::FAlignJoinKeys(const CColRefArray *expectedLeft, const CColRefArray *expectedRight,
+                             CColRefArray *left, CColRefArray *right, BOOL reorder)
+{
+	const ULONG size = left->Size();
+	GPOS_ASSERT(size == right->Size());
+	if ((nullptr == expectedLeft || expectedLeft->Equals(left)) &&
+		(nullptr == expectedRight || expectedRight->Equals(right)))
+		return true;
+	if ((nullptr != expectedLeft && expectedLeft->Size() != size) ||
+		(nullptr != expectedRight && expectedRight->Size() != size))
+		return false;
+
+	std::vector<BOOL> used(size, false);
+	std::vector<std::pair<CColRef *, CColRef *>> ordered;
+	for (ULONG i = 0; i < size; ++i)
+	{
+		ULONG match = size;
+		for (ULONG j = 0; j < size; ++j)
+		{
+			if (used[j] || (nullptr != expectedLeft && (*expectedLeft)[i] != (*left)[j]) ||
+				(nullptr != expectedRight && (*expectedRight)[i] != (*right)[j]))
+				continue;
+			if (match != size) return false;
+			match = j;
+		}
+		if (match == size) return false;
+		used[match] = true;
+		if (reorder) ordered.emplace_back((*left)[match], (*right)[match]);
+	}
+	for (ULONG i = 0; i < ordered.size(); ++i)
+	{
+		left->Replace(i, ordered[i].first);
+		right->Replace(i, ordered[i].second);
+	}
+	return true;
 }
 
 BOOL

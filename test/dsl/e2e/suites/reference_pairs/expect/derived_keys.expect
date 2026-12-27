@@ -1,0 +1,39 @@
+{
+  "description": "Crossed equality pairs cannot justify a self reference, even through an alias or a derived key set.",
+  "plans": [
+    {
+      "name": "crossed",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"failed_constraint\":\"Reference\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"622477b929979da1\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"f6a6d773f7223ab8\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"622477b929979da1\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f6a6d773f7223ab8\""
+      ],
+      "joins": 1
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb"
+    ],
+    "output": [
+      "1,2",
+      "2,1"
+    ],
+    "postgres_output": [
+      "1,2",
+      "2,1"
+    ]
+  }
+}

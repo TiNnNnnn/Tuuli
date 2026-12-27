@@ -184,19 +184,23 @@ PexprSingleBaseGet(CExpression *pexpr, BOOL *pfAmbiguous)
 }
 
 CExpression *
-PexprOwningGetInSubtree(CExpression *pexpr, const CColRef *pcr)
+PexprOwningGetInSubtree(CExpression *pexpr, const CColRef *pcr, BOOL reference = false)
 {
 	if (nullptr == pexpr)
 	{
 		return nullptr;
 	}
+	// A UNION can reuse the first arm's column ID for rows from every arm.
+	if (reference && (pexpr->Pop()->Eopid() == COperator::EopLogicalUnion ||
+					  pexpr->Pop()->Eopid() == COperator::EopLogicalUnionAll))
+		return nullptr;
 	if (nullptr != PtabdescBaseAccess(pexpr))
 	{
 		return pexpr->DeriveOutputColumns()->FMember(pcr) ? pexpr : nullptr;
 	}
 	for (ULONG ul = 0; ul < pexpr->Arity(); ul++)
 	{
-		CExpression *pexprGet = PexprOwningGetInSubtree((*pexpr)[ul], pcr);
+		CExpression *pexprGet = PexprOwningGetInSubtree((*pexpr)[ul], pcr, reference);
 		if (nullptr != pexprGet)
 		{
 			return pexprGet;
@@ -402,7 +406,7 @@ PexprOwningGetForAttrs(const CDSLSymbol *psymTable,
 		{
 			return nullptr;
 		}
-		CExpression *pexprCurrent = PexprOwningGetInSubtree(pexpr, pcr);
+		CExpression *pexprCurrent = PexprOwningGetInSubtree(pexpr, pcr, true /*reference*/);
 		if (nullptr == pexprCurrent ||
 			(nullptr != pexprOwner && pexprOwner != pexprCurrent))
 		{
@@ -534,7 +538,7 @@ FReferredSubtreeCoversAttrs(CMemoryPool *mp, CExpression *pexpr,
 }
 
 BOOL
-CDSLConstraintChecker::FCheckReference(const CDSLConstraint *pcon,
+CDSLConstraintChecker::FCheckReference(const CDSLRule *prule, const CDSLConstraint *pcon,
 									   const CDSLModel *pmodel) const
 {
 	CDSLSymbolArray *pdrgpsym = pcon->Pdrgpsym();
@@ -572,6 +576,32 @@ CDSLConstraintChecker::FCheckReference(const CDSLConstraint *pcon,
 	IMDId *pmdidRel0 = ptabdesc0->MDId();
 	IMDId *pmdidRel1 = ptabdesc1->MDId();
 
+	CExpression *pexprReferred = pmodel->PexprTable(psymTab1);
+	CExpression *pexprReferring = pmodel->PexprTable(psymTab0);
+	CColRefArray *pdrgpcrLocal = pmodel->PdrgpcrAttrs(psymAttr0);
+	CColRefArray *pdrgpcrReferred = pmodel->PdrgpcrAttrs(psymAttr1);
+	// Compare actual columns, not symbols. Aliases and intersections can name
+	// the same keys, and sorting each side independently loses the ON pairing.
+	const auto &constraints = *prule->Pdrgpcon();
+	for (ULONG i = 0; i < constraints.Size(); ++i)
+	{
+		if (EdslconCorrelationEquality != constraints[i]->Edslcon()) continue;
+		const auto *symbol = (*constraints[i]->Pdrgpsym())[0];
+		auto *predicate = pmodel->PexprPred(prule->Pexprdefs()->PsymRefRoot(symbol));
+		if (!predicate) return false;
+		CAutoRef<CColRefSet> keys(GPOS_NEW(m_mp) CColRefSet(m_mp, pdrgpcrLocal));
+		keys->Include(pdrgpcrReferred);
+		if (!keys->Equals(predicate->DeriveUsedColumns())) continue;
+
+		CAutoRef<CColRefArray> lhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
+		CAutoRef<CColRefArray> rhs(GPOS_NEW(m_mp) CColRefArray(m_mp));
+		if (!CDSLMatchView::FSplitJoinPredicate(predicate, pexprReferring,
+				lhs.Value(), rhs.Value(), nullptr) ||
+			!CDSLMatchView::FAlignJoinKeys(pdrgpcrLocal, pdrgpcrReferred,
+				lhs.Value(), rhs.Value(), false /*reorder*/))
+			return false;
+	}
+
 	IntPtrArray *paisLocal = GPOS_NEW(m_mp) IntPtrArray(m_mp);
 	IntPtrArray *paisRef = GPOS_NEW(m_mp) IntPtrArray(m_mp);
 	if (!FCollectAttnos(m_mp, psymAttr0, pmodel, paisLocal) ||
@@ -583,10 +613,6 @@ CDSLConstraintChecker::FCheckReference(const CDSLConstraint *pcon,
 	}
 
 	CMDAccessor *pmda = COptCtxt::PoctxtFromTLS()->Pmda();
-	CExpression *pexprReferred = pmodel->PexprTable(psymTab1);
-	CExpression *pexprReferring = pmodel->PexprTable(psymTab0);
-	CColRefArray *pdrgpcrLocal = pmodel->PdrgpcrAttrs(psymAttr0);
-	CColRefArray *pdrgpcrReferred = pmodel->PdrgpcrAttrs(psymAttr1);
 	BOOL fHolds = false;
 	// Either domain derivation or the FK lookup may encounter missing metadata.
 	GPOS_TRY

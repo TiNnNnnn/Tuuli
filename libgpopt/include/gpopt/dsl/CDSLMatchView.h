@@ -125,6 +125,8 @@ public:
 	static BOOL FSplitJoinPredicate(CExpression *predicate, CExpression *left,
 		CColRefArray *lhs, CColRefArray *rhs, CExpressionArray *residual,
 		CExpressionArray *equalities = nullptr);
+	static BOOL FAlignJoinKeys(const CColRefArray *expectedLeft, const CColRefArray *expectedRight,
+		CColRefArray *left, CColRefArray *right, BOOL reorder);
 	static BOOL FLocalJoinPredicate(CExpression *join);
 
 	// Decode exactly the column-vector NullSafeEq constructor, including its
