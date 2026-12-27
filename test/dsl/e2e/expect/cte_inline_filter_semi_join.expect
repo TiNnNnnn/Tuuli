@@ -1,0 +1,179 @@
+{
+  "description": "Push a CTE consumer filter into the preserved input of a semi join after decorrelating EXISTS.",
+  "plans": [
+    {
+      "name": "without_pushdown",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformRemoveSubqDistinct",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformProject2Apply",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "isolate_cte_semi_join_without_pushdown.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Hash Cond: (l.k = r.k)",
+        "Filter: (l.k < 2)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "CTE Scan",
+        "Filter: (k < 2)",
+        "\"status\":\"applied\",\"rule_hash\":\"39615c4754ca4c17\""
+      ],
+      "no_alternative": [
+        {
+          "xform": "CXformDSLRule_Select",
+          "tree": [
+            "+--CLogicalLeftSemiJoin",
+            "   |--CLogicalSelect",
+            "   |  |--CLogicalGet",
+            "   |  +--CScalarCmp",
+            "   |     |--CScalarIdent",
+            "   |     +--CScalarConst",
+            "   |--CLogicalGet",
+            "   +--CScalarCmp",
+            "      |--CScalarIdent",
+            "      +--CScalarIdent"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformRemoveSubqDistinct",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformProject2Apply",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "isolate_cte_semi_join.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Hash Cond: (l.k = r.k)",
+        "Filter: (k < 2)",
+        "\"status\":\"applied\",\"rule_hash\":\"39615c4754ca4c17\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "CTE Scan",
+        "Filter: (l.k < 2)"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "f7eadea871960968",
+          "relation": "input_exposes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted"
+        },
+        {
+          "scheduler": "cbo",
+          "src_rule": "f7eadea871960968",
+          "dst_rule": "29b16ce370c5ee8e",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted"
+        },
+        {
+          "scheduler": "cbo",
+          "src_rule": "29b16ce370c5ee8e",
+          "dst_rule": "39615c4754ca4c17",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r/0",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        {
+          "xform": "CXformDSLRule_Select",
+          "tree": [
+            "+--CLogicalLeftSemiJoin",
+            "   |--CLogicalSelect",
+            "   |  |--CLogicalGet",
+            "   |  +--CScalarCmp",
+            "   |     |--CScalarIdent",
+            "   |     +--CScalarConst",
+            "   |--CLogicalGet",
+            "   +--CScalarCmp",
+            "      |--CScalarIdent",
+            "      +--CScalarIdent"
+          ]
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "39615c4754ca4c17",
+          "source_fingerprint": "f90611b6bcc56755",
+          "target_fingerprint": "c39315230e62a393",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect",
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifySelectWithSubquery",
+      "CXformRemoveSubqDistinct",
+      "CXformLeftSemiApply2LeftSemiJoin",
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+      "CXformProject2Apply",
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb"
+    ],
+    "policy": "isolate_cte_semi_join.policy",
+    "output": [
+      "1",
+      "1"
+    ],
+    "postgres_output": [
+      "1",
+      "1"
+    ],
+    "plan_outputs": {
+      "without_pushdown": [
+        "1",
+        "1"
+      ]
+    }
+  }
+}

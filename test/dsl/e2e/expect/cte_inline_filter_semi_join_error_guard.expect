@@ -1,0 +1,60 @@
+{
+  "description": "The semi join removes k = 3 before division. Pushing the filter into the left scan would divide by zero.",
+  "plans": [
+    {
+      "name": "fallible_filter",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformRemoveSubqDistinct",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformProject2Apply",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "isolate_cte_semi_join.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Filter: ((6 / (3 - l.k)) = 3)",
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"39615c4754ca4c17\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "CTE Scan",
+        "\"status\":\"applied\",\"rule_hash\":\"39615c4754ca4c17\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect",
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifySelectWithSubquery",
+      "CXformRemoveSubqDistinct",
+      "CXformLeftSemiApply2LeftSemiJoin",
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+      "CXformProject2Apply",
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb"
+    ],
+    "policy": "isolate_cte_semi_join.policy",
+    "output": [
+      "1",
+      "1"
+    ],
+    "postgres_output": [
+      "1",
+      "1"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "description": "Crossed equalities use the same two column sets but do not preserve the referenced pairs.",
+  "plans": [
+    {
+      "name": "crossed",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "isolate_semi_join_reference.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"63ba7932905a8399\"",
+        "\"failed_constraint\":\"Reference\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"63ba7932905a8399\""
+      ],
+      "joins": 1
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb"
+    ],
+    "policy": "isolate_semi_join_reference.policy",
+    "output": [],
+    "postgres_output": []
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "description": "A NULL foreign key has no equality match, so child 2 must be excluded.",
+  "plans": [
+    {
+      "name": "nullable",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "isolate_semi_join_reference.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Hash Cond: (c.parent_id = p.id)",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"63ba7932905a8399\"",
+        "\"failed_constraint\":\"NotNull\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"63ba7932905a8399\""
+      ],
+      "joins": 1
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb"
+    ],
+    "policy": "isolate_semi_join_reference.policy",
+    "output": [
+      "1"
+    ],
+    "postgres_output": [
+      "1"
+    ]
+  }
+}

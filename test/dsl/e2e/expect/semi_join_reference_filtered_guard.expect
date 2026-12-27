@@ -1,0 +1,42 @@
+{
+  "description": "Filtering the referenced table removes parent 20, so child 3 must be excluded.",
+  "plans": [
+    {
+      "name": "filtered",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "isolate_semi_join_reference.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Hash Cond: (c.parent_id = p.id)",
+        "Filter: (payload = 100)",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"63ba7932905a8399\"",
+        "\"failed_constraint\":\"Reference\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"63ba7932905a8399\""
+      ],
+      "joins": 1
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb"
+    ],
+    "policy": "isolate_semi_join_reference.policy",
+    "output": [
+      "1",
+      "2"
+    ],
+    "postgres_output": [
+      "1",
+      "2"
+    ]
+  }
+}

@@ -1,0 +1,56 @@
+{
+  "description": "The anti join removes k = 1 before division. Pushing the filter into the left scan would divide by zero.",
+  "plans": [
+    {
+      "name": "fallible_filter",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformRemoveSubqDistinct",
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoin",
+        "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations",
+        "CXformProject2Apply"
+      ],
+      "policy": "isolate_cte_anti_join.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Anti Join",
+        "Filter: ((6 / (l.k - 1)) = 6)",
+        "\"status\":\"applied\",\"rule_hash\":\"cdea70fc87ba94e2\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"53482c0c23606fc3\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "CTE Scan",
+        "\"status\":\"applied\",\"rule_hash\":\"53482c0c23606fc3\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect",
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifySelectWithSubquery",
+      "CXformRemoveSubqDistinct",
+      "CXformLeftAntiSemiApply2LeftAntiSemiJoin",
+      "CXformLeftAntiSemiApply2LeftAntiSemiJoinNoCorrelations",
+      "CXformProject2Apply"
+    ],
+    "policy": "isolate_cte_anti_join.policy",
+    "output": [
+      "2",
+      "2"
+    ],
+    "postgres_output": [
+      "2",
+      "2"
+    ]
+  }
+}

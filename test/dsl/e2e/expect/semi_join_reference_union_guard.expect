@@ -1,0 +1,64 @@
+{
+  "description": "The foreign key of the first UNION ALL input cannot cover values contributed by the second input.",
+  "plans": [
+    {
+      "name": "off",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "disable_all.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "joins": 1
+    },
+    {
+      "name": "on",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb"
+      ],
+      "policy": "isolate_semi_join_reference.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"63ba7932905a8399\"",
+        "\"failed_constraint\":\"Reference\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"63ba7932905a8399\""
+      ],
+      "joins": 1
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb"
+    ],
+    "policy": "isolate_semi_join_reference.policy",
+    "output": [
+      "10",
+      "10",
+      "20"
+    ],
+    "postgres_output": [
+      "10",
+      "10",
+      "20"
+    ],
+    "plan_outputs": {
+      "off": [
+        "10",
+        "10",
+        "20"
+      ]
+    }
+  }
+}
