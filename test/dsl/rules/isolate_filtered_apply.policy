@@ -1,9 +1,9 @@
 # Bind a subquery, remove null extension, then decorrelate the inner Apply.
 - rule: '*'
   enabled: false
-- rule: 7d159fcf2f1b0fda
+- rule: c434c39a8f3b48fe
   enabled: true
-- rule: 29c41b3abac36855
+- rule: a0f03ef24d52ad93
   enabled: true
 - rule: d0e5ef999644b79e
   enabled: true

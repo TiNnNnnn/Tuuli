@@ -14,7 +14,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\""
+        "\"status\":\"applied\",\"rule_hash\":\"7534bf1344762e68\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -24,7 +24,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "1a41425d7cf3a7a0",
+          "rule_hash": "7534bf1344762e68",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

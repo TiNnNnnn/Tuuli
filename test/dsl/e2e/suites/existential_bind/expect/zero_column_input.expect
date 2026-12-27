@@ -13,8 +13,8 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"b1e6cebbf518a9a3\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f58a1129c6b93301\""
+        "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\"",
+        "\"status\":\"applied\",\"rule_hash\":\"28c2c7b9b90ea3d1\""
       ],
       "not_contains": [
         "Falling back to Postgres"

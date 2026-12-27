@@ -7,7 +7,7 @@
     "scope": "Independent total scalar item above two finite immutable set expansions with a computed bound between them.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "da8f95bb5a0845c5"
+      "0ccea29430369721"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "policy": "isolate_compute_prefix_bindings.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\""
+        "\"status\":\"applied\",\"rule_hash\":\"0ccea29430369721\""
       ],
       "alternative": [
         "CXformCollapseProject",
@@ -62,7 +62,7 @@
         "target_set_layers": 2
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0ccea29430369721\"",
         "ProjectSet"
       ],
       "not_contains": [
@@ -73,7 +73,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "da8f95bb5a0845c5",
+          "rule_hash": "0ccea29430369721",
           "source_fingerprint": "0e634901edcc676c",
           "operators": [
             "CLogicalProject",

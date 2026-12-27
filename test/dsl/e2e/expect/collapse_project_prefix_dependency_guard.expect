@@ -9,10 +9,10 @@
       ],
       "policy": "isolate_compute_prefix_bindings.policy",
       "contains": [
-        "\"status\":\"match_rejected\",\"rule_hash\":\"da8f95bb5a0845c5\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"0ccea29430369721\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0ccea29430369721\"",
         "Xform: CXformCollapseProject"
       ]
     }

@@ -7,8 +7,8 @@
     "scope": "A scalar subquery and correlated EXISTS in one aggregate argument",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "96b837e490a9ece2",
-      "b749f643d212cdc6"
+      "7034184529a423ce",
+      "144dd52495b4a0be"
     ],
     "excluded_native_domains": [
       "Canonical source/target proof for subqueries inside aggregate/window argument evaluation is not yet implemented",
@@ -32,8 +32,8 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"96b837e490a9ece2\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b749f643d212cdc6\""
+        "\"status\":\"applied\",\"rule_hash\":\"7034184529a423ce\"",
+        "\"status\":\"applied\",\"rule_hash\":\"144dd52495b4a0be\""
       ],
       "alternative": [
         "CXformGbAgg2Apply"
@@ -66,12 +66,12 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"96b837e490a9ece2\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b749f643d212cdc6\""
+        "\"status\":\"applied\",\"rule_hash\":\"7034184529a423ce\"",
+        "\"status\":\"applied\",\"rule_hash\":\"144dd52495b4a0be\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "96b837e490a9ece2",
+          "rule_hash": "7034184529a423ce",
           "route_sequence": 1,
           "source_fingerprint": "38032db0478f2e47",
           "operators": [
@@ -97,7 +97,7 @@
           ]
         },
         {
-          "rule_hash": "b749f643d212cdc6",
+          "rule_hash": "144dd52495b4a0be",
           "route_sequence": 1,
           "source_fingerprint": "38032db0478f2e47",
           "operators": [

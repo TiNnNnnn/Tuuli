@@ -103,7 +103,7 @@
         "SubPlan 1",
         "CLogicalLeftOuterCorrelatedApply",
         "CLogicalMaxOneRow",
-        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\"",
+        "\"status\":\"applied\",\"rule_hash\":\"7534bf1344762e68\"",
         "\"status\":\"applied\",\"rule_hash\":\"dda6affc7d996bbc\""
       ],
       "not_contains": [
@@ -112,7 +112,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "1a41425d7cf3a7a0",
+          "src_rule": "7534bf1344762e68",
           "dst_rule": "dda6affc7d996bbc",
           "relation": "memo_consumes",
           "src_target_path": "r/0/1"
@@ -120,7 +120,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "1a41425d7cf3a7a0",
+          "rule_hash": "7534bf1344762e68",
           "route_sequence": 1,
           "source_fingerprint": "17b5a30f34c76d39",
           "target_fingerprint": "11ba2d7e2bf958d4",

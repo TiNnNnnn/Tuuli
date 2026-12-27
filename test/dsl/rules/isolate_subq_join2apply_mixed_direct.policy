@@ -2,7 +2,7 @@
 # lowering must compose from explicit bindings, not ExprListExists.
 - rule: '*'
   enabled: false
-- rule: 29c41b3abac36855
+- rule: a0f03ef24d52ad93
   enabled: true
 - rule: '26de667d21abf6c0'
   enabled: true

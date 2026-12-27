@@ -10,7 +10,7 @@
       ],
       "policy": "isolate_differenceall2antijoin.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"0a0e5e24535a040a\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9c87f309dadee7ec\"",
         "Optimizer: pg_orca"
       ],
       "alternative": [

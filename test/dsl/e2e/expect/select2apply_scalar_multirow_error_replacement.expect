@@ -11,7 +11,7 @@
       "policy": "isolate_select2apply_predicate_scalar_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\""
+        "\"status\":\"applied\",\"rule_hash\":\"a0f03ef24d52ad93\""
       ],
       "not_contains": [
         "Falling back to Postgres"

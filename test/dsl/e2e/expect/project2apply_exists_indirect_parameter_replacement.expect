@@ -65,15 +65,15 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b1e6cebbf518a9a3\""
+        "\"status\":\"applied\",\"rule_hash\":\"7534bf1344762e68\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b1e6cebbf518a9a3",
+          "rule_hash": "0219a71c9c81c36b",
           "route_sequence": 3,
           "operators": [
             "CLogicalProject",

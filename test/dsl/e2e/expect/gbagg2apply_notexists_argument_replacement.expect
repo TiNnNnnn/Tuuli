@@ -7,7 +7,7 @@
     "scope": "A correlated NOT EXISTS nested in CASE inside an aggregate argument",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "e09e855d31498d98"
+      "5242ab64d947467c"
     ],
     "excluded_native_domains": [
       "Canonical source/target proof for deferred existential values and fresh result columns remains pending"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"e09e855d31498d98\""
+        "\"status\":\"applied\",\"rule_hash\":\"5242ab64d947467c\""
       ],
       "alternative": [
         "CXformGbAgg2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"e09e855d31498d98\""
+        "\"status\":\"applied\",\"rule_hash\":\"5242ab64d947467c\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "e09e855d31498d98",
+          "rule_hash": "5242ab64d947467c",
           "route_sequence": 1,
           "source_fingerprint": "8df198b017dbd867",
           "operators": [

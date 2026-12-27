@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "26de667d21abf6c0",
-      "7d2a3ea5b9dc96a2"
+      "4971cd8654181d26"
     ]
   },
   "plans": [
@@ -29,7 +29,7 @@
       "policy": "isolate_explicit_quantified_apply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_hash\":\"7d2a3ea5b9dc96a2\""
+        "\"rule_hash\":\"4971cd8654181d26\""
       ],
       "alternative": []
     },
@@ -60,7 +60,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"7d2a3ea5b9dc96a2\""
+        "\"status\":\"applied\",\"rule_hash\":\"4971cd8654181d26\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -69,7 +69,7 @@
         {
           "scheduler": "cbo",
           "src_rule": "26de667d21abf6c0",
-          "dst_rule": "7d2a3ea5b9dc96a2",
+          "dst_rule": "4971cd8654181d26",
           "target_path": "r/0",
           "to_captured_candidate": true
         }
@@ -80,7 +80,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "7d2a3ea5b9dc96a2",
+          "rule_hash": "4971cd8654181d26",
           "operators": [
             "CLogicalSelect",
             "CLogicalInnerJoin",

@@ -4253,31 +4253,20 @@ class TraceFrameworkTest(unittest.TestCase):
             if not line.startswith(('Compute<', 'Filter<')):
                 continue
             source, target, clauses = line.split('|')
-            extraction = re.search(
-                r'ExprList(ScalarSubquery|Exists|NotExists|Any|All)\(', clauses)
-            deferred = '(Bind<' in target
-            if extraction is None and not deferred:
+            if '(Bind<' not in target:
                 continue
             owner, source_list = re.match(r'(Compute|Filter)<([ep]\d+) ', source).groups()
-            target_list, target_deps = re.match(r'(?:Compute|Filter)<([ep]\d+) (a\d+)[ >]', target).groups()
-            self.assertNotEqual(source_list, target_list)
-            if owner == 'Filter' and not deferred:
-                target_list = re.search(r'(n\d+) := BoolValue\(' + target_list + r'\)', clauses)[1]
-            self.assertIn(f'{target_deps} := ScalarDeps({target_list})', clauses.split(';'))
-            if deferred:
-                self.assertNotIn('ExprList', clauses)
-                selected = re.search(r'Bind<n\d+ (a\d+)>', target)[1]
-                alias = re.search(r'(?:^|;)' + selected + r' := (a\d+)(?:;|$)', clauses)
-                if alias:
-                    selected = alias[1]
-                outputs = re.search(r'OutputAttrs\((a\d+),t\d+\)', clauses)[1]
-                self.assertIn(f'DepsDisjoint({source_list},{selected})', clauses.split(';'))
-                self.assertIn(f'DepsDisjoint({outputs},{selected})', clauses.split(';'))
-                quantified = re.search(r';(Any|All)\(', clauses)
-                kind = (quantified[1] if quantified else
-                        ('NotExists' if 'Not(' in clauses else 'Exists') if 'Exists(' in clauses else 'ScalarSubquery')
-            else:
-                kind = extraction[1]
+            residual = re.match(r'(?:Compute|Filter)<([ep]\d+) ScalarDeps\(\1\)[ >]', target)
+            self.assertIsNotNone(residual, target)
+            self.assertNotEqual(source_list, residual[1])
+            self.assertNotIn('ExprList', clauses)
+            selected = re.search(r'Bind<n\d+ (a\d+)>', target)[1]
+            outputs = re.search(r'OutputAttrs\((a\d+),t\d+\)', clauses)[1]
+            self.assertIn(f'DepsDisjoint({source_list},{selected})', clauses.split(';'))
+            self.assertIn(f'DepsDisjoint({outputs},{selected})', clauses.split(';'))
+            quantified = re.search(r';(Any|All)\(', clauses)
+            kind = (quantified[1] if quantified else
+                    ('NotExists' if 'Not(' in clauses else 'Exists') if 'Exists(' in clauses else 'ScalarSubquery')
             observations.add((owner, kind))
         self.assertEqual(observations, {(owner, kind) for owner in ('Compute', 'Filter')
                                       for kind in ('ScalarSubquery', 'Exists', 'NotExists', 'Any', 'All')})

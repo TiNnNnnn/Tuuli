@@ -1,5 +1,5 @@
 # Isolate partial fusion from native collapse and other DSL rules.
 - rule: '*'
   enabled: false
-- rule: da8f95bb5a0845c5
+- rule: 0ccea29430369721
   enabled: true

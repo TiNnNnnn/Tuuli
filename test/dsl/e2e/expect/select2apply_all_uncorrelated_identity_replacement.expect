@@ -7,7 +7,7 @@
     "scope": "Uncorrelated single-column ALL with an audited strict built-in comparison and demand-insensitive input",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "7d2a3ea5b9dc96a2"
+      "4971cd8654181d26"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "Xform: CXformDSLRule_Select",
-        "\"status\":\"applied\",\"rule_hash\":\"7d2a3ea5b9dc96a2\""
+        "\"status\":\"applied\",\"rule_hash\":\"4971cd8654181d26\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -55,14 +55,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftAntiSemiApplyNotIn",
-        "\"status\":\"applied\",\"rule_hash\":\"7d2a3ea5b9dc96a2\""
+        "\"status\":\"applied\",\"rule_hash\":\"4971cd8654181d26\""
       ],
       "alternative": [
         "CXformDSLRule_Select"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "7d2a3ea5b9dc96a2",
+          "rule_hash": "4971cd8654181d26",
           "route_sequence": 1,
           "source_fingerprint": "74a77cce50629124",
           "target_fingerprint": "18337a2a93028d46",

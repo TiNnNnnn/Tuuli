@@ -1,7 +1,7 @@
 # Scalar Bind followed by the cardinality contract of its inner input.
 - rule: '*'
   enabled: false
-- rule: 1a41425d7cf3a7a0
+- rule: 7534bf1344762e68
   enabled: true
 - rule: dda6affc7d996bbc
   enabled: true

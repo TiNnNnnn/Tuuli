@@ -8,11 +8,11 @@
     "scope": "Scalar, EXISTS, NOT EXISTS, ANY, and ALL in one Project value list",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "1a41425d7cf3a7a0",
-      "b1e6cebbf518a9a3",
-      "f58a1129c6b93301",
-      "46996715864e3b17",
-      "05d49478e18ecf6e"
+      "7534bf1344762e68",
+      "0219a71c9c81c36b",
+      "28c2c7b9b90ea3d1",
+      "d6667fb1b52214db",
+      "19805060f498448a"
     ]
   },
   "plans": [
@@ -33,10 +33,10 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b1e6cebbf518a9a3\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f58a1129c6b93301\"",
-        "\"status\":\"applied\",\"rule_hash\":\"46996715864e3b17\""
+        "\"status\":\"applied\",\"rule_hash\":\"7534bf1344762e68\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\"",
+        "\"status\":\"applied\",\"rule_hash\":\"28c2c7b9b90ea3d1\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d6667fb1b52214db\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -66,11 +66,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b1e6cebbf518a9a3\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f58a1129c6b93301\"",
-        "\"status\":\"applied\",\"rule_hash\":\"46996715864e3b17\"",
-        "\"status\":\"applied\",\"rule_hash\":\"05d49478e18ecf6e\""
+        "\"status\":\"applied\",\"rule_hash\":\"7534bf1344762e68\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\"",
+        "\"status\":\"applied\",\"rule_hash\":\"28c2c7b9b90ea3d1\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d6667fb1b52214db\"",
+        "\"status\":\"applied\",\"rule_hash\":\"19805060f498448a\""
       ],
       "alternative": [
         "CXformDSLRule_Project"

@@ -10,10 +10,10 @@
       "policy": "construct.policy",
       "contains": [
         "CLogicalSelect/2 CLogicalGet/0 CScalarBoolOp/2",
-        "\"rule_hash\":\"1c5b4254018fe892\",\"binding_attempts\":0,"
+        "\"rule_hash\":\"e70fca3ced2f8b42\",\"binding_attempts\":0,"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"1c5b4254018fe892\""
+        "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\""
       ]
     }
   ]

@@ -17,7 +17,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "Xform: CXformDSLRule_Select",
-        "\"rule_hash\":\"29c41b3abac36855\""
+        "\"rule_hash\":\"a0f03ef24d52ad93\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -44,7 +44,7 @@
       "policy": "isolate_subq_join2apply_scalar_chain_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\""
+        "\"status\":\"applied\",\"rule_hash\":\"a0f03ef24d52ad93\""
       ],
       "not_contains": [
         "Falling back to Postgres"

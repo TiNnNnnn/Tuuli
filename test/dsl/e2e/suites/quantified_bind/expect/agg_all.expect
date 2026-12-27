@@ -73,14 +73,14 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"929d34f287621f27\""
+        "\"status\":\"applied\",\"rule_hash\":\"5376f5af9f3b3caf\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "929d34f287621f27",
+          "rule_hash": "5376f5af9f3b3caf",
           "route_sequence": 1,
           "operators": [
             "CLogicalGbAgg",

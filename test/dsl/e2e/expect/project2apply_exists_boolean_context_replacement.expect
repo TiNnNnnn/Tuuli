@@ -8,7 +8,7 @@
     "scope": "Correlated EXISTS nested in a Boolean consumer; conditional full-consumer execution observation",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "b1e6cebbf518a9a3"
+      "0219a71c9c81c36b"
     ]
   },
   "plans": [
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"b1e6cebbf518a9a3\""
+        "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -105,14 +105,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"b1e6cebbf518a9a3\""
+        "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b1e6cebbf518a9a3",
+          "rule_hash": "0219a71c9c81c36b",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

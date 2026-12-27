@@ -7,7 +7,7 @@
     "scope": "The two count items retain different argument lists when the third item is rewritten",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "baaf0f615dd12f74"
+      "85d82e420e32d324"
     ],
     "excluded_native_domains": [
       "Physical Apply row encoding and cross-frame reuse remain unverified"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"rule_hash\":\"baaf0f615dd12f74\""
+        "\"rule_hash\":\"85d82e420e32d324\""
       ],
       "alternative": [
         "CXformSequenceProject2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"status\":\"applied\",\"rule_hash\":\"baaf0f615dd12f74\""
+        "\"status\":\"applied\",\"rule_hash\":\"85d82e420e32d324\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "baaf0f615dd12f74",
+          "rule_hash": "85d82e420e32d324",
           "route_sequence": 1,
           "source_fingerprint": "059823d815388a6f",
           "target_fingerprint": "8a3e62068a2ddefc",

@@ -7,7 +7,7 @@
     "scope": "Repeated partial fusion of two total deterministic items separated by terms that depend on a lower projection; each step preserves the source output columns.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "da8f95bb5a0845c5"
+      "0ccea29430369721"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "policy": "isolate_compute_prefix_bindings.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\""
+        "\"status\":\"applied\",\"rule_hash\":\"0ccea29430369721\""
       ],
       "alternative": [
         "CXformCollapseProject",
@@ -54,7 +54,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\""
+        "\"status\":\"applied\",\"rule_hash\":\"0ccea29430369721\""
       ],
       "not_contains": [
         "Xform: CXformCollapseProject"
@@ -64,7 +64,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "da8f95bb5a0845c5",
+          "rule_hash": "0ccea29430369721",
           "route_sequence": 2,
           "operators": [
             "CLogicalProject",
@@ -82,7 +82,7 @@
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "da8f95bb5a0845c5",
+          "rule_hash": "0ccea29430369721",
           "symbols": [
             {
               "symbol": "a6",
@@ -124,15 +124,15 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\""
+        "\"status\":\"applied\",\"rule_hash\":\"0ccea29430369721\""
       ],
       "not_contains": [
         "Xform: CXformCollapseProject"
       ],
       "rule_edges": [
         {
-          "src_rule": "da8f95bb5a0845c5",
-          "dst_rule": "da8f95bb5a0845c5",
+          "src_rule": "0ccea29430369721",
+          "dst_rule": "0ccea29430369721",
           "src_target_path": "r/0",
           "dst_binding_path": "r",
           "src_candidate_sequence": 1,
@@ -147,7 +147,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "da8f95bb5a0845c5",
+          "rule_hash": "0ccea29430369721",
           "route_sequence": 4,
           "operators": [
             "CLogicalProject",
@@ -165,7 +165,7 @@
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "da8f95bb5a0845c5",
+          "rule_hash": "0ccea29430369721",
           "symbols": [
             {
               "symbol": "a6",

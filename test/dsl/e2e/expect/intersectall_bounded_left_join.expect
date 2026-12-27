@@ -15,7 +15,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "WindowAgg",
-        "\"status\":\"applied\",\"rule_hash\":\"6e8399acbb7e595e\""
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -25,7 +25,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "6e8399acbb7e595e",
+          "rule_hash": "570742ca83737410",
           "route_sequence": 2,
           "source_fingerprint": "397b7096a7fac516",
           "target_fingerprint": "4db72087c9627b7c",

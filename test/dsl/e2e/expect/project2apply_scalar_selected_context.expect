@@ -7,7 +7,7 @@
     "scope": "Arithmetic scalar consumer between two other project items with NULL on no match",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "452afc61e1ea4cc8"
+      "c5f3759c67c2d2bc"
     ]
   },
   "plans": [
@@ -37,7 +37,7 @@
       "policy": "isolate_project_selected_scalar.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"452afc61e1ea4cc8\""
+        "\"status\":\"applied\",\"rule_hash\":\"c5f3759c67c2d2bc\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -72,14 +72,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterApply",
-        "\"status\":\"applied\",\"rule_hash\":\"452afc61e1ea4cc8\""
+        "\"status\":\"applied\",\"rule_hash\":\"c5f3759c67c2d2bc\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "452afc61e1ea4cc8",
+          "rule_hash": "c5f3759c67c2d2bc",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",
@@ -122,7 +122,7 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"452afc61e1ea4cc8\""
+        "\"status\":\"applied\",\"rule_hash\":\"c5f3759c67c2d2bc\""
       ],
       "not_contains": [
         "Falling back to Postgres"

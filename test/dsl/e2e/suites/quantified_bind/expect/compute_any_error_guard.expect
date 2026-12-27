@@ -15,7 +15,7 @@
       "contains": [],
       "not_contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"46996715864e3b17\""
+        "\"status\":\"applied\",\"rule_hash\":\"d6667fb1b52214db\""
       ],
       "provenance": {
         "required_sources": [],

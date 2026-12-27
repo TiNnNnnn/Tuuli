@@ -7,8 +7,8 @@
     "scope": "A scalar subquery used as the comparison value of correlated ANY",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "29c41b3abac36855",
-      "b5613c2fc9f09390"
+      "a0f03ef24d52ad93",
+      "96fb68042a54482e"
     ],
     "excluded_native_domains": [
       "Whole-rule native observation proof for residual predicate extraction remains pending"
@@ -31,8 +31,8 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"rule_hash\":\"29c41b3abac36855\"",
-        "\"rule_hash\":\"b5613c2fc9f09390\""
+        "\"rule_hash\":\"a0f03ef24d52ad93\"",
+        "\"rule_hash\":\"96fb68042a54482e\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -60,8 +60,8 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"status\":\"applied\",\"rule_hash\":\"29c41b3abac36855\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b5613c2fc9f09390\""
+        "\"status\":\"applied\",\"rule_hash\":\"a0f03ef24d52ad93\"",
+        "\"status\":\"applied\",\"rule_hash\":\"96fb68042a54482e\""
       ],
       "provenance": {
         "required_sources": [

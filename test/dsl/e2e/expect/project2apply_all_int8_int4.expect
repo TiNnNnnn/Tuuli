@@ -8,7 +8,7 @@
     "scope": "Correlated ALL as a projected Boolean across int4 and int8, including UNKNOWN and empty input",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "05d49478e18ecf6e"
+      "19805060f498448a"
     ]
   },
   "plans": [
@@ -33,7 +33,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"05d49478e18ecf6e\""
+        "\"status\":\"applied\",\"rule_hash\":\"19805060f498448a\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -65,14 +65,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"05d49478e18ecf6e\""
+        "\"status\":\"applied\",\"rule_hash\":\"19805060f498448a\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "05d49478e18ecf6e",
+          "rule_hash": "19805060f498448a",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

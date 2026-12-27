@@ -7,7 +7,7 @@
     "scope": "Inner join on a non-null unique int4 lookup column with a bounded outer scan and safe predicate.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "6e8399acbb7e595e"
+      "570742ca83737410"
     ],
     "excluded_native_domains": [
       "Inputs whose ROW_NUMBER positions have no verified int8 bound"
@@ -37,7 +37,7 @@
       "policy": "isolate_intersectall2semijoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"6e8399acbb7e595e\""
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\""
       ],
       "alternative": [
         "CXformIntersectAll2LeftSemiJoin",
@@ -55,7 +55,7 @@
       "not_contains": [
         "Xform: CXformIntersectAll2LeftSemiJoin",
         "Xform: CXformImplementSetOp",
-        "\"status\":\"applied\",\"rule_hash\":\"6e8399acbb7e595e\""
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\""
       ]
     },
     {
@@ -73,7 +73,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "WindowAgg",
-        "\"status\":\"applied\",\"rule_hash\":\"6e8399acbb7e595e\""
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -83,7 +83,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "6e8399acbb7e595e",
+          "rule_hash": "570742ca83737410",
           "operators": [
             "CLogicalIntersectAll",
             "CLogicalInnerJoin",

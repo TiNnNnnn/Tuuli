@@ -7,7 +7,7 @@
     "scope": "Correlated NOT EXISTS used as one arm of a disjunction",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "dee73e2fa4dcaa0c"
+      "e8725637ab7b2b3a"
     ],
     "excluded_native_domains": [
       "Whole-rule native observation proof for residual predicate extraction remains pending"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"rule_hash\":\"dee73e2fa4dcaa0c\""
+        "\"rule_hash\":\"e8725637ab7b2b3a\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -58,7 +58,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"status\":\"applied\",\"rule_hash\":\"dee73e2fa4dcaa0c\""
+        "\"status\":\"applied\",\"rule_hash\":\"e8725637ab7b2b3a\""
       ],
       "provenance": {
         "required_sources": [

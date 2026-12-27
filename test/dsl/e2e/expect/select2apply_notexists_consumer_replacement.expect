@@ -49,14 +49,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"dee73e2fa4dcaa0c\""
+        "\"status\":\"applied\",\"rule_hash\":\"e8725637ab7b2b3a\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "dee73e2fa4dcaa0c",
+          "rule_hash": "e8725637ab7b2b3a",
           "route_sequence": 1,
           "operators": [
             "CLogicalSelect",
@@ -100,14 +100,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"dee73e2fa4dcaa0c\""
+        "\"status\":\"applied\",\"rule_hash\":\"e8725637ab7b2b3a\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "dee73e2fa4dcaa0c",
+          "rule_hash": "e8725637ab7b2b3a",
           "route_sequence": 1,
           "operators": [
             "CLogicalSelect",

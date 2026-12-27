@@ -14,7 +14,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "native_template_proof_route": "automatic",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"6e8399acbb7e595e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\"",
         "Optimizer: pg_orca",
         "WindowAgg"
       ],
@@ -27,7 +27,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "6e8399acbb7e595e",
+          "rule_hash": "570742ca83737410",
           "operators": [
             "CLogicalIntersectAll",
             "CLogicalGbAgg",

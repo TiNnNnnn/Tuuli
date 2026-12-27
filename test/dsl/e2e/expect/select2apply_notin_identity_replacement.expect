@@ -7,7 +7,7 @@
     "scope": "Correlated single-column NOT IN across match, empty-set, inner-NULL, outer-NULL and duplicate branches",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "7d2a3ea5b9dc96a2"
+      "4971cd8654181d26"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "Xform: CXformDSLRule_Select",
-        "\"status\":\"applied\",\"rule_hash\":\"7d2a3ea5b9dc96a2\""
+        "\"status\":\"applied\",\"rule_hash\":\"4971cd8654181d26\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -57,7 +57,7 @@
       "stats_experiment": "quantified_all_source_route.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"7d2a3ea5b9dc96a2\""
+        "\"status\":\"applied\",\"rule_hash\":\"4971cd8654181d26\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -67,7 +67,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "7d2a3ea5b9dc96a2",
+          "rule_hash": "4971cd8654181d26",
           "route_sequence": 1,
           "source_fingerprint": "cebd944297c48b82",
           "target_fingerprint": "2bb2cc8f7fa607e3",

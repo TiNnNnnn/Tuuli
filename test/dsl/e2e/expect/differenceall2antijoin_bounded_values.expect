@@ -13,7 +13,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "native_template_proof_route": "automatic",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"0a0e5e24535a040a\"",
+        "\"status\":\"applied\",\"rule_hash\":\"9c87f309dadee7ec\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
@@ -24,7 +24,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0a0e5e24535a040a",
+          "rule_hash": "9c87f309dadee7ec",
           "operators": [
             "CLogicalDifferenceAll",
             "CLogicalConstTableGet",

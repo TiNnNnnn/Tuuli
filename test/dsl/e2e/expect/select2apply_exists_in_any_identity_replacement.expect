@@ -8,8 +8,8 @@
     "scope": "An uncorrelated EXISTS value used as the comparison value of correlated ANY",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "7d159fcf2f1b0fda",
-      "b5613c2fc9f09390"
+      "c434c39a8f3b48fe",
+      "96fb68042a54482e"
     ],
     "excluded_native_domains": [
       "Whole-rule native observation proof for residual predicate extraction remains pending"
@@ -33,8 +33,8 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"rule_hash\":\"7d159fcf2f1b0fda\"",
-        "\"rule_hash\":\"b5613c2fc9f09390\""
+        "\"rule_hash\":\"c434c39a8f3b48fe\"",
+        "\"rule_hash\":\"96fb68042a54482e\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -64,8 +64,8 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"status\":\"applied\",\"rule_hash\":\"7d159fcf2f1b0fda\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b5613c2fc9f09390\""
+        "\"status\":\"applied\",\"rule_hash\":\"c434c39a8f3b48fe\"",
+        "\"status\":\"applied\",\"rule_hash\":\"96fb68042a54482e\""
       ],
       "provenance": {
         "required_sources": [

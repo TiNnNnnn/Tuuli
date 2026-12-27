@@ -13,7 +13,7 @@
         "\"failed_constraint\":\"DepsDisjoint\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"8935321cbdf98672\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c68a559715529c34\"",
         "Xform: CXformCollapseProject",
         "\"status\":\"applied\",\"rule_hash\":\"cf5fa1096a32eb2e\"",
         "Falling back to Postgres",

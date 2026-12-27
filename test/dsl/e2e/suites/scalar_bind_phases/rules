@@ -1,6 +1,6 @@
 # syntax: v2
 # Isolated copies of production scalar Bind rules. Runtime evidence only;
 # complete native aggregate/window phase proofs remain pending.
-Agg<a0 a1 a9 f0 s0 p0>(Input<t0>)|Agg<a0 a8 a9 f1 s0 p0>(Bind<n0 a5>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a5);DepsDisjoint(a4,a5);Context(n0) := f0;Subquery(a5,t2) := n0;n1 := Column(a5);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
-WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 w1>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);Context(n0) := w0;Subquery(a2,t2) := n0;n1 := Column(a2);w1 := Context(w0,n1)
-Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 w1>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);Context(n0) := w0;Subquery(a2,t2) := n0;n1 := Column(a2);w1 := Context(w0,n1)
+Agg<a0 a1 a9 f0 s0 p0>(Input<t0>)|Agg<a0 ScalarDeps(f1) a9 f1 s0 p0>(Bind<n0 a5>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a5);DepsDisjoint(a4,a5);Context(n0) := f0;Subquery(a5,t2) := n0;n1 := Column(a5);f1 := Context(f0,n1)
+WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 Context(w0,Column(a2))>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);Context(n0) := w0;Subquery(a2,t2) := n0
+Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 Context(w0,Column(a2))>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);Context(n0) := w0;Subquery(a2,t2) := n0

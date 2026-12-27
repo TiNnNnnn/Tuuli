@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "0ac51b2f5bf779aa",
-      "1c5b4254018fe892",
+      "e70fca3ced2f8b42",
       "c83cc9b54086d16c"
     ]
   },
@@ -78,7 +78,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0ac51b2f5bf779aa\"",
-        "\"status\":\"applied\",\"rule_hash\":\"1c5b4254018fe892\"",
+        "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\"",
         "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
       ],
       "not_contains": [
@@ -88,12 +88,12 @@
         {
           "scheduler": "cbo",
           "src_rule": "0ac51b2f5bf779aa",
-          "dst_rule": "1c5b4254018fe892",
+          "dst_rule": "e70fca3ced2f8b42",
           "target_path": "r"
         },
         {
           "scheduler": "cbo",
-          "src_rule": "1c5b4254018fe892",
+          "src_rule": "e70fca3ced2f8b42",
           "dst_rule": "c83cc9b54086d16c",
           "target_path": "r"
         }
@@ -117,7 +117,7 @@
           ]
         },
         {
-          "rule_hash": "1c5b4254018fe892",
+          "rule_hash": "e70fca3ced2f8b42",
           "operators": [
             "CLogicalSelect",
             "CLogicalGet",

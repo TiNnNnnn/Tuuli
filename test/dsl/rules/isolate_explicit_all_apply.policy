@@ -1,5 +1,5 @@
 # Only the explicit ALL lowering; no legacy PredicateAll capture rule.
 - rule: '*'
   enabled: false
-- rule: 7d2a3ea5b9dc96a2
+- rule: 4971cd8654181d26
   enabled: true

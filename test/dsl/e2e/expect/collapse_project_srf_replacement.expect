@@ -16,11 +16,11 @@
         "Optimizer: pg_orca",
         "ProjectSet",
         "\"status\":\"match_rejected\",\"rule_hash\":\"f2532e414a3fb917\"",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"da8f95bb5a0845c5\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"0ccea29430369721\""
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f2532e414a3fb917\"",
-        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\""
+        "\"status\":\"applied\",\"rule_hash\":\"0ccea29430369721\""
       ],
       "no_alternative": [
         "CXformCollapseProject"
@@ -47,11 +47,11 @@
         "Optimizer: pg_orca",
         "ProjectSet",
         "\"status\":\"match_rejected\",\"rule_hash\":\"f2532e414a3fb917\"",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"da8f95bb5a0845c5\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"0ccea29430369721\""
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f2532e414a3fb917\"",
-        "\"status\":\"applied\",\"rule_hash\":\"da8f95bb5a0845c5\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0ccea29430369721\"",
         "Falling back to Postgres",
         "Xform: CXformCollapseProject"
       ]

@@ -1,4 +1,4 @@
 - rule: '*'
   enabled: false
-- rule: b5613c2fc9f09390
+- rule: 96fb68042a54482e
   enabled: true

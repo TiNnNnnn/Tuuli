@@ -9,7 +9,7 @@
         "CXformSubquery2CorrelatedApply"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\"",
+        "\"status\":\"applied\",\"rule_hash\":\"7534bf1344762e68\"",
         "CLogicalLeftOuterCorrelatedApply",
         "Optimizer: pg_orca"
       ],

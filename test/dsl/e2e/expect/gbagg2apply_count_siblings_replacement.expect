@@ -7,7 +7,7 @@
     "scope": "The two count items retain different argument lists when the third item is rewritten",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "96b837e490a9ece2"
+      "7034184529a423ce"
     ],
     "excluded_native_domains": [
       "Physical Apply row encoding and cross-frame reuse remain unverified"
@@ -62,11 +62,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"96b837e490a9ece2\""
+        "\"status\":\"applied\",\"rule_hash\":\"7034184529a423ce\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "96b837e490a9ece2",
+          "rule_hash": "7034184529a423ce",
           "route_sequence": 1,
           "source_fingerprint": "2e34244ccd2ff5db",
           "target_fingerprint": "e43670c3a54d8470",

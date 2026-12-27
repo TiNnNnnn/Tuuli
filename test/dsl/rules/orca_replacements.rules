@@ -26,11 +26,11 @@ Except*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a1 s0>(AntiJoin<p0 a1 a2>(Input<
 # occurrence tag, so the null-safe semi join retains min(left_count,right_count).
 # Compare the original key vectors positionally. AttrsUnion only describes
 # predicate dependencies and can discard a repeated input column.
-Intersect<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(SemiJoin<p0 a3 a4>(RowNumber<a1 o0 r0>(Input<t0>),RowNumber<a2 o1 r1>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);OrderEmpty(o0);OrderEmpty(o1);OutputAttrs(a7,r0);OutputAttrs(a8,r1);AttrsUnion(a3,a1,a7);AttrsUnion(a4,a2,a8);p1 := NullSafeEq(a1,a2);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);ErrorFree(r0,r1)
+Intersect<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(SemiJoin<And(NullSafeEq(a1,a2),NullSafeEq(a7,a8)) a3 a4>(RowNumber<a1 o0 r0>(Input<t0>),RowNumber<a2 o1 r1>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);OrderEmpty(o0);OrderEmpty(o1);OutputAttrs(a7,r0);OutputAttrs(a8,r1);AttrsUnion(a3,a1,a7);AttrsUnion(a4,a2,a8);ErrorFree(r0,r1)
 
 # The anti-join sibling retains max(left_count-right_count,0), replacing
 # CXformDifferenceAll2LeftAntiSemiJoin with the same occurrence-tag encoding.
-Except<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(AntiJoin<p0 a3 a4>(RowNumber<a1 o0 r0>(Input<t0>),RowNumber<a2 o1 r1>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);OrderEmpty(o0);OrderEmpty(o1);OutputAttrs(a7,r0);OutputAttrs(a8,r1);AttrsUnion(a3,a1,a7);AttrsUnion(a4,a2,a8);p1 := NullSafeEq(a1,a2);p2 := NullSafeEq(a7,a8);p0 := And(p1,p2);ErrorFree(r0,r1)
+Except<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(AntiJoin<And(NullSafeEq(a1,a2),NullSafeEq(a7,a8)) a3 a4>(RowNumber<a1 o0 r0>(Input<t0>),RowNumber<a2 o1 r1>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);OrderEmpty(o0);OrderEmpty(o1);OutputAttrs(a7,r0);OutputAttrs(a8,r1);AttrsUnion(a3,a1,a7);AttrsUnion(a4,a2,a8);ErrorFree(r0,r1)
 
 # Explicit left-Union InnerJoin distribution retains the complete ON predicate
 # and both positional input maps. Repeated RHS evaluation must be safe.
@@ -79,7 +79,7 @@ Compute<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Compute<ExprConcat(e1,e0) a2 s2>
 # FormalSQL/Rocq source-conditional BAG_OUTCOME_EQ. Native instances observe source outputs.
 # Prior implicit-output rule hash: 8a9abb305aaa9684.
 # DIRECT(expression-rewrite): retained columns and Item order are explicit.
-Compute<e5 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Proj<a13>(Compute<e2 a2 s2>(Compute<ExprConcat(e1,Item(n0,a6,Item())) a3 s3>(Input<t0>)))|ExprConcat(e4,e6) := e5;Item(n0,a6,e0) := e6;e2 := ExprConcat(e4,e0);DepsDisjoint(a4,s1);DepsDisjoint(e4,a6);DepsDisjoint(e0,a6);ErrorFree(n0,e1);Deterministic(n0,e1);a2 := ScalarDeps(e2);a4 := ScalarDeps(n0);AttrsUnion(a3,a1,a4);OutputAttrs(a8,e2);AttrsNonEmpty(a8);SchemaFromAttrs(s2,a8);AttrsUnion(s3,s1,a6);OutputAttrs(a9,t0);OutputAttrs(a10,e1);OutputAttrs(a11,e5);AttrsUnion(a12,a9,a10);AttrsUnion(a13,a12,a11)
+Compute<e5 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Proj<a13>(Compute<e2 ScalarDeps(e2) s2>(Compute<ExprConcat(e1,Item(n0,a6,Item())) a3 s3>(Input<t0>)))|ExprConcat(e4,e6) := e5;Item(n0,a6,e0) := e6;e2 := ExprConcat(e4,e0);DepsDisjoint(a4,s1);DepsDisjoint(e4,a6);DepsDisjoint(e0,a6);ErrorFree(n0,e1);Deterministic(n0,e1);a4 := ScalarDeps(n0);AttrsUnion(a3,a1,a4);OutputAttrs(a8,e2);AttrsNonEmpty(a8);SchemaFromAttrs(s2,a8);AttrsUnion(s3,s1,a6);OutputAttrs(a9,t0);OutputAttrs(a10,e1);OutputAttrs(a11,e5);AttrsUnion(a12,a9,a10);AttrsUnion(a13,a12,a11)
 
 # FormalSQL OUTCOME_EQ: native IN shares the quantified support observer;
 # preserve the comparison carrier and exact selected output column.
@@ -148,10 +148,10 @@ Filter<Not(Exists(t1)) a0 a1>(Input<t0>)|AntiApply(Input<t0>,Input<t1>)|
 # Nested scalar queries are safe only with a guaranteed at-most-one-row input
 # and a recursively audited body. Keep them in the captured inner relation;
 # scalar subqueries in an Apply comparison still need separate lowering.
-# ANY conditional template source digest: e5921068abdf117452c587231ff777e26fa2de7778b817d1a8dda5ad9f32fcd5
-Filter<Any(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|Any<p1 a3>(Input<t0>,Input<t1>)|a3 := ScalarDeps(n0);n1 := Column(a2);v3 := Args();v2 := Args(n1,v3);v1 := Args(n0,v2);p1 := Compare(c0,v1)
-# ALL conditional template source digest: eccc1c50dff307ca2506d54f8bd266199aee24676983921d75efce444af77194
-Filter<All(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|All<p1 a3>(Input<t0>,Input<t1>)|a3 := ScalarDeps(n0);n1 := Column(a2);v3 := Args();v2 := Args(n1,v3);v1 := Args(n0,v2);p1 := Compare(c0,v1)
+# ANY conditional template source digest: 63f940f78d4e232a9620fd98edb7664e7776533aa114ff1676b0f9b0b6e16018
+Filter<Any(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|Any<Compare(c0,Args(n0,Args(Column(a2),Args()))) ScalarDeps(n0)>(Input<t0>,Input<t1>)|
+# ALL conditional template source digest: df60cfd67affe9d525d286b027d4a851c3b33d1845db4867b2199acc45c8fe12
+Filter<All(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|All<Compare(c0,Args(n0,Args(Column(a2),Args()))) ScalarDeps(n0)>(Input<t0>,Input<t1>)|
 
 # DIRECT(expression-rewrite): extract one scalar query through a typed Context.
 # CONDITIONAL OUTCOME_EQ: canonical Filter/Compute rules and actual
@@ -162,90 +162,90 @@ Filter<All(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|All<p1 a3>(Input<t0>,Input<t
 # Replaces d127259fb9f5958e and 8311785e3d5fecff (Filter), 0b88ba995ef9c4cd and
 # 33a86dd897855e47 (Compute). Eager native Compute instances also checked
 # with all source outputs; lazy/error branches retain the deferred carrier.
-Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a2);DepsDisjoint(a4,a2);Context(n0) := p0;Subquery(a2,t2) := n0;n1 := Column(a2);p1 := Context(p0,n1);a1 := ScalarDeps(p1)
+Filter<p0 a0>(Input<t0>)|Filter<p1 ScalarDeps(p1)>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a2);DepsDisjoint(a4,a2);Context(n0) := p0;Subquery(a2,t2) := n0;n1 := Column(a2);p1 := Context(p0,n1)
 
-Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s0>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a2);DepsDisjoint(a4,a2);Context(n0) := e0;Subquery(a2,t2) := n0;n1 := Column(a2);e1 := Context(e0,n1);a1 := ScalarDeps(e1)
+Compute<e0 a0 s0>(Input<t0>)|Compute<e1 ScalarDeps(e1) s0>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a2);DepsDisjoint(a4,a2);Context(n0) := e0;Subquery(a2,t2) := n0;n1 := Column(a2);e1 := Context(e0,n1)
 
 # Scalar subquery extraction uses the shared deferred Bind context. Preserve
 # partition/order/frame metadata and evaluate the value at its consumer.
 # Window: Rocq checks restored function programs on captured bindings.
-# The physical phase is unproved. WindowRows has C++ no-frame coverage only.
-WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 w1>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);Context(n0) := w0;Subquery(a2,t2) := n0;n1 := Column(a2);w1 := Context(w0,n1)
-Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 w1>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);Context(n0) := w0;Subquery(a2,t2) := n0;n1 := Column(a2);w1 := Context(w0,n1)
+# Both forms have conditional Rocq restoration proofs. Only Window has PostgreSQL witnesses.
+WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 Context(w0,Column(a2))>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);Context(n0) := w0;Subquery(a2,t2) := n0
+Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 Context(w0,Column(a2))>(Bind<n0 a2>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a2);DepsDisjoint(a4,a2);Context(n0) := w0;Subquery(a2,t2) := n0
 
 # Deferred existential value: retain the complete consumer context and its metadata.
 # Window: conditional Rocq checks cover restored EXISTS and NOT EXISTS arguments.
 # Physical allocation is unproved. WindowRows has no frame-free PostgreSQL witness.
-WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 w1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Exists(t2) := p2;n1 := Column(a3);w1 := Context(w0,n1)
-Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 w1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Exists(t2) := p2;n1 := Column(a3);w1 := Context(w0,n1)
-WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 w1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n1 := Column(a3);w1 := Context(w0,n1)
-Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 w1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n1 := Column(a3);w1 := Context(w0,n1)
+WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 Context(w0,Column(a3))>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Exists(t2) := p2
+Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 Context(w0,Column(a3))>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Exists(t2) := p2
+WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 Context(w0,Column(a3))>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3
+Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 Context(w0,Column(a3))>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3
 # DIRECT(expression-rewrite): bind one ANY value in the WindowRows context.
-# SYNTAX_ONLY: complete phase proof UNKNOWN; C++ shape checks only, no frame-free PostgreSQL witness.
-WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 w1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n1 := Column(a3);w1 := Context(w0,n1)
+# Rocq checks argument restoration. No frame-free PostgreSQL witness or physical phase proof.
+WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 Context(w0,Column(a3))>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2
 # DIRECT(expression-rewrite): bind one ANY value in the Window context.
 # Rocq checks restored argument instances. Physical allocation and execution remain unproved.
-Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 w1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n1 := Column(a3);w1 := Context(w0,n1)
+Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 Context(w0,Column(a3))>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2
 # DIRECT(expression-rewrite): bind one ALL value in the WindowRows context.
-# SYNTAX_ONLY: complete phase proof UNKNOWN; C++ shape checks only, no frame-free PostgreSQL witness.
-WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 w1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n1 := Column(a3);w1 := Context(w0,n1)
+# Rocq checks argument restoration. No frame-free PostgreSQL witness or physical phase proof.
+WindowRows<a0 o0 w0>(Input<t0>)|WindowRows<a0 o0 Context(w0,Column(a3))>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2
 # DIRECT(expression-rewrite): bind one ALL value in the Window context.
 # Rocq checks restored argument instances. Physical allocation and execution remain unproved.
-Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 w1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n1 := Column(a3);w1 := Context(w0,n1)
+Window<a0 o0 m0 w0>(Input<t0>)|Window<a0 o0 m0 Context(w0,Column(a3))>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(w0,a3);DepsDisjoint(a4,a3);Context(n0) := w0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2
 # DIRECT(expression-rewrite): bind one EXISTS value in a Compute context.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule instances are kernel checked.
-Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);Context(n0) := e0;BoolValue(p2) := n0;Exists(t2) := p2;n1 := Column(a3);e1 := Context(e0,n1);a1 := ScalarDeps(e1)
+Compute<e0 a0 s0>(Input<t0>)|Compute<e1 ScalarDeps(e1) s0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);Context(n0) := e0;BoolValue(p2) := n0;Exists(t2) := p2;n1 := Column(a3);e1 := Context(e0,n1)
 
 # DIRECT(expression-rewrite): bind one NOT EXISTS value in a Compute context.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule instances are kernel checked.
-Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);Context(n0) := e0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n1 := Column(a3);e1 := Context(e0,n1);a1 := ScalarDeps(e1)
+Compute<e0 a0 s0>(Input<t0>)|Compute<e1 ScalarDeps(e1) s0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);Context(n0) := e0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n1 := Column(a3);e1 := Context(e0,n1)
 
 # DIRECT(expression-rewrite): bind one ANY value in the Compute context.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule instances are kernel checked.
-Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);Context(n0) := e0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n1 := Column(a3);e1 := Context(e0,n1);a1 := ScalarDeps(e1)
+Compute<e0 a0 s0>(Input<t0>)|Compute<e1 ScalarDeps(e1) s0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);Context(n0) := e0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n1 := Column(a3);e1 := Context(e0,n1)
 
 # DIRECT(expression-rewrite): bind one ALL value in the Compute context.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule instances are kernel checked.
-Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);Context(n0) := e0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n1 := Column(a3);e1 := Context(e0,n1);a1 := ScalarDeps(e1)
+Compute<e0 a0 s0>(Input<t0>)|Compute<e1 ScalarDeps(e1) s0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(e0,a3);DepsDisjoint(a4,a3);Context(n0) := e0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n1 := Column(a3);e1 := Context(e0,n1)
 
 # DIRECT(expression-rewrite): lower one EXISTS value anywhere inside a Filter
 # predicate. The same typed definition used by Compute/Agg replaces only the
 # selected scalar node; the surrounding boolean expression remains unchanged.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule and physical consumer instances are checked.
-Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);Context(n0) := p0;BoolValue(p2) := n0;Exists(t2) := p2;n1 := Column(a3);p1 := Context(p0,n1);a1 := ScalarDeps(p1)
+Filter<p0 a0>(Input<t0>)|Filter<p1 ScalarDeps(p1)>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);Context(n0) := p0;BoolValue(p2) := n0;Exists(t2) := p2;n1 := Column(a3);p1 := Context(p0,n1)
 
 # DIRECT(expression-rewrite): NOT EXISTS shares the same predicate-value
 # carrier and preserves the opposite empty-input polarity.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule and physical consumer instances are checked.
-Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);Context(n0) := p0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n1 := Column(a3);p1 := Context(p0,n1);a1 := ScalarDeps(p1)
+Filter<p0 a0>(Input<t0>)|Filter<p1 ScalarDeps(p1)>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);Context(n0) := p0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n1 := Column(a3);p1 := Context(p0,n1)
 
 # DIRECT(expression-rewrite): bind one ANY value in the Filter context.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule instances are kernel checked.
-Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);Context(n0) := p0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n1 := Column(a3);p1 := Context(p0,n1);a1 := ScalarDeps(p1)
+Filter<p0 a0>(Input<t0>)|Filter<p1 ScalarDeps(p1)>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);Context(n0) := p0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n1 := Column(a3);p1 := Context(p0,n1)
 
 # DIRECT(expression-rewrite): bind one ALL value in the Filter context.
 # SOURCE_CONDITIONAL: fresh-column allocation remains a premise; native-off complete-rule instances are kernel checked.
-Filter<p0 a0>(Input<t0>)|Filter<p1 a1>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);Context(n0) := p0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n1 := Column(a3);p1 := Context(p0,n1);a1 := ScalarDeps(p1)
+Filter<p0 a0>(Input<t0>)|Filter<p1 ScalarDeps(p1)>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(p0,a3);DepsDisjoint(a4,a3);Context(n0) := p0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n1 := Column(a3);p1 := Context(p0,n1)
 
 # Extract an aggregate argument with the same deferred Bind context; ScalarDeps
 # derives the target inputs. Freshness protects other arguments and grouping keys.
 # Rocq checks restored aggregate arguments, including a selected column on
 # a nullable multi-column Apply. Physical demand and reuse remain unproved.
-Agg<a0 a1 a9 f0 s0 p0>(Input<t0>)|Agg<a0 a8 a9 f1 s0 p0>(Bind<n0 a5>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a5);DepsDisjoint(a4,a5);Context(n0) := f0;Subquery(a5,t2) := n0;n1 := Column(a5);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
+Agg<a0 a1 a9 f0 s0 p0>(Input<t0>)|Agg<a0 ScalarDeps(f1) a9 f1 s0 p0>(Bind<n0 a5>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a5);DepsDisjoint(a4,a5);Context(n0) := f0;Subquery(a5,t2) := n0;n1 := Column(a5);f1 := Context(f0,n1)
 
 # Deferred existential values preserve the complete aggregate context and grouping metadata.
 # Rocq checks restored EXISTS and NOT EXISTS instances. Physical allocation is unproved.
-Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a0 a8 a12 f1 s0 p0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);Context(n0) := f0;BoolValue(p2) := n0;Exists(t2) := p2;n1 := Column(a3);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
+Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a0 ScalarDeps(f1) a12 f1 s0 p0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);Context(n0) := f0;BoolValue(p2) := n0;Exists(t2) := p2;n1 := Column(a3);f1 := Context(f0,n1)
 
-Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a0 a8 a12 f1 s0 p0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);Context(n0) := f0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n1 := Column(a3);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
+Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a0 ScalarDeps(f1) a12 f1 s0 p0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);Context(n0) := f0;BoolValue(p2) := n0;Not(p3) := p2;Exists(t2) := p3;n1 := Column(a3);f1 := Context(f0,n1)
 
 # DIRECT(expression-rewrite): bind one ANY value in the Agg context.
 # Rocq checks restored argument instances. Physical allocation and execution remain unproved.
-Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a0 a8 a12 f1 s0 p0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);Context(n0) := f0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n1 := Column(a3);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
+Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a0 ScalarDeps(f1) a12 f1 s0 p0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);Context(n0) := f0;BoolValue(p2) := n0;Any(c0,v0,a20,t2) := p2;n1 := Column(a3);f1 := Context(f0,n1)
 
 # DIRECT(expression-rewrite): bind one ALL value in the Agg context.
 # Rocq checks restored argument instances. Physical allocation and execution remain unproved.
-Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a0 a8 a12 f1 s0 p0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);Context(n0) := f0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n1 := Column(a3);f1 := Context(f0,n1);a8 := ScalarDeps(f1)
+Agg<a0 a1 a12 f0 s0 p0>(Input<t0>)|Agg<a0 ScalarDeps(f1) a12 f1 s0 p0>(Bind<n0 a3>(Input<t0>))|OutputAttrs(a4,t0);DepsDisjoint(a1,a3);DepsDisjoint(a4,a3);Context(n0) := f0;BoolValue(p2) := n0;All(c0,v0,a20,t2) := p2;n1 := Column(a3);f1 := Context(f0,n1)
 
 # Retired legacy_hash=c602af3fe55f92f7: the generic Unique(input, attrs) dedup rule
 # below retains the complete Join, including its residual ON, without rebuilding it.
@@ -776,7 +776,7 @@ Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(InnerJoin<p0 a1 a2>(Pro
 Filter<p0 a0>(Union<a1 s0 a2 a3>(Input<t0>,Input<t1>))|Union<a1 s0 a1 a1>(Filter<p0 a0>(Proj<a2 s0>(Input<t0>)),Filter<p0 a0>(Proj<a3 s0>(Input<t1>)))|AttrsSub(a0,a1);Deterministic(p0);ErrorFree(p0)
 
 # DIRECT(expression-rewrite): replace a filter alias from any projection slot with its input column.
-Filter<p0 a0>(Compute<e0 a1 s0>(Input<t0>))|Filter<p1 a5>(Compute<e0 a1 s0>(Input<t0>))|ExprConcat(e3,e4) := e0;Item(n0,a2,e2) := e4;Column(a3) := n0;Context(n1) := p0;Column(a2) := n1;p1 := Context(p0,n0);a5 := ScalarDeps(p1);OutputAttrs(a6,t0);DepsDisjoint(a6,a2);AttrsSub(a3,t0);AttrsSub(a2,a0)
+Filter<p0 a0>(Compute<e0 a1 s0>(Input<t0>))|Filter<p1 ScalarDeps(p1)>(Compute<e0 a1 s0>(Input<t0>))|ExprConcat(e3,e4) := e0;Item(n0,a2,e2) := e4;Column(a3) := n0;Context(n1) := p0;Column(a2) := n1;p1 := Context(p0,n0);OutputAttrs(a6,t0);DepsDisjoint(a6,a2);AttrsSub(a3,t0);AttrsSub(a2,a0)
 
 # Distribute a deterministic, error-free filter over INTERSECT ALL on the common output columns.
 Filter<p0 a0>(Intersect<a1 s0 a2 a3>(Input<t0>,Input<t1>))|Intersect<a1 s0 a1 a1>(Filter<p0 a0>(Proj<a2 s0>(Input<t0>)),Filter<p0 a0>(Proj<a3 s0>(Input<t1>)))|AttrsSub(a0,a1);Deterministic(p0);ErrorFree(p0)
@@ -799,13 +799,13 @@ Compute<e0 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e0,e1) 
 ProjectSet<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e0,e1) a2 s2>(Input<t0>)|DepsDisjoint(a0,s1);AttrsUnion(a2,a0,a1);AttrsUnion(s2,s0,s1);ErrorFree(e1);Deterministic(e1)
 
 # DIRECT(expression-rewrite): move one independent local Item below the remaining projection, preserving SRF rounds and residual order.
-Compute<e5 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|Compute<e2 a2 s2>(ProjectSet<ExprConcat(Item(n0,a6,Item()),e1) a3 s3>(Input<t0>))|ExprConcat(e4,e6) := e5;Item(n0,a6,e0) := e6;e2 := ExprConcat(e4,e0);DepsDisjoint(a4,s1);DepsDisjoint(e4,a6);DepsDisjoint(e0,a6);ErrorFree(n0);Deterministic(n0);a2 := ScalarDeps(e2);a4 := ScalarDeps(n0);AttrsUnion(a3,a1,a4);OutputAttrs(a8,e2);AttrsNonEmpty(a8);SchemaFromAttrs(s2,a8);SchemaFromAttrs(s4,a6);AttrsUnion(s3,s4,s1)
+Compute<e5 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|Compute<e2 ScalarDeps(e2) s2>(ProjectSet<ExprConcat(Item(n0,a6,Item()),e1) a3 s3>(Input<t0>))|ExprConcat(e4,e6) := e5;Item(n0,a6,e0) := e6;e2 := ExprConcat(e4,e0);DepsDisjoint(a4,s1);DepsDisjoint(e4,a6);DepsDisjoint(e0,a6);ErrorFree(n0);Deterministic(n0);a4 := ScalarDeps(n0);AttrsUnion(a3,a1,a4);OutputAttrs(a8,e2);AttrsNonEmpty(a8);SchemaFromAttrs(s2,a8);SchemaFromAttrs(s4,a6);AttrsUnion(s3,s4,s1)
 
 # Move the independent set calls together and retain the total scalar suffix that reads lower outputs.
 ProjectSet<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|Compute<e2 a3 s3>(ProjectSet<ExprConcat(e4,e1) a7 s7>(Input<t0>))|ExprConcat(e4,e2) := e0;a3 := ScalarDeps(e2);a4 := ScalarDeps(e4);OutputAttrs(a5,e2);AttrsIntersect(a8,a3,s1);AttrsNonEmpty(a8);SchemaFromAttrs(s3,a5);OutputAttrs(a6,e4);SchemaFromAttrs(s4,a6);AttrsUnion(a7,a4,a1);AttrsUnion(s7,s4,s1);DepsDisjoint(a4,s1);ErrorFree(e1);Deterministic(e1);ErrorFree(e2);Deterministic(e2)
 
 # DIRECT(expression-rewrite): carry independent total scalar fields across adjacent set expansions while retaining both call groups and the other scalar fields in order.
-ProjectSet<e0 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|ProjectSet<e6 a2 s2>(ProjectSet<ExprConcat(e1,e3) a3 s3>(Input<t0>))|ExprConcat(e2,e5) := e0;ExprConcat(e7,e9) := e5;ExprConcat(e3,e4) := e9;e10 := ExprConcat(e7,e4);e6 := ExprConcat(e2,e10);ErrorFree(e7);Deterministic(e7);ErrorFree(e4);Deterministic(e4);a9 := ScalarDeps(e2);a10 := ScalarDeps(e10);AttrsUnion(a2,a9,a10);OutputAttrs(a8,e2);SchemaFromAttrs(s5,a8);OutputAttrs(a11,e10);SchemaFromAttrs(s6,a11);AttrsUnion(s2,s5,s6);a4 := ScalarDeps(e3);DepsDisjoint(a4,s1);ErrorFree(e3);Deterministic(e3);OutputAttrs(a6,e3);AttrsNonEmpty(a6);SchemaFromAttrs(s4,a6);AttrsUnion(a3,a1,a4);AttrsUnion(s3,s1,s4)
+ProjectSet<e0 a0 s0>(ProjectSet<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e2,e10) a2 s2>(ProjectSet<ExprConcat(e1,e3) a3 s3>(Input<t0>))|ExprConcat(e2,e5) := e0;ExprConcat(e7,e9) := e5;ExprConcat(e3,e4) := e9;e10 := ExprConcat(e7,e4);ErrorFree(e7);Deterministic(e7);ErrorFree(e4);Deterministic(e4);a9 := ScalarDeps(e2);a10 := ScalarDeps(e10);AttrsUnion(a2,a9,a10);OutputAttrs(a8,e2);SchemaFromAttrs(s5,a8);OutputAttrs(a11,e10);SchemaFromAttrs(s6,a11);AttrsUnion(s2,s5,s6);a4 := ScalarDeps(e3);DepsDisjoint(a4,s1);ErrorFree(e3);Deterministic(e3);OutputAttrs(a6,e3);AttrsNonEmpty(a6);SchemaFromAttrs(s4,a6);AttrsUnion(a3,a1,a4);AttrsUnion(s3,s1,s4)
 
 # Keep arm evaluation in order. Only the removed grouping comparison must be total.
 Proj*<a0 s0>(Union<a0 s1 a1 a2>(Input<t0>,Proj*<a2 s2>(Union<a2 s3 a3 a4>(Input<t1>,Input<t2>))))|Proj*<a0 s0>(Union<a0 s1 a1 a2>(Input<t0>,Union<a2 s3 a3 a4>(Input<t1>,Input<t2>)))|p0 := NullSafeEq(a2,a2);ErrorFree(p0)
@@ -821,10 +821,10 @@ InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|InnerJoin<p1 a3 a8>(Bind<n0 a2>(Input<t
 InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>)|InnerJoin<p1 a7 a4>(Input<t0>,Bind<n0 a2>(Input<t1>))|Context(n0) := p0;Subquery(a2,t2) := n0;n1 := Column(a2);p1 := Context(p0,n1);a6 := ScalarDeps(p1);AttrsIntersect(a7,a6,t0);AttrsIntersect(a8,a6,t1);AttrsUnion(a4,a8,a2);a9 := ScalarDeps(n0);AttrsSub(a9,t1);DepsDisjoint(p0,a2);OutputAttrs(a10,t0);OutputAttrs(a11,t1);DepsDisjoint(a10,a2);DepsDisjoint(a11,a2);ErrorFree(n0);Deterministic(n0)
 
 # Select a total scalar value for ordinary Apply. Check cardinality before DISTINCT.
-Compute<e0 a0 s0>(Input<t0>)|Compute<e1 a1 s0>(LeftApply(Input<t0>,Proj*<a2 s2>(Input<t3>)))|Context(n0) := e0;Subquery(a2,t3) := n0;SchemaFromAttrs(s2,a2);n1 := Column(a2);e1 := Context(e0,n1);a1 := ScalarDeps(e1);OutputAttrs(a4,t0);OutputAttrs(a5,t3);DepsDisjoint(a4,a5);DepsDisjoint(e0,a5);ErrorFree(n0);Deterministic(n0)
+Compute<e0 a0 s0>(Input<t0>)|Compute<e1 ScalarDeps(e1) s0>(LeftApply(Input<t0>,Proj*<a2 s2>(Input<t3>)))|Context(n0) := e0;Subquery(a2,t3) := n0;SchemaFromAttrs(s2,a2);n1 := Column(a2);e1 := Context(e0,n1);OutputAttrs(a4,t0);OutputAttrs(a5,t3);DepsDisjoint(a4,a5);DepsDisjoint(e0,a5);ErrorFree(n0);Deterministic(n0)
 
 # DIRECT(expression-rewrite): keep dependent set calls together and move only independent total scalar fields.
-ProjectSet<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|ProjectSet<e6 a2 s2>(Compute<ExprConcat(e1,e3) a3 s3>(Input<t0>))|ExprConcat(e2,e5) := e0;ExprConcat(e7,e9) := e5;ExprConcat(e3,e4) := e9;e10 := ExprConcat(e7,e4);e6 := ExprConcat(e2,e10);ErrorFree(e7);Deterministic(e7);ErrorFree(e4);Deterministic(e4);a9 := ScalarDeps(e2);a10 := ScalarDeps(e10);AttrsUnion(a2,a9,a10);OutputAttrs(a8,e2);SchemaFromAttrs(s5,a8);OutputAttrs(a11,e10);SchemaFromAttrs(s6,a11);AttrsUnion(s2,s5,s6);a4 := ScalarDeps(e3);DepsDisjoint(a4,s1);ErrorFree(e3);Deterministic(e3);OutputAttrs(a6,e3);AttrsNonEmpty(a6);SchemaFromAttrs(s4,a6);AttrsUnion(a3,a1,a4);AttrsUnion(s3,s1,s4);AttrsIntersect(a12,a9,s1);AttrsNonEmpty(a12);ErrorFree(e1);Deterministic(e1)
+ProjectSet<e0 a0 s0>(Compute<e1 a1 s1>(Input<t0>))|ProjectSet<ExprConcat(e2,e10) a2 s2>(Compute<ExprConcat(e1,e3) a3 s3>(Input<t0>))|ExprConcat(e2,e5) := e0;ExprConcat(e7,e9) := e5;ExprConcat(e3,e4) := e9;e10 := ExprConcat(e7,e4);ErrorFree(e7);Deterministic(e7);ErrorFree(e4);Deterministic(e4);a9 := ScalarDeps(e2);a10 := ScalarDeps(e10);AttrsUnion(a2,a9,a10);OutputAttrs(a8,e2);SchemaFromAttrs(s5,a8);OutputAttrs(a11,e10);SchemaFromAttrs(s6,a11);AttrsUnion(s2,s5,s6);a4 := ScalarDeps(e3);DepsDisjoint(a4,s1);ErrorFree(e3);Deterministic(e3);OutputAttrs(a6,e3);AttrsNonEmpty(a6);SchemaFromAttrs(s4,a6);AttrsUnion(a3,a1,a4);AttrsUnion(s3,s1,s4);AttrsIntersect(a12,a9,s1);AttrsNonEmpty(a12);ErrorFree(e1);Deterministic(e1)
 
 # Merge a NULL-rejecting filter into the ON of a scalar Apply. Require an
 # outer key so grouped decorrelation can consume the result. Without a key,

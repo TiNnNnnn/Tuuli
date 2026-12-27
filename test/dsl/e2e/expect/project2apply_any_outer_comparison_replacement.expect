@@ -24,8 +24,8 @@
       "policy": "isolate_project2apply_scalar_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"46996715864e3b17\""
+        "\"status\":\"applied\",\"rule_hash\":\"7534bf1344762e68\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d6667fb1b52214db\""
       ],
       "not_contains": [
         "Falling back to Postgres"

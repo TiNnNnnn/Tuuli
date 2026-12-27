@@ -10,10 +10,10 @@
       "policy": "isolate_intersectall2semijoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"6e8399acbb7e595e\""
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"570742ca83737410\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"6e8399acbb7e595e\""
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\""
       ],
       "alternative": [
         "CXformImplementSetOp"

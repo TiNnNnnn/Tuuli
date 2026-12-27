@@ -25,7 +25,7 @@
       "policy": "isolate_project2apply_scalar_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"1a41425d7cf3a7a0\"",
+        "\"status\":\"applied\",\"rule_hash\":\"7534bf1344762e68\"",
         "SubPlan 1",
         "SubPlan 2",
         "v = o.deptno"

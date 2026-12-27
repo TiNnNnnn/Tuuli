@@ -80,7 +80,7 @@
         "\"status\":\"match_rejected\",\"rule_hash\":\"0540d2b0977c32cd\"",
         "\"status\":\"applied_rbo\",\"rule_hash\":\"a261a04c12ff6cb5\"",
         "\"status\":\"applied_rbo\",\"rule_hash\":\"41f0464b2d141f50\"",
-        "\"src_rule\":\"26de667d21abf6c0\",\"dst_rule\":\"1c5b4254018fe892\",\"target_path\":\"r\"",
+        "\"src_rule\":\"26de667d21abf6c0\",\"dst_rule\":\"e70fca3ced2f8b42\",\"target_path\":\"r\"",
         "\"placement\":\"rbo\"",
         "\"order\":\"bottom_up\""
       ],
