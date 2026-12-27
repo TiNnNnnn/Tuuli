@@ -78,14 +78,14 @@
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
         "\"status\":\"applied\",\"rule_hash\":\"7e18a3a4655ab5ef\"",
-        "\"status\":\"applied\",\"rule_hash\":\"eea83e82eb094962\"",
+        "\"status\":\"applied\",\"rule_hash\":\"07512ca9e20e1f19\"",
         "Filter: (a > 1)"
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
           "src_rule": "7e18a3a4655ab5ef",
-          "dst_rule": "eea83e82eb094962",
+          "dst_rule": "07512ca9e20e1f19",
           "relation": "memo_consumes",
           "src_target_path": "r/0",
           "dst_binding_path": "r",
@@ -94,7 +94,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "eea83e82eb094962",
+          "rule_hash": "07512ca9e20e1f19",
           "route_sequence": 10,
           "source_fingerprint": "824bfd376fbc6bd6",
           "target_fingerprint": "f29359bf52eb01df",

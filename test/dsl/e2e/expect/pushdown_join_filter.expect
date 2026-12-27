@@ -94,7 +94,6 @@
         "CXformSimplifySelectWithSubquery",
         "CXformSelect2Apply"
       ],
-      "stats_experiment": "join_filter_output_route.yaml",
       "native_observation": "exact_tree",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
@@ -111,7 +110,8 @@
       "rule_source_routes": [
         {
           "rule_hash": "b6be8143b8d468e1",
-          "route_sequence": 13,
+          "source_fingerprint": "77425a2da6739a02",
+          "target_fingerprint": "6cd91dd683649a3e",
           "operators": [
             "CLogicalSelect",
             "CLogicalInnerJoin",

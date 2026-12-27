@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "0fab0293bf556f94",
-      "eea83e82eb094962"
+      "07512ca9e20e1f19"
     ],
     "excluded_native_domains": [
       "Right-side or outer reads, volatile or potentially failing evaluations",
@@ -69,7 +69,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
-        "\"status\":\"applied\",\"rule_hash\":\"eea83e82eb094962\"",
+        "\"status\":\"applied\",\"rule_hash\":\"07512ca9e20e1f19\"",
         "Hash Left Join",
         "Filter: (a > 1)"
       ],
@@ -80,7 +80,7 @@
         {
           "scheduler": "cbo",
           "src_rule": "0fab0293bf556f94",
-          "dst_rule": "eea83e82eb094962",
+          "dst_rule": "07512ca9e20e1f19",
           "relation": "input_exposes",
           "dst_binding_path": "r/0",
           "to_captured_candidate": true
@@ -92,7 +92,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "eea83e82eb094962",
+          "rule_hash": "07512ca9e20e1f19",
           "route_sequence": 4,
           "source_fingerprint": "d4dd391b26425dd3",
           "target_fingerprint": "8f518f2f2c36d235",

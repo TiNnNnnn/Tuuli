@@ -13,12 +13,12 @@
       "contains": [
         "Optimizer: pg_orca",
         "Filter: (r.v IS NULL)",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"eea83e82eb094962\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"07512ca9e20e1f19\"",
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"eea83e82eb094962\""
+        "\"status\":\"applied\",\"rule_hash\":\"07512ca9e20e1f19\""
       ]
     }
   ],
