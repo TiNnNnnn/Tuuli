@@ -12,12 +12,12 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"7e18a3a4655ab5ef\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"4fb244e59940b87c\"",
         "\"failed_constraint\":\"ErrorFree\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"7e18a3a4655ab5ef\""
+        "\"status\":\"applied\",\"rule_hash\":\"4fb244e59940b87c\""
       ]
     }
   ],

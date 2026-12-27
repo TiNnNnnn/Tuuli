@@ -16,13 +16,13 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
-        "\"status\":\"applied\",\"rule_hash\":\"7e18a3a4655ab5ef\""
+        "\"status\":\"applied\",\"rule_hash\":\"4fb244e59940b87c\""
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
           "src_rule": "0fab0293bf556f94",
-          "dst_rule": "7e18a3a4655ab5ef",
+          "dst_rule": "4fb244e59940b87c",
           "relation": "input_exposes",
           "dst_binding_path": "r/0",
           "to_captured_candidate": true
@@ -34,7 +34,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "7e18a3a4655ab5ef",
+          "rule_hash": "4fb244e59940b87c",
           "route_sequence": 8,
           "source_fingerprint": "a963ccddcc1f5c9c",
           "target_fingerprint": "ae2dd5cbe6c936f4",
@@ -77,14 +77,14 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
-        "\"status\":\"applied\",\"rule_hash\":\"7e18a3a4655ab5ef\"",
+        "\"status\":\"applied\",\"rule_hash\":\"4fb244e59940b87c\"",
         "\"status\":\"applied\",\"rule_hash\":\"07512ca9e20e1f19\"",
         "Filter: (a > 1)"
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "7e18a3a4655ab5ef",
+          "src_rule": "4fb244e59940b87c",
           "dst_rule": "07512ca9e20e1f19",
           "relation": "memo_consumes",
           "src_target_path": "r/0",
