@@ -43,6 +43,13 @@ def native_server_abi():
             "word_size": int(word_size[1])}
 
 
+def _require_receipt(path, fields):
+    receipt = json.loads((path / "receipt.json").read_text(encoding="utf-8"))
+    for field, value in {**fields, "kernel_checked": True}.items():
+        if field not in receipt or type(receipt[field]) is not type(value) or receipt[field] != value:
+            raise ValueError(f"kernel receipt does not establish {field}={value!r} for {path.name}")
+
+
 def check_native_routes(expected: dict[str, object], output: str, destination: pathlib.Path) -> int:
     """Check all occurrences selected by the expectation, including their actual target."""
     receipt_fields = expected.get("native_receipt_fields", {})
@@ -184,15 +191,13 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
                                   **({"observe_outputs": True} if observation in ("source_outputs", "dsl_source_outputs", "sql_value_outputs") else {}),
                                   **({"execution_model": "ROW_STREAM"} if observation == "source_row_stream" else {}))
         if receipt_fields:
-            receipt = json.loads((path / "receipt.json").read_text(encoding="utf-8"))
-            for field, value in {**receipt_fields, "kernel_checked": True}.items():
-                if field not in receipt or type(receipt[field]) is not type(value) or receipt[field] != value:
-                    raise ValueError(f"kernel receipt does not establish {field}={value!r} for {path.name}")
+            _require_receipt(path, receipt_fields)
         if "grouped_candidate" in occurrence:
             from native_presence import check_grouped_presence
             grouped = occurrence["grouped_candidate"]
             folder = path / f"grouped-{grouped['candidate_sequence']}"
             check_grouped_presence(occurrence["target_snapshot"], grouped["target_snapshot"], folder)
+            _require_receipt(folder, {"observation": "grouped_presence", "correlated_reads_checked": True})
             checked += 1
         checked += 1
     if not checked:

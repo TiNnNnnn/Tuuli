@@ -11,18 +11,56 @@
         "CXformSimplifySelectWithSubquery"
       ],
       "policy": "isolate_project2apply_scalar_direct.policy",
+      "native_observation": "deferred_rule",
+      "native_grouped_presence": true,
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\"",
         "CLogicalLeftOuterCorrelatedApply (Reqd Inner Cols:",
-        "CLogicalLeftOuterApply (Reqd Inner Cols:"
+        "CLogicalLeftOuterApply (Reqd Inner Cols:",
+        "Group Key: o.id, (true)"
       ],
       "not_contains": [
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "SubPlan 1"
       ],
       "alternative": [
         "CXformDSLRule_Project"
-      ]
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "0219a71c9c81c36b",
+          "route_sequence": 1,
+          "source_fingerprint": "80fafa4e69c2100a",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformProject2Apply",
+          "CXformSubquery2CorrelatedApply",
+          "CXformSimplifyProjectWithSubquery",
+          "CXformSimplifySelectWithSubquery"
+        ]
+      }
     }
   ],
   "rows": {

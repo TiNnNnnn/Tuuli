@@ -1,0 +1,83 @@
+{
+  "description": "A one-row limit makes NOT EXISTS grouping safe without a table key.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "policy": "isolate_project2apply_scalar_direct.policy",
+      "native_observation": "deferred_rule",
+      "native_grouped_presence": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"28c2c7b9b90ea3d1\"",
+        "CLogicalLeftOuterCorrelatedApply (Reqd Inner Cols:",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:",
+        "Group Key: dsl_eq_left.k, (true)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "SubPlan 1"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "28c2c7b9b90ea3d1",
+          "route_sequence": 3,
+          "source_fingerprint": "00a066ff373f0b4b",
+          "operators": [
+            "CLogicalProject",
+            "CLogicalLimit",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalLimit",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformProject2Apply",
+          "CXformSubquery2CorrelatedApply",
+          "CXformSimplifyProjectWithSubquery",
+          "CXformSimplifySelectWithSubquery"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "policy": "isolate_project2apply_scalar_direct.policy",
+    "output": [
+      "3,t"
+    ],
+    "postgres_output": [
+      "3,t"
+    ]
+  }
+}

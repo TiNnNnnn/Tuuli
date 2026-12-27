@@ -770,6 +770,15 @@ class TraceFrameworkTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source changed"):
                 draft_replacement(None, "SELECT 1", plans, 2)
 
+    def test_grouped_receipt_requires_correlated_read_evidence(self):
+        from native_checks import _require_receipt
+        with tempfile.TemporaryDirectory() as directory:
+            folder = Path(directory)
+            for evidence in ({}, {"correlated_reads_checked": 1}, {"correlated_reads_checked": False}):
+                (folder / "receipt.json").write_text(json.dumps({"kernel_checked": True, **evidence}))
+                with self.assertRaisesRegex(ValueError, "correlated_reads_checked"):
+                    _require_receipt(folder, {"correlated_reads_checked": True})
+
     def test_grouped_candidate_must_share_one_rule_application(self):
         from native_routes import match_routes
         pattern = {"rule_hash": "example", "operators": ["owner"], "candidate_sequence": 1}
