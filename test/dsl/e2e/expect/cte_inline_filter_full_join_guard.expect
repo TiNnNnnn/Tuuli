@@ -1,0 +1,44 @@
+{
+  "description": "A predicate accepting a NULL left key must retain the unmatched right row of the inlined full join.",
+  "plans": [
+    {
+      "name": "null_accepting",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "isolate_cte_filter_full_join.policy",
+      "outer_join_reduction": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"b5350e8542d23fbe\"",
+        "\"failed_constraint\":\"PredicateNullRejecting\"",
+        "Hash Full Join",
+        "Filter: (l.k IS NULL)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"b5350e8542d23fbe\"",
+        "\"status\":\"applied\",\"rule_hash\":\"07512ca9e20e1f19\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect",
+      "CXformExpandFullOuterJoin"
+    ],
+    "policy": "isolate_cte_filter_full_join.policy",
+    "outer_join_reduction": false,
+    "output": [
+      ",4"
+    ],
+    "postgres_output": [
+      ",4"
+    ]
+  }
+}

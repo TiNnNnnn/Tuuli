@@ -1,0 +1,307 @@
+{
+  "description": "Remove unmatched right rows from an inlined full join and push the rejecting filter into the preserved input.",
+  "replacement": {
+    "xforms": [
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "scope": "A left-local NULL-rejecting filter on one of two consumers of a safe full outer join with inlining enabled",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0fab0293bf556f94",
+      "b5350e8542d23fbe",
+      "07512ca9e20e1f19"
+    ],
+    "excluded_native_domains": [
+      "NULL-accepting filters, predicates reading right or outer columns, volatile or potentially failing evaluations"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformExpandFullOuterJoin"
+      ],
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        {
+          "xform": "CXformInlineCTEConsumerUnderSelect",
+          "tree": [
+            "+--CLogicalLeftOuterJoin",
+            "   |--CLogicalSelect",
+            "   |  |--CLogicalGet",
+            "   |  +--CScalarCmp",
+            "   |     |--CScalarIdent",
+            "   |     +--CScalarConst",
+            "   |--CLogicalGet",
+            "   +--CScalarCmp",
+            "      |--CScalarIdent",
+            "      +--CScalarIdent"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "isolate_cte_filter_full_join.policy",
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformExpandFullOuterJoin"
+      ],
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "outer_join_reduction": false,
+      "not_contains": [
+        "Xform: CXformInlineCTEConsumer\n",
+        "Xform: CXformInlineCTEConsumerUnderSelect\n"
+      ]
+    },
+    {
+      "name": "inline_execution",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformExpandFullOuterJoin",
+        "CXformCTEAnchor2Sequence"
+      ],
+      "policy": "isolate_cte_filter_full_join.policy",
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "outer_join_reduction": false,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Right Join",
+        "Filter: (k >= 2)",
+        "Hash Full Join"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "CTE Scan"
+      ]
+    },
+    {
+      "name": "reduce_full",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "isolate_cte_filter_full_join.policy",
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "outer_join_reduction": false,
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "b5350e8542d23fbe",
+          "relation": "input_exposes",
+          "src_target_path": "r",
+          "dst_binding_path": "r/0",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "b5350e8542d23fbe",
+          "source_fingerprint": "f0bf1cc1307b17c2",
+          "target_fingerprint": "311db8dbfff8205a",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalFullOuterJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformExpandFullOuterJoin"
+      ],
+      "policy": "isolate_cte_filter_full_join.policy",
+      "cte_inlining": true,
+      "cte_inlining_bound": 64,
+      "outer_join_reduction": false,
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "b5350e8542d23fbe",
+          "dst_rule": "07512ca9e20e1f19",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        {
+          "xform": "CXformDSLRule_Select",
+          "tree": [
+            "+--CLogicalLeftOuterJoin",
+            "   |--CLogicalSelect",
+            "   |  |--CLogicalGet",
+            "   |  +--CScalarCmp",
+            "   |     |--CScalarIdent",
+            "   |     +--CScalarConst",
+            "   |--CLogicalGet",
+            "   +--CScalarCmp",
+            "      |--CScalarIdent",
+            "      +--CScalarIdent"
+          ]
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "07512ca9e20e1f19",
+          "source_fingerprint": "311db8dbfff8205a",
+          "target_fingerprint": "80d619e9216bca6a",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect",
+      "CXformExpandFullOuterJoin",
+      "CXformCTEAnchor2Sequence"
+    ],
+    "policy": "isolate_cte_filter_full_join.policy",
+    "cte_inlining": true,
+    "cte_inlining_bound": 64,
+    "outer_join_reduction": false,
+    "output": [
+      "0,2,2",
+      "0,2,2",
+      "0,3,",
+      "1,1,1",
+      "1,1,1",
+      "1,2,2",
+      "1,2,2",
+      "1,3,",
+      "1,,4"
+    ],
+    "postgres_output": [
+      "0,2,2",
+      "0,2,2",
+      "0,3,",
+      "1,1,1",
+      "1,1,1",
+      "1,2,2",
+      "1,2,2",
+      "1,3,",
+      "1,,4"
+    ]
+  },
+  "rule_subset_check": {
+    "candidates": [
+      "0fab0293bf556f94",
+      "b5350e8542d23fbe",
+      "07512ca9e20e1f19"
+    ],
+    "minimal_for_operator": {
+      "CLogicalLeftOuterJoin": [
+        [
+          "0fab0293bf556f94",
+          "b5350e8542d23fbe",
+          "07512ca9e20e1f19"
+        ]
+      ]
+    },
+    "require_matching_tree": true
+  }
+}
