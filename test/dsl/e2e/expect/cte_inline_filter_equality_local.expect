@@ -1,0 +1,358 @@
+{
+  "description": "Push the local predicate into the right input and use the cross-input equality as a join key.",
+  "replacement": {
+    "xforms": [
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "scope": "A safe right-local predicate and a cross-input equality over duplicate-bearing inner join inputs after CTE inlining",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "0fab0293bf556f94",
+      "26de667d21abf6c0",
+      "0cb77ff9d34e1b5c",
+      "932a750ed84babe9"
+    ],
+    "excluded_native_domains": [
+      "Correlated predicates, predicates that can fail, and volatile evaluation"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInnerJoinCommutativity"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        {
+          "xform": "CXformInlineCTEConsumerUnderSelect",
+          "tree": [
+            "+--CLogicalInnerJoin",
+            "   |--CLogicalGet",
+            "   |--CLogicalSelect",
+            "   |  |--CLogicalGet",
+            "   |  +--CScalarCmp",
+            "   |     |--CScalarIdent",
+            "   |     +--CScalarConst",
+            "   +--CScalarBoolOp",
+            "      |--CScalarCmp",
+            "      |  |--CScalarIdent",
+            "      |  +--CScalarIdent",
+            "      +--CScalarCmp",
+            "         |--CScalarIdent",
+            "         +--CScalarIdent"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInnerJoinCommutativity"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformInlineCTEConsumerUnderSelect"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformInnerJoinCommutativity"
+      ],
+      "not_contains": [
+        "Xform: CXformInlineCTEConsumer\n",
+        "Xform: CXformInlineCTEConsumerUnderSelect\n"
+      ]
+    },
+    {
+      "name": "without_split",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformInnerJoinCommutativity"
+      ],
+      "policy": "isolate_cte_join_equality.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"932a750ed84babe9\"",
+        "\"failed_constraint\":\"CorrelationEquality\"",
+        "Filter: ((b = a) AND (b > 1))"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"932a750ed84babe9\"",
+        "Hash Cond:"
+      ]
+    },
+    {
+      "name": "split",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformInnerJoinCommutativity"
+      ],
+      "policy": "isolate_cte_filter_equality_local.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Cond: (l.b = r.a)",
+        "Join Filter: (l.a < r.a)",
+        "Filter: (b > 1)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0fab0293bf556f94",
+          "dst_rule": "26de667d21abf6c0",
+          "relation": "input_exposes",
+          "src_target_path": "r",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "26de667d21abf6c0",
+          "source_fingerprint": "c082712320429e2a",
+          "target_fingerprint": "a25d579c1462b520",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    },
+    {
+      "name": "push_right",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformInnerJoinCommutativity"
+      ],
+      "policy": "isolate_cte_filter_equality_local.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Cond: (l.b = r.a)",
+        "Join Filter: (l.a < r.a)",
+        "Filter: (b > 1)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "26de667d21abf6c0",
+          "dst_rule": "0cb77ff9d34e1b5c",
+          "relation": "memo_consumes",
+          "src_target_path": "r/0",
+          "dst_binding_path": "r",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        "CXformDSLRule_Select"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "0cb77ff9d34e1b5c",
+          "source_fingerprint": "6caeb04ad5a994f1",
+          "target_fingerprint": "67f87f6d98592c3d",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    },
+    {
+      "name": "replacement",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect",
+        "CXformInnerJoinCommutativity"
+      ],
+      "policy": "isolate_cte_filter_equality_local.policy",
+      "native_observation": "exact_tree",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Cond: (l.b = r.a)",
+        "Join Filter: (l.a < r.a)",
+        "Filter: (b > 1)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "0cb77ff9d34e1b5c",
+          "dst_rule": "932a750ed84babe9",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r/0",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_CTEConsumer",
+        {
+          "xform": "CXformDSLRule_Select",
+          "tree": [
+            "+--CLogicalInnerJoin",
+            "   |--CLogicalGet",
+            "   |--CLogicalSelect",
+            "   |  |--CLogicalGet",
+            "   |  +--CScalarCmp",
+            "   |     |--CScalarIdent",
+            "   |     +--CScalarConst",
+            "   +--CScalarBoolOp",
+            "      |--CScalarCmp",
+            "      |  |--CScalarIdent",
+            "      |  +--CScalarIdent",
+            "      +--CScalarCmp",
+            "         |--CScalarIdent",
+            "         +--CScalarIdent"
+          ]
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "932a750ed84babe9",
+          "source_fingerprint": "cd4a1cacf2bec354",
+          "target_fingerprint": "3e512e72f51a76ab",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect",
+      "CXformInnerJoinCommutativity"
+    ],
+    "policy": "isolate_cte_filter_equality_local.policy",
+    "output": [
+      "1,2,2,2",
+      "1,2,2,2",
+      "1,2,2,2"
+    ],
+    "postgres_output": [
+      "1,2,2,2",
+      "1,2,2,2",
+      "1,2,2,2"
+    ]
+  },
+  "rule_subset_check": {
+    "candidates": [
+      "0fab0293bf556f94",
+      "26de667d21abf6c0",
+      "0cb77ff9d34e1b5c",
+      "932a750ed84babe9"
+    ],
+    "minimal_for_operator": {
+      "CLogicalInnerJoin": [
+        [
+          "0fab0293bf556f94",
+          "26de667d21abf6c0",
+          "0cb77ff9d34e1b5c",
+          "932a750ed84babe9"
+        ]
+      ]
+    },
+    "require_matching_tree": true
+  }
+}
