@@ -12,7 +12,7 @@
       "Right inputs whose evaluation can raise an error"
     ],
     "dsl_rule_hashes": [
-      "47620430de058007",
+      "7f077400f818262a",
       "0fab0293bf556f94",
       "8cbde18bc619406e"
     ]
@@ -85,7 +85,7 @@
       "policy": "isolate_fulljoin_false_leftjoin.policy",
       "cte_inlining": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\""
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"8cbde18bc619406e\""
@@ -109,7 +109,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\"",
+        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\"",
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
         "\"status\":\"applied\",\"rule_hash\":\"8cbde18bc619406e\""
       ],
@@ -123,7 +123,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "47620430de058007",
+          "src_rule": "7f077400f818262a",
           "dst_rule": "8cbde18bc619406e",
           "target_path": "r/0/0/0",
           "dst_binding_path": "r",
@@ -193,7 +193,7 @@
       "policy": "join_search.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\""
       ],
       "alternative": [
         "CXformCTEAnchor2Sequence"

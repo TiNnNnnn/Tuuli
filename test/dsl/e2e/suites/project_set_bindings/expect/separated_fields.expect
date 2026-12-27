@@ -45,7 +45,7 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"8d54acac7911a6fb\""
+        "\"status\":\"applied\",\"rule_hash\":\"d6a066fdaf960b7d\""
       ],
       "not_contains": [
         "Xform: CXformCollapseProject",
@@ -53,7 +53,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "8d54acac7911a6fb",
+          "rule_hash": "d6a066fdaf960b7d",
           "operators": [
             "CLogicalProject",
             "CLogicalProject",
@@ -82,7 +82,7 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"8d54acac7911a6fb\""
+        "\"status\":\"applied\",\"rule_hash\":\"d6a066fdaf960b7d\""
       ],
       "not_contains": [
         "Xform: CXformCollapseProject",
@@ -90,8 +90,8 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "8d54acac7911a6fb",
-          "dst_rule": "8d54acac7911a6fb",
+          "src_rule": "d6a066fdaf960b7d",
+          "dst_rule": "d6a066fdaf960b7d",
           "dst_binding_path": "r",
           "candidate_status": "ready_cbo",
           "relation": "memo_consumes",
@@ -101,7 +101,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "8d54acac7911a6fb",
+          "rule_hash": "d6a066fdaf960b7d",
           "operators": [
             "CLogicalProject",
             "CLogicalProject",

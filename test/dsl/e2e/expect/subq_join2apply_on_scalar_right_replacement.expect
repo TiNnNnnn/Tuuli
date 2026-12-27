@@ -7,7 +7,7 @@
     "scope": "Single total scalar aggregate in an inner join predicate correlated to the right input",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "552519057104c5d7"
+      "bc0646b5817aba67"
     ]
   },
   "plans": [
@@ -28,7 +28,7 @@
       "policy": "isolate_join_scalar_inputs.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"552519057104c5d7\""
+        "\"status\":\"applied\",\"rule_hash\":\"bc0646b5817aba67\""
       ],
       "alternative": [
         "CXformSubqJoin2Apply"
@@ -65,10 +65,10 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"552519057104c5d7\""
+        "\"status\":\"applied\",\"rule_hash\":\"bc0646b5817aba67\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"b61d4ded5d02a056\"",
+        "\"status\":\"applied\",\"rule_hash\":\"ae9d2141bf4a15aa\"",
         "Falling back to Postgres"
       ],
       "alternative": [
@@ -83,7 +83,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "552519057104c5d7",
+          "rule_hash": "bc0646b5817aba67",
           "operators": [
             "CLogicalInnerJoin",
             "CLogicalGet",

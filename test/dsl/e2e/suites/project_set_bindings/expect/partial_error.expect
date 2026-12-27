@@ -11,7 +11,7 @@
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4520d803a108680d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"63032e26274b3441\"",
         "\"status\":\"applied\"",
         "Falling back to Postgres",
         "Xform: CXformCollapseProject"

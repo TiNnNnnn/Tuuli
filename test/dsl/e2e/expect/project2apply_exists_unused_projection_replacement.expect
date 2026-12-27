@@ -7,8 +7,8 @@
     "scope": "Correlated existential values with unused failing output expressions",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "79e4a60b8b2dde2d",
-      "2b9c7665d5e8b9bb"
+      "6f0d69392f6c6a8d",
+      "f5100cbad4f0c013"
     ]
   },
   "plans": [
@@ -29,8 +29,8 @@
       "contains": [
         "Optimizer: pg_orca",
         "CScalarOp (/)",
-        "\"status\":\"applied\",\"rule_hash\":\"79e4a60b8b2dde2d\"",
-        "\"status\":\"applied\",\"rule_hash\":\"2b9c7665d5e8b9bb\""
+        "\"status\":\"applied\",\"rule_hash\":\"6f0d69392f6c6a8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f5100cbad4f0c013\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -62,8 +62,8 @@
       "contains": [
         "Optimizer: pg_orca",
         "CScalarOp (/)",
-        "\"status\":\"applied\",\"rule_hash\":\"79e4a60b8b2dde2d\"",
-        "\"status\":\"applied\",\"rule_hash\":\"2b9c7665d5e8b9bb\""
+        "\"status\":\"applied\",\"rule_hash\":\"6f0d69392f6c6a8d\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f5100cbad4f0c013\""
       ],
       "not_contains": [
         "Falling back to Postgres",

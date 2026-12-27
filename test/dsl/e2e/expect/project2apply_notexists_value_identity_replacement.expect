@@ -7,7 +7,7 @@
     "scope": "One correlated NOT EXISTS in a Project value context",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "2b9c7665d5e8b9bb"
+      "f5100cbad4f0c013"
     ]
   },
   "plans": [
@@ -28,7 +28,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"2b9c7665d5e8b9bb\""
+        "\"status\":\"applied\",\"rule_hash\":\"f5100cbad4f0c013\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -96,14 +96,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"2b9c7665d5e8b9bb\""
+        "\"status\":\"applied\",\"rule_hash\":\"f5100cbad4f0c013\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "2b9c7665d5e8b9bb",
+          "rule_hash": "f5100cbad4f0c013",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",
@@ -146,14 +146,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"2b9c7665d5e8b9bb\""
+        "\"status\":\"applied\",\"rule_hash\":\"f5100cbad4f0c013\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "2b9c7665d5e8b9bb",
+          "rule_hash": "f5100cbad4f0c013",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

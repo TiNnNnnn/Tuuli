@@ -31,7 +31,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"82032eac1dee0809\"",
+        "\"status\":\"applied\",\"rule_hash\":\"075c99e6b25bec69\"",
         "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (25)"
       ],
       "alternative": [
@@ -39,7 +39,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "82032eac1dee0809",
+          "rule_hash": "075c99e6b25bec69",
           "operators": [
             "CLogicalSelect",
             "CLogicalProject",
@@ -65,14 +65,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"82032eac1dee0809\""
+        "\"status\":\"applied\",\"rule_hash\":\"075c99e6b25bec69\""
       ],
       "alternative": [
         "CXformDSLRule_CTEConsumer"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "82032eac1dee0809",
+          "rule_hash": "075c99e6b25bec69",
           "operators": [
             "CLogicalSelect",
             "CLogicalProject",

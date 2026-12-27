@@ -10,7 +10,7 @@
       "Whole-rule native observation proof for residual predicate extraction remains pending"
     ],
     "dsl_rule_hashes": [
-      "24b3fadb6375b83f"
+      "12fae28bd56cd641"
     ]
   },
   "plans": [
@@ -35,7 +35,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "Xform: CXformDSLRule_Select",
-        "\"rule_hash\":\"24b3fadb6375b83f\""
+        "\"rule_hash\":\"12fae28bd56cd641\""
       ],
       "alternative": [
         "CXformDSLRule_Select"
@@ -62,7 +62,7 @@
       "native_observation": "deferred_rule",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"24b3fadb6375b83f\""
+        "\"status\":\"applied\",\"rule_hash\":\"12fae28bd56cd641\""
       ],
       "alternative": [
         "CXformDSLRule_Select"
@@ -73,7 +73,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "24b3fadb6375b83f",
+          "rule_hash": "12fae28bd56cd641",
           "operators": [
             "CLogicalSelect",
             "CLogicalGet",

@@ -7,7 +7,7 @@
     "scope": "A scalar read of the second column, ordered by that column alone with ties",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "c6b2138483b028a0"
+      "6bd6c7fc5cdc3810"
     ],
     "excluded_native_domains": [
       "Physical Apply row encoding and cross-frame reuse remain unverified"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"rule_hash\":\"c6b2138483b028a0\""
+        "\"rule_hash\":\"6bd6c7fc5cdc3810\""
       ],
       "alternative": [
         "CXformSequenceProject2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"status\":\"applied\",\"rule_hash\":\"c6b2138483b028a0\""
+        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c6b2138483b028a0",
+          "rule_hash": "6bd6c7fc5cdc3810",
           "route_sequence": 1,
           "source_fingerprint": "9577b576ab041cf3",
           "target_fingerprint": "e298b2b520552aba",

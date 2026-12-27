@@ -13,7 +13,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "SubPlan 1",
-        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\""
+        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -46,7 +46,7 @@
         "SubPlan 1",
         "CLogicalLeftOuterCorrelatedApply",
         "CLogicalMaxOneRow",
-        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\"",
         "\"status\":\"applied\",\"rule_hash\":\"dda6affc7d996bbc\""
       ],
       "not_contains": [
@@ -55,7 +55,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "e45925375193782a",
+          "src_rule": "f09acc64ca594d4e",
           "dst_rule": "dda6affc7d996bbc",
           "relation": "memo_consumes",
           "src_target_path": "r/0/1"

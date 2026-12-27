@@ -1,6 +1,6 @@
 # These equivalences duplicate one or both inputs. Keep their Cascades search
 # breadth explicit while leaving every non-expansive rule unbounded.
-- rule: 927b06cd533ddd48
+- rule: 1184183dca72ffcf
   budget:
     per_node: 1
     per_rule: 1

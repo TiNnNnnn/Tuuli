@@ -12,10 +12,10 @@
       ],
       "policy": "construct.policy",
       "contains": [
-        "\"status\":\"match_rejected\",\"rule_hash\":\"eb808b80935652d6\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"1c5b4254018fe892\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\"",
+        "\"status\":\"applied\",\"rule_hash\":\"1c5b4254018fe892\"",
         "Xform: CXformSelect2Apply",
         "Xform: CXformSimplifySelectWithSubquery",
         "Xform: CXformSubquery2CorrelatedApply",

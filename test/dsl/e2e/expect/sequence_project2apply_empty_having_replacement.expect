@@ -7,7 +7,7 @@
     "scope": "The scalar subquery selects MAX and tests MIN in HAVING, producing no row",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "c6b2138483b028a0"
+      "6bd6c7fc5cdc3810"
     ],
     "excluded_native_domains": [
       "Physical Apply row encoding and cross-frame reuse remain unverified"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"rule_hash\":\"c6b2138483b028a0\""
+        "\"rule_hash\":\"6bd6c7fc5cdc3810\""
       ],
       "alternative": [
         "CXformSequenceProject2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"status\":\"applied\",\"rule_hash\":\"c6b2138483b028a0\""
+        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c6b2138483b028a0",
+          "rule_hash": "6bd6c7fc5cdc3810",
           "route_sequence": 1,
           "source_fingerprint": "e940bfe16323e0df",
           "target_fingerprint": "d53431b5a2ab9411",

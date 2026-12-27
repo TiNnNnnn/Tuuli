@@ -20,7 +20,7 @@
       "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"2a403f8d75cfe226\""
+        "\"status\":\"applied\",\"rule_hash\":\"7d2a3ea5b9dc96a2\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -38,7 +38,7 @@
       "policy": "construct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"2a403f8d75cfe226\""
+        "\"status\":\"applied\",\"rule_hash\":\"7d2a3ea5b9dc96a2\""
       ],
       "not_contains": [
         "Falling back to Postgres",

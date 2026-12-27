@@ -13,13 +13,13 @@
       "policy": "isolate_expand_fulljoin.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\"",
+        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\"",
         "Append",
         "CTE Scan"
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"47620430de058007\""
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"7f077400f818262a\""
       ],
       "alternative": [
         "CXformDSLRule_FullJoin"

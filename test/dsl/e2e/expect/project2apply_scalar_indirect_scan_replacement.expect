@@ -75,7 +75,7 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\"",
         "SubPlan 1",
         "SubPlan 2",
         "id = o.id"
@@ -85,7 +85,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "e45925375193782a",
+          "rule_hash": "f09acc64ca594d4e",
           "route_sequence": 3,
           "operators": [
             "CLogicalProject",

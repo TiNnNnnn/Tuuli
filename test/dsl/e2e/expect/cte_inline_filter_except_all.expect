@@ -9,7 +9,7 @@
     "dsl_rule_hashes": [
       "0fab0293bf556f94",
       "664d050a0f389f41",
-      "82032eac1dee0809",
+      "075c99e6b25bec69",
       "710461ae5350cf1b"
     ],
     "excluded_native_domains": [
@@ -72,7 +72,7 @@
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
         "\"status\":\"applied\",\"rule_hash\":\"664d050a0f389f41\"",
-        "\"status\":\"applied\",\"rule_hash\":\"82032eac1dee0809\"",
+        "\"status\":\"applied\",\"rule_hash\":\"075c99e6b25bec69\"",
         "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\"",
         "+--CLogicalIndexOnlyGet   Index Name: (\"dsl_insub_inner_pkey\"), Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)",
         "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
@@ -88,12 +88,12 @@
         },
         {
           "src_rule": "664d050a0f389f41",
-          "dst_rule": "82032eac1dee0809",
+          "dst_rule": "075c99e6b25bec69",
           "relation": "memo_consumes",
           "src_target_path": "r/1"
         },
         {
-          "src_rule": "82032eac1dee0809",
+          "src_rule": "075c99e6b25bec69",
           "dst_rule": "710461ae5350cf1b",
           "relation": "memo_consumes",
           "src_target_path": "r"

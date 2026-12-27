@@ -40,7 +40,7 @@
       "not_contains": [
         "Xform: CXformCollapseProject",
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"8d54acac7911a6fb\""
+        "\"status\":\"applied\",\"rule_hash\":\"d6a066fdaf960b7d\""
       ]
     }
   ],

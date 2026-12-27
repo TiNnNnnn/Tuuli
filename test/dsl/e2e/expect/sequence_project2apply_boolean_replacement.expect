@@ -7,11 +7,11 @@
     "scope": "Correlated scalar, EXISTS, NOT EXISTS, ANY, and ALL values in one Window list",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "c6b2138483b028a0",
-      "3b96623c2182e139",
-      "528c2f987260a1d3",
-      "f7fdfa6e8f34afff",
-      "246bb54f8a078070"
+      "6bd6c7fc5cdc3810",
+      "a1b07f79e9ef8301",
+      "11fefe828cdba973",
+      "061e28900f9432bf",
+      "f1c84b35c9b33140"
     ],
     "excluded_native_domains": [
       "The five initial candidates do not certify every later extraction order or physical execution"
@@ -29,11 +29,11 @@
       "policy": "isolate_expand_leftjoin_stats.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"927b06cd533ddd48\",\"reason\":\"missing_input_stats\""
+        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"1184183dca72ffcf\",\"reason\":\"missing_input_stats\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"927b06cd533ddd48\""
+        "\"status\":\"applied\",\"rule_hash\":\"1184183dca72ffcf\""
       ]
     },
     {
@@ -84,15 +84,15 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Window",
-        "\"status\":\"applied\",\"rule_hash\":\"c6b2138483b028a0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"3b96623c2182e139\"",
-        "\"status\":\"applied\",\"rule_hash\":\"528c2f987260a1d3\"",
-        "\"status\":\"applied\",\"rule_hash\":\"f7fdfa6e8f34afff\"",
-        "\"status\":\"applied\",\"rule_hash\":\"246bb54f8a078070\""
+        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\"",
+        "\"status\":\"applied\",\"rule_hash\":\"a1b07f79e9ef8301\"",
+        "\"status\":\"applied\",\"rule_hash\":\"11fefe828cdba973\"",
+        "\"status\":\"applied\",\"rule_hash\":\"061e28900f9432bf\"",
+        "\"status\":\"applied\",\"rule_hash\":\"f1c84b35c9b33140\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c6b2138483b028a0",
+          "rule_hash": "6bd6c7fc5cdc3810",
           "route_sequence": 1,
           "source_fingerprint": "25eb3b766b00b535",
           "target_fingerprint": "499534c9c33c7377",
@@ -133,7 +133,7 @@
           ]
         },
         {
-          "rule_hash": "3b96623c2182e139",
+          "rule_hash": "a1b07f79e9ef8301",
           "route_sequence": 1,
           "source_fingerprint": "25eb3b766b00b535",
           "target_fingerprint": "5561216d12f023dc",
@@ -174,7 +174,7 @@
           ]
         },
         {
-          "rule_hash": "528c2f987260a1d3",
+          "rule_hash": "11fefe828cdba973",
           "route_sequence": 1,
           "source_fingerprint": "25eb3b766b00b535",
           "target_fingerprint": "6671f28c7d46de58",
@@ -215,7 +215,7 @@
           ]
         },
         {
-          "rule_hash": "f7fdfa6e8f34afff",
+          "rule_hash": "061e28900f9432bf",
           "route_sequence": 1,
           "source_fingerprint": "25eb3b766b00b535",
           "target_fingerprint": "5f21df403cc175f5",
@@ -257,7 +257,7 @@
           ]
         },
         {
-          "rule_hash": "246bb54f8a078070",
+          "rule_hash": "f1c84b35c9b33140",
           "route_sequence": 1,
           "source_fingerprint": "25eb3b766b00b535",
           "target_fingerprint": "0b769fe5cb362238",

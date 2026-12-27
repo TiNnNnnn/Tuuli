@@ -7,7 +7,7 @@
     "scope": "An unreached unbounded argument",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "de56dc10243c9158"
+      "0ba6df458ee213e0"
     ],
     "excluded_native_domains": [
       "Physical Apply row encoding and cross-frame reuse remain unverified"
@@ -62,12 +62,12 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"de56dc10243c9158\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0ba6df458ee213e0\"",
         "SubPlan 1"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "de56dc10243c9158",
+          "rule_hash": "0ba6df458ee213e0",
           "route_sequence": 1,
           "source_fingerprint": "83ed64c9a0884c4c",
           "target_fingerprint": "bcf0add0d39a5e6f",

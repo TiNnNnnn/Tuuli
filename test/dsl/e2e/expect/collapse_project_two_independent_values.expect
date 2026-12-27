@@ -23,7 +23,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "60cf84ec874538a1",
+          "rule_hash": "b515dbc8fa74ab75",
           "route_sequence": 2,
           "candidate_sequence": 1,
           "operators": [
@@ -41,7 +41,7 @@
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "60cf84ec874538a1",
+          "rule_hash": "b515dbc8fa74ab75",
           "symbols": [
             {
               "symbol": "a6",
@@ -84,8 +84,8 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "60cf84ec874538a1",
-          "dst_rule": "60cf84ec874538a1",
+          "src_rule": "b515dbc8fa74ab75",
+          "dst_rule": "b515dbc8fa74ab75",
           "src_target_path": "r/0",
           "dst_binding_path": "r",
           "src_candidate_sequence": 1,
@@ -97,7 +97,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "60cf84ec874538a1",
+          "rule_hash": "b515dbc8fa74ab75",
           "route_sequence": 4,
           "candidate_sequence": 2,
           "operators": [
@@ -115,7 +115,7 @@
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "60cf84ec874538a1",
+          "rule_hash": "b515dbc8fa74ab75",
           "symbols": [
             {
               "symbol": "a6",

@@ -8,7 +8,7 @@
     "scope": "Correlated EXISTS with multiple ordered execution qualifiers",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "79e4a60b8b2dde2d"
+      "6f0d69392f6c6a8d"
     ]
   },
   "plans": [
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"79e4a60b8b2dde2d\""
+        "\"status\":\"applied\",\"rule_hash\":\"6f0d69392f6c6a8d\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -73,11 +73,7 @@
         ],
         "lookup_path": [],
         "apply_path": "r/0",
-        "column": {
-          "id": 20,
-          "type": "0.16.1.0",
-          "typmod": -1
-        },
+        "column": null,
         "subplan_path": [
           "planTree",
           "plan.lefttree",
@@ -102,14 +98,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"79e4a60b8b2dde2d\""
+        "\"status\":\"applied\",\"rule_hash\":\"6f0d69392f6c6a8d\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "79e4a60b8b2dde2d",
+          "rule_hash": "6f0d69392f6c6a8d",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

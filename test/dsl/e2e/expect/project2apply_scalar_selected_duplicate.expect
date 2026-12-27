@@ -13,7 +13,7 @@
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"740501d2494a256b\""
+        "\"status\":\"applied\",\"rule_hash\":\"a82aee75cad7366b\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -31,10 +31,10 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\""
+        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"740501d2494a256b\""
+        "\"status\":\"applied\",\"rule_hash\":\"a82aee75cad7366b\""
       ]
     }
   ],

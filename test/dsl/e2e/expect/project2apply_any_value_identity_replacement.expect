@@ -8,7 +8,7 @@
     "scope": "One correlated quantified ANY in a Project value context",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "337794b6f59bc43d"
+      "f7714c721731cad1"
     ]
   },
   "plans": [
@@ -29,7 +29,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"337794b6f59bc43d\""
+        "\"status\":\"applied\",\"rule_hash\":\"f7714c721731cad1\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -61,14 +61,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"337794b6f59bc43d\""
+        "\"status\":\"applied\",\"rule_hash\":\"f7714c721731cad1\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "337794b6f59bc43d",
+          "rule_hash": "f7714c721731cad1",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

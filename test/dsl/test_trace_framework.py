@@ -3995,15 +3995,21 @@ class TraceFrameworkTest(unittest.TestCase):
             symbol = re.compile(r'\b[a-z]\d+\b')
             captured = set(symbol.findall(source))
             reserved = set(symbol.findall(line))
-            aliases = {}
-            for name in symbol.findall(target):
-                if name in captured and name not in aliases:
-                    alias = next(f'{name[0]}{i}' for i in range(len(reserved) + 1)
-                                 if f'{name[0]}{i}' not in reserved)
-                    aliases[name] = alias
-                    reserved.add(alias)
-            target = symbol.sub(lambda m: aliases.get(m[0], m[0]), target)
-            bindings = [f'{aliases[x]} := {x}' for x in sorted(aliases, key=lambda x: x[0] != 't')]
+            # Shared arms had separate slots for each occurrence of a predicate or column.
+            bindings = []
+
+            def restore(match):
+                name = match[0]
+                if name not in captured:
+                    return name
+                alias = next(f'{name[0]}{i}' for i in range(len(reserved) + 1)
+                             if f'{name[0]}{i}' not in reserved)
+                bindings.append(f'{alias} := {name}')
+                reserved.add(alias)
+                return alias
+
+            target = symbol.sub(restore, target)
+            bindings.sort(key=lambda b: (b[0] != 't', b[0] != 'p'))
             parts = clauses.split(';') if clauses else []
             self.assertLessEqual(offset, len(parts))
             parts[offset:offset] = bindings

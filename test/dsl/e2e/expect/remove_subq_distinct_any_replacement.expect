@@ -59,13 +59,13 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"08ffb33b51ce9dd6\"",
-        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\"",
+        "\"status\":\"applied\",\"rule_hash\":\"1c5b4254018fe892\"",
         "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "eb808b80935652d6",
+          "src_rule": "1c5b4254018fe892",
           "dst_rule": "08ffb33b51ce9dd6",
           "target_path": "r"
         },
@@ -95,7 +95,7 @@
           ]
         },
         {
-          "rule_hash": "eb808b80935652d6",
+          "rule_hash": "1c5b4254018fe892",
           "operators": [
             "CLogicalSelect",
             "CLogicalGet",

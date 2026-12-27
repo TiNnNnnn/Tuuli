@@ -9,7 +9,7 @@
     "scope": "One scalar and one EXISTS subquery in an inner-join predicate; the scalar-value and existential DSL rules compose through the Memo",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "24b3fadb6375b83f",
+      "12fae28bd56cd641",
       "26de667d21abf6c0",
       "f91ba8ce73b0da11",
       "adb36c255d735581"
@@ -36,7 +36,7 @@
       "policy": "isolate_subq_join2apply_mixed_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_hash\":\"24b3fadb6375b83f\"",
+        "\"rule_hash\":\"12fae28bd56cd641\"",
         "\"rule_hash\":\"adb36c255d735581\""
       ],
       "alternative": []
@@ -67,7 +67,7 @@
       "stats_experiment": "subq_join2apply_mixed_chain.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"24b3fadb6375b83f\"",
+        "\"status\":\"applied\",\"rule_hash\":\"12fae28bd56cd641\"",
         "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
         "\"status\":\"applied\",\"rule_hash\":\"f91ba8ce73b0da11\"",
         "\"status\":\"applied\",\"rule_hash\":\"adb36c255d735581\""
@@ -78,7 +78,7 @@
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "24b3fadb6375b83f",
+          "src_rule": "12fae28bd56cd641",
           "dst_rule": "26de667d21abf6c0",
           "target_path": "r"
         },

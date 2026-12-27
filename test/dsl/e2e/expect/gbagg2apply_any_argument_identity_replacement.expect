@@ -7,7 +7,7 @@
     "scope": "A correlated ANY expression used inside an outer aggregate argument",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a55fff01d3e1e68c"
+      "80f31e8bbc5dd63e"
     ],
     "excluded_native_domains": [
       "Physical Bind demand and cache/executor correspondence remain unproved"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"a55fff01d3e1e68c\""
+        "\"status\":\"applied\",\"rule_hash\":\"80f31e8bbc5dd63e\""
       ],
       "alternative": [
         "CXformGbAgg2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"a55fff01d3e1e68c\""
+        "\"status\":\"applied\",\"rule_hash\":\"80f31e8bbc5dd63e\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "a55fff01d3e1e68c",
+          "rule_hash": "80f31e8bbc5dd63e",
           "route_sequence": 1,
           "operators": [
             "CLogicalGbAgg",

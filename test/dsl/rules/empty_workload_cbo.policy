@@ -1,7 +1,7 @@
 # Checked-in workloads use empty schemas, so the native stats-gated LeftJoin
 # expansion never qualifies. Keep it available to dedicated replacement tests
 # without adding spurious alternatives to the workload comparison.
-- rule: 927b06cd533ddd48
+- rule: 1184183dca72ffcf
   enabled: false
 
 # These equivalences duplicate one or both inputs. Bound their workload search

@@ -64,7 +64,7 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"c6b2138483b028a0\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\"",
         "CXformDSLRule_Window",
         "CLogicalLeftOuterCorrelatedApply"
       ],
@@ -73,7 +73,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "c6b2138483b028a0",
+          "rule_hash": "6bd6c7fc5cdc3810",
           "route_sequence": 1,
           "operators": [
             "CLogicalSequenceProject",

@@ -9,7 +9,7 @@
     "scope": "One correlated EXISTS value below NOT and OR in an inner-join predicate",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "09bfed0ceda855ca"
+      "3fd8b071a324f206"
     ],
     "excluded_native_domains": [
       "Whole-rule native observation proof for residual predicate extraction remains pending"
@@ -33,7 +33,7 @@
       "policy": "isolate_select2apply_predicate_notexists_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_hash\":\"09bfed0ceda855ca\""
+        "\"rule_hash\":\"3fd8b071a324f206\""
       ],
       "alternative": []
     },
@@ -60,7 +60,7 @@
       "policy": "isolate_select2apply_predicate_notexists_direct.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"09bfed0ceda855ca\""
+        "\"status\":\"applied\",\"rule_hash\":\"3fd8b071a324f206\""
       ],
       "alternative": [],
       "no_alternative": [

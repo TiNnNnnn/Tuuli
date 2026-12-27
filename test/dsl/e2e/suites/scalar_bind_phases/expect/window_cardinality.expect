@@ -10,7 +10,7 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"c6b2138483b028a0\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6bd6c7fc5cdc3810\"",
         "CXformDSLRule_Window",
         "CLogicalLeftOuterCorrelatedApply"
       ],

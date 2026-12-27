@@ -44,7 +44,7 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"4520d803a108680d\""
+        "\"status\":\"applied\",\"rule_hash\":\"63032e26274b3441\""
       ],
       "not_contains": [
         "Xform: CXformCollapseProject",
@@ -52,7 +52,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "4520d803a108680d",
+          "rule_hash": "63032e26274b3441",
           "operators": [
             "CLogicalProject",
             "CLogicalProject",

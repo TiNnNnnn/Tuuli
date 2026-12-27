@@ -17,7 +17,7 @@
       "policy": "isolate_remove_subq_distinct_any_pipeline.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\"",
+        "\"status\":\"applied\",\"rule_hash\":\"1c5b4254018fe892\"",
         "max(i.y)"
       ],
       "not_contains": [

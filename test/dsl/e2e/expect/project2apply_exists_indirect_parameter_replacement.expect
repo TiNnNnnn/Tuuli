@@ -59,25 +59,21 @@
           0
         ],
         "input_path": "r/0/1/0/0",
-        "column": {
-          "id": 29,
-          "type": "0.16.1.0",
-          "typmod": -1
-        },
+        "column": null,
         "observe_consumer_query": true,
         "parameter_input_path": "r/0/0/0"
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\"",
-        "\"status\":\"applied\",\"rule_hash\":\"79e4a60b8b2dde2d\""
+        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6f0d69392f6c6a8d\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "79e4a60b8b2dde2d",
+          "rule_hash": "6f0d69392f6c6a8d",
           "route_sequence": 3,
           "operators": [
             "CLogicalProject",

@@ -100,7 +100,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "2a403f8d75cfe226",
+          "src_rule": "7d2a3ea5b9dc96a2",
           "dst_rule": "74b8a37790ab11fc",
           "relation": "memo_consumes",
           "src_target_path": "r"

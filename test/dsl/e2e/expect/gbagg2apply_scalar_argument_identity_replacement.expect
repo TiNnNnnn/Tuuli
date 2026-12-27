@@ -7,7 +7,7 @@
     "scope": "One correlated scalar aggregate used as the argument of an outer aggregate",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "de56dc10243c9158"
+      "0ba6df458ee213e0"
     ],
     "excluded_native_domains": [
       "Canonical source/target proof for subqueries inside aggregate/window argument evaluation is not yet implemented"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"rule_hash\":\"de56dc10243c9158\""
+        "\"rule_hash\":\"0ba6df458ee213e0\""
       ],
       "alternative": [
         "CXformGbAgg2Apply"
@@ -63,11 +63,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Agg",
-        "\"status\":\"applied\",\"rule_hash\":\"de56dc10243c9158\""
+        "\"status\":\"applied\",\"rule_hash\":\"0ba6df458ee213e0\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "de56dc10243c9158",
+          "rule_hash": "0ba6df458ee213e0",
           "route_sequence": 1,
           "source_fingerprint": "1035f3fe436254b4",
           "operators": [

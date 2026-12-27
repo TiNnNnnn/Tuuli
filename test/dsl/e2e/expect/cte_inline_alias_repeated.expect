@@ -32,19 +32,19 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"c6cb9ff6756d9b71\"",
-        "\"status\":\"applied\",\"rule_hash\":\"82032eac1dee0809\"",
+        "\"status\":\"applied\",\"rule_hash\":\"075c99e6b25bec69\"",
         "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\"",
         "+--CLogicalBitmapTableGet , Table Name: (\"dsl_insub_inner\"), Columns: [\"id\" (23)"
       ],
       "rule_edges": [
         {
-          "src_rule": "82032eac1dee0809",
-          "dst_rule": "82032eac1dee0809",
+          "src_rule": "075c99e6b25bec69",
+          "dst_rule": "075c99e6b25bec69",
           "relation": "memo_consumes",
           "src_target_path": "r"
         },
         {
-          "src_rule": "82032eac1dee0809",
+          "src_rule": "075c99e6b25bec69",
           "dst_rule": "710461ae5350cf1b",
           "relation": "memo_consumes",
           "src_target_path": "r"
@@ -52,7 +52,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "82032eac1dee0809",
+          "rule_hash": "075c99e6b25bec69",
           "operators": [
             "CLogicalSelect",
             "CLogicalProject",

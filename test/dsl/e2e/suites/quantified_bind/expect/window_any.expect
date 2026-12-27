@@ -20,14 +20,14 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"f7fdfa6e8f34afff\""
+        "\"status\":\"applied\",\"rule_hash\":\"061e28900f9432bf\""
       ],
       "not_contains": [
         "Falling back to Postgres"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "f7fdfa6e8f34afff",
+          "rule_hash": "061e28900f9432bf",
           "route_sequence": 1,
           "operators": [
             "CLogicalSequenceProject",

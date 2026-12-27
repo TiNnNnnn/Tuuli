@@ -7,7 +7,7 @@
     "scope": "Independent total scalar item above nested finite immutable set expansions with an outer call depending on each inner result.",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "60cf84ec874538a1"
+      "b515dbc8fa74ab75"
     ]
   },
   "plans": [
@@ -24,7 +24,7 @@
       "trace": true,
       "policy": "isolate_compute_prefix_bindings.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\""
+        "\"status\":\"applied\",\"rule_hash\":\"b515dbc8fa74ab75\""
       ],
       "alternative": [
         "CXformCollapseProject",
@@ -62,7 +62,7 @@
         "target_set_layers": 2
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"60cf84ec874538a1\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b515dbc8fa74ab75\"",
         "ProjectSet"
       ],
       "not_contains": [
@@ -73,7 +73,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "60cf84ec874538a1",
+          "rule_hash": "b515dbc8fa74ab75",
           "source_fingerprint": "af96e3c2211d0f56",
           "operators": [
             "CLogicalProject",

@@ -11,7 +11,7 @@
       "cte_inlining": false,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -27,11 +27,11 @@
       "cte_inlining": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"47620430de058007\""
+        "\"status\":\"instantiate_rejected\",\"rule_hash\":\"7f077400f818262a\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"47620430de058007\""
+        "\"status\":\"applied\",\"rule_hash\":\"7f077400f818262a\""
       ]
     }
   ],

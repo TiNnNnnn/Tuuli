@@ -7,7 +7,7 @@
     "scope": "Correlated scalar lookup inside an integer expression, preserving scalar cardinality and error demand",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "e45925375193782a"
+      "f09acc64ca594d4e"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Project",
-        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\""
+        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\""
       ],
       "alternative": [
         "CXformProject2Apply"
@@ -104,14 +104,14 @@
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",
-        "\"status\":\"applied\",\"rule_hash\":\"e45925375193782a\""
+        "\"status\":\"applied\",\"rule_hash\":\"f09acc64ca594d4e\""
       ],
       "alternative": [
         "CXformDSLRule_Project"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "e45925375193782a",
+          "rule_hash": "f09acc64ca594d4e",
           "route_sequence": 1,
           "operators": [
             "CLogicalProject",

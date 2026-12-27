@@ -9,7 +9,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "e8caecf37f4a8a22",
-      "2a403f8d75cfe226"
+      "7d2a3ea5b9dc96a2"
     ]
   },
   "plans": [
@@ -61,12 +61,12 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"e8caecf37f4a8a22\"",
-        "\"status\":\"applied\",\"rule_hash\":\"2a403f8d75cfe226\""
+        "\"status\":\"applied\",\"rule_hash\":\"7d2a3ea5b9dc96a2\""
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "2a403f8d75cfe226",
+          "src_rule": "7d2a3ea5b9dc96a2",
           "dst_rule": "e8caecf37f4a8a22",
           "target_path": "r",
           "dst_binding_path": "r",

@@ -7,7 +7,7 @@
     "scope": "Correlated single-column ALL used as one arm of a disjunction",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "cd1f30071027edad"
+      "51046fcee2173cb1"
     ],
     "excluded_native_domains": [
       "Fresh-column allocation remains an explicit proof premise; this is not an unconditional execution certificate"
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"rule_hash\":\"cd1f30071027edad\""
+        "\"rule_hash\":\"51046fcee2173cb1\""
       ],
       "alternative": [
         "CXformSelect2Apply"
@@ -60,11 +60,11 @@
       "contains": [
         "Optimizer: pg_orca",
         "CXformDSLRule_Select",
-        "\"status\":\"applied\",\"rule_hash\":\"cd1f30071027edad\""
+        "\"status\":\"applied\",\"rule_hash\":\"51046fcee2173cb1\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "cd1f30071027edad",
+          "rule_hash": "51046fcee2173cb1",
           "route_sequence": 1,
           "operators": [
             "CLogicalSelect",

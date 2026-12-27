@@ -7,7 +7,7 @@
     "scope": "Deterministic, error-free LeftJoin predicate with independently shareable, error-free inputs",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "927b06cd533ddd48"
+      "1184183dca72ffcf"
     ],
     "excluded_native_domains": [
       "The matched branch or a shared producer could force a deferred error earlier",
@@ -27,7 +27,7 @@
       "policy": "join_search.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"927b06cd533ddd48\""
+        "\"status\":\"applied\",\"rule_hash\":\"1184183dca72ffcf\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -46,7 +46,7 @@
       "trace": true,
       "policy": "isolate_expand_leftjoin.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"927b06cd533ddd48\""
+        "\"status\":\"applied\",\"rule_hash\":\"1184183dca72ffcf\""
       ],
       "alternative": [
         "CXformLeftOuter2InnerUnionAllLeftAntiSemiJoin",
@@ -58,8 +58,8 @@
       "trace": true,
       "policy": "bounded_expansive_cbo.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"927b06cd533ddd48\"",
-        "\"status\":\"budget_skipped\",\"rule_hash\":\"927b06cd533ddd48\""
+        "\"status\":\"applied\",\"rule_hash\":\"1184183dca72ffcf\"",
+        "\"status\":\"budget_skipped\",\"rule_hash\":\"1184183dca72ffcf\""
       ],
       "alternative": [
         "CXformDSLRule_LeftJoin"
@@ -97,7 +97,7 @@
         "hash_join_members": true
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"927b06cd533ddd48\"",
+        "\"status\":\"applied\",\"rule_hash\":\"1184183dca72ffcf\"",
         "Append (actual rows=2.00 loops=1)",
         "Hash Join (actual rows=1.00 loops=1)",
         "Anti Join (actual rows=1.00 loops=1)"
@@ -107,7 +107,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "927b06cd533ddd48",
+          "rule_hash": "1184183dca72ffcf",
           "operators": [
             "CLogicalLeftOuterJoin",
             "CLogicalLeftOuterJoin",

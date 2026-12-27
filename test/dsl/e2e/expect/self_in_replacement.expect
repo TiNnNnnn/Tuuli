@@ -8,7 +8,7 @@
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
       "26de667d21abf6c0",
-      "eb808b80935652d6"
+      "1c5b4254018fe892"
     ]
   },
   "plans": [
@@ -30,7 +30,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
+        "\"status\":\"applied\",\"rule_hash\":\"1c5b4254018fe892\""
       ]
     },
     {
@@ -55,7 +55,7 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
-        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\""
+        "\"status\":\"applied\",\"rule_hash\":\"1c5b4254018fe892\""
       ],
       "provenance": {
         "required_sources": [

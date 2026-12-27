@@ -16,7 +16,7 @@
       "stats_experiment": "chain_edges.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"eb808b80935652d6\"",
+        "\"status\":\"applied\",\"rule_hash\":\"1c5b4254018fe892\"",
         "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
         "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
       ],
@@ -25,7 +25,7 @@
       ],
       "rule_edges": [
         {
-          "src_rule": "eb808b80935652d6",
+          "src_rule": "1c5b4254018fe892",
           "dst_rule": "c83cc9b54086d16c",
           "relation": "memo_consumes",
           "src_target_path": "r",

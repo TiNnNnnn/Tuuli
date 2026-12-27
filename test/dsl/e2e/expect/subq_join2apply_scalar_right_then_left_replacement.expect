@@ -7,8 +7,8 @@
     "scope": "One total aggregate per join input, observed in the same comparison",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "552519057104c5d7",
-      "b61d4ded5d02a056"
+      "bc0646b5817aba67",
+      "ae9d2141bf4a15aa"
     ]
   },
   "plans": [
@@ -29,7 +29,7 @@
       "policy": "isolate_join_scalar_inputs.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"552519057104c5d7\""
+        "\"status\":\"applied\",\"rule_hash\":\"bc0646b5817aba67\""
       ],
       "alternative": [
         "CXformSubqJoin2Apply"
@@ -66,11 +66,11 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"552519057104c5d7\""
+        "\"status\":\"applied\",\"rule_hash\":\"bc0646b5817aba67\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "552519057104c5d7",
+          "rule_hash": "bc0646b5817aba67",
           "operators": [
             "CLogicalInnerJoin",
             "CLogicalGet",
@@ -112,8 +112,8 @@
       "native_observation": "deferred_query",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"552519057104c5d7\"",
-        "\"status\":\"applied\",\"rule_hash\":\"b61d4ded5d02a056\""
+        "\"status\":\"applied\",\"rule_hash\":\"bc0646b5817aba67\"",
+        "\"status\":\"applied\",\"rule_hash\":\"ae9d2141bf4a15aa\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -121,8 +121,8 @@
       "rule_edges": [
         {
           "scheduler": "cbo",
-          "src_rule": "552519057104c5d7",
-          "dst_rule": "b61d4ded5d02a056",
+          "src_rule": "bc0646b5817aba67",
+          "dst_rule": "ae9d2141bf4a15aa",
           "target_path": "r",
           "to_captured_candidate": true
         }
@@ -139,7 +139,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "b61d4ded5d02a056",
+          "rule_hash": "ae9d2141bf4a15aa",
           "operators": [
             "CLogicalInnerJoin",
             "CLogicalGet",
