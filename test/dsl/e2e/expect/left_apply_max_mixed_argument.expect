@@ -11,11 +11,11 @@
       "policy": "isolate_left_apply_max_cbo.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "\"failed_constraint\":\"AttrsSub\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "Falling back to Postgres"
       ]
     }

@@ -13,7 +13,7 @@
     ],
     "dsl_rule_hashes": [
       "9224af8cc0bd1469",
-      "70f44b028e470dae",
+      "dfedc1d6f357710c",
       "710461ae5350cf1b",
       "3fc92f7acaaac96c"
     ]
@@ -33,7 +33,7 @@
       "policy": "isolate_inner_apply_outer_key.policy",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"9224af8cc0bd1469\"",
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\"",
         "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\""
       ]
@@ -62,14 +62,14 @@
       "stats_experiment": "outer_key_inner_join.yaml",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"9224af8cc0bd1469\"",
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "\"status\":\"applied\",\"rule_hash\":\"710461ae5350cf1b\"",
         "\"status\":\"applied\",\"rule_hash\":\"3fc92f7acaaac96c\""
       ],
       "rule_edges": [
         {
           "src_rule": "9224af8cc0bd1469",
-          "dst_rule": "70f44b028e470dae",
+          "dst_rule": "dfedc1d6f357710c",
           "target_path": "r/0",
           "dst_binding_path": "r",
           "relation": "memo_consumes",
@@ -79,7 +79,7 @@
           "dst_candidate_sequence": 3
         },
         {
-          "src_rule": "70f44b028e470dae",
+          "src_rule": "dfedc1d6f357710c",
           "dst_rule": "710461ae5350cf1b",
           "target_path": "r",
           "dst_binding_path": "r/0",
@@ -211,7 +211,7 @@
       "native_environment_domain": "TYPED_GROUP_OWNERS_V1",
       "rule_source_routes": [
         {
-          "rule_hash": "70f44b028e470dae",
+          "rule_hash": "dfedc1d6f357710c",
           "operators": [
             "CLogicalLeftOuterApply",
             "CLogicalGet",
@@ -247,7 +247,7 @@
   "rule_subset_check": {
     "candidates": [
       "9224af8cc0bd1469",
-      "70f44b028e470dae",
+      "dfedc1d6f357710c",
       "3fc92f7acaaac96c",
       "710461ae5350cf1b"
     ],
@@ -255,7 +255,7 @@
       "CLogicalInnerJoin": [
         [
           "9224af8cc0bd1469",
-          "70f44b028e470dae",
+          "dfedc1d6f357710c",
           "3fc92f7acaaac96c",
           "710461ae5350cf1b"
         ]
@@ -263,7 +263,7 @@
       "CLogicalLeftOuterJoin": [
         [
           "9224af8cc0bd1469",
-          "70f44b028e470dae"
+          "dfedc1d6f357710c"
         ]
       ]
     }

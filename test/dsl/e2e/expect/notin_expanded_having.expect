@@ -7,7 +7,7 @@
     "scope": "Correlated aggregate NOT IN with a safe integer MAX and an added correlation grouping key",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "4519f706d2bb3d7b"
+      "aac554fb72e16ece"
     ]
   },
   "plans": [
@@ -20,7 +20,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4519f706d2bb3d7b\""
+        "\"status\":\"applied\",\"rule_hash\":\"aac554fb72e16ece\""
       ],
       "alternative": [
         "CXformDSLRule_All"
@@ -54,11 +54,11 @@
         "deployment_certified": false
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4519f706d2bb3d7b\""
+        "\"status\":\"applied\",\"rule_hash\":\"aac554fb72e16ece\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "4519f706d2bb3d7b",
+          "rule_hash": "aac554fb72e16ece",
           "route_sequence": 6,
           "source_fingerprint": "39827623b3e0e903",
           "target_fingerprint": "43a4f0cf0e9708da",

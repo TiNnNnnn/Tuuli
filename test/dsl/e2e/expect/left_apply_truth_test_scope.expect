@@ -16,11 +16,11 @@
       "native_enclosing_source_path": "auto",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\""
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "70f44b028e470dae",
+          "rule_hash": "dfedc1d6f357710c",
           "route_sequence": 5,
           "operators": [
             "CLogicalLeftOuterApply",
@@ -33,7 +33,7 @@
         }
       ],
       "memo_frame_columns": {
-        "70f44b028e470dae": [
+        "dfedc1d6f357710c": [
           {
             "id": 0,
             "type": "0.23.1.0",
@@ -66,11 +66,11 @@
       "native_enclosing_source_path": "auto",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\""
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "70f44b028e470dae",
+          "rule_hash": "dfedc1d6f357710c",
           "route_sequence": 5,
           "operators": [
             "CLogicalLeftOuterApply",

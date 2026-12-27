@@ -7,7 +7,7 @@
     "scope": "Correlated aggregate NOT IN with a safe integer MAX and an added correlation grouping key",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "4519f706d2bb3d7b"
+      "aac554fb72e16ece"
     ]
   },
   "plans": [
@@ -20,7 +20,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4519f706d2bb3d7b\""
+        "\"status\":\"applied\",\"rule_hash\":\"aac554fb72e16ece\""
       ],
       "alternative": [
         "CXformDSLRule_All"
@@ -45,7 +45,7 @@
         "CXformLeftAntiSemiApplyNotIn2LeftAntiSemiJoinNotIn"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"4519f706d2bb3d7b\""
+        "\"status\":\"applied\",\"rule_hash\":\"aac554fb72e16ece\""
       ],
       "provenance": {
         "required_sources": [

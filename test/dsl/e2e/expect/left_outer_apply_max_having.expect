@@ -17,11 +17,11 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\""
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "70f44b028e470dae",
+          "rule_hash": "dfedc1d6f357710c",
           "route_sequence": 4,
           "operators": [
             "CLogicalLeftOuterApply",
@@ -34,7 +34,7 @@
         }
       ],
       "memo_root_frame": [
-        "70f44b028e470dae"
+        "dfedc1d6f357710c"
       ],
       "provenance": {
         "required_sources": [
@@ -56,12 +56,12 @@
       "stats_experiment": "capture_rule_bindings.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied_rbo\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "\"binding_path\":\"r/0/0\",\"placement\":\"rbo\",\"status\":\"applied_rbo\""
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "70f44b028e470dae",
+          "rule_hash": "dfedc1d6f357710c",
           "symbols": [
             {
               "symbol": "f0",

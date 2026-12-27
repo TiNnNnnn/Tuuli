@@ -8,14 +8,14 @@
         "CXformLeftOuterApply2LeftOuterJoin"
       ],
       "contains": [
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "\"failed_constraint\":\"NullOnEmpty\"",
         "\"status\":\"constraint_rejected\",\"rule_hash\":\"956880d04ef6f242\"",
         "\"failed_constraint\":\"ErrorFree\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "\"status\":\"applied\",\"rule_hash\":\"956880d04ef6f242\"",
         "Falling back to Postgres",
         "Xform: CXformLeftOuterApply2LeftOuterJoin"

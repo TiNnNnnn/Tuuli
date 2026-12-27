@@ -18,11 +18,11 @@
       },
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\""
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\""
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "70f44b028e470dae",
+          "rule_hash": "dfedc1d6f357710c",
           "route_sequence": 9,
           "operators": [
             "CLogicalLeftOuterApply",

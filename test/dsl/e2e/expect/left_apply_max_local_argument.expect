@@ -11,7 +11,7 @@
       "policy": "isolate_left_apply_max_cbo.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\""
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -26,7 +26,7 @@
       "policy": "isolate_left_apply_max_rbo.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied_rbo\",\"rule_hash\":\"70f44b028e470dae\",\"placement\":\"rbo\""
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"dfedc1d6f357710c\",\"placement\":\"rbo\""
       ],
       "not_contains": [
         "Falling back to Postgres"

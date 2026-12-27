@@ -11,12 +11,12 @@
       "stats_experiment": "capture_rule_bindings.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied_rbo\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "\"binding_path\":\"r/0/0/1/0/0\",\"placement\":\"rbo\",\"status\":\"applied_rbo\""
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "70f44b028e470dae",
+          "rule_hash": "dfedc1d6f357710c",
           "symbols": [
             {
               "symbol": "f0",
@@ -42,13 +42,13 @@
       "stats_experiment": "capture_rule_bindings.yaml",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"70f44b028e470dae\"",
+        "\"status\":\"applied\",\"rule_hash\":\"dfedc1d6f357710c\"",
         "MEMO after optimization",
         "CLogicalRightOuterJoin"
       ],
       "rule_binding_matches": [
         {
-          "rule_hash": "70f44b028e470dae",
+          "rule_hash": "dfedc1d6f357710c",
           "symbols": [
             {
               "symbol": "f0",
@@ -58,7 +58,7 @@
         }
       ],
       "memo_frame_columns": {
-        "70f44b028e470dae": [
+        "dfedc1d6f357710c": [
           {
             "id": 0,
             "type": "0.23.1.0",

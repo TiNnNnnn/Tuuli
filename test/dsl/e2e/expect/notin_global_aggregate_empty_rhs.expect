@@ -10,12 +10,12 @@
       "policy": "isolate_notin_grouped_aggregate.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"constraint_rejected\",\"rule_hash\":\"4519f706d2bb3d7b\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"aac554fb72e16ece\"",
         "\"failed_constraint\":\"AttrsNonEmpty\""
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"4519f706d2bb3d7b\""
+        "\"status\":\"applied\",\"rule_hash\":\"aac554fb72e16ece\""
       ]
     }
   ],
