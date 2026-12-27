@@ -4022,6 +4022,25 @@ class TraceFrameworkTest(unittest.TestCase):
             return re.sub(r'\b(ErrorFree|Deterministic)\(([a-z]\d+(?:,[a-z]\d+)+)\)',
                           lambda m: ';'.join(f'{m[1]}({x})' for x in m[2].split(',')), line)
 
+        def expand_reads(source, clauses):
+            # Reconstruct the two original reads independently of the parser.
+            # A scope must resolve to exactly one source slot pair in this corpus.
+            expanded = []
+            for clause in clauses.split(';'):
+                if clause.startswith('AttrsUnion(s'):
+                    clause = clause.replace('AttrsUnion', 'SchemaUnion', 1)
+                scope = re.fullmatch(r'AttrsSub\((p\d+),([ast]\d+),([ast]\d+)\)', clause)
+                if not scope:
+                    expanded.append(clause)
+                    continue
+                predicate, left, right = scope.groups()
+                self.assertEqual(len(re.findall(rf'\b{predicate}\b', source)), 1)
+                reads = re.findall(rf'\b{predicate} (a\d+) (a\d+)\b', source)
+                self.assertEqual(len(reads), 1)
+                a, b = reads[0]
+                expanded.extend((f'AttrsSub({a},{left})', f'AttrsSub({b},{right})'))
+            return expanded
+
         def restore_references(line, offset):
             # Historical digests include alias names and the position of the binding block.
             source, target, clauses = line.split('|')
@@ -4097,7 +4116,8 @@ class TraceFrameworkTest(unittest.TestCase):
                 pending, suffix = match.groups()
             elif line and not line.startswith('#') and suffix is not None:
                 self.assertTrue(line.endswith(';' + suffix))
-                previous = line.removesuffix(';' + suffix)
+                source, target, clauses = line.removesuffix(';' + suffix).split('|')
+                previous = '|'.join((source, target, ';'.join(expand_reads(source, clauses))))
                 self.assertEqual(hashlib.sha256(previous.encode('ascii')).hexdigest(), pending)
                 self.assertTrue(set(previous.split('|')[2].split(';')).isdisjoint(suffix.split(';')))
                 pending = suffix = None
@@ -4154,24 +4174,7 @@ class TraceFrameworkTest(unittest.TestCase):
                 nulls = dict(re.findall(r'(e\d+) := ExprNulls\((a\d+)\)', clauses))
                 list_outputs = dict((expr, attrs) for attrs, expr in
                                     re.findall(r'OutputAttrs\((a\d+),(e\d+)\)', clauses))
-                remaining = clauses.split(';')
-                # Reconstruct the two original reads independently of the parser.
-                # A scope must resolve to exactly one source slot pair in this corpus.
-                expanded = []
-                for clause in remaining:
-                    if clause.startswith('AttrsUnion(s'):
-                        clause = clause.replace('AttrsUnion', 'SchemaUnion', 1)
-                    scope = re.fullmatch(r'AttrsSub\((p\d+),([ast]\d+),([ast]\d+)\)', clause)
-                    if not scope:
-                        expanded.append(clause)
-                        continue
-                    predicate, left, right = scope.groups()
-                    self.assertEqual(len(re.findall(rf'\b{predicate}\b', source)), 1)
-                    reads = re.findall(rf'\b{predicate} (a\d+) (a\d+)\b', source)
-                    self.assertEqual(len(reads), 1)
-                    a, b = reads[0]
-                    expanded.extend((f'AttrsSub({a},{left})', f'AttrsSub({b},{right})'))
-                remaining = expanded
+                remaining = expand_reads(source, clauses)
                 for guard in added:
                     self.assertEqual(remaining.count(guard), 1, guard)
                     remaining.remove(guard)
