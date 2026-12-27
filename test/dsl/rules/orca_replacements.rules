@@ -569,7 +569,7 @@ Proj*<a0 s0>(Union*<a1 s1 a10 a11>(Input<t0>,Input<t1>))|Union*<a0 s0 a0 a0>(Pro
 # deriving the smaller child-dependent grouping used by later xforms.
 # FormalSQL/Rocq BAG_OUTCOME_EQ. The target preserves the complete aggregate call,
 # including its arguments and output column, when adding the FD-backed minimal key.
-Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a4 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);t1 := t0;a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;MinimalGrouping(a0,s0);ErrorFree(a0,a1,p0)
+Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|Agg<a0 a1 a4 f0 s0 p0>(Input<t0>)|AttrsSub(a0,t0);MinimalGrouping(a0,s0);ErrorFree(a0,a1,p0)
 
 # DIRECT(metadata-property): pure grouping retains both its keys and its input.
 # A proven FD supplies the smaller physical grouping key on a non-unique input.
@@ -622,7 +622,7 @@ LeftApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a11 f0 s0 p1>(Filter<p2 a5 a2>(Input<
 # The semi and anti branches each read the left input, which must be repeatable and error-free.
 # Whole-template BAG_OUTCOME_EQ and source output projection kernel-checked 2026-11-27.
 # Supersedes the Compute-wrapped compensation template 78a01eeb9531e7b2.
-LeftApply<p0 a2 a3 a4>(Input<t0>,Agg<a5 a6 a7 f0 s2 p1>(Filter<p2 a8 a4>(Input<t1>)))|Union<a33 s8 a34 a35>(Proj<a23 s6>(LeftJoin<p3 a12 a13>(SemiJoin<p5 a24 a25>(Input<t2>,Input<t4>),Agg<a14 a15 a16 f1 s5 p4>(Input<t3>))),LeftJoin<p6 a26 a27>(AntiJoin<p7 a28 a29>(Input<t5>,Input<t6>),Agg<a30 a31 a32 f2 s7 p8>(Empty<t7>)))|t2 := t0;t3 := t1;p3 := And(p0,p2);AttrsNonEmpty(a4);AttrsUnion(a12,a2,a4);AttrsUnion(a13,a3,a8);AttrsUnion(a14,a5,a8);a15 := a6;a16 := a7;f1 := f0;AttrsUnion(a17,a14,a16);SchemaFromAttrs(s5,a17);p4 := p1;CorrelationEquality(p2,a8,a4);AttrsNonEmpty(a8);Deterministic(p0,p1,p2,p3,p4);ErrorFree(p0,a6,f0,p1,p2,p3,a15,f1,p4,t1);Deterministic(t1);OutputAttrs(a18,t0);DepsDisjoint(t1,a18);AttrsSub(a6,t1);a19 := ScalarDeps(p1);AttrsSub(a19,s2);a20 := ScalarDeps(p0);AttrsIntersect(a21,a8,a20);AttrsSub(a21,s2);DepsDisjoint(a6,a18);AttrsUnion(a22,a5,a7);AttrsUnion(a23,a18,a22);SchemaFromAttrs(s6,a23);t4 := t1;t5 := t0;t6 := t1;t7 := t1;p5 := p2;a24 := a4;a25 := a8;p7 := p2;a28 := a4;a29 := a8;p6 := p0;a26 := a2;a27 := a3;a30 := a5;a31 := a6;a32 := a7;f2 := f0;s7 := s2;p8 := p1;a33 := a23;s8 := s6;a34 := a23;a35 := a23;Deterministic(t0);ErrorFree(t0)
+LeftApply<p0 a2 a3 a4>(Input<t0>,Agg<a5 a6 a7 f0 s2 p1>(Filter<p2 a8 a4>(Input<t1>)))|Union<a23 s6 a23 a23>(Proj<a23 s6>(LeftJoin<p3 a12 a13>(SemiJoin<p2 a4 a8>(Input<t0>,Input<t1>),Agg<a14 a6 a7 f0 s5 p1>(Input<t1>))),LeftJoin<p0 a2 a3>(AntiJoin<p2 a4 a8>(Input<t0>,Input<t1>),Agg<a5 a6 a7 f0 s2 p1>(Empty<t1>)))|p3 := And(p0,p2);AttrsNonEmpty(a4);AttrsUnion(a12,a2,a4);AttrsUnion(a13,a3,a8);AttrsUnion(a14,a5,a8);AttrsUnion(a17,a14,a7);SchemaFromAttrs(s5,a17);CorrelationEquality(p2,a8,a4);AttrsNonEmpty(a8);Deterministic(p0,p1,p2,p3);ErrorFree(p0,a6,f0,p1,p2,p3,t1);Deterministic(t1);OutputAttrs(a18,t0);DepsDisjoint(t1,a18);AttrsSub(a6,t1);a19 := ScalarDeps(p1);AttrsSub(a19,s2);a20 := ScalarDeps(p0);AttrsIntersect(a21,a8,a20);AttrsSub(a21,s2);DepsDisjoint(a6,a18);AttrsUnion(a22,a5,a7);AttrsUnion(a23,a18,a22);SchemaFromAttrs(s6,a23);Deterministic(t0);ErrorFree(t0)
 
 # Line 1 replaces the grouping-subset branch of CXformCollapseGbAgg, including
 # equal grouping sets. Proj* admits only pure, unsplit global dedup aggregates.

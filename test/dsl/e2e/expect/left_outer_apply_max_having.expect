@@ -87,7 +87,7 @@
       "policy": "isolate_count_leftapply.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"956880d04ef6f242\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0ffea00c28675967\"",
         "Append",
         "Anti Join"
       ],

@@ -7,7 +7,7 @@
     "scope": "A float4 primary key determines the other fixed-width grouping columns on a duplicate-producing join",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "74a6331bd6c07a9e"
+      "be99666739830b9e"
     ],
     "excluded_native_domains": [
       "Inputs already unique on the grouping keys and grouping without a complete functional dependency"
@@ -27,7 +27,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\""
+        "\"status\":\"applied\",\"rule_hash\":\"be99666739830b9e\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
@@ -59,7 +59,7 @@
         "target_group_partition_theorem": "actual_target_group_partition"
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"be99666739830b9e\"",
         "Grp Cols: [\"narrow\" (0), \"wide\" (1), \"hw\" (2), \"amount\" (3)][Global], Minimal Grp Cols: [\"narrow\" (0)]"
       ],
       "alternative": [
@@ -67,7 +67,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "74a6331bd6c07a9e",
+          "rule_hash": "be99666739830b9e",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalInnerJoin",

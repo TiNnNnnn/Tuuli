@@ -7,7 +7,7 @@
     "scope": "COUNT(*) grouped by a primary key and a dependent column from each inner join input",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "74a6331bd6c07a9e"
+      "be99666739830b9e"
     ],
     "excluded_native_domains": [
       "Grouping dependencies outside the two input keys"
@@ -27,7 +27,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\""
+        "\"status\":\"applied\",\"rule_hash\":\"be99666739830b9e\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
@@ -58,7 +58,7 @@
         "target_group_partition_theorem": "actual_target_group_partition"
       },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"be99666739830b9e\"",
         "Minimal Grp Cols: [\"empno\" (0), \"id\" (8)]"
       ],
       "alternative": [
@@ -66,7 +66,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "74a6331bd6c07a9e",
+          "rule_hash": "be99666739830b9e",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalInnerJoin",

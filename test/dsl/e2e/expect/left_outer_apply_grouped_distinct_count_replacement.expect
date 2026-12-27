@@ -14,8 +14,15 @@
       "stats_experiment": "left_outer_apply_grouped_distinct_count_replacement.yaml",
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "manual",
+      "native_receipt_fields": {
+        "template_proof_route": "manual",
+        "environment_domain": "ROOT_FRAME_V1",
+        "template_environment_domain": "TYPED_GROUPING_BASIS_V1",
+        "deployment_certified": false
+      },
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"956880d04ef6f242\"",
+        "\"status\":\"applied\",\"rule_hash\":\"0ffea00c28675967\"",
         "Optimizer: pg_orca",
         "Append",
         "Anti Join"
@@ -26,7 +33,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "956880d04ef6f242",
+          "rule_hash": "0ffea00c28675967",
           "route_sequence": 8,
           "operators": [
             "CLogicalLeftOuterCorrelatedApply",
@@ -39,7 +46,7 @@
         }
       ],
       "memo_root_frame": [
-        "956880d04ef6f242"
+        "0ffea00c28675967"
       ]
     }
   ],

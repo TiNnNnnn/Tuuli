@@ -7,7 +7,7 @@
     "scope": "FD-backed global aggregate with a correlated argument on its original input",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "74a6331bd6c07a9e"
+      "be99666739830b9e"
     ]
   },
   "plans": [
@@ -26,7 +26,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\""
+        "\"status\":\"applied\",\"rule_hash\":\"be99666739830b9e\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"
@@ -53,7 +53,7 @@
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"74a6331bd6c07a9e\"",
+        "\"status\":\"applied\",\"rule_hash\":\"be99666739830b9e\"",
         "[Global], Minimal Grp Cols: [\"empno\" (8)]",
         "Optimizer: pg_orca"
       ],
@@ -62,7 +62,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "74a6331bd6c07a9e",
+          "rule_hash": "be99666739830b9e",
           "operators": [
             "CLogicalGbAgg",
             "CLogicalGet"
