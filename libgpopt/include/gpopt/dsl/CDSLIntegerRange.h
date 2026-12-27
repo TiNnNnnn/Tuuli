@@ -7,12 +7,20 @@
 #include "gpos/base.h"
 #include "naucrates/dxl/gpdb_types.h"
 
+namespace gpopt
+{
+class CExpression;
+class CColRef;
+}
+
 namespace gpopt::dslproperties
 {
 struct SIntegerRange
 {
 	gpos::LINT lo;
 	gpos::LINT hi;
+
+	bool NarrowFromScan(CExpression *input, const CColRef *key);
 
 	static SIntegerRange
 	Domain(OID type)

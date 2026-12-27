@@ -463,6 +463,14 @@ CMDAccessor::Pmdp(CSystemId sysid)
 
 
 
+const IMDCacheObject *
+CMDAccessor::LookupLocal(IMDId *mdid)
+{
+	MDHTAccessor accessor(m_shtCacheAccessors, mdid);
+	SMDAccessorElem *entry = accessor.Find();
+	return entry ? entry->GetImdObj() : nullptr;
+}
+
 //---------------------------------------------------------------------------
 //	@function:
 //		CMDAccessor::GetImdObj
@@ -483,18 +491,7 @@ CMDAccessor::GetImdObj(IMDId *mdid, IMDCacheObject::Emdtype mdtype)
 		timerLookup.Restart();
 	}
 
-	const IMDCacheObject *pimdobj = nullptr;
-
-	// first, try to locate object in local hashtable
-	{
-		// scope for ht accessor
-		MDHTAccessor mdhtacc(m_shtCacheAccessors, mdid);
-		SMDAccessorElem *pmdaccelem = mdhtacc.Find();
-		if (nullptr != pmdaccelem)
-		{
-			pimdobj = pmdaccelem->GetImdObj();
-		}
-	}
+	const IMDCacheObject *pimdobj = LookupLocal(mdid);
 
 	if (nullptr == pimdobj)
 	{

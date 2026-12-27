@@ -1,6 +1,6 @@
 // Native expression properties shared by DSL matching, checks and construction.
 #include "gpopt/dsl/CDSLExpressionProperties.h"
-#include "CDSLIntegerRange.h"
+#include "gpopt/dsl/CDSLIntegerRange.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/base/CColRefSet.h"
@@ -514,25 +514,27 @@ FIntegerConstant(CExpression *expr, LINT *value)
 }
 
 // Use storage constraints only. A filter may run after the expression being checked.
-static void
-NarrowScanRange(CExpression *input, const CColRef *key, SIntegerRange *range)
+bool
+SIntegerRange::NarrowFromScan(CExpression *input, const CColRef *key)
 {
-	if (!input || COperator::EopLogicalGet != input->Pop()->Eopid()) return;
+	if (!input || COperator::EopLogicalGet != input->Pop()->Eopid()) return false;
 	CConstraint *domain = input->DerivePropertyConstraint()->Pcnstr();
-	if (!domain) return;
+	if (!domain) return false;
 	CAutoRef<CConstraint> column(domain->Pcnstr(COptCtxt::PoctxtFromTLS()->Pmp(), key));
 	const auto *interval = dynamic_cast<const CConstraintInterval *>(column.Value());
-	if (!interval || interval->Pcr() != key) return;
+	if (!interval || interval->Pcr() != key) return false;
 	const auto *ranges = interval->Pdrgprng();
-	if (!ranges->Size()) return;
+	if (!ranges->Size()) return false;
 	// Include open endpoints and gaps. NULL cannot cause integer overflow.
-	auto bounds = *range;
+	auto bounds = *this;
 	LINT value;
 	if (FIntegerDatum((*ranges)[0]->PdatumLeft(), &value))
 		bounds.lo = std::max(bounds.lo, value);
 	if (FIntegerDatum((*ranges)[ranges->Size() - 1]->PdatumRight(), &value))
 		bounds.hi = std::min(bounds.hi, value);
-	if (bounds.lo <= bounds.hi) *range = bounds;
+	if (bounds.lo > bounds.hi || (lo == bounds.lo && hi == bounds.hi)) return false;
+	*this = bounds;
+	return true;
 }
 
 BOOL
@@ -643,7 +645,7 @@ FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput,
 	switch (pexpr->Pop()->Eopid())
 	{
 		case COperator::EopScalarIdent:
-			if (range) NarrowScanRange(groupInput, CScalarIdent::PopConvert(pexpr->Pop())->Pcr(), range);
+			if (range) range->NarrowFromScan(groupInput, CScalarIdent::PopConvert(pexpr->Pop())->Pcr());
 			return true;
 		case COperator::EopScalarConst:
 		{

@@ -311,6 +311,9 @@ public:
 	// interface to an extended stats metadata object from the MD cache
 	const IMDExtStatsInfo *RetrieveExtStatsInfo(IMDId *mdid);
 
+	// Borrow a pinned object without fetching missing metadata.
+	const IMDCacheObject *LookupLocal(IMDId *mdid);
+
 	// interface to a relation object from the MD cache
 	const IMDRelation *RetrieveRel(IMDId *mdid);
 

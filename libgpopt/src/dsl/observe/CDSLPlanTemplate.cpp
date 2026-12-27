@@ -4,6 +4,7 @@
 #include "CDSLPlanText.h"
 #include "gpopt/xforms/CSubqueryHandler.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
+#include "gpopt/dsl/CDSLIntegerRange.h"
 #include "gpopt/dsl/CDSLPlanTemplate.h"
 #include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/CColRefTable.h"
@@ -24,6 +25,8 @@
 #include "gpos/io/COstreamString.h"
 #include "gpos/string/CWStringDynamic.h"
 #include "gpopt/base/COptCtxt.h"
+#include "gpopt/mdcache/CMDAccessor.h"
+#include "naucrates/md/IMDRelation.h"
 #include "gpopt/base/CCTEInfo.h"
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CUtils.h"
@@ -262,6 +265,32 @@ AppendDatum(CMemoryPool *mp, std::ostream &out, IDatum *datum)
 		<< ",\"typmod\":" << datum->TypeModifier();
 	ConstantContext(out, datum);
 	out << '}';
+}
+
+void
+AppendScanRanges(std::ostringstream *out, CExpression *expr, const CColRefArray *layout)
+{
+	// Observation must not fetch relation metadata for standalone plan trees.
+	auto *ctx = COptCtxt::PoctxtFromTLS();
+	if (!ctx) return;
+	auto *relationId = CLogicalGet::PopConvert(expr->Pop())->Ptabdesc()->MDId();
+	const auto *relation = dynamic_cast<const IMDRelation *>(ctx->Pmda()->LookupLocal(relationId));
+	if (!relation || relation->CheckConstraintCount() == 0) return;
+	bool first = true;
+	for (ULONG i = 0; i < layout->Size(); ++i)
+	{
+		const auto *column = (*layout)[i];
+		const auto *id = column->RetrieveType()->MDId();
+		if (!column->FObservable() || IMDId::EmdidGeneral != id->MdidType()) continue;
+		const OID type = CMDIdGPDB::CastMdid(id)->Oid();
+		if (type != GPDB_INT2 && type != GPDB_INT4 && type != GPDB_INT8) continue;
+		auto range = dslproperties::SIntegerRange::Domain(type);
+		if (!range.NarrowFromScan(expr, column)) continue;
+		*out << (first ? ",\"integer_ranges\":[" : ",")
+			 << '[' << column->Id() << ',' << range.lo << ',' << range.hi << ']';
+		first = false;
+	}
+	if (!first) *out << ']';
 }
 
 void
@@ -568,6 +597,7 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 			{
 				layout = get->PdrgpcrOutput();
 				table = get->Ptabdesc();
+				AppendScanRanges(out, derived, layout);
 			}
 			else if (index)
 			{
