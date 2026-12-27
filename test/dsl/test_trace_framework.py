@@ -4525,6 +4525,51 @@ class TraceFrameworkTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             produced_alternative(trace, dict(match, tree=[]))
 
+    def test_subset_tree_needs_one_matching_native_and_dsl_alternative(self):
+        from run_e2e_cases import matching_subset_trees
+
+        root = "CLogicalInnerJoin"
+        tree = ["+--" + root, "   |--CLogicalSelect", "   +--CLogicalGet"]
+        native = {"xform": "CXformDemo", "tree": tree}
+        dsl = {"xform": "CXformDSLRule_Select", "tree": tree}
+        case = {"replacement": {"xforms": ["CXformDemo"]},
+                "plans": [{"name": "native", "alternative": [native]}],
+                "rule_subset_check": {"require_matching_tree": True}}
+
+        def match(*alts):
+            return matching_subset_trees(case, {"alternative": list(alts)}, {root: []})
+
+        self.assertEqual(match(dsl), {root: dsl})
+        for alts in ([native], [dsl, dsl], [dict(dsl, tree=tree[:1])]):
+            with self.subTest(alts=alts), self.assertRaises(ValueError):
+                match(*alts)
+
+    def test_subset_requires_matching_tree_even_when_join_is_in_memo(self):
+        from run_e2e_cases import minimal_rule_sets
+
+        rule = "0123456789abcdef"
+        root = "CLogicalInnerJoin"
+        tree = ["+--" + root, "   |--CLogicalSelect", "   +--CLogicalGet"]
+        plans = [{"name": name, "disable_xforms": [], "alternative": [{"xform": xform, "tree": tree}]}
+                 for name, xform in (("native", "CXformDemo"), ("replacement", "CXformDSLRule_Select"))]
+        case = {"plans": plans, "replacement": {"xforms": ["CXformDemo"]}, "rows": {},
+                "rule_subset_check": {"candidates": [rule], "minimal_for_operator": {root: [[rule]]},
+                                      "require_matching_tree": True}}
+        trace = ('Optimizer: pg_orca\n'
+                 'DSL_TRACE {"kind":"memo_alternative","stage":0,"group":1,"group_expression":0,'
+                 '"source":"dsl","operator":"CLogicalInnerJoin"}\n'
+                 'DSL_TRACE {"kind":"memo_provenance_summary","stage":0,"input":0,"dsl":1,'
+                 '"dphyper":0,"dsl_dphyper":0,"native":0}\n'
+                 'TRACE,"Xform: CXformDSLRule_Select\nInput:\n+--CLogicalSelect\nAlternatives:\n0: \n'
+                 + "\n".join(tree) + '\n",\n')
+        wrong = trace.replace("|--CLogicalSelect", "|--CLogicalGet")
+        with tempfile.TemporaryDirectory() as directory, \
+                patch("run_e2e_cases.run_plan", side_effect=[wrong, trace]), \
+                patch("run_e2e_cases.run_orca_rows", return_value="1\n"):
+            args = SimpleNamespace(artifact_dir=directory, disable_xform=[])
+            actual = minimal_rule_sets(args, "SELECT 1", case, ["1"], Path(directory) / "subsets.json")
+        self.assertEqual(actual, case["rule_subset_check"])
+
     def test_subset_check_requires_complete_memo(self):
         from run_e2e_cases import memo_operators
 

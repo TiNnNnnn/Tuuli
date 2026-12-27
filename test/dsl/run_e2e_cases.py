@@ -574,8 +574,34 @@ def memo_operators(output: str) -> set[str]:
     return operators
 
 
+def matching_subset_trees(expectation, replacement, operators):
+    """Require one DSL alternative per root with the same shape as a target native Xform."""
+    check = expectation["rule_subset_check"]
+    if "require_matching_tree" not in check:
+        return {}
+    if check["require_matching_tree"] is not True:
+        raise ValueError("require_matching_tree must be true when specified")
+    native = next(p for p in expectation["plans"] if p["name"] == "native")
+    targets = expectation["replacement"]["xforms"]
+    shapes = [a["tree"] for a in native.get("alternative", [])
+              if isinstance(a, dict) and a["xform"] in targets]
+    trees = {}
+    for alt in replacement.get("alternative", []):
+        if not isinstance(alt, dict) or not alt["xform"].startswith("CXformDSLRule_"):
+            continue
+        tree = alt["tree"]
+        root = tree[0].removeprefix("+--")
+        if root in operators and tree in shapes:
+            if root in trees:
+                raise ValueError("ambiguous DSL alternative for " + root)
+            trees[root] = alt
+    if trees.keys() != operators.keys():
+        raise ValueError("subset roots need matching native and DSL alternative trees")
+    return trees
+
+
 def minimal_rule_sets(args, query, expectation, postgres_rows, artifact):
-    """Inclusion-minimal default-CBO subsets that produce each operator anywhere in the memo."""
+    """Find minimal CBO subsets for memo operators, optionally requiring a matching emitted tree."""
     check = expectation["rule_subset_check"]
     operators = check["minimal_for_operator"]
     rules = check["candidates"]
@@ -586,7 +612,10 @@ def minimal_rule_sets(args, query, expectation, postgres_rows, artifact):
             or len(set(rules)) != len(rules)):
         raise ValueError("subset check requires target operators and unique DSL rule hashes")
     replacement = next(p for p in expectation["plans"] if p["name"] == "replacement")
+    trees = matching_subset_trees(expectation, replacement, operators)
     plan = {**replacement, "trace": True, "xform_trace": True, "policy": "subset.policy"}
+    # Subsets check trees and rows. Capture proof bindings only on the main run.
+    plan.pop("rule_source_routes", None)
     row_settings = {**plan, "error_sqlstate": expectation["rows"].get("error_sqlstate")}
     minima = {op: [] for op in operators}
     observations = []
@@ -602,13 +631,17 @@ def minimal_rule_sets(args, query, expectation, postgres_rows, artifact):
                 observed = memo_operators(output)
                 if run_orca_rows(subset_args, query, row_settings).splitlines() != postgres_rows:
                     raise ValueError(f"subset {subset} returned different rows from PostgreSQL")
-                present = sorted(minima.keys() & observed)
+                present = sorted(op for op in minima.keys() & observed
+                                 if not trees or produced_alternative(output, trees[op]))
                 observations.append({"enabled": list(subset), "present": present})
                 for op in present:
                     if not any(set(prior).issubset(subset) for prior in minima[op]):
                         minima[op].append(list(subset))
     artifact.write_text(canonical({"candidates": rules, "observations": observations}), encoding="utf-8")
-    return {"candidates": rules, "minimal_for_operator": minima}
+    result = {"candidates": rules, "minimal_for_operator": minima}
+    if trees:
+        result["require_matching_tree"] = True
+    return result
 
 
 def draft_replacement(args, query, plans, route):
