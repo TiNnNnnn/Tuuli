@@ -23,7 +23,9 @@
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
-        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"c83cc9b54086d16c\",\"reason\":\"external_correlated_apply\""
+        "\"kind\":\"policy_skip\",\"engine\":\"pgorca\",\"rule_hash\":\"c83cc9b54086d16c\",\"reason\":\"external_correlated_apply\"",
+        "DPHyper: status=applied",
+        "\"origin\":\"CXformReduceAggInputViaCTE\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -154,6 +156,10 @@
         "2"
       ],
       "replacement": [
+        "1",
+        "2"
+      ],
+      "join_search": [
         "1",
         "2"
       ]

@@ -772,10 +772,10 @@ EresSystemColumnOutputContract()
 			}
 			CExpression *input = GPOS_NEW(mp) CExpression(mp,
 				GPOS_NEW(mp) CLogicalConstTableGet(mp, cols, rows));
-			CColRefArray *observable = CDSLColumnDomain::PdrgpcrOutput(mp, input->DeriveOutputColumns());
+			CColRefArray *observable = input->DeriveOutputColumns()->Pdrgpcr(mp, true /*observable_only*/);
 			const BOOL retain = attno > 0 || CColRef::EUsed == usage;
 			ok &= observable->Size() == (retain ? 2 : 1) &&
-				CDSLColumnDomain::FObservable(extra) == retain;
+				extra->FObservable() == retain;
 			observable->Release();
 			auto *order = GPOS_NEW(mp) COrderSpec(mp);
 			IMDId *less = key->RetrieveType()->GetMdidForCmpType(IMDType::EcmptL);

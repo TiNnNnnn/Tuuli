@@ -6,7 +6,6 @@
 #include "gpos/common/CAutoRef.h"
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/CUtils.h"
-#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExpressionProperties.h"
@@ -176,7 +175,7 @@ CDSLJoinMatcher::FMatch(const CDSLOp *popJoin, CExpression *pexprJoin, CDSLModel
 		{
 			CColRefSetIter cols(*(*pexprJoin)[side]->DeriveOutputColumns());
 			while (cols.Advance())
-				if (CDSLColumnDomain::FObservable(cols.Pcr()) && !outputs->FMember(cols.Pcr()) &&
+				if (cols.Pcr()->FObservable() && !outputs->FMember(cols.Pcr()) &&
 					!(bindings && 3 == count &&
 					  FLocalJoinValue((*pexprJoin)[side], cols.Pcr(), (*pexprJoin)[2])))
 					return false;

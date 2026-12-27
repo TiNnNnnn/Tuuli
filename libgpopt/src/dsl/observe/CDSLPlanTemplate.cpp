@@ -412,7 +412,7 @@ AppendColumnFacts(CMemoryPool *mp, std::ostringstream *out, const CExpression *e
 		BOOL first_implicit = true;
 		while (output_iter.Advance())
 		{
-			if (CDSLColumnDomain::FObservable(output_iter.Pcr())) continue;
+			if (output_iter.Pcr()->FObservable()) continue;
 			if (!first_implicit) *out << ',';
 			first_implicit = false;
 			AppendColumn(mp, out, output_iter.Pcr());

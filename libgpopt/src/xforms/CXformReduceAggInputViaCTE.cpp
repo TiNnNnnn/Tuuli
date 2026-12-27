@@ -201,7 +201,9 @@ CXformReduceAggInputViaCTE::Transform(CXformContext *pxfctxt,
 	// child and the inner LSJ are CTE consumers — Y is logically evaluated
 	// once and ORCA's CTE machinery handles colref bookkeeping (we don't
 	// touch PexprCopyWithRemappedColumns directly).
-	CColRefArray *pdrgpcrYOrig = pcrsYOutput->Pdrgpcr(mp);
+	// Do not promote pruned system columns to required CTE outputs.
+	CColRefArray *pdrgpcrYOrig =
+		pcrsYOutput->Pdrgpcr(mp, true /*observable_only*/);
 	const ULONG ulCTEYId = COptCtxt::PoctxtFromTLS()->Pcteinfo()->next_id();
 	(void) CXformUtils::PexprAddCTEProducer(mp, ulCTEYId, pdrgpcrYOrig,
 											pexprY);

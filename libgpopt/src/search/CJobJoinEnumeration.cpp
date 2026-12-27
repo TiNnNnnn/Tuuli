@@ -1175,9 +1175,11 @@ CJobJoinEnumeration::FEnumerateRegion(
 		{
 			join = PexprJoin(mp, join_type, right_group, left_group,
 							 reverse_predicate, request.m_notin_comparison);
+			// A duplicate forward join can resolve to an already explored group.
+			// Both full orientations belong to the active root exploration.
 			CGroup *reverse_target = engine->PgroupInsert(
-				target, join, CXform::ExfDPHyperJoinRegion, m_pgexpr,
-				!full /*intermediate*/);
+				full ? m_pgexpr->Pgroup() : target, join,
+				CXform::ExfDPHyperJoinRegion, m_pgexpr, !full /*intermediate*/);
 			join->Release();
 			// Record resolves either group to the duplicate master; its identity is
 			// not required to remain the first insertion's address.

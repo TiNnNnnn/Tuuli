@@ -29,7 +29,7 @@
           "rule_hash": "6e8399acbb7e595e",
           "route_sequence": 64,
           "source_fingerprint": "de6dcbd7e1ac6882",
-          "target_fingerprint": "0ef7458ae9028594",
+          "target_fingerprint": "08235cbd36f26806",
           "operators": [
             "CLogicalIntersectAll",
             "CLogicalLeftSemiJoin",

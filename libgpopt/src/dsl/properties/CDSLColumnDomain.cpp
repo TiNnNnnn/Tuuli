@@ -92,12 +92,6 @@ CDSLColumnDomain::PcrsBinding(CMemoryPool *mp, CRefCount *binding)
 	return outputs;
 }
 
-BOOL
-CDSLColumnDomain::FObservable(const CColRef *column)
-{
-	return !column->IsSystemCol() || CColRef::EUsed == column->GetUsage(true, true);
-}
-
 CColRefArray *
 CDSLColumnDomain::PdrgpcrGroupingColumns(CMemoryPool *mp, CColRefArray *keys)
 {
@@ -121,18 +115,6 @@ CDSLColumnDomain::PdrgpcrGroupingColumns(CMemoryPool *mp, CColRefArray *keys)
 	}
 	keys->AddRef();
 	return keys;
-}
-
-CColRefArray *
-CDSLColumnDomain::PdrgpcrOutput(CMemoryPool *mp, const CColRefSet *outputs)
-{
-	CColRefArray *columns = GPOS_NEW(mp) CColRefArray(mp);
-	CColRefSetIter iter(*outputs);
-	while (iter.Advance())
-	{
-		if (FObservable(iter.Pcr())) columns->Append(iter.Pcr());
-	}
-	return columns;
 }
 
 // ORCA Project passes child columns through. An eliminated inner join's key
@@ -183,7 +165,7 @@ CDSLColumnDomain::PexprRestoreJoinKeys(CMemoryPool *mp, CExpression *source,
 			kind != IMDType::EtiOid && kind != IMDType::EtiBool)
 			continue;
 		if (!available->FMember(from) ||
-			!removed->DeriveOutputColumns()->FMember(to) || !FObservable(to) ||
+			!removed->DeriveOutputColumns()->FMember(to) || !to->FObservable() ||
 			!source->DeriveOutputColumns()->FMember(to) ||
 			target->DeriveOutputColumns()->FMember(to) || restored->FMember(to) ||
 			type != to->RetrieveType() ||

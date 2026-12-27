@@ -1,7 +1,6 @@
 // Native expression properties shared by DSL matching, checks and construction.
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "CDSLIntegerRange.h"
-#include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/base/CColRefSet.h"
@@ -1010,7 +1009,7 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 					while (output.Advance())
 					{
 						if (ordered->FMember(output.Pcr()) || (computed && computed->FMember(output.Pcr())) ||
-							(observableOnly && !CDSLColumnDomain::FObservable(output.Pcr()))) continue;
+							(observableOnly && !output.Pcr()->FObservable())) continue;
 						const CKeyCollection *keys = view.m_pexprChild->DeriveKeyCollection();
 						if (nullptr == keys || !keys->FKey(ordered.Value(), false /* exact match */))
 							return false;
@@ -1183,7 +1182,7 @@ FQueryDemandInsensitive(CExpression *pexpr)
 		if (!CDSLExprListUtils::FRowScalar(scalar) || scalar->DeriveHasSubquery()) break;
 		CColRefSetIter used(*scalar->DeriveUsedColumns());
 		while (used.Advance())
-			if (!CDSLColumnDomain::FObservable(used.Pcr()))
+			if (!used.Pcr()->FObservable())
 				return FRelationalTreeProvablyErrorFree(pexpr, true);
 		if (!FRelationalTreeProvablyErrorFree(scalar, true)) return false;
 		pexpr = (*pexpr)[0];

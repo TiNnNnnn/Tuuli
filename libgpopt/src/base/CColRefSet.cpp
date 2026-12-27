@@ -277,14 +277,18 @@ CColRefSet::Replace(const CColRefArray *pdrgpcrOut,
 //
 //---------------------------------------------------------------------------
 CColRefArray *
-CColRefSet::Pdrgpcr(CMemoryPool *mp) const
+CColRefSet::Pdrgpcr(CMemoryPool *mp, BOOL observable_only) const
 {
 	CColRefArray *colref_array = GPOS_NEW(mp) CColRefArray(mp);
 
 	CColRefSetIter crsi(*this);
 	while (crsi.Advance())
 	{
-		colref_array->Append(crsi.Pcr());
+		CColRef *column = crsi.Pcr();
+		if (!observable_only || column->FObservable())
+		{
+			colref_array->Append(column);
+		}
 	}
 
 	return colref_array;

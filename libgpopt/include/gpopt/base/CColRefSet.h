@@ -118,7 +118,7 @@ public:
 	BOOL FIntersects(const CColRefSet *pcrs);
 
 	// convert to array
-	CColRefArray *Pdrgpcr(CMemoryPool *mp) const;
+	CColRefArray *Pdrgpcr(CMemoryPool *mp, BOOL observable_only = false) const;
 
 	// convert to id colref map
 	IntToColRefMap *Phmicr(CMemoryPool *mp) const;

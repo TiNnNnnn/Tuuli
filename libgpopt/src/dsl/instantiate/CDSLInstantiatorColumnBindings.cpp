@@ -147,7 +147,7 @@ CDSLInstantiator::PdrgpcrFromColumnConstraint(const CDSLConstraint *pconDef,
 			// OutputAttrs uses the same observable row domain as its checker.
 			// List outputs instead retain their exact order.
 			if (nullptr != pexprTable)
-				pdrgpcrResult = CDSLColumnDomain::PdrgpcrOutput(m_mp, pexprTable->DeriveOutputColumns());
+				pdrgpcrResult = pexprTable->DeriveOutputColumns()->Pdrgpcr(m_mp, true /*observable_only*/);
 		}
 		return PdrgpcrCacheColumns(psym, pdrgpcrResult);
 	}

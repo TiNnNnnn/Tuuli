@@ -221,6 +221,13 @@ public:
 		return m_used;
 	}
 
+	// Memo outputs can include system columns already pruned from a binding.
+	BOOL
+	FObservable() const
+	{
+		return !IsSystemCol() || EUsed == GetUsage(true, true);
+	}
+
 	IMDId *
 	GetMdidTable() const
 	{

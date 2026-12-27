@@ -1,0 +1,43 @@
+{
+  "description": "A CTE reducer keeps referenced system columns when DPHyper reorders the join.",
+  "plans": [
+    {
+      "name": "replacement",
+      "dsl": false,
+      "dphyper": true,
+      "dphyper_shadow": false,
+      "trace": true,
+      "contains": [
+        "DPHyper: status=applied",
+        "mode=replacement",
+        "Optimizer: pg_orca"
+      ],
+      "provenance": {
+        "required_sources": [],
+        "required_origins": [
+          "CXformReduceAggInputViaCTE",
+          "CXformDPHyperJoinRegion"
+        ],
+        "forbidden_origins": [
+          "CXformInnerJoinCommutativity",
+          "CXformJoinAssociativity"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "dsl": false,
+    "dphyper": true,
+    "dphyper_shadow": false,
+    "output": [
+      "1,t,t",
+      "2,t,t",
+      "3,t,t"
+    ],
+    "postgres_output": [
+      "1,t,t",
+      "2,t,t",
+      "3,t,t"
+    ]
+  }
+}

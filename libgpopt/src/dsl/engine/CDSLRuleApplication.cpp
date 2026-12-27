@@ -127,7 +127,7 @@ FOutputMismatch(CMemoryPool *mp, const CDSLRule *rule, CExpression *source,
 	while (iter.Advance())
 	{
 		auto *col = iter.Pcr();
-		if (!CDSLColumnDomain::FObservable(col))
+		if (!col->FObservable())
 			continue;
 		const BOOL visible = nullptr == memo || memo->FMember(col);
 		const BOOL present = emitted->FMember(col);

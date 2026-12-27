@@ -148,7 +148,7 @@ CDSLConstraintChecker::FCheckOutputAttrs(const CDSLConstraint *pcon,
 	CColRefSetIter iter(*pexprTable->DeriveOutputColumns());
 	while (iter.Advance())
 	{
-		if (CDSLColumnDomain::FObservable(iter.Pcr()))
+		if (iter.Pcr()->FObservable())
 		{
 			pcrsLogicalOutput->Include(iter.Pcr());
 		}
