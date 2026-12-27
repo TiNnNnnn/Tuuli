@@ -92,6 +92,24 @@
           "CXformLeftSemiJoin2InnerJoin"
         ]
       }
+    },
+    {
+      "name": "fallible_chain",
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "join_search.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+      ]
     }
   ],
   "rows": {
@@ -107,6 +125,11 @@
     ],
     "off_output": [
       "2"
-    ]
+    ],
+    "plan_outputs": {
+      "fallible_chain": [
+        "2"
+      ]
+    }
   }
 }

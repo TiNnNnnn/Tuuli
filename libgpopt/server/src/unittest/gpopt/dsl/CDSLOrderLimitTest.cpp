@@ -90,8 +90,14 @@ PexprWindowRows(CMemoryPool *mp, CDSLTestFixture &fix,
 		GPOS_NEW(mp) CDistributionSpecHashed(pdrgpexprDist, true);
 	COrderSpecArray *pdrgpos = GPOS_NEW(mp) COrderSpecArray(mp);
 	CWindowFrameArray *pdrgpwf = GPOS_NEW(mp) CWindowFrameArray(mp);
-	if (nullptr != order) pdrgpos->Append(order);
-	if (nullptr != frame) pdrgpwf->Append(frame);
+	// SequenceProject expects one frame slot for every order slot.
+	pdrgpos->Append(order ? order : GPOS_NEW(mp) COrderSpec(mp));
+	if (!frame)
+	{
+		frame = const_cast<CWindowFrame *>(CWindowFrame::PwfEmpty());
+		frame->AddRef();
+	}
+	pdrgpwf->Append(frame);
 
 	CScalarWindowFunc *popWindow = GPOS_NEW(mp) CScalarWindowFunc(
 		mp, GPOS_NEW(mp) CMDIdGPDB(IMDId::EmdidGeneral, GPDB_INT4_AGG_MAX),
@@ -743,8 +749,9 @@ CDSLOrderLimitTest::EresUnittest_WindowDeferredBinding()
 	CXform *window = CXformFactory::Pxff()->Pxf(CXform::ExfDSLRuleWindow);
 	CAutoRef<CXformContext> context(GPOS_NEW(mp) CXformContext(mp));
 
-	// PostgreSQL supplies a frame even for OVER (). Exercise both ORCA forms.
+	// ORCA tracks order and frame independently, even when PostgreSQL supplies both.
 	for (BOOL framed : {false, true})
+	for (BOOL ordered : {false, true})
 	for (auto origin : {COperator::EopScalarSubquery, COperator::EopScalarSubqueryExists,
 						COperator::EopScalarSubqueryNotExists, COperator::EopScalarSubqueryAny,
 						COperator::EopScalarSubqueryAll, COperator::EopLogicalSelect})
@@ -761,7 +768,7 @@ CDSLOrderLimitTest::EresUnittest_WindowDeferredBinding()
 			CWindowFrame::EfbCurrentRow, nullptr, nullptr,
 			CWindowFrame::EfesNone, 0, 0, 0, false, false) : nullptr;
 		CAutoRef<CExpression> source(PexprWindowRows(mp, fix, motion ? filtered.Value() : input.Value(),
-			(*outer)[0], (*outer)[1], framed ? PosOne(mp, (*outer)[1], EdslsortDesc) : nullptr, frame));
+			(*outer)[0], (*outer)[1], ordered ? PosOne(mp, (*outer)[1], EdslsortDesc) : nullptr, frame));
 		CExpression *function = (*(*(*source.Value())[1])[0])[0];
 		if (!motion)
 			function->PdrgPexpr()->Replace(0, PexprWindowArgument(
