@@ -13,7 +13,8 @@
         "CXformPushGbDedupBelowJoin"
       ],
       "policy": "exists_composite_dedup_chain.policy",
-      "stats_experiment": "chain_edges.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"26de667d21abf6c0\"",
@@ -32,7 +33,9 @@
           "relation": "memo_consumes",
           "src_target_path": "r/0",
           "dst_binding_path": "r",
-          "candidate_status": "ready_cbo"
+          "candidate_status": "ready_cbo",
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
         },
         {
           "src_rule": "f7eadea871960968",
@@ -40,7 +43,9 @@
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r",
-          "candidate_status": "ready_cbo"
+          "candidate_status": "ready_cbo",
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
         },
         {
           "src_rule": "29b16ce370c5ee8e",
@@ -48,7 +53,9 @@
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r",
-          "candidate_status": "ready_cbo"
+          "candidate_status": "ready_cbo",
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
         },
         {
           "src_rule": "f4f88c66b44af0d7",
@@ -56,7 +63,29 @@
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r",
-          "candidate_status": "ready_cbo"
+          "candidate_status": "ready_cbo",
+          "to_captured_candidate": true,
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "13e7e5ddf218380e",
+          "source_fingerprint": "fbc6a9d48adf695f",
+          "target_fingerprint": "317be5a810523291",
+          "operators": [
+            "CLogicalGbAggDeduplicate",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGbAggDeduplicate",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
         }
       ]
     }

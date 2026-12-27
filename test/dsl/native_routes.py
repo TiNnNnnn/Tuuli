@@ -251,7 +251,7 @@ def match_routes(records, patterns):
 
 
 def capture_config(patterns, *, trace_edges=False):
-    """One experiment can capture several candidates on one source route."""
+    """Select a source fingerprint, optionally restricted to one route ordinal."""
     selector = None
     if not isinstance(patterns, list) or not patterns:
         raise ValueError("missing source route patterns")
@@ -259,15 +259,17 @@ def capture_config(patterns, *, trace_edges=False):
         if not isinstance(pattern, dict):
             raise ValueError("invalid source route pattern")
         route, fingerprint = pattern.get("route_sequence"), pattern.get("source_fingerprint")
-        if (type(route) is not int or route < 1 or not isinstance(fingerprint, str)
+        if (("route_sequence" in pattern and (type(route) is not int or route < 1))
+                or not isinstance(fingerprint, str)
                 or not re.fullmatch(r"[0-9a-f]{16}", fingerprint)):
-            raise ValueError("capture requires a route sequence and source fingerprint")
+            raise ValueError("capture requires a source fingerprint and a positive route when specified")
         if selector and selector != (route, fingerprint):
             raise ValueError("conflicting source routes in one capture")
         selector = route, fingerprint
+    ordinal = f"template_route: {route}\n" if route is not None else ""
     return ("experiment: native-route\ndiscover: false\n"
             f"trace_rule_edges: {'true' if trace_edges else 'false'}\n"
-            f"template_route: {route}\ntemplate_fingerprint: {fingerprint}\n"
+            f"{ordinal}template_fingerprint: {fingerprint}\n"
             "template_root: r\ntemplate_bindings: true\ncardinalities:\n")
 
 

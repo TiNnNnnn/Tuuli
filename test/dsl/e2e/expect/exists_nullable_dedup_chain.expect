@@ -12,7 +12,8 @@
         "CXformPushGbDedupBelowJoin"
       ],
       "policy": "join_search.policy",
-      "stats_experiment": "chain_edges.yaml",
+      "native_observation": "source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"f7eadea871960968\"",
@@ -52,7 +53,27 @@
           "dst_binding_path": "r",
           "path_kind": "instantiated_expression",
           "producer_outcome": "memo_inserted",
-          "candidate_status": "ready_cbo"
+          "candidate_status": "ready_cbo",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "13e7e5ddf218380e",
+          "source_fingerprint": "4d8f3aa5df8f6e30",
+          "target_fingerprint": "5c592db12f8218b0",
+          "operators": [
+            "CLogicalGbAggDeduplicate",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGbAggDeduplicate",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
         }
       ]
     }

@@ -13,7 +13,8 @@
         "CXformLeftSemiJoin2InnerJoin"
       ],
       "policy": "any_computed_semijoin_chain.policy",
-      "stats_experiment": "chain_edges.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\"",
@@ -30,7 +31,9 @@
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r",
-          "candidate_status": "ready_cbo"
+          "candidate_status": "ready_cbo",
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
         },
         {
           "src_rule": "c83cc9b54086d16c",
@@ -38,7 +41,31 @@
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r",
-          "candidate_status": "ready_cbo"
+          "candidate_status": "ready_cbo",
+          "to_captured_candidate": true,
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a261a04c12ff6cb5",
+          "source_fingerprint": "d2745749058949f4",
+          "target_fingerprint": "f7d2482f8ebad96c",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
         }
       ]
     }

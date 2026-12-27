@@ -858,7 +858,13 @@ class TraceFrameworkTest(unittest.TestCase):
             self.assertEqual(experiment_setting(args, dict(expected, stats_experiment=fixture.name)), setting)
             experiment_setting(args, {"rule_source_routes": draft, "rule_edges": []})
             self.assertTrue(any("trace_rule_edges: true\n" in p.read_text() for p in Path(directory).glob("*.yaml")))
+        by_source = dict(draft[0])
+        del by_source["route_sequence"]
+        self.assertNotIn("template_route:", capture_config([by_source]))
+        self.assertIn("template_fingerprint: 0123456789abcdef\n", capture_config([by_source]))
         for bad in ([], [pattern], [dict(draft[0], route_sequence=True)],
+                    [dict(draft[0], route_sequence=None)], draft + [by_source],
+                    [by_source, dict(by_source, source_fingerprint="fedcba9876543210")],
                     [dict(draft[0], source_fingerprint="0123456789abcdef\n")],
                     draft + [dict(draft[0], route_sequence=3)]):
             with self.assertRaises(ValueError):
