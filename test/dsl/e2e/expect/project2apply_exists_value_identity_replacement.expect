@@ -145,6 +145,7 @@
       "policy": "isolate_project2apply_scalar_direct.policy",
       "stats_experiment": "project2apply_exists_source_route.yaml",
       "native_observation": "deferred_rule",
+      "native_grouped_presence": true,
       "contains": [
         "Optimizer: pg_orca",
         "CLogicalLeftOuterCorrelatedApply",

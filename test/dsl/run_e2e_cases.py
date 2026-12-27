@@ -318,14 +318,16 @@ def actual_plan(expected: dict[str, object], output: str, *, required_hashes=())
             raise ValueError(f"replacement did not apply declared rules: {', '.join(sorted(missing))}")
     matched, captures = [], []
     if "rule_source_routes" in expected:
-        matched, captures = match_routes(records, expected["rule_source_routes"])
+        matched, captures = match_routes(records, expected["rule_source_routes"],
+                                         grouped_presence=expected.get("native_grouped_presence", False))
     actual = {
         key: expected[key]
         for key in (
             "name", "dsl", "xform_trace", "memo_trace", "dphyper", "dphyper_edge_budget",
             "dphyper_pair_budget", "dphyper_shadow", "native", "trace", "verbose", "analyze", "debug_plan",
             "disable_xforms", "policy", "stats_experiment", "assert_maxonerow", "cte_inlining", "cte_inlining_bound", "outer_join_reduction", "native_observation",
-            "native_equivalence_mode", "native_environment_domain", "native_template_proof_route", "execution_observation", "native_enclosing_source_path", "native_receipt_fields"
+            "native_equivalence_mode", "native_environment_domain", "native_template_proof_route", "execution_observation", "native_enclosing_source_path",
+            "native_grouped_presence", "native_receipt_fields"
         )
         if key in expected
     }

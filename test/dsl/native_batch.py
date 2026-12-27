@@ -17,7 +17,7 @@ def capture(plan, output):
 
 def requested(plan):
     return any(key in plan for key in ("rule_source_routes", "native_receipt_fields",
-                                       "native_environment_domain", "native_template_proof_route"))
+                                       "native_environment_domain", "native_template_proof_route", "native_grouped_presence"))
 
 
 def _check(task):

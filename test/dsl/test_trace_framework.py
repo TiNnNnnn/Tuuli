@@ -770,6 +770,23 @@ class TraceFrameworkTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "source changed"):
                 draft_replacement(None, "SELECT 1", plans, 2)
 
+    def test_grouped_candidate_must_share_one_rule_application(self):
+        from native_routes import match_routes
+        pattern = {"rule_hash": "example", "operators": ["owner"], "candidate_sequence": 1}
+        deferred = dict(pattern, experiment="run", route_sequence=9, source_fingerprint="source",
+                        snapshot={}, bindings={"t": "r/0"}, target_operators=["owner", "deferred"])
+        grouped = dict(deferred, candidate_sequence=2, target_snapshot={"complete": True},
+                       target_operators=["owner", "CLogicalGbAgg", "CLogicalLeftOuterApply"])
+        with patch("native_routes.source_route_occurrences", return_value=[deferred, grouped]):
+            _, selected = match_routes([], [pattern], grouped_presence=True)
+            self.assertEqual(selected[0]["grouped_candidate"]["candidate_sequence"], 2)
+        for others in ([], [grouped, grouped], [dict(grouped, route_sequence=8)],
+                       [dict(grouped, experiment="other")], [dict(grouped, bindings={})],
+                       [dict(grouped, rule_hash="other")], [dict(grouped, snapshot={"different": True})]):
+            with self.subTest(others=others), patch("native_routes.source_route_occurrences",
+                    return_value=[deferred, *others]), self.assertRaisesRegex(ValueError, "same rule binding"):
+                match_routes([], [pattern], grouped_presence=True)
+
     def test_source_routes_require_one_live_occurrence_not_query_input(self) -> None:
         import copy
         snapshot = {"schema": "pgorca.dsl.plan-template.v1", "complete": True,

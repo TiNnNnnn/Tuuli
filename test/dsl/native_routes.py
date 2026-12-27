@@ -174,7 +174,7 @@ def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> l
                     or any(not isinstance(n, dict) or not isinstance(n.get("orca_operator"), str)
                            for n in snapshot["nodes"])):
                 raise ValueError("source route has an incomplete tree or binding model")
-            occurrence = {"rule_hash": record["rule_hash"], "source_fingerprint": fingerprint,
+            occurrence = {"experiment": active["experiment"], "rule_hash": record["rule_hash"], "source_fingerprint": fingerprint,
                 "route_sequence": active["route_sequence"], "candidate_sequence": record["sequence"],
                 "operators": [n["orca_operator"] for n in snapshot["nodes"]],
                 "snapshot": snapshot, "bindings": binding["source_bindings"]}
@@ -229,7 +229,21 @@ def source_route_occurrences(records: list[dict[str, object]], patterns=()) -> l
     return occurrences
 
 
-def match_routes(records, patterns):
+def _grouped_candidate(occurrences, selected):
+    """A second construction must come from the same evaluated rule binding."""
+    if not selected.get("target_operators"):
+        raise ValueError("grouped presence requires a constructed target")
+    operators = [selected["target_operators"][0], "CLogicalGbAgg", "CLogicalLeftOuterApply"]
+    shared = ("experiment", "route_sequence", "rule_hash", "source_fingerprint", "snapshot", "bindings")
+    matches = [o for o in occurrences if o["candidate_sequence"] != selected["candidate_sequence"]
+               and o.get("target_operators", [])[:len(operators)] == operators
+               and all(o[k] == selected[k] for k in shared)]
+    if len(matches) != 1:
+        raise ValueError("expected one alternative from the same rule binding")
+    return {k: matches[0][k] for k in ("candidate_sequence", "target_snapshot")}
+
+
+def match_routes(records, patterns, *, grouped_presence=False):
     """Return matched expectations in request order and occurrences in trace order."""
     if (not isinstance(patterns, list) or any(not isinstance(p, dict)
             or not isinstance(p.get("rule_hash"), str) or not p["rule_hash"]
@@ -246,6 +260,8 @@ def match_routes(records, patterns):
                 if all(key in occurrence and occurrence[key] == value for key, value in pattern.items())]
         if hits:
             matched.update(hits)
+            if grouped_presence:
+                occurrence = dict(occurrence, grouped_candidate=_grouped_candidate(occurrences, occurrence))
             selected.append(occurrence)
     return [p for i, p in enumerate(patterns) if i in matched], selected
 

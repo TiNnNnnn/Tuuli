@@ -56,6 +56,7 @@
       ],
       "policy": "isolate_gbagg2apply_exists_direct.policy",
       "native_observation": "restored_function_program",
+      "native_grouped_presence": true,
       "native_receipt_fields": {
         "rule_instance_checked": true,
         "observation": "restored_function_program"

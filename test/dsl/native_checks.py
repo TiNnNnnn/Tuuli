@@ -52,12 +52,15 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
         receipt_fields = {**receipt_fields, "environment_domain": expected["native_environment_domain"]}
     patterns = expected.get("rule_source_routes", [])
     if not patterns:
-        if receipt_fields or "native_template_proof_route" in expected:
+        if receipt_fields or "native_template_proof_route" in expected or "native_grouped_presence" in expected:
             raise ValueError("native receipt checks require a captured source route")
         return 0
     observation = expected.get("native_observation", "exact_tree")
     if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "sql_value_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "correlated_group_bag_outcomes", "closed_apply_bag_outcomes", "shared_input_prefixes", "memo_outputs", "project_set_stream", "project_set_template"):
         raise ValueError("unknown native instance observation")
+    if "native_grouped_presence" in expected and (
+            expected["native_grouped_presence"] is not True or observation not in ("deferred_rule", "restored_function_program")):
+        raise ValueError("grouped presence requires a checked deferred consumer")
     proof_options = {}
     if "native_template_proof_route" in expected:
         route = expected["native_template_proof_route"]
@@ -72,7 +75,7 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
             observation in ("source_outputs", "dsl_source_outputs", "sql_value_outputs", "closed_group_bag_outcomes", "correlated_group_bag_outcomes", "closed_apply_bag_outcomes", "shared_input_prefixes", "memo_outputs") and equivalence != "BAG_OUTCOME_EQ"):
         raise ValueError("unsupported native instance equivalence mode")
     records = read_records(output)
-    matched, occurrences = match_routes(records, patterns)
+    matched, occurrences = match_routes(records, patterns, grouped_presence=expected.get("native_grouped_presence", False))
     if matched != patterns:
         raise ValueError("native instance check requires every expected source route")
     sys.path.insert(0, str(pathlib.Path(os.environ["WETUNE_HOME"]) / "formalsql"))
@@ -185,6 +188,12 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
             for field, value in {**receipt_fields, "kernel_checked": True}.items():
                 if field not in receipt or type(receipt[field]) is not type(value) or receipt[field] != value:
                     raise ValueError(f"kernel receipt does not establish {field}={value!r} for {path.name}")
+        if "grouped_candidate" in occurrence:
+            from native_presence import check_grouped_presence
+            grouped = occurrence["grouped_candidate"]
+            folder = path / f"grouped-{grouped['candidate_sequence']}"
+            check_grouped_presence(occurrence["target_snapshot"], grouped["target_snapshot"], folder)
+            checked += 1
         checked += 1
     if not checked:
         raise ValueError("native instance check captured no matching occurrences")
