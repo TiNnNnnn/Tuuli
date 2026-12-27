@@ -625,6 +625,7 @@ EresExpressionBindings()
 		"Exists(t2) := p0;p1 := Exists(t2)",
 		"Exists(t2) := p0;t3 := t2;p1 := Exists(t3)",
 		"NullSafeEq(a2,a3) := p0;p1 := NullSafeEq(a2,a3)",
+		"NullSafeEq(a1,a3) := p0;p1 := p0",
 		"a8 := a2;a9 := a3;NullSafeEq(a2,a3) := p0;p1 := NullSafeEq(a8,a9)",
 		"a8 := a9;a9 := a2;NullSafeEq(a2,a3) := p0;p1 := NullSafeEq(a8,a3)",
 		"NullSafeEq(p8,p9) := p0;p1 := NullSafeEq(p8,p9)",
@@ -689,7 +690,7 @@ EresExpressionBindings()
 		"p1 := NullSafeEq(a8,a9)",
 		"NullSafeEq(a2,a3) := p0;p1 := NullSafeEq(a8,a3);a8 := p0",
 		"NullSafeEq(a2,a3) := p0;p1 := NullSafeEq(a8,a3);a8 := a9;a9 := a8",
-		"NullSafeEq(a1,a3) := p0;p1 := p0",
+		"NullSafeEq(a1,a3) := p0;p1 := p0;a1 := a0",
 		"p1 := Not(p1)",
 		"p1 := p2;p2 := p1",
 		"p1 := p9",
@@ -1377,6 +1378,20 @@ CDSLParserTest::EresUnittest_SymbolNamespace()
 	CRefCount::SafeRelease(expanded);
 	if (!same)
 		return GPOS_FAILED;
+	const std::string filter = "Filter<p0 a0>(Input<t0>)|";
+	const std::string pattern = "Not(p2) := p1;Not(p1) := p0";
+	CAutoRef<CDSLRule> direct(Parse(mp, (filter + "Filter<p2 a0>(Input<t0>)|" + pattern).c_str()));
+	CAutoRef<CDSLRule> alias(Parse(mp, (filter + "Filter<p3 a1>(Input<t1>)|" + pattern +
+		";t1 := t0;p3 := p2;a1 := a0").c_str()));
+	if (!direct.Value() || !alias.Value() ||
+		std::string(direct->SzIdentity()) != alias->SzIdentity())
+		return GPOS_FAILED;
+	for (const char *bad : {"Not(p2) := p1", "Not(p2) := p0;p2 := Not(p0)",
+							"Not(p2) := p1;Not(p1) := p2"})
+	{
+		CAutoRef<CDSLRule> invalid(Parse(mp, (filter + "Filter<p2 a0>(Input<t0>)|" + bad).c_str()));
+		if (invalid.Value()) return GPOS_FAILED;
+	}
 	for (const char *op : {"Proj", "Proj*"})
 	{
 		const std::string start = std::string("Proj<a0 s0>(Input<t0>)|") + op;

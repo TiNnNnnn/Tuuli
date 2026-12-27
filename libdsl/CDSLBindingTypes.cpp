@@ -32,7 +32,7 @@ CDSLRuleCompiler::ResolveBindings()
 	if (proof_only) return true;
 	if (mode != ECompilerInput::Tuuli)
 		for (const auto &b : bindings)
-			if (b.constructor.rfind("ExprList", 0) == 0) return true;
+			if (b.IsLegacyDecomposition()) return true;
 
 	std::vector<size_t> pending;
 	for (bool match : {true, false})

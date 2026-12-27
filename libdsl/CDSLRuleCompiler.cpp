@@ -298,6 +298,8 @@ CDSLRuleCompiler::BeginTarget(dsl::DSLRuleParser::ConstraintsContext *clauses)
 			binding.constructor = call->ID()->getText();
 			for (auto *symbol : call->SYMBOL())
 				binding.operands.push_back(symbol->getText());
+			if (binding.match && !binding.IsLegacyDecomposition())
+				for (const auto &operand : binding.operands) captures.try_emplace(operand);
 		}
 		bindings.push_back(std::move(binding));
 	}

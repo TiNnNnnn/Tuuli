@@ -21,6 +21,9 @@ struct SBinding
 	std::string constructor;
 	std::vector<std::string> operands;
 	EDslExpressionKind kind = EdslexprRef;
+
+	// Legacy decompositions also bind target Apply metadata.
+	bool IsLegacyDecomposition() const { return constructor.rfind("ExprList", 0) == 0; }
 };
 
 struct SPremise
