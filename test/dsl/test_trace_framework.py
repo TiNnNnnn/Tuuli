@@ -4486,6 +4486,19 @@ class TraceFrameworkTest(unittest.TestCase):
             produced_alternative(output, "CXformPushGbBelowUnion")
         )
 
+    def test_native_tree_belongs_to_one_output_alternative(self):
+        trace = ('TRACE,"Xform: CXformDemo\nInput:\n+--CLogicalProject\nAlternatives:\n'
+                 '0: \n+--CLogicalSelect\n   +--CLogicalGet "a"\n'
+                 '1: \n+--CLogicalGbAgg( Global )\n   +--CLogicalGet "b"\n",\n')
+        match = {"xform": "CXformDemo", "tree": ["+--CLogicalGbAgg", "   +--CLogicalGet"]}
+        self.assertTrue(produced_alternative(trace, match))
+        self.assertFalse(produced_alternative(trace, dict(match, xform="CXformOther")))
+        for tree in (["+--CLogicalProject"], ["+--CLogicalSelect"],
+                     ["+--CLogicalSelect", "   +--CLogicalGet", *match["tree"]]):
+            self.assertFalse(produced_alternative(trace, dict(match, tree=tree)))
+        with self.assertRaises(ValueError):
+            produced_alternative(trace, dict(match, tree=[]))
+
     def test_subset_check_requires_complete_memo(self):
         from run_e2e_cases import memo_operators
 

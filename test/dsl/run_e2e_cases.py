@@ -250,10 +250,30 @@ EXPLAIN (COSTS OFF{', VERBOSE' if plan.get('verbose', False) else ''}{', ANALYZE
     )
 
 
-def produced_alternative(output: str, xform: str) -> bool:
+def produced_alternative(output: str, xform: str | dict) -> bool:
+    """Match an emitted alternative, optionally including its entire printed operator tree."""
+    tree = None
+    if isinstance(xform, dict):
+        tree = xform.get("tree")
+        if (set(xform) != {"xform", "tree"} or not isinstance(tree, list) or not tree
+                or not all(isinstance(node, str) and re.fullmatch(r"[ |]*[+|]--C\w+", node)
+                           for node in tree)):
+            raise ValueError("alternative requires an xform and a nonempty operator tree")
+        xform = xform["xform"]
+    if not isinstance(xform, str) or not XFORM_RE.fullmatch(xform):
+        raise ValueError("invalid alternative xform")
     in_xform = False
     in_alternatives = False
+    candidate = None
     for line in output.splitlines():
+        if candidate is not None:
+            node = re.match(r"[ |]*[+|]--C\w+", line)
+            if node:
+                candidate.append(node.group())
+                continue
+            if candidate == tree:
+                return True
+            candidate = None
         marker = 'TRACE,"Xform: '
         if marker in line:
             traced_xform = line.split(marker, 1)[1].strip()
@@ -262,9 +282,14 @@ def produced_alternative(output: str, xform: str) -> bool:
             continue
         if in_xform and line.startswith("Alternatives:"):
             in_alternatives = True
-        elif in_xform and in_alternatives and line.startswith("0:"):
-            return True
-    return False
+        elif in_xform and in_alternatives:
+            if not re.fullmatch(r"\d+:\s*", line):
+                in_alternatives = False
+            elif tree is None:
+                return True
+            else:
+                candidate = []
+    return candidate is not None and candidate == tree
 
 
 def memo_provenance(output: str) -> list[dict[str, object]]:

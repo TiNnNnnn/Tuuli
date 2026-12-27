@@ -1,0 +1,185 @@
+{
+  "description": "Joining on the full composite key lets the second DSL rule remove the right grouping.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "scope": "Exact composite primary key",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "a261a04c12ff6cb5",
+      "a77d6b1ba11308d1"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "dphyper": true,
+      "trace": true,
+      "alternative": [
+        {
+          "xform": "CXformLeftSemiJoin2InnerJoin",
+          "tree": [
+            "+--CLogicalInnerJoin",
+            "   |--CLogicalSelect",
+            "   |--CLogicalGet",
+            "   +--CScalarBoolOp"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "shadow",
+      "dphyper": true,
+      "trace": true,
+      "policy": "membership-unique.policy",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+      ],
+      "alternative": [
+        "CXformLeftSemiJoin2InnerJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformSimplifyGbAgg"
+      ],
+      "no_alternative": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformSimplifyGbAgg"
+      ]
+    },
+    {
+      "name": "membership",
+      "dphyper": true,
+      "native": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformSimplifyGbAgg",
+        "CXformSelect2Apply",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ],
+      "policy": "semijoin_keys.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "rule_source_routes": [
+        {
+          "rule_hash": "a261a04c12ff6cb5",
+          "source_fingerprint": "382aaf021552a26c",
+          "target_fingerprint": "0e756ac6f9394965",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "replacement",
+      "dphyper": true,
+      "native": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformSimplifyGbAgg",
+        "CXformSelect2Apply",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+      ],
+      "policy": "semijoin_keys.policy",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "rule_edges": [
+        {
+          "src_rule": "a261a04c12ff6cb5",
+          "dst_rule": "a77d6b1ba11308d1",
+          "relation": "memo_consumes",
+          "src_target_path": "r/0/1",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a77d6b1ba11308d1",
+          "source_fingerprint": "ef03a9aef8b8213d",
+          "target_fingerprint": "fdf508c9f9d53e0b",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiJoin2InnerJoin",
+          "CXformSimplifyGbAgg"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "dphyper": true,
+    "native": false,
+    "disable_xforms": [
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformSimplifyGbAgg",
+      "CXformSelect2Apply",
+      "CXformLeftSemiApply2LeftSemiJoin",
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations"
+    ],
+    "policy": "semijoin_keys.policy",
+    "output": [
+      "1",
+      "2",
+      "3"
+    ],
+    "postgres_output": [
+      "1",
+      "2",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "2",
+        "3"
+      ],
+      "shadow": [
+        "1",
+        "2",
+        "3"
+      ],
+      "negative": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
+  }
+}
