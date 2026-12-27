@@ -11,8 +11,8 @@
 //
 //		Design (see docs/DSL_XFORM_ENGINE_DESIGN.md §五 and
 //		docs/WETUNE_ORCA_PER_OP_THREESTAGE.md):
-//		  * One process-global singleton with its OWN long-lived CMemoryPool that
-//		    holds the parsed CDSLRule library — loaded once, reused across every
+//		  * Each library has a dedicated long-lived CMemoryPool that
+//		    holds the parsed CDSLRule library, reused until the source changes between
 //		    optimization (rules carry no per-optimization CColRef, by construction
 //		    of the template IR).
 //		  * Rules are bucketed by their source-root ORCA EOperatorId; a shell for
@@ -54,8 +54,10 @@ class CDSLPolicySnapshot;
 class CDSLRuleEngine
 {
 private:
-	// global instance
 	static CDSLRuleEngine *m_instance;
+	static CDSLRuleEngine *m_catalog;
+	std::string m_catalogText;
+	static void Destroy(CDSLRuleEngine *&engine);
 
 	// long-lived pool owning the loaded rule library + buckets
 	CMemoryPool *m_mp;
@@ -96,6 +98,10 @@ public:
 	// Idempotent: a second call is ignored.
 	static void Init(const CHAR *szPath, EDslSyntax syntax = EDslSyntax::Compat);
 
+	// PostgreSQL backend only. Switch between optimizations, never during a search.
+	// NULL restores the original file library. Validation never changes the library.
+	static BOOL FLoadCatalog(const CHAR *text, BOOL validateOnly, CHAR *error, size_t capacity);
+
 	// destroy the global instance (releases the library + its pool)
 	static void Shutdown();
 
@@ -103,7 +109,7 @@ public:
 	static CDSLRuleEngine *
 	Instance()
 	{
-		return m_instance;
+		return m_catalog ? m_catalog : m_instance;
 	}
 
 	//------------------------------------------------------------------

@@ -203,6 +203,26 @@ PSQL=(
 
 "${PSQL[@]}" -q -f "$SQL_DIR/_setup.sql"
 
+# Stock PostgreSQL has no rule catalog. The fork must also refresh cached plans.
+if [[ -z "$SUITE$SELECTED_CASES" && -f "$($PG_CONFIG --includedir-server)/catalog/pg_orca_rule.h" ]]; then
+    rules="$SCRIPT_DIR/rules/orca_replacements.rules"
+    log="$ARTIFACT_DIR/rule_catalog.log"
+    PATH="$PG_BINDIR:$PATH" PGHOST="$SOCKET_DIR" PGPORT="$PORT" PGDATABASE=postgres \
+        "${PSQL[@]}" -qAt -v split="$(grep -m1 '^Filter<And(' "$rules")" \
+        -v distinct="$(grep -m1 '^Proj\*<.*(Proj\*<' "$rules")" \
+        -f "$SCRIPT_DIR/rule_catalog.sql" >"$log" 2>&1 || fail "see $log"
+    awk '/^[a-z]+$/ {print; planned=0}
+         /"kind":"application".*"status":"applied"/ {print "applied"}
+         /"kind":"optimizer_progress"/ && !planned++ {print "planned"}
+         /^[0-9]+$/ {print}' "$log" > "$RESULT_DIR/rule_catalog.output"
+    diff -u "$SCRIPT_DIR/rule_catalog.expect" "$RESULT_DIR/rule_catalog.output" \
+        > "$DIFF_DIR/rule_catalog.diff" || fail "see $DIFF_DIR/rule_catalog.diff and $log"
+    if "${PSQL[@]}" -q -c "LOAD 'pg_orca'; INSERT RULE 'broken' AS 'invalid'" >>"$log" 2>&1 ||
+        ! grep -q 'invalid DSL rule' "$log"; then
+        fail "expected invalid catalog rule rejection, see $log"
+    fi
+fi
+
 CASE_ARGS=()
 if [[ -n "$SELECTED_CASES" ]]; then
     CASE_ARGS=(--cases "$SELECTED_CASES")

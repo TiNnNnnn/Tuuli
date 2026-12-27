@@ -14,6 +14,7 @@
 
 #include "gpos/common/CAutoRef.h"
 #include "gpos/common/CWallClock.h"
+#include "gpos/memory/CAutoMemoryPool.h"
 #include "gpos/memory/CMemoryPoolManager.h"
 #include "gpos/string/CWStringDynamic.h"
 
@@ -26,6 +27,7 @@ using namespace gpopt;
 
 // global instance
 CDSLRuleEngine *CDSLRuleEngine::m_instance = nullptr;
+CDSLRuleEngine *CDSLRuleEngine::m_catalog = nullptr;
 
 struct CDSLRuleEngine::SCachedPolicy
 {
@@ -188,23 +190,58 @@ CDSLRuleEngine::Init(const CHAR *szPath, EDslSyntax syntax)
 	m_instance = GPOS_NEW(mp) CDSLRuleEngine(mp, rules);
 }
 
-//---------------------------------------------------------------------------
-//	@function:
-//		CDSLRuleEngine::Shutdown
-//---------------------------------------------------------------------------
+BOOL
+CDSLRuleEngine::FLoadCatalog(const CHAR *text, BOOL validateOnly, CHAR *error, size_t capacity)
+{
+	if (!text)
+	{
+		Destroy(m_catalog);
+		return true;
+	}
+	if (!validateOnly && m_catalog && m_catalog->m_catalogText == text)
+		return true;
+
+	// Validation runs before GPOS creates an optimizer task.
+	CAutoMemoryPool pool(CAutoMemoryPool::ElcStrict);
+	CMemoryPool *mp = pool.Pmp();
+	CWStringDynamic errors(mp);
+	CDSLRuleLoader::SLoadStats stats;
+	CAutoRef<CDSLRuleArray> rules(CDSLRuleLoader::PdrgpdslruleLoadBuffer(
+		mp, text, true, &stats, &errors, EDslSyntax::V2));
+	if (!rules.Value() || stats.ul_failed || stats.ul_skipped ||
+		(validateOnly && stats.ul_admitted != 1))
+	{
+		std::snprintf(error, capacity, "%ls", errors.GetBuffer());
+		return false;
+	}
+	if (validateOnly)
+		return true;
+
+	// Publish only after all rules, indexes and the default policy are ready.
+	CAutoP<CDSLRuleEngine> next(GPOS_NEW(mp) CDSLRuleEngine(mp, rules.Reset()));
+	next->m_catalogText = text;
+	Destroy(m_catalog);
+	m_catalog = next.Reset();
+	pool.Detach();
+	return true;
+}
+
+void
+CDSLRuleEngine::Destroy(CDSLRuleEngine *&engine)
+{
+	if (!engine)
+		return;
+	CMemoryPool *mp = engine->m_mp;
+	GPOS_DELETE(engine);
+	engine = nullptr;
+	CMemoryPoolManager::Destroy(mp);
+}
+
 void
 CDSLRuleEngine::Shutdown()
 {
-	CDSLRuleEngine *pengine = m_instance;
-	if (nullptr == pengine)
-	{
-		return;
-	}
-
-	CMemoryPool *mp = pengine->m_mp;
-	m_instance = nullptr;
-	GPOS_DELETE(pengine);
-	CMemoryPoolManager::Destroy(mp);
+	Destroy(m_catalog);
+	Destroy(m_instance);
 }
 
 //---------------------------------------------------------------------------

@@ -31,6 +31,9 @@ extern "C" {
 #include "utils/rel.h"
 #include "access/table.h"
 #include "catalog/pg_attribute.h"
+#if __has_include("catalog/pg_orca_rule.h")
+#include "catalog/pg_orca_rule.h"
+#endif
 #include "rewrite/rewriteHandler.h"
 #include "rewrite/rewriteManip.h"
 }
@@ -231,6 +234,12 @@ char *pg_orca_dsl_only_xforms = NULL;
 bool  pg_orca_trace_dsl_rule = false;
 
 static bool orca_initialized = false;
+#ifdef OrcaRuleRelationId
+static bool use_rule_catalog;
+static bool optimizing;
+void InstallRuleUtility(bool install);
+void SelectRuleLibrary(bool catalog);
+#endif
 
 /*
  * OptimizerMemoryContext — top-level memory context for all ORCA allocations.
@@ -686,6 +695,11 @@ pg_orca_planner(Query *parse, const char *query_string,
         parse->rtable != NIL &&
         parse->rowMarks == NIL)
     {
+#ifdef OrcaRuleRelationId
+        // A recursive planner call must not retire the outer search's rules.
+        if (optimizing)
+            goto fallback;
+#endif
         pg_orca_ensure_initialized();
 
         /* Expand virtual generated columns before ORCA sees the query.
@@ -719,10 +733,12 @@ pg_orca_planner(Query *parse, const char *query_string,
          * exhaustive/exhaustive2 search blows up the MEMO and planning time
          * dominates -- with no execution benefit.  Temporarily force greedy
          * for this one query when the relation count crosses the threshold.
-         * The override is restored immediately after optimization (ORCA
-         * catches its own exceptions and returns NULL, so no longjmp escapes
-         * GPOPTOptimizedPlan).
+         * PostgreSQL errors may escape the optimizer via PG_RE_THROW.
          */
+#ifdef OrcaRuleRelationId
+        bool catalog = pg_orca_enable_dsl_rule && use_rule_catalog;
+        SelectRuleLibrary(catalog);
+#endif
         int saved_join_order = optimizer_join_order;
         if (pg_orca_join_order_dynamic_threshold > 0 &&
             (optimizer_join_order == JOIN_ORDER_EXHAUSTIVE_SEARCH ||
@@ -741,14 +757,31 @@ pg_orca_planner(Query *parse, const char *query_string,
         }
 
         bool had_unexpected_failure = false;
-        PlannedStmt *result = GPOPTOptimizedPlan(pqueryCopy, &had_unexpected_failure,
-                                                  pg_orca_trace_fallback);
-
-        optimizer_join_order = saved_join_order;
+        PlannedStmt *result;
+        PG_TRY();
+        {
+#ifdef OrcaRuleRelationId
+            optimizing = true;
+#endif
+            result = GPOPTOptimizedPlan(pqueryCopy, &had_unexpected_failure,
+                                        pg_orca_trace_fallback);
+        }
+        PG_FINALLY();
+        {
+#ifdef OrcaRuleRelationId
+            optimizing = false;
+#endif
+            optimizer_join_order = saved_join_order;
+        }
+        PG_END_TRY();
 
         if (result != nullptr)
         {
             result->planId = ORCA_PLAN_ID;
+#ifdef OrcaRuleRelationId
+            if (catalog)
+                result->relationOids = list_append_unique_oid(result->relationOids, OrcaRuleRelationId);
+#endif
 
             /*
              * Copy queryId / source-text location from the Query like
@@ -883,6 +916,16 @@ void _PG_init(void)
         true,
         PGC_USERSET,
         0, NULL, NULL, NULL);
+
+#ifdef OrcaRuleRelationId
+    const char *file = getenv("MONSOON_DSL_RULES");
+    DefineCustomBoolVariable(
+        "pg_orca.use_rule_catalog",
+        "Read enabled DSL rules from pg_catalog.pg_orca_rule in ID order.",
+        NULL, &use_rule_catalog, !file || !*file, PGC_USERSET,
+        0, NULL, NULL, NULL);
+    InstallRuleUtility(true);
+#endif
 
     DefineCustomBoolVariable(
         "pg_orca.enable_dsl_rule",
@@ -1251,6 +1294,9 @@ void _PG_init(void)
 
 void _PG_fini(void)
 {
+#ifdef OrcaRuleRelationId
+    InstallRuleUtility(false);
+#endif
     planner_hook          = prev_planner_hook;
     explain_per_plan_hook = prev_per_plan_hook;
     ExecutorStart_hook    = prev_executor_start_hook;
