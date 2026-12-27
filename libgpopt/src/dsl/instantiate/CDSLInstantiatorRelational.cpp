@@ -231,6 +231,12 @@ CDSLInstantiator::PexprBuildFilter(const CDSLOp *pop, const CDSLModel *model) co
 	const auto *local = scope->DeriveOutputColumns();
 	CAutoRef<CExpression> predicate(PexprBuildFilterPredicate(pop, model, local));
 	if (!predicate.Value() || !CDSLExprListUtils::FRowScalar(predicate.Value())) return nullptr;
+	if (predicate->DeriveHasSubquery())
+	{
+		// Do not relocate a captured quantified predicate across a change of scope.
+		auto *source = model->PexprFilterCarrier(PsymResolve((*pop->Pdrgpsym())[0]));
+		if (source && !local->Equals((*source)[0]->DeriveOutputColumns())) return nullptr;
+	}
 	if (copy != m_input_col_maps.end())
 	{
 		// Rename only local columns of this copy. Outer references keep their identities.

@@ -9,7 +9,7 @@
         "CXformInlineCTEConsumer",
         "CXformInlineCTEConsumerUnderSelect"
       ],
-      "policy": "isolate_cte_filter_group_key.policy",
+      "policy": "isolate_cte_filter_group_join.policy",
       "native_observation": "source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "native_environment_domain": "TYPED_GROUPING_BASIS_V1",
@@ -64,6 +64,64 @@
           "CXformInlineCTEConsumerUnderSelect"
         ]
       }
+    },
+    {
+      "name": "join_input",
+      "memo_trace": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_filter_group_join.policy",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"applied\",\"rule_hash\":\"7e18a3a4655ab5ef\"",
+        "\"status\":\"applied\",\"rule_hash\":\"eea83e82eb094962\"",
+        "Filter: (a > 1)"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "7e18a3a4655ab5ef",
+          "dst_rule": "eea83e82eb094962",
+          "relation": "memo_consumes",
+          "src_target_path": "r/0",
+          "dst_binding_path": "r",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "eea83e82eb094962",
+          "route_sequence": 10,
+          "source_fingerprint": "824bfd376fbc6bd6",
+          "target_fingerprint": "f29359bf52eb01df",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformInlineCTEConsumer",
+          "CXformInlineCTEConsumerUnderSelect"
+        ]
+      }
     }
   ],
   "rows": {
@@ -71,7 +129,7 @@
       "CXformInlineCTEConsumer",
       "CXformInlineCTEConsumerUnderSelect"
     ],
-    "policy": "isolate_cte_filter_group_key.policy",
+    "policy": "isolate_cte_filter_group_join.policy",
     "output": [
       "2,5"
     ],

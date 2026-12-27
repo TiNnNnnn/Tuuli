@@ -1,6 +1,7 @@
 #include "gpopt/dsl/CDSLMatcher.h"
 
 #include "CDSLFilterCarrier.h"
+#include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExpressionDefinitions.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
@@ -45,6 +46,15 @@ CDSLMatcher::FMatchFilter(const CDSLOp *pop, CExpression *pexpr, CDSLModel *pmod
 		columns->Release();
 		if (!bound)
 			return false;
+	}
+	// ANY/ALL store the inner output on the operator, outside DeriveUsedColumns().
+	const COperator::EOperatorId quantified[] = {
+		COperator::EopScalarSubqueryAny, COperator::EopScalarSubqueryAll};
+	if ((*pexpr)[1]->DeriveHasSubquery() &&
+		CUtils::FHasOp((*pexpr)[1], quantified, GPOS_ARRAY_SIZE(quantified)))
+	{
+		pexpr->AddRef();
+		if (!pmodel->FSetFilterCarrier((*symbols)[0], pexpr)) return false;
 	}
 	if (pop == m_inputFirstFilter)
 	{
