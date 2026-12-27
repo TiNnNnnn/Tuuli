@@ -1,0 +1,69 @@
+{
+  "description": "Two tied rows at rank 1 leave a gap before rank 3.",
+  "plans": [
+    {
+      "name": "chain",
+      "dphyper": true,
+      "native": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "any_computed_semijoin_chain.policy",
+      "stats_experiment": "chain_edges.yaml",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "e70fca3ced2f8b42",
+          "dst_rule": "c83cc9b54086d16c",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "candidate_status": "ready_cbo",
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
+        },
+        {
+          "src_rule": "c83cc9b54086d16c",
+          "dst_rule": "a261a04c12ff6cb5",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "candidate_status": "ready_cbo",
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "dphyper": true,
+    "native": false,
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "policy": "any_computed_semijoin_chain.policy",
+    "output": [
+      "1",
+      "1"
+    ],
+    "postgres_output": [
+      "1",
+      "1"
+    ]
+  }
+}

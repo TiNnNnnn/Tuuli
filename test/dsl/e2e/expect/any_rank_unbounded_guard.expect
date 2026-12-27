@@ -1,0 +1,46 @@
+{
+  "description": "The product of the two heap bounds exceeds int8, even when the observed tables are small.",
+  "plans": [
+    {
+      "name": "guard",
+      "dphyper": true,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "any_computed_semijoin_chain.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"match_rejected\",\"rule_hash\":\"e70fca3ced2f8b42\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+      ]
+    }
+  ],
+  "rows": {
+    "dphyper": true,
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "policy": "any_computed_semijoin_chain.policy",
+    "output": [
+      "1",
+      "1"
+    ],
+    "postgres_output": [
+      "1",
+      "1"
+    ]
+  }
+}

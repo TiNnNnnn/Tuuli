@@ -943,6 +943,30 @@ FRowExpressionSafe(CExpression *scalar, CExpression *input, BOOL deterministic)
 		(!deterministic || FScalarTreeProvablyDeterministic(scalar));
 }
 
+// RANK and DENSE_RANK assign one value per peer group, independent of the
+// frame and the order within ties. ROW_NUMBER does not have this property.
+static BOOL
+FPeerRankingList(CExpression *list)
+{
+	if (!list->Arity() || (list->Pgexpr() && list->Arity() != list->Pgexpr()->Arity()))
+		return false;
+	for (ULONG i = 0; i < list->Arity(); ++i)
+	{
+		auto *item = (*list)[i];
+		if (item->Pop()->Eopid() != COperator::EopScalarProjectElement || item->Arity() != 1)
+			return false;
+		auto *call = (*item)[0];
+		if (call->Pop()->Eopid() != COperator::EopScalarWindowFunc || call->Arity()) return false;
+		auto *func = CScalarWindowFunc::PopConvert(call->Pop());
+		if (func->Ews() != CScalarWindowFunc::EwsImmediate || func->FAgg() ||
+			func->IsDistinct() || func->IsStarArg() || func->IsSimpleAgg() || func->GetNullTreatment() ||
+			!func->MdidType()->Equals(&CMDIdGPDB::m_mdid_int8) ||
+			(!FOperatorOid(func->FuncMdId(), 3101) && !FOperatorOid(func->FuncMdId(), 3102)))
+			return false;
+	}
+	return true;
+}
+
 BOOL
 FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL observableOnly)
 {
@@ -1058,9 +1082,12 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 		}
 		case COperator::EopLogicalSequenceProject:
 		{
+			if (!FWindowSpecProvablyErrorFree(pexpr)) return false;
+			if (FPeerRankingList((*pexpr)[1]))
+				return FRankBounded((*pexpr)[0], nullptr) &&
+					FRelationalTreeProvablyErrorFree((*pexpr)[0], deterministic);
 			// A full-partition MIN/MAX is unaffected by the order of tied rows.
 			const auto *window = CLogicalSequenceProject::PopConvert(pexpr->Pop());
-			if (!FWindowSpecProvablyErrorFree(pexpr)) return false;
 			if (window->FHasOrderSpecs())
 			{
 				if (1 != window->Pdrgpos()->Size() || 1 != window->Pdrgpwf()->Size() ||
