@@ -17,7 +17,7 @@
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\"",
         "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -33,7 +33,7 @@
         },
         {
           "src_rule": "c83cc9b54086d16c",
-          "dst_rule": "a261a04c12ff6cb5",
+          "dst_rule": "425df1cb6d0cc7a7",
           "relation": "memo_consumes",
           "src_target_path": "r",
           "dst_binding_path": "r",

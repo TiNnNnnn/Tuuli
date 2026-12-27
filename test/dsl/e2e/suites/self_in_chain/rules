@@ -1,6 +1,6 @@
 # syntax: v2
 # Existing DSL dependency chain plus reference-based join removal.
-SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4 s0>(InnerJoin<p1 a2 a3>(Input<t2>,Proj*<a5 s1>(Input<t3>)))|t2 := t0;t3 := t1;p1 := p0;a2 := a0;a3 := a1;OutputAttrs(a4,t0);SchemaFromAttrs(s0,a4);AttrsIntersect(a5,t1,a1);SchemaFromAttrs(s1,a5);CorrelationEquality(p0,a0,a1);AttrsSub(a0,t0);AttrsSub(a1,t1);Deterministic(p0)
+SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4>(InnerJoin<p0 a0 a1>(Input<t0>,Proj*<a5>(Input<t1>)))|OutputAttrs(a4,t0);AttrsIntersect(a5,t1,a1);CorrelationEquality(p0,a0,a1);AttrsSub(p0,t0,t1);Deterministic(p0);ErrorFree(t1);Deterministic(t1)
 Filter<Any(c0,Args(n0,Args()),a2,t1) a0>(Input<t0>)|Any<Compare(c0,Args(n0,Args(Column(a2),Args()))) ScalarDeps(n0)>(Input<t0>,Input<t1>)|
 SemiApply<p0 a0 a1 a2>(Input<t0>,Input<t1>)|SemiJoin<p1 a3 a4>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p1 := p0;a3 := a0;a4 := a1;AttrsEmpty(a2);ErrorFree(t1);Deterministic(t1);ErrorFree(p0);Deterministic(p0);OutputAttrs(a5,t0);OutputAttrs(a6,t1);DepsDisjoint(a5,a6)
 SemiApply<p0 a0 a1 a2>(Input<t0>,Filter<p1 a3 a2>(Input<t1>))|SemiJoin<p2 a5 a6>(Input<t2>,Input<t3>)|t2 := t0;t3 := t1;p2 := And(p0,p1);AttrsUnion(a5,a0,a2);AttrsUnion(a6,a1,a3);AttrsSub(a0,t0);AttrsSub(a1,t1);AttrsSub(a3,t1);AttrsSub(a2,t0);Deterministic(p0);Deterministic(p1);Deterministic(p2);ErrorFree(p0);ErrorFree(p1);ErrorFree(p2);ErrorFree(t1);Deterministic(t1);OutputAttrs(a7,t0);OutputAttrs(a8,t1);DepsDisjoint(t1,a7);DepsDisjoint(a7,a8)

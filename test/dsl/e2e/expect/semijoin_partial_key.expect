@@ -7,7 +7,7 @@
     "scope": "Proper subset of the composite primary key",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a261a04c12ff6cb5"
+      "425df1cb6d0cc7a7"
     ]
   },
   "plans": [
@@ -36,7 +36,7 @@
       "trace": true,
       "policy": "membership-unique.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ],
       "alternative": [
         "CXformLeftSemiJoin2InnerJoin"
@@ -76,7 +76,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "a261a04c12ff6cb5",
+          "rule_hash": "425df1cb6d0cc7a7",
           "source_fingerprint": "dc08491701e3a293",
           "target_fingerprint": "80598def70356971",
           "operators": [

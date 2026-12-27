@@ -2,7 +2,7 @@ CREATE EXTENSION IF NOT EXISTS pg_orca;
 CREATE TABLE membership_left(k int, v int NOT NULL);
 CREATE TABLE membership_right(k int PRIMARY KEY);
 CREATE TABLE membership_pairs(k int NOT NULL, v int NOT NULL);
-CREATE TABLE membership_duplicates(k int NOT NULL);
+CREATE TABLE membership_duplicates(k int NOT NULL CHECK (k BETWEEN -1073741824 AND 1073741823));
 CREATE TABLE membership_other(k int);
 INSERT INTO membership_left VALUES (1,10),(1,10),(2,20),(3,30),(NULL,40);
 INSERT INTO membership_right VALUES (1),(2),(4);

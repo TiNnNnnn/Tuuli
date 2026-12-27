@@ -1,5 +1,5 @@
 {
-  "description": "Relational membership conversion retains the computed RHS and its overflow outcome",
+  "description": "Reject RHS grouping when integer multiplication may overflow. Preserve the original result or SQLSTATE.",
   "plans": [
     {
       "name": "dsl-on",
@@ -10,10 +10,12 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "rule_hash=425df1cb6d0cc7a7 status=rejected constraint=ErrorFree"
       ],
       "not_contains": [
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\"",
+        "Xform: CXformLeftSemiJoin2InnerJoin\n"
       ]
     }
   ],

@@ -1,15 +1,5 @@
 {
-  "description": "Relational SemiJoin conversion preserves the computed RHS and its result or error; scalar IN adapter safety is a separate boundary",
-  "replacement": {
-    "xforms": [
-      "CXformLeftSemiJoin2InnerJoin"
-    ],
-    "scope": "A projected multiplication key stays below deduplication, including integer overflow",
-    "status": "verified_partial_replacement",
-    "dsl_rule_hashes": [
-      "a261a04c12ff6cb5"
-    ]
-  },
+  "description": "Reject RHS grouping when integer multiplication may overflow. Preserve the original result or SQLSTATE.",
   "plans": [
     {
       "name": "native",
@@ -25,10 +15,11 @@
       "policy": "isolate_typed_membership.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "rule_hash=425df1cb6d0cc7a7 status=rejected constraint=ErrorFree"
       ],
       "not_contains": [
-        "Falling back to Postgres"
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ],
       "alternative": [
         "CXformLeftSemiJoin2InnerJoin"
@@ -46,52 +37,21 @@
       ]
     },
     {
-      "name": "replacement",
+      "name": "guarded",
       "trace": true,
       "disable_xforms": [
         "CXformLeftSemiJoin2InnerJoin"
       ],
       "policy": "isolate_typed_membership.policy",
-      "native_observation": "dsl_source_outputs",
-      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "rule_hash=425df1cb6d0cc7a7 status=rejected constraint=ErrorFree"
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "Xform: CXformLeftSemiJoin2InnerJoin"
-      ],
-      "rule_source_routes": [
-        {
-          "rule_hash": "a261a04c12ff6cb5",
-          "route_sequence": 5,
-          "source_fingerprint": "982996cf39a47617",
-          "operators": [
-            "CLogicalLeftSemiJoin",
-            "CLogicalGet",
-            "CLogicalProject",
-            "CLogicalGet"
-          ],
-          "target_operators": [
-            "CLogicalProject",
-            "CLogicalInnerJoin",
-            "CLogicalGet",
-            "CLogicalGbAgg",
-            "CLogicalProject",
-            "CLogicalGet"
-          ]
-        }
-      ],
-      "provenance": {
-        "required_sources": [
-          "dsl"
-        ],
-        "required_origins": [],
-        "forbidden_origins": [
-          "CXformLeftSemiJoin2InnerJoin"
-        ]
-      }
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\"",
+        "Xform: CXformLeftSemiJoin2InnerJoin\n"
+      ]
     },
     {
       "name": "fallible_chain",
@@ -108,7 +68,7 @@
       ],
       "not_contains": [
         "Falling back to Postgres",
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ]
     }
   ],

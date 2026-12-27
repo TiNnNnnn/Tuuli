@@ -59,9 +59,9 @@ InnerJoin<p0 a0 a1>(Input<t0>,Union<a2 s0 a3 a4>(Input<t1>,Input<t2>))|Union<a5 
 # Relational membership conversion keeps the actual ON and RHS query.
 # Existing Any/Exists/Filter/Apply rules expose this operator before unnesting;
 # RHS key projection plus dedup supplies the bound without left-input uniqueness.
-# FormalSQL/Rocq BAG_OUTCOME_EQ: public template and conditional native instances
-# kernel-checked 2026-11-15; source digest 350b65b0821677ca070940a82a3ae8036fc9f09cec8d4578ae49beb0b74c7a73.
-SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4>(InnerJoin<p0 a0 a1>(Input<t0>,Proj*<a5>(Input<t1>)))|OutputAttrs(a4,t0);AttrsIntersect(a5,t1,a1);CorrelationEquality(p0,a0,a1);AttrsSub(p0,t0,t1);Deterministic(p0)
+# Grouping can evaluate the right input even when the left input is empty.
+# FormalSQL/Rocq BAG_OUTCOME_EQ, source digest dfa87d8da9af750c4b5bda4f2ae3500c6ecc19e121d82d685ffc54e32fa97671.
+SemiJoin<p0 a0 a1>(Input<t0>,Input<t1>)|Proj<a4>(InnerJoin<p0 a0 a1>(Input<t0>,Proj*<a5>(Input<t1>)))|OutputAttrs(a4,t0);AttrsIntersect(a5,t1,a1);CorrelationEquality(p0,a0,a1);AttrsSub(p0,t0,t1);Deterministic(p0);ErrorFree(t1);Deterministic(t1)
 
 # Native Compute fusion retains inner-before-outer Item order and output layout.
 # FormalSQL/Rocq OUTCOME_EQ: source-conditional kernel-checked 2026-10-16;

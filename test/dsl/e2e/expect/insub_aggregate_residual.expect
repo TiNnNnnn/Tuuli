@@ -7,7 +7,7 @@
       "trace": true,
       "stats_experiment": "stats_single_outer_row.yaml",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\"",
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\"",
         "\"rows\":1.000000,\"changed\":true",
         "Filter: (status = 1)",
         "\"binding_edge_trace_version\":6",

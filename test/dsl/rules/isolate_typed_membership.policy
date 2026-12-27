@@ -1,7 +1,7 @@
 # Only membership conversion and its existing scalar-to-relational dependency chain.
 - rule: '*'
   enabled: false
-- rule: 'a261a04c12ff6cb5'
+- rule: '425df1cb6d0cc7a7'
   enabled: true
 - rule: 'e70fca3ced2f8b42'
   enabled: true

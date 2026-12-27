@@ -7,7 +7,7 @@
     "scope": "Projected single-key equality semi-join, including nullable keys",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "a261a04c12ff6cb5"
+      "425df1cb6d0cc7a7"
     ]
   },
   "plans": [
@@ -40,7 +40,7 @@
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ],
       "not_contains": [
         "Falling back to Postgres",
@@ -48,7 +48,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "a261a04c12ff6cb5",
+          "rule_hash": "425df1cb6d0cc7a7",
           "operators": [
             "CLogicalLeftSemiJoin",
             "CLogicalGet",
@@ -86,7 +86,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ],
       "alternative": [
         "CXformLeftSemiJoin2InnerJoin",
@@ -111,7 +111,7 @@
         "CXformLeftSemiJoin2InnerJoin"
       ],
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ],
       "alternative": [
         "CXformDSLRule_InSub"

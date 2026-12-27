@@ -10,7 +10,7 @@
       "Computed keys without a demand-insensitivity proof"
     ],
     "dsl_rule_hashes": [
-      "a261a04c12ff6cb5"
+      "425df1cb6d0cc7a7"
     ]
   },
   "plans": [
@@ -27,7 +27,7 @@
       "trace": true,
       "policy": "isolate_typed_membership.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ]
     },
     {
@@ -52,7 +52,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\"",
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\"",
         "CScalarCoalesce/2"
       ],
       "not_contains": [
@@ -61,7 +61,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "a261a04c12ff6cb5",
+          "rule_hash": "425df1cb6d0cc7a7",
           "route_sequence": 5,
           "source_fingerprint": "ad4a151b7d11019c",
           "operators": [

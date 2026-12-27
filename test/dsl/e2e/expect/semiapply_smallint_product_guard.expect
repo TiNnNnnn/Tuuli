@@ -17,7 +17,7 @@
       ],
       "not_contains": [
         "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
-        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
       ]
     }
   ],

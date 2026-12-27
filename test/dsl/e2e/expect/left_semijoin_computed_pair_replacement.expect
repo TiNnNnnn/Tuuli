@@ -1,0 +1,185 @@
+{
+  "description": "Group two computed membership keys while preserving duplicates on the left.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "scope": "Two deterministic, error-free COALESCE expressions materialized as the right equality keys of a logical semi join",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "425df1cb6d0cc7a7"
+    ],
+    "excluded_native_domains": [
+      "Volatile or fallible right inputs and upstream subquery lowering"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformSimplifySelectWithSubquery",
+        "CXformReduceAggInputViaCTE",
+        "CXformLeftSemiJoin2HashJoin",
+        "CXformLeftSemiJoin2NLJoin",
+        "CXformImplementLeftSemiCorrelatedApply"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Join",
+        "HashAggregate",
+        "Group Key: COALESCE(r.a, 1), COALESCE(r.b, 2)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Hash Semi Join"
+      ],
+      "alternative": [
+        "CXformLeftSemiJoin2InnerJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformSimplifySelectWithSubquery",
+        "CXformReduceAggInputViaCTE"
+      ],
+      "policy": "isolate_semijoin_inner_safe.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
+      ],
+      "alternative": [
+        "CXformLeftSemiJoin2InnerJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformSimplifySelectWithSubquery",
+        "CXformReduceAggInputViaCTE",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformLeftSemiJoin2InnerJoin\n"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformSimplifySelectWithSubquery",
+        "CXformReduceAggInputViaCTE",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2HashJoin",
+        "CXformLeftSemiJoin2NLJoin",
+        "CXformImplementLeftSemiCorrelatedApply"
+      ],
+      "policy": "isolate_semijoin_inner_safe.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Join",
+        "HashAggregate",
+        "Group Key: COALESCE(r.a, 1), COALESCE(r.b, 2)",
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Hash Semi Join",
+        "Xform: CXformLeftSemiJoin2InnerJoin\n"
+      ],
+      "alternative": [
+        "CXformDSLRule_InSub"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "425df1cb6d0cc7a7",
+          "source_fingerprint": "dac2fa4b52e49528",
+          "target_fingerprint": "041435224ab3c388",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiJoin2InnerJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformSimplifySelectWithSubquery",
+      "CXformReduceAggInputViaCTE",
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2HashJoin",
+      "CXformLeftSemiJoin2NLJoin",
+      "CXformImplementLeftSemiCorrelatedApply"
+    ],
+    "policy": "isolate_semijoin_inner_safe.policy",
+    "output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "2,2",
+      "2,2"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1",
+      "1,1",
+      "2,2",
+      "2,2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1",
+        "1,1",
+        "1,1",
+        "2,2",
+        "2,2"
+      ],
+      "negative": [
+        "1,1",
+        "1,1",
+        "1,1",
+        "2,2",
+        "2,2"
+      ]
+    }
+  }
+}
