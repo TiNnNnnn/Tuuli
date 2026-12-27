@@ -2,6 +2,92 @@
   "description": "Two tied rows at rank 1 leave a gap before rank 3.",
   "plans": [
     {
+      "name": "quantified",
+      "dphyper": true,
+      "native": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "any_computed_semijoin_chain.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "e70fca3ced2f8b42",
+          "source_fingerprint": "f8b122886e9d05b3",
+          "target_fingerprint": "baec07879dd9a947",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiApplyIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "apply",
+      "dphyper": true,
+      "native": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "any_computed_semijoin_chain.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c83cc9b54086d16c",
+          "source_fingerprint": "baec07879dd9a947",
+          "target_fingerprint": "4db0613f5c2f8623",
+          "operators": [
+            "CLogicalLeftSemiApplyIn",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    },
+    {
       "name": "chain",
       "dphyper": true,
       "native": false,
@@ -13,7 +99,8 @@
         "CXformLeftSemiJoin2InnerJoin"
       ],
       "policy": "any_computed_semijoin_chain.policy",
-      "stats_experiment": "chain_edges.yaml",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\"",
@@ -41,8 +128,32 @@
           "src_target_path": "r",
           "dst_binding_path": "r",
           "candidate_status": "ready_cbo",
+          "to_captured_candidate": true,
           "path_kind": "instantiated_expression",
           "producer_outcome": "memo_inserted"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a261a04c12ff6cb5",
+          "source_fingerprint": "4db0613f5c2f8623",
+          "target_fingerprint": "e6512109fdf569d6",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ]
         }
       ]
     }

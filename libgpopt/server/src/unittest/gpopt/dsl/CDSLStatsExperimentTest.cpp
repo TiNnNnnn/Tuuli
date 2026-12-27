@@ -1071,7 +1071,8 @@ CDSLStatsExperimentTest::EresUnittest_PlanTemplateContext()
 	CExpression *partitioned = CXformUtils::PexprWindowWithRowNumber(mp, get, cols);
 	const std::string partition_json = CDSLPlanTemplate::Serialize(mp, partitioned);
 	frame = dslproperties::PcrsFrameReads(mp, partitioned);
-	frame_facts &= nullptr == frame && partition_json.find("\"window_unpartitioned\":false") != std::string::npos;
+	frame_facts &= nullptr != frame && frame->ContainsAll(get->DeriveOutputColumns()) &&
+		partition_json.find("\"window_unpartitioned\":false") != std::string::npos;
 	CRefCount::SafeRelease(frame);
 	partitioned->Release();
 	for (BOOL anti : {false, true})
@@ -1223,11 +1224,12 @@ CDSLStatsExperimentTest::EresUnittest_PlanTemplateContext()
 		CRefCount::SafeRelease(frame);
 		limit->Release();
 	}
-	// Unknown stays unknown even inside EXISTS or a Boolean branch. Never
-	// report an empty set just because a node has no free column references.
-	CExpression *unknown = CXformUtils::PexprWindowWithRowNumber(mp, right, right_cols);
-	frame_facts &= dslproperties::PcrsFrameReads(mp, unknown) == nullptr &&
+	// A partition key outside the child remains unknown inside EXISTS and AND.
+	CExpression *unknown = CXformUtils::PexprWindowWithRowNumber(mp, right, cols);
+	frame = dslproperties::PcrsFrameReads(mp, unknown);
+	frame_facts &= nullptr == frame &&
 		CDSLPlanTemplate::Serialize(mp, unknown).find("\"frame_reads\":null") != std::string::npos;
+	CRefCount::SafeRelease(frame);
 	binding_facts &= CDSLPlanTemplate::FSlice(mp, unknown, "r", {"r"},
 		&binding_template, &binding_error, &bindings) &&
 		bindings.find("\"frame_reads\":null") != std::string::npos;
@@ -1254,8 +1256,10 @@ CDSLStatsExperimentTest::EresUnittest_PlanTemplateContext()
 	CExpression *junction = GPOS_NEW(mp) CExpression(mp,
 		GPOS_NEW(mp) CScalarBoolOp(mp, CScalarBoolOp::EboolopAnd),
 		CUtils::PexprScalarConstBool(mp, false), unknown_exists);
-	frame_facts &= dslproperties::PcrsFrameReads(mp, junction) == nullptr &&
+	frame = dslproperties::PcrsFrameReads(mp, junction);
+	frame_facts &= nullptr == frame &&
 		dslproperties::PcrsFrameReads(mp, nullptr) == nullptr;
+	CRefCount::SafeRelease(frame);
 	junction->Release();
 	outer_select->Release();
 	correlated_exists->Release();

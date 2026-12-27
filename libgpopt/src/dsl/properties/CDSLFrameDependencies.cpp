@@ -7,7 +7,6 @@
 #include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalLimit.h"
 #include "gpopt/operators/CLogicalSequenceProject.h"
-#include "gpopt/base/CDistributionSpec.h"
 #include "gpopt/operators/CScalarIdent.h"
 #include "gpopt/operators/CScalarSubquery.h"
 #include "gpopt/operators/CScalarSubqueryQuantified.h"
@@ -64,11 +63,12 @@ FCollectFrameReads(CExpression *expr, CColRefSet *reads)
 		case COperator::EopLogicalSequenceProject:
 		{
 			const auto *window = CLogicalSequenceProject::PopConvert(expr->Pop());
-			if (2 != expr->Arity() || !(*expr)[0]->Pop()->FLogical() ||
-				!CDSLExprListUtils::FProjectList((*expr)[1]) || window->FHasOrderSpecs() ||
-				window->FHasFrameSpecs() || CDistributionSpec::EdtSingleton != window->Pds()->Edt())
-				return false;
-			reads->Include((*expr)[0]->DeriveOutputColumns());
+			// Only child-local order and partition keys with fixed frame bounds.
+			if (!dslproperties::FWindowSpecProvablyErrorFree(expr) ||
+				!CDSLExprListUtils::FProjectList((*expr)[1])) return false;
+			auto *columns = (*expr)[0]->DeriveOutputColumns();
+			if (!columns->ContainsAll(window->PcrsLocalUsed())) return false;
+			reads->Include(columns);
 			break;
 		}
 		case COperator::EopScalarWindowFunc:
