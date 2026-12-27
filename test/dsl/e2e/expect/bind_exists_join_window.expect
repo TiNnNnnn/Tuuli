@@ -1,0 +1,78 @@
+{
+  "description": "The joined outer input retains a key for grouped presence in a window function.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSequenceProject2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_sequence_project2apply_boolean.policy",
+      "native_observation": "restored_function_program",
+      "native_grouped_presence": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"2758823c8c7fe855\"",
+        "CLogicalLeftOuterCorrelatedApply (Reqd Inner Cols:",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:",
+        "Group Key: o.id, j.id, (true)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "SubPlan 1"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "2758823c8c7fe855",
+          "route_sequence": 3,
+          "source_fingerprint": "45ef683d0053c70f",
+          "operators": [
+            "CLogicalSequenceProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSequenceProject",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSequenceProject2Apply",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSequenceProject2Apply",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_sequence_project2apply_boolean.policy",
+    "output": [
+      "1,1",
+      "3,1"
+    ],
+    "postgres_output": [
+      "1,1",
+      "3,1"
+    ]
+  }
+}

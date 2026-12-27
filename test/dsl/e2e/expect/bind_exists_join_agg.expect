@@ -1,0 +1,76 @@
+{
+  "description": "The joined outer input retains a key for grouped presence in an aggregate.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformGbAgg2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_gbagg2apply_exists_direct.policy",
+      "native_observation": "restored_function_program",
+      "native_grouped_presence": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"144dd52495b4a0be\"",
+        "CLogicalLeftOuterCorrelatedApply (Reqd Inner Cols:",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:",
+        "Group Key: o.id, j.id, (true)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "SubPlan 1"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "144dd52495b4a0be",
+          "route_sequence": 3,
+          "source_fingerprint": "0b66a5cfe0d4103e",
+          "operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformGbAgg2Apply",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformGbAgg2Apply",
+      "CXformSubquery2CorrelatedApply"
+    ],
+    "policy": "isolate_gbagg2apply_exists_direct.policy",
+    "output": [
+      "1"
+    ],
+    "postgres_output": [
+      "1"
+    ]
+  }
+}
