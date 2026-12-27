@@ -1,0 +1,40 @@
+{
+  "description": "An equality on one column cannot certify a second inequality over duplicate inputs.",
+  "plans": [
+    {
+      "name": "partial_equality",
+      "trace": true,
+      "disable_xforms": [
+        "CXformInlineCTEConsumer",
+        "CXformInlineCTEConsumerUnderSelect"
+      ],
+      "policy": "isolate_cte_join_equality.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0fab0293bf556f94\"",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"932a750ed84babe9\"",
+        "\"failed_constraint\":\"CorrelationEquality\"",
+        "Filter: ((a = a) AND (b > b))"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"932a750ed84babe9\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformInlineCTEConsumer",
+      "CXformInlineCTEConsumerUnderSelect"
+    ],
+    "policy": "isolate_cte_join_equality.policy",
+    "output": [
+      "1,2,1,1",
+      "1,2,1,1"
+    ],
+    "postgres_output": [
+      "1,2,1,1",
+      "1,2,1,1"
+    ]
+  }
+}
