@@ -184,7 +184,7 @@ public:
 	// When pg_orca.trace_dsl_rule is enabled, this is also the single attribution
 	// point used by every operator shell. Caller owns the returned expression.
 	CExpression *PexprApply(CMemoryPool *mp, const CDSLRule *prule,
-							CExpression *pexpr) const;
+							CExpression *pexpr, CExpression **alternative = nullptr) const;
 };
 }  // namespace gpopt
 

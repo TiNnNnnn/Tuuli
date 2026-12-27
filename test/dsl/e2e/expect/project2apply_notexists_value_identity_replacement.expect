@@ -53,7 +53,7 @@
         "CXformProject2Apply",
         "CXformSubquery2CorrelatedApply"
       ],
-      "policy": "isolate_project2apply_scalar_direct.policy",
+      "policy": "isolate_project2apply_deferred.policy",
       "stats_experiment": "project2apply_notexists_source_route.yaml",
       "native_observation": "selected_scalar_consumer",
       "execution_observation": {
@@ -72,18 +72,16 @@
         "column": null,
         "subplan_path": [
           "planTree",
-          "plan.lefttree",
           "plan.targetlist",
-          0,
+          1,
           "expr",
           "args",
           0
         ],
         "consumer_path": [
           "planTree",
-          "plan.lefttree",
           "plan.targetlist",
-          0,
+          1,
           "expr"
         ],
         "scan_path": [
@@ -149,7 +147,31 @@
         "\"status\":\"applied\",\"rule_hash\":\"28c2c7b9b90ea3d1\""
       ],
       "alternative": [
-        "CXformDSLRule_Project"
+        "CXformDSLRule_Project",
+        {
+          "xform": "CXformDSLRule_Project",
+          "tree": [
+            "+--CLogicalProject",
+            "   |--CLogicalGbAgg",
+            "   |  |--CLogicalLeftOuterApply",
+            "   |  |  |--CLogicalGet",
+            "   |  |  |--CLogicalProject",
+            "   |  |  |  |--CLogicalSelect",
+            "   |  |  |  |  |--CLogicalGet",
+            "   |  |  |  |  +--CScalarCmp",
+            "   |  |  |  |     |--CScalarIdent",
+            "   |  |  |  |     +--CScalarIdent",
+            "   |  |  |  +--CScalarProjectList",
+            "   |  |  |     +--CScalarProjectElement",
+            "   |  |  |        +--CScalarConst",
+            "   |  |  +--CScalarConst",
+            "   |  +--CScalarProjectList",
+            "   +--CScalarProjectList",
+            "      +--CScalarProjectElement",
+            "         +--CScalarNullTest",
+            "            +--CScalarIdent"
+          ]
+        }
       ],
       "rule_source_routes": [
         {

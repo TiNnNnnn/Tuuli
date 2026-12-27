@@ -1,0 +1,11 @@
+# Replay the correlated SubPlan separately from unrestricted candidate checks.
+- rule: '*'
+  enabled: false
+- rule: 0219a71c9c81c36b
+  enabled: true
+  budget:
+    per_node: 1
+- rule: 28c2c7b9b90ea3d1
+  enabled: true
+  budget:
+    per_node: 1

@@ -1,0 +1,47 @@
+{
+  "description": "A constant-marker group bounds correlated matches to one row per outer key.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "policy": "isolate_project2apply_scalar_direct.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\"",
+        "CLogicalLeftOuterCorrelatedApply (Reqd Inner Cols:",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "policy": "isolate_project2apply_scalar_direct.policy",
+    "output": [
+      "1,t",
+      "2,f",
+      "3,f"
+    ],
+    "postgres_output": [
+      "1,t",
+      "2,f",
+      "3,f"
+    ]
+  }
+}

@@ -94,9 +94,11 @@ CXformDSLRule::Transform(CXformContext *context, CXformResult *result,
 		{
 			continue;
 		}
-		if (CExpression *target = engine->PexprApply(mp, rule, expr))
+		CExpression *alternative = nullptr;
+		if (CExpression *target = engine->PexprApply(mp, rule, expr, &alternative))
 		{
 			result->Add(target);
+			if (alternative) result->Add(alternative);
 		}
 	}
 }

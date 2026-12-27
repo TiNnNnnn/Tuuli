@@ -1,0 +1,47 @@
+{
+  "description": "EXISTS stops before the later division by zero.",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformProject2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifyProjectWithSubquery",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "policy": "isolate_project2apply_scalar_direct.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"0219a71c9c81c36b\"",
+        "CLogicalLeftOuterCorrelatedApply (Reqd Inner Cols:"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "CLogicalLeftOuterApply (Reqd Inner Cols:"
+      ],
+      "alternative": [
+        "CXformDSLRule_Project"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformProject2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifyProjectWithSubquery",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "policy": "isolate_project2apply_scalar_direct.policy",
+    "output": [
+      "1,t",
+      "2,t",
+      "3,t"
+    ],
+    "postgres_output": [
+      "1,t",
+      "2,t",
+      "3,t"
+    ]
+  }
+}

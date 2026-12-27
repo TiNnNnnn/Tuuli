@@ -64,6 +64,37 @@
         "CXformDSLRule_Window",
         "\"status\":\"applied\",\"rule_hash\":\"14300fb8707c725b\""
       ],
+      "alternative": [
+        {
+          "xform": "CXformDSLRule_Window",
+          "tree": [
+            "+--CLogicalSequenceProject",
+            "   |--CLogicalGbAgg",
+            "   |  |--CLogicalLeftOuterApply",
+            "   |  |  |--CLogicalGet",
+            "   |  |  |--CLogicalProject",
+            "   |  |  |  |--CLogicalSelect",
+            "   |  |  |  |  |--CLogicalGet",
+            "   |  |  |  |  +--CScalarCmp",
+            "   |  |  |  |     |--CScalarIdent",
+            "   |  |  |  |     +--CScalarIdent",
+            "   |  |  |  +--CScalarProjectList",
+            "   |  |  |     +--CScalarProjectElement",
+            "   |  |  |        +--CScalarConst",
+            "   |  |  +--CScalarConst",
+            "   |  +--CScalarProjectList",
+            "   +--CScalarProjectList",
+            "      +--CScalarProjectElement",
+            "         +--CScalarWindowFunc",
+            "            +--CScalarIf",
+            "               |--CScalarBoolOp",
+            "               |  +--CScalarNullTest",
+            "               |     +--CScalarIdent",
+            "               |--CScalarConst",
+            "               +--CScalarConst"
+          ]
+        }
+      ],
       "rule_source_routes": [
         {
           "rule_hash": "14300fb8707c725b",

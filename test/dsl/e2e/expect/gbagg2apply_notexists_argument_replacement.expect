@@ -65,6 +65,40 @@
         "CXformDSLRule_Agg",
         "\"status\":\"applied\",\"rule_hash\":\"5242ab64d947467c\""
       ],
+      "alternative": [
+        {
+          "xform": "CXformDSLRule_Agg",
+          "tree": [
+            "+--CLogicalGbAgg",
+            "   |--CLogicalGbAgg",
+            "   |  |--CLogicalLeftOuterApply",
+            "   |  |  |--CLogicalGet",
+            "   |  |  |--CLogicalProject",
+            "   |  |  |  |--CLogicalSelect",
+            "   |  |  |  |  |--CLogicalGet",
+            "   |  |  |  |  +--CScalarCmp",
+            "   |  |  |  |     |--CScalarIdent",
+            "   |  |  |  |     +--CScalarIdent",
+            "   |  |  |  +--CScalarProjectList",
+            "   |  |  |     +--CScalarProjectElement",
+            "   |  |  |        +--CScalarConst",
+            "   |  |  +--CScalarConst",
+            "   |  +--CScalarProjectList",
+            "   +--CScalarProjectList",
+            "      +--CScalarProjectElement",
+            "         +--CScalarAggFunc",
+            "            |--CScalarValuesList",
+            "            |  +--CScalarIf",
+            "            |     |--CScalarNullTest",
+            "            |     |  +--CScalarIdent",
+            "            |     |--CScalarConst",
+            "            |     +--CScalarConst",
+            "            |--CScalarValuesList",
+            "            |--CScalarValuesList",
+            "            +--CScalarValuesList"
+          ]
+        }
+      ],
       "rule_source_routes": [
         {
           "rule_hash": "5242ab64d947467c",

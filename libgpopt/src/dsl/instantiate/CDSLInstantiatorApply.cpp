@@ -199,6 +199,74 @@ CDSLInstantiator::PexprBuildBind(const CDSLOp *pop, const CDSLModel *model) cons
 		CUtils::PexprScalarConstBool(m_mp, true));
 }
 
+// Lower a deferred EXISTS result to a nullable match marker. The one
+// consumer must observe presence, never the raw NULL from an empty RHS.
+CExpression *
+CDSLInstantiator::PexprGroupedBind(CMemoryPool *mp, const CDSLRule *rule,
+	CExpression *target)
+{
+	const auto *root = rule->PfragTgt()->PopRoot();
+	if (root->UlChildren() != 1 || (*root)[0]->Edslop() != EdslopBind ||
+		target->Arity() != 2 || !CDSLExprListUtils::FProjectList((*target)[1]))
+		return nullptr;
+	auto *binding = (*target)[0];
+	if (binding->Pop()->Eopid() != COperator::EopLogicalLeftOuterCorrelatedApply ||
+		binding->Arity() != 3 || !CUtils::FScalarConstTrue((*binding)[2]))
+		return nullptr;
+	const auto *apply = CLogicalApply::PopConvert(binding->Pop());
+	const auto origin = apply->EopidOriginSubq();
+	if ((origin != COperator::EopScalarSubqueryExists && origin != COperator::EopScalarSubqueryNotExists) ||
+		apply->PdrgPcrInner()->Size() != 1)
+		return nullptr;
+	auto *marker = (*apply->PdrgPcrInner())[0];
+	auto *outer = (*binding)[0];
+	auto *inner = (*binding)[1];
+	// Full evaluation must agree with the SubPlan's first-row demand.
+	const auto *local = CLogical::PopConvert(target->Pop())->PcrsLocalUsed();
+	if ((local && local->FMember(marker)) ||
+		!dslproperties::FScalarTreeProvablyDeterministic((*target)[1]) ||
+		!dslproperties::FQueryDemandInsensitive(inner) ||
+		!dslproperties::FQueryDemandInsensitive(outer))
+		return nullptr;
+	CAutoRef<CColRefArray> keys(outer->DeriveOutputColumns()->Pdrgpcr(mp, true));
+	if (!dslproperties::FGroupingIdentifiesInputRow(mp, outer, keys.Value()))
+		return nullptr;
+
+	std::vector<ULONG> path;
+	auto *slot = (*target)[1];
+	while (slot->Pop()->Eopid() != COperator::EopScalarIdent)
+	{
+		ULONG next = gpos::ulong_max;
+		for (ULONG i = 0; i < slot->Arity(); ++i)
+		{
+			auto *child = (*slot)[i];
+			if (!child->Pop()->FScalar()) return nullptr;
+			if (!child->DeriveUsedColumns()->FMember(marker)) continue;
+			if (next != gpos::ulong_max) return nullptr;
+			next = i;
+		}
+		if (next == gpos::ulong_max) return nullptr;
+		path.push_back(next);
+		slot = (*slot)[next];
+	}
+	CAutoRef<CExpression> test(origin == COperator::EopScalarSubqueryExists
+		? CUtils::PexprIsNotNull(mp, CUtils::PexprScalarIdent(mp, marker))
+		: CUtils::PexprIsNull(mp, CUtils::PexprScalarIdent(mp, marker)));
+	CAutoRef<CExpression> items(CDSLExprListUtils::PexprReplaceAt(mp, (*target)[1], path, test.Value()));
+	if (!items.Value()) return nullptr;
+
+	keys->Append(marker);
+	outer->AddRef();
+	inner->AddRef();
+	auto *rows = CUtils::PexprLogicalApply<CLogicalLeftOuterApply>(
+		mp, outer, inner, marker, COperator::EopScalarSubquery);
+	CAutoRef<CExpression> grouped(CUtils::PexprLogicalGbAggGlobal(mp, keys.Reset(), rows,
+		GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CScalarProjectList(mp))));
+	if (!dslproperties::FGroupingKeysSafeForRewrite(mp, grouped.Value())) return nullptr;
+	target->Pop()->AddRef();
+	return GPOS_NEW(mp) CExpression(mp, target->Pop(), grouped.Reset(), items.Reset());
+}
+
 namespace
 {
 CExpression *

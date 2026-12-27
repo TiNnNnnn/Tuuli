@@ -2,12 +2,14 @@
 #include "gpopt/dsl/CDSLRuleEngine.h"
 
 #include "CDSLRuleTrace.h"
+#include "gpos/common/CWallClock.h"
 #include "gpos/common/CAutoRef.h"
 #include "gpos/error/CAutoTrace.h"
 #include "gpopt/base/CColRefSetIter.h"
 #include "gpopt/base/COptCtxt.h"
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
+#include "gpopt/dsl/CDSLInstantiator.h"
 #include "gpopt/dsl/CDSLPolicy.h"
 #include "gpopt/operators/CExpressionHandle.h"
 #include "gpopt/operators/CLogical.h"
@@ -161,8 +163,9 @@ FCanInsert(CMemoryPool *mp, const CDSLRule *rule, CExpression *source,
 
 CExpression *
 CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
-						   CExpression *pexpr) const
+						   CExpression *pexpr, CExpression **alternative) const
 {
+	if (alternative) *alternative = nullptr;
 	GPOS_ASSERT(nullptr != mp);
 	GPOS_ASSERT(nullptr != prule);
 	GPOS_ASSERT(nullptr != pexpr);
@@ -202,42 +205,69 @@ CDSLRuleEngine::PexprApply(CMemoryPool *mp, const CDSLRule *prule,
 		}
 	}
 
-	auto decision = Evaluate(mp, prule, pexpr);
-	EDslTraceStage stage = EdsltraceInstantiateRejected;
-	switch (decision.Status())
-	{
-		case EdsldecisionMatchRejected:
-			stage = EdsltraceMatchRejected;
-			break;
-		case EdsldecisionConstraintRejected:
-			stage = EdsltraceConstraintRejected;
-			break;
-		case EdsldecisionDuplicate:
-			stage = EdsltraceDuplicate;
-			break;
-		case EdsldecisionInstantiateRejected:
-			break;
-		case EdsldecisionReady:
-			if (FCanInsert(mp, prule, pexpr, decision.PexprTarget()))
-				stage = poctxt->FReserveDSLAlternative(ulRuleId, policy, ulNodeId)
-					? EdsltraceApplied : EdsltraceBudgetExhausted;
-			break;
-	}
-	TraceDSLRule(mp, ulRuleId, stage, prule, pexpr, &decision);
-	if (EdsltraceApplied != stage)
-		return nullptr;
+	const auto publish = [&](CDSLRewriteDecision &decision) -> CExpression * {
+		EDslTraceStage stage = EdsltraceInstantiateRejected;
+		switch (decision.Status())
+		{
+			case EdsldecisionMatchRejected:
+				stage = EdsltraceMatchRejected;
+				break;
+			case EdsldecisionConstraintRejected:
+				stage = EdsltraceConstraintRejected;
+				break;
+			case EdsldecisionDuplicate:
+				stage = EdsltraceDuplicate;
+				break;
+			case EdsldecisionInstantiateRejected:
+				break;
+			case EdsldecisionReady:
+				if (FCanInsert(mp, prule, pexpr, decision.PexprTarget()))
+					stage = poctxt->FReserveDSLAlternative(ulRuleId, policy, ulNodeId)
+						? EdsltraceApplied : EdsltraceBudgetExhausted;
+				break;
+		}
+		TraceDSLRule(mp, ulRuleId, stage, prule, pexpr, &decision);
+		if (EdsltraceApplied != stage)
+			return nullptr;
 
-	// Keep the expansion for statistics, as native FullJoin does. Leave it
-	// executable when the original join has no usable hash implementation.
-	const BOOL statsOnly = policy && policy->m_statsOnlyIfHashable &&
-		!GPOS_FTRACE(EopttraceExpandFullJoin) &&
-		GPOPT_FENABLED_XFORM(CXform::ExfFullOuterJoin2HashJoin) &&
-		pexpr->Pop()->Eopid() == COperator::EopLogicalFullOuterJoin &&
-		!CUtils::HasOuterRefs(pexpr) && !CUtils::HasOuterRefs((*pexpr)[0]) &&
-		!CUtils::HasOuterRefs((*pexpr)[1]) && !(*pexpr)[2]->DeriveHasSubquery() &&
-		CPhysicalJoin::FHashJoinCompatible((*pexpr)[2], (*pexpr)[0], (*pexpr)[1]);
-	CExpression *result = decision.PexprDetachTarget(statsOnly);
-	if (GPOS_FTRACE(EopttracePrintDSLRule))
-		poctxt->RegisterDSLPendingAlternative(result, prule, decision.TargetInputOrigins());
-	return result;
+		// Keep the expansion for statistics, as native FullJoin does. Leave it
+		// executable when the original join has no usable hash implementation.
+		const BOOL statsOnly = policy && policy->m_statsOnlyIfHashable &&
+			!GPOS_FTRACE(EopttraceExpandFullJoin) &&
+			GPOPT_FENABLED_XFORM(CXform::ExfFullOuterJoin2HashJoin) &&
+			pexpr->Pop()->Eopid() == COperator::EopLogicalFullOuterJoin &&
+			!CUtils::HasOuterRefs(pexpr) && !CUtils::HasOuterRefs((*pexpr)[0]) &&
+			!CUtils::HasOuterRefs((*pexpr)[1]) && !(*pexpr)[2]->DeriveHasSubquery() &&
+			CPhysicalJoin::FHashJoinCompatible((*pexpr)[2], (*pexpr)[0], (*pexpr)[1]);
+		CExpression *result = decision.PexprDetachTarget(statsOnly);
+		if (GPOS_FTRACE(EopttracePrintDSLRule))
+			poctxt->RegisterDSLPendingAlternative(result, prule, decision.TargetInputOrigins());
+		return result;
+	};
+	auto decision = Evaluate(mp, prule, pexpr);
+	auto *target = publish(decision);
+	if (!target || !alternative || target->Arity() != 2 ||
+		(*target)[0]->Pop()->Eopid() != COperator::EopLogicalLeftOuterCorrelatedApply ||
+		poctxt->FDSLAlternativeBudgetExhausted(ulRuleId, policy, ulNodeId))
+		return target;
+	const BOOL trace = GPOS_FTRACE(EopttracePrintDSLRule);
+	CWallClock timer(trace);
+	CAutoRef<CExpression> grouped(CDSLInstantiator::PexprGroupedBind(mp, prule, target));
+	if (!grouped.Value() || !pexpr->DeriveOuterReferences()->ContainsAll(grouped->DeriveOuterReferences()))
+		return target;
+	CDSLRewriteDecision::SDetails details;
+	if (trace)
+	{
+		details.instantiateUs = timer.ElapsedUS();
+		details.inputContext = decision.InputContext();
+		details.inputOrigins = decision.TargetInputOrigins();
+		// The new grouping is between the consumer and its Bind.
+		for (auto &input : details.inputOrigins)
+			if (input.m_expression_path.compare(0, 3, "r/0") == 0)
+				input.m_expression_path.insert(3, "/0");
+	}
+	decision.Pmodel()->AddRef();
+	CDSLRewriteDecision extra(decision.Pmodel(), EdsldecisionReady, std::move(details), grouped.Reset());
+	*alternative = publish(extra);
+	return target;
 }

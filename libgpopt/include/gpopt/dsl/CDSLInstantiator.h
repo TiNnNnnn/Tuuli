@@ -346,6 +346,9 @@ public:
 								  CDSLModel *model);
 	BOOL FPublishConstraintOutputs(const CDSLConstraint *constraint, CDSLModel *model);
 
+	static CExpression *PexprGroupedBind(CMemoryPool *mp, const CDSLRule *rule,
+		CExpression *target);
+
 	// build the rule's target expression; NULL if instantiation is not possible
 	// (missing binding, unsupported operator). Caller owns the returned ref.
 	CExpression *PexprInstantiate(
