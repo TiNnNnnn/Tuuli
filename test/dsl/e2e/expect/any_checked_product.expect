@@ -1,0 +1,90 @@
+{
+  "description": "Validated inclusive int4 bounds allow the multiplication on every row, including duplicates and NULL.",
+  "plans": [
+    {
+      "name": "chain",
+      "dphyper": true,
+      "native": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiApplyIn2LeftSemiJoin",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "any_computed_semijoin_chain.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"e70fca3ced2f8b42\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c83cc9b54086d16c\"",
+        "\"status\":\"applied\",\"rule_hash\":\"a261a04c12ff6cb5\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "rule_edges": [
+        {
+          "src_rule": "e70fca3ced2f8b42",
+          "dst_rule": "c83cc9b54086d16c",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "candidate_status": "ready_cbo",
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
+        },
+        {
+          "src_rule": "c83cc9b54086d16c",
+          "dst_rule": "a261a04c12ff6cb5",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "candidate_status": "ready_cbo",
+          "to_captured_candidate": true,
+          "path_kind": "instantiated_expression",
+          "producer_outcome": "memo_inserted"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a261a04c12ff6cb5",
+          "source_fingerprint": "c1358723eac498d7",
+          "target_fingerprint": "52ba3d2c8d5c8e23",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalProject",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "dphyper": true,
+    "native": false,
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformLeftSemiApplyIn2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiApplyIn2LeftSemiJoin",
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "policy": "any_computed_semijoin_chain.policy",
+    "output": [
+      "2"
+    ],
+    "postgres_output": [
+      "2"
+    ]
+  }
+}

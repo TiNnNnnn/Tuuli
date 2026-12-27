@@ -387,3 +387,9 @@ CREATE TABLE dsl_untrusted_checks(k int NOT NULL, j int NOT NULL);
 INSERT INTO dsl_untrusted_checks VALUES (2,2);
 ALTER TABLE dsl_untrusted_checks ADD CHECK (k = 1) NOT VALID;
 ALTER TABLE dsl_untrusted_checks ADD CHECK (j = 1) NOT ENFORCED;
+
+CREATE TABLE dsl_checked_keys(
+    k int CHECK (k BETWEEN -1073741824 AND 1073741823),
+    j int CHECK (j BETWEEN -1073741824 AND 1073741824)
+);
+INSERT INTO dsl_checked_keys VALUES (-1073741824,1073741824),(1,1),(1,1),(1073741823,2),(NULL,NULL);

@@ -5,6 +5,7 @@
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/base/CColRefSet.h"
 #include "gpopt/base/CColRefSetIter.h"
+#include "gpopt/base/CConstraintInterval.h"
 #include "gpopt/base/CFunctionalDependency.h"
 #include "gpopt/base/CKeyCollection.h"
 #include "gpopt/base/CDistributionSpecHashed.h"
@@ -493,11 +494,9 @@ FAtMostOneDistinctGroup(CMemoryPool *mp, CExpression *right)
 }
 
 static BOOL
-FIntegerConstant(CExpression *expr, LINT *value)
+FIntegerDatum(IDatum *datum, LINT *value)
 {
-	if (nullptr == expr || COperator::EopScalarConst != expr->Pop()->Eopid()) return false;
-	IDatum *datum = CScalarConst::PopConvert(expr->Pop())->GetDatum();
-	if (datum->IsNull()) return false;
+	if (!datum || datum->IsNull()) return false;
 	switch (datum->GetDatumType())
 	{
 		case IMDType::EtiInt2: *value = dynamic_cast<IDatumInt2 *>(datum)->Value(); return true;
@@ -505,6 +504,35 @@ FIntegerConstant(CExpression *expr, LINT *value)
 		case IMDType::EtiInt8: *value = dynamic_cast<IDatumInt8 *>(datum)->Value(); return true;
 		default: return false;
 	}
+}
+
+static BOOL
+FIntegerConstant(CExpression *expr, LINT *value)
+{
+	return expr && COperator::EopScalarConst == expr->Pop()->Eopid() &&
+		FIntegerDatum(CScalarConst::PopConvert(expr->Pop())->GetDatum(), value);
+}
+
+// Use storage constraints only. A filter may run after the expression being checked.
+static void
+NarrowScanRange(CExpression *input, const CColRef *key, SIntegerRange *range)
+{
+	if (!input || COperator::EopLogicalGet != input->Pop()->Eopid()) return;
+	CConstraint *domain = input->DerivePropertyConstraint()->Pcnstr();
+	if (!domain) return;
+	CAutoRef<CConstraint> column(domain->Pcnstr(COptCtxt::PoctxtFromTLS()->Pmp(), key));
+	const auto *interval = dynamic_cast<const CConstraintInterval *>(column.Value());
+	if (!interval || interval->Pcr() != key) return;
+	const auto *ranges = interval->Pdrgprng();
+	if (!ranges->Size()) return;
+	// Include open endpoints and gaps. NULL cannot cause integer overflow.
+	auto bounds = *range;
+	LINT value;
+	if (FIntegerDatum((*ranges)[0]->PdatumLeft(), &value))
+		bounds.lo = std::max(bounds.lo, value);
+	if (FIntegerDatum((*ranges)[ranges->Size() - 1]->PdatumRight(), &value))
+		bounds.hi = std::min(bounds.hi, value);
+	if (bounds.lo <= bounds.hi) *range = bounds;
 }
 
 BOOL
@@ -615,6 +643,7 @@ FScalarErrorFree(CExpression *pexpr, const CMaxCard &aggregateInput,
 	switch (pexpr->Pop()->Eopid())
 	{
 		case COperator::EopScalarIdent:
+			if (range) NarrowScanRange(groupInput, CScalarIdent::PopConvert(pexpr->Pop())->Pcr(), range);
 			return true;
 		case COperator::EopScalarConst:
 		{
@@ -905,13 +934,19 @@ FWindowSpecProvablyErrorFree(CExpression *expr)
 	return true;
 }
 
+static BOOL
+FRowExpressionSafe(CExpression *scalar, CExpression *input, BOOL deterministic)
+{
+	return scalar->Pop()->FScalar() && FScalarErrorFree(scalar, CMaxCard(), input) &&
+		(!deterministic || FScalarTreeProvablyDeterministic(scalar));
+}
+
 BOOL
 FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL observableOnly)
 {
 	if (nullptr == pexpr) return false;
 	if (pexpr->Pop()->FScalar())
-		return FScalarTreeProvablyErrorFree(pexpr) &&
-			(!deterministic || FScalarTreeProvablyDeterministic(pexpr));
+		return FRowExpressionSafe(pexpr, nullptr, deterministic);
 	switch (pexpr->Pop()->Eopid())
 	{
 		case COperator::EopLogicalMaxOneRow:
@@ -1087,6 +1122,9 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 			return 0 == pexpr->Arity();
 		case COperator::EopLogicalSelect:
 		case COperator::EopLogicalProject:
+			return 2 == pexpr->Arity() && (*pexpr)[0]->Pop()->FLogical() &&
+				FRowExpressionSafe((*pexpr)[1], (*pexpr)[0], deterministic) &&
+				FRelationalTreeProvablyErrorFree((*pexpr)[0], deterministic);
 		case COperator::EopLogicalInnerJoin:
 		case COperator::EopLogicalLeftOuterJoin:
 		case COperator::EopLogicalFullOuterJoin:
@@ -1184,7 +1222,7 @@ FQueryDemandInsensitive(CExpression *pexpr)
 		while (used.Advance())
 			if (!used.Pcr()->FObservable())
 				return FRelationalTreeProvablyErrorFree(pexpr, true);
-		if (!FRelationalTreeProvablyErrorFree(scalar, true)) return false;
+		if (!FRowExpressionSafe(scalar, (*pexpr)[0], true)) return false;
 		pexpr = (*pexpr)[0];
 	}
 	return FRelationalTreeProvablyErrorFree(pexpr, true, true /* observableOnly */);
