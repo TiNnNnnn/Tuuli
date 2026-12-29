@@ -74,8 +74,8 @@ CXformDifference2LeftAntiSemiJoin::Transform(CXformContext *pxfctxt,
 	CColRefArray *pdrgpcrOutput = popDifference->PdrgpcrOutput();
 	CColRef2dArray *pdrgpdrgpcrInput = popDifference->PdrgpdrgpcrInput();
 
-	if (0 == pdrgpcrOutput->Size() &&
-		!dslproperties::FSetInputsDemandInsensitive(mp, pexpr))
+	// An anti join can stop at the first match and skip a later input error.
+	if (!dslproperties::FSetInputsDemandInsensitive(mp, pexpr))
 		return;
 
 	// generate the scalar condition for the left anti-semi join

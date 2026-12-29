@@ -7,7 +7,7 @@
     "scope": "Full-row deduplication after the join over non-null integer rows",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "8747f47ef76a68c4"
+      "c16ce8110df021a4"
     ],
     "excluded_native_domains": [
       "Deduplicating each input before joining on the intersection keys"
@@ -27,7 +27,7 @@
       "trace": true,
       "policy": "isolate_intersect2join.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"8747f47ef76a68c4\""
+        "\"status\":\"applied\",\"rule_hash\":\"c16ce8110df021a4\""
       ],
       "alternative": [
         "CXformIntersect2Join",
@@ -54,7 +54,7 @@
       ],
       "policy": "isolate_intersect2join.policy",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"8747f47ef76a68c4\""
+        "\"status\":\"applied\",\"rule_hash\":\"c16ce8110df021a4\""
       ],
       "alternative": [
         "CXformDSLRule_Intersect"

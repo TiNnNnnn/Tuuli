@@ -80,10 +80,12 @@ CXformIntersect2Join::Transform(CXformContext *pxfctxt, CXformResult *pxfres,
 		CLogicalIntersect::PopConvert(pexpr->Pop());
 	CColRef2dArray *pdrgpdrgpcrInput = popIntersect->PdrgpdrgpcrInput();
 
+	// A join can skip either input when the other side is empty.
+	if (!dslproperties::FSetInputsDemandInsensitive(mp, pexpr))
+		return;
+
 	if (0 == popIntersect->PdrgpcrOutput()->Size())
 	{
-		if (!dslproperties::FSetInputsDemandInsensitive(mp, pexpr))
-			return;
 		pexprLeftChild->AddRef();
 		pexprRightChild->AddRef();
 		CExpression *pairs = GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp)

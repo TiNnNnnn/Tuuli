@@ -2,6 +2,21 @@
   "description": "EXCEPT must observe a later right-hand error even if the first row matches",
   "plans": [
     {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformDifference2LeftAntiSemiJoin\n"
+      ],
+      "alternative": [
+        "CXformImplementSetOp"
+      ],
+      "no_alternative": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
       "name": "replacement",
       "trace": true,
       "disable_xforms": [
@@ -37,6 +52,9 @@
       "SQLSTATE 22012"
     ],
     "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ],
       "replacement": [
         "SQLSTATE 22012"
       ]

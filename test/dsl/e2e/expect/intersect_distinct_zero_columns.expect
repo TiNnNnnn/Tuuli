@@ -7,7 +7,7 @@
     "scope": "Zero-column INTERSECT DISTINCT over total, repeatable scans and filters",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "8747f47ef76a68c4"
+      "c16ce8110df021a4"
     ]
   },
   "plans": [
@@ -31,7 +31,7 @@
       "policy": "isolate_intersect2join.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"8747f47ef76a68c4\""
+        "\"status\":\"applied\",\"rule_hash\":\"c16ce8110df021a4\""
       ],
       "alternative": [
         "CXformIntersect2Join",
@@ -64,14 +64,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"8747f47ef76a68c4\""
+        "\"status\":\"applied\",\"rule_hash\":\"c16ce8110df021a4\""
       ],
       "alternative": [
         "CXformDSLRule_Intersect"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "8747f47ef76a68c4",
+          "rule_hash": "c16ce8110df021a4",
           "operators": [
             "CLogicalIntersect",
             "CLogicalGet",
@@ -111,7 +111,7 @@
       "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"8747f47ef76a68c4\"",
+        "\"status\":\"applied\",\"rule_hash\":\"c16ce8110df021a4\"",
         "\"status\":\"duplicate\",\"rule_hash\":\"f4f88c66b44af0d7\"",
         "\"status\":\"applied\",\"rule_hash\":\"b9343117273e6d47\""
       ],

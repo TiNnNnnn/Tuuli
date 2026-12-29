@@ -33,14 +33,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "native_template_proof_route": "automatic",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"8747f47ef76a68c4\""
+        "\"status\":\"applied\",\"rule_hash\":\"c16ce8110df021a4\""
       ],
       "alternative": [
         "CXformDSLRule_Intersect"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "8747f47ef76a68c4",
+          "rule_hash": "c16ce8110df021a4",
           "route_sequence": 1,
           "operators": [
             "CLogicalIntersect",
@@ -78,14 +78,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "native_template_proof_route": "automatic",
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"0e2f2a9dfd487ef6\""
+        "\"status\":\"applied\",\"rule_hash\":\"9e1fb2694166ec8e\""
       ],
       "alternative": [
         "CXformDSLRule_Intersect"
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "0e2f2a9dfd487ef6",
+          "rule_hash": "9e1fb2694166ec8e",
           "route_sequence": 1,
           "operators": [
             "CLogicalIntersect",

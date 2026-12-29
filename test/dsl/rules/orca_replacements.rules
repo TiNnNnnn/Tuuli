@@ -12,8 +12,8 @@ Union*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a0 s0>(Union<a0 s0 a1 a2>(Input<t
 # input's ordered columns; NullSafeEq constructs positional IS NOT
 # DISTINCT FROM comparisons, and the outer Proj* restores set multiplicity.
 # The projected keys use the left input order and the output schema of the set.
-# FormalSQL/Rocq BAG_OUTCOME_EQ. Source digest a3fe5c3c5c8e7cee205afa3cffa9d6cc803835c49225dd2704f168795804417a.
-Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a1 s0>(InnerJoin<p0 a1 a2>(Input<t0>,Input<t1>))|AttrsSub(a1,t0);AttrsSub(a2,t1);p0 := NullSafeEq(a1,a2);ErrorFree(p0);Deterministic(p0)
+# A join may skip either input when the other is empty. Require safe, repeatable reads.
+Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj*<a1 s0>(InnerJoin<p0 a1 a2>(Input<t0>,Input<t1>))|AttrsSub(a1,t0);AttrsSub(a2,t1);p0 := NullSafeEq(a1,a2);ErrorFree(p0);Deterministic(p0);ErrorFree(t0,t1);Deterministic(t0,t1)
 
 # Replace CXformDifference2LeftAntiSemiJoin with the anti-existence sibling of
 # the Intersect rule. The same ordered null-safe equality definition handles
@@ -770,7 +770,8 @@ InnerApply<p0 a0 a1 a2>(Input<t0>,Agg<a3 a4 a5 f0 s0 p1>(Filter<p2 a6 a2>(Input<
 LeftJoin<p0 a0 a1>(Filter<p1 a2 a3>(Input<t0>),Input<t1>)|Filter<p1 a2 a3>(LeftJoin<p0 a0 a1>(Input<t0>,Input<t1>))|AttrsSub(a0,t0);ErrorFree(p1);Deterministic(p1);ErrorFree(p0);Deterministic(p0);ErrorFree(t1);Deterministic(t1)
 
 # Deduplicate both nonempty intersection keys before the NULL-safe inner join.
-Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(InnerJoin<p0 a1 a2>(Proj*<a1>(Input<t0>),Proj*<a2>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);AttrsNonEmpty(a1);p0 := NullSafeEq(a1,a2);ErrorFree(p0);Deterministic(p0)
+# A join may skip either input when the other is empty.
+Intersect*<a0 s0 a1 a2>(Input<t0>,Input<t1>)|Proj<a1 s0>(InnerJoin<p0 a1 a2>(Proj*<a1>(Input<t0>),Proj*<a2>(Input<t1>)))|AttrsSub(a1,t0);AttrsSub(a2,t1);AttrsNonEmpty(a1);p0 := NullSafeEq(a1,a2);ErrorFree(p0);Deterministic(p0);ErrorFree(t0,t1);Deterministic(t0,t1)
 
 # Distribute a total, deterministic filter over UNION ALL after aligning both branch schemas.
 Filter<p0 a0>(Union<a1 s0 a2 a3>(Input<t0>,Input<t1>))|Union<a1 s0 a1 a1>(Filter<p0 a0>(Proj<a2 s0>(Input<t0>)),Filter<p0 a0>(Proj<a3 s0>(Input<t1>)))|AttrsSub(a0,a1);Deterministic(p0);ErrorFree(p0)

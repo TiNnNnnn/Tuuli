@@ -1,0 +1,64 @@
+{
+  "description": "A range using a throwing subtype comparator must keep direct INTERSECT evaluation",
+  "plans": [
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join"
+      ],
+      "policy": "isolate_intersect2join.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"c16ce8110df021a4\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c16ce8110df021a4\""
+      ],
+      "alternative": [
+        "CXformImplementSetOp"
+      ]
+    },
+    {
+      "name": "preaggregate",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join"
+      ],
+      "policy": "isolate_intersect2join_preaggregate.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"9e1fb2694166ec8e\"",
+        "\"failed_constraint\":\"ErrorFree\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"9e1fb2694166ec8e\""
+      ],
+      "alternative": [
+        "CXformImplementSetOp"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersect2Join"
+    ],
+    "policy": "isolate_intersect2join.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "replacement": [
+        "SQLSTATE 22012"
+      ],
+      "preaggregate": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

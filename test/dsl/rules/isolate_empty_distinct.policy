@@ -1,7 +1,7 @@
 # Exercise zero-column DISTINCT lowering together with semi-join expansion.
 - rule: '*'
   enabled: false
-- rule: 8747f47ef76a68c4
+- rule: c16ce8110df021a4
   enabled: true
 - rule: eb26e512e36d9212
   enabled: true
