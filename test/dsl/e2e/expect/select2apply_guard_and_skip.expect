@@ -1,0 +1,82 @@
+{
+  "description": "AND skips an erroring scalar lookup with a disjunctive inner predicate.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformSelect2Apply"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "policy": "isolate_select2apply_scalar_core.policy",
+      "native_observation": "deferred_rule",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"a0f03ef24d52ad93\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a0f03ef24d52ad93",
+          "route_sequence": 1,
+          "source_fingerprint": "ab3ec43c74ec58e7",
+          "target_fingerprint": "73a8d8c5b4d22415",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSelect2Apply",
+          "CXformSubquery2CorrelatedApply",
+          "CXformSimplifySelectWithSubquery"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "policy": "isolate_select2apply_scalar_core.policy",
+    "output": [
+      "3"
+    ],
+    "postgres_output": [
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "3"
+      ]
+    }
+  }
+}

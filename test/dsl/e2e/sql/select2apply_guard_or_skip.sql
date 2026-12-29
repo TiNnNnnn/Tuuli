@@ -1,0 +1,6 @@
+SELECT o.id
+FROM dsl_insub_outer AS o
+WHERE o.id < 3 OR (
+    SELECT i.payload FROM dsl_correlated_exists AS i
+    WHERE i.k = o.id OR i.k IS NULL) > 0
+ORDER BY o.id;
