@@ -1,0 +1,59 @@
+{
+  "description": "An ON error can precede evaluation of the next arm.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll",
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "policy": "outer.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=f953a9afe5af06ff status=rejected constraint=ErrorFree"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowLeftUnionAll",
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowRightUnionAll",
+      "CXformPushJoinBelowLeftUnionAll"
+    ],
+    "policy": "outer.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "off_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

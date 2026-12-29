@@ -1,0 +1,122 @@
+{
+  "description": "Preserve unmatched duplicates while copying the global COUNT.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll",
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "policy": "outer.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "GROUPING_BASIS_V1",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\"",
+        "\"operator\":\"CLogicalUnionAll\",\"source\":\"dsl\",\"origin\":\"CXformDSLRule_LeftJoin\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowLeftUnionAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f953a9afe5af06ff",
+          "source_fingerprint": "b1bbc7b1b7e3a151",
+          "target_fingerprint": "6ee4e374ac776d9d",
+          "operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalLeftOuterJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalLeftOuterJoin",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowRightUnionAll",
+      "CXformPushJoinBelowLeftUnionAll"
+    ],
+    "policy": "outer.policy",
+    "output": [
+      "1,",
+      "1,",
+      "2,",
+      "2,",
+      "2,",
+      "4,4"
+    ],
+    "postgres_output": [
+      "1,",
+      "1,",
+      "2,",
+      "2,",
+      "2,",
+      "4,4"
+    ],
+    "off_output": [
+      "1,",
+      "1,",
+      "2,",
+      "2,",
+      "2,",
+      "4,4"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,",
+        "1,",
+        "2,",
+        "2,",
+        "2,",
+        "4,4"
+      ],
+      "replacement": [
+        "1,",
+        "1,",
+        "2,",
+        "2,",
+        "2,",
+        "4,4"
+      ]
+    }
+  }
+}

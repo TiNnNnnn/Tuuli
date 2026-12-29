@@ -1,0 +1,37 @@
+{
+  "description": "A LIMIT tie can choose distinct right payloads in separate branches.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll",
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "policy": "outer.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=f953a9afe5af06ff status=rejected constraint=Deterministic"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowLeftUnionAll",
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\""
+      ]
+    }
+  ]
+}

@@ -51,6 +51,7 @@
       "stats_experiment": "left-union-migration.yaml",
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"9e948405ef040b82\""
       ],

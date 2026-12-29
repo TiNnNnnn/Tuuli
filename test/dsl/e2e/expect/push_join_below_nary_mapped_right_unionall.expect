@@ -53,6 +53,7 @@
       "stats_experiment": "push_join_below_nary_mapped_right_unionall.yaml",
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\""
@@ -111,6 +112,7 @@
       "stats_experiment": "push_join_below_nary_mapped_right_unionall_tail.yaml",
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "rule_edges": [
         {
           "scheduler": "cbo",

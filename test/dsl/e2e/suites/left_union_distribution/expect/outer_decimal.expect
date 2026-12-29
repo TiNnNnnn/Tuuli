@@ -1,0 +1,120 @@
+{
+  "description": "Keep the scale of each left UNION ALL value when the right side matches.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowRightUnionAll",
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "policy": "outer.policy",
+      "native_observation": "dsl_sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "native_receipt_fields": {
+        "row_interface": "dsl_sql_value_outputs",
+        "scan_row_model": "physical_attribute_basis_v2",
+        "numeric_display_scale_observed": false
+      },
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\"",
+        "\"operator\":\"CLogicalUnionAll\",\"source\":\"dsl\",\"origin\":\"CXformDSLRule_LeftJoin\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowLeftUnionAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f953a9afe5af06ff",
+          "source_fingerprint": "81715781ffdb91be",
+          "target_fingerprint": "f443762b743adfed",
+          "operators": [
+            "CLogicalLeftOuterJoin",
+            "CLogicalUnionAll",
+            "CLogicalGet",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalLeftOuterJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowRightUnionAll",
+      "CXformPushJoinBelowLeftUnionAll"
+    ],
+    "policy": "outer.policy",
+    "output": [
+      "1.00,2,1",
+      "1.00,2,1",
+      "1.000,3,1",
+      "1.004,3,1",
+      ",,1",
+      ",,1"
+    ],
+    "postgres_output": [
+      "1.00,2,1",
+      "1.00,2,1",
+      "1.000,3,1",
+      "1.004,3,1",
+      ",,1",
+      ",,1"
+    ],
+    "off_output": [
+      "1.00,2,1",
+      "1.00,2,1",
+      "1.000,3,1",
+      "1.004,3,1",
+      ",,1",
+      ",,1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1.00,2,1",
+        "1.00,2,1",
+        "1.000,3,1",
+        "1.004,3,1",
+        ",,1",
+        ",,1"
+      ],
+      "replacement": [
+        "1.00,2,1",
+        "1.00,2,1",
+        "1.000,3,1",
+        "1.004,3,1",
+        ",,1",
+        ",,1"
+      ]
+    }
+  }
+}

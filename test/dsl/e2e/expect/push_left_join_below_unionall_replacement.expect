@@ -51,6 +51,7 @@
       "stats_experiment": "left_union_source_route.yaml",
       "native_observation": "dsl_source_outputs",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "\"status\":\"applied\",\"rule_hash\":\"f953a9afe5af06ff\""
       ],
