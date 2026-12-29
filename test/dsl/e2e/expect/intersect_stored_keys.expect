@@ -1,0 +1,161 @@
+{
+  "description": "INTERSECT uses exact built-in equality for matching stored column types.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformIntersect2Join"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join"
+      ],
+      "not_contains": [
+        "Xform: CXformIntersect2Join"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersect2join.policy",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"c16ce8110df021a4\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Intersect"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "c16ce8110df021a4",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalIntersect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "source_fingerprint": "2d12974aa65992a1"
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersect2Join"
+        ]
+      }
+    },
+    {
+      "name": "preaggregate",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersect2Join",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersect2join_preaggregate.policy",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"9e1fb2694166ec8e\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Intersect"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "9e1fb2694166ec8e",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalIntersect",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "source_fingerprint": "2d12974aa65992a1"
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersect2Join"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersect2Join",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersect2join.policy",
+    "output": [
+      "00000000-0000-0000-0000-000000000000",
+      "80000000-0000-0000-0000-000000000001",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      ""
+    ],
+    "postgres_output": [
+      "00000000-0000-0000-0000-000000000000",
+      "80000000-0000-0000-0000-000000000001",
+      "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      ""
+    ],
+    "plan_outputs": {
+      "native": [
+        "00000000-0000-0000-0000-000000000000",
+        "80000000-0000-0000-0000-000000000001",
+        "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        ""
+      ],
+      "negative": [
+        "00000000-0000-0000-0000-000000000000",
+        "80000000-0000-0000-0000-000000000001",
+        "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        ""
+      ],
+      "replacement": [
+        "00000000-0000-0000-0000-000000000000",
+        "80000000-0000-0000-0000-000000000001",
+        "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        ""
+      ],
+      "preaggregate": [
+        "00000000-0000-0000-0000-000000000000",
+        "80000000-0000-0000-0000-000000000001",
+        "ffffffff-ffff-ffff-ffff-ffffffffffff",
+        ""
+      ]
+    }
+  }
+}

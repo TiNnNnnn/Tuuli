@@ -1,0 +1,100 @@
+{
+  "description": "EXCEPT uses exact built-in equality for matching stored column types.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_difference2antijoin.policy",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"eb26e512e36d9212\"",
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformDSLRule_Difference"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "eb26e512e36d9212",
+          "route_sequence": 2,
+          "operators": [
+            "CLogicalDifference",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "source_fingerprint": "f4aff149627d7a18"
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifference2LeftAntiSemiJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifference2LeftAntiSemiJoin"
+    ],
+    "policy": "isolate_difference2antijoin.policy",
+    "output": [
+      "A,00:11:22:33:44:55:66:77"
+    ],
+    "postgres_output": [
+      "A,00:11:22:33:44:55:66:77"
+    ],
+    "plan_outputs": {
+      "native": [
+        "A,00:11:22:33:44:55:66:77"
+      ],
+      "negative": [
+        "A,00:11:22:33:44:55:66:77"
+      ],
+      "replacement": [
+        "A,00:11:22:33:44:55:66:77"
+      ]
+    }
+  }
+}

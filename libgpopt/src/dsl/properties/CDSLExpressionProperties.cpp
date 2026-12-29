@@ -887,8 +887,9 @@ FDirectEqualityErrorFree(const CColRefArray *left, const CColRefArray *right)
 	{
 		auto *type = (*left)[i]->RetrieveType()->MDId();
 		if (!type->Equals((*right)[i]->RetrieveType()->MDId())) return false;
-		auto *eq = md->RetrieveType(type)->GetMdidForCmpType(IMDType::EcmptEq);
-		if (!FScalarComparisonProvablyErrorFree(eq)) return false;
+		const auto *key = md->RetrieveType(type);
+		if (!FStoredGroupingComparisonProvablyErrorFree(key)) return false;
+		auto *eq = key->GetMdidForCmpType(IMDType::EcmptEq);
 		const auto *op = md->RetrieveScOp(eq);
 		if (!type->Equals(op->GetLeftMdid()) || !type->Equals(op->GetRightMdid()))
 			return false;
