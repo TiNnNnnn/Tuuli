@@ -1,0 +1,65 @@
+{
+  "description": "A right-only equality cannot turn a right primary key into a unique match for a left row.",
+  "plans": [
+    {
+      "name": "without_conversion",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2HashJoin",
+        "CXformGbAgg2HashAgg",
+        "CXformGbAgg2StreamAgg",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "isolate_semijoin_local_equality.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"adb36c255d735581\"",
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
+      ],
+      "not_contains": [
+        "Xform: CXformLeftSemiJoin2InnerJoin\n"
+      ]
+    },
+    {
+      "name": "with_conversion",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2HashJoin",
+        "CXformGbAgg2HashAgg",
+        "CXformGbAgg2StreamAgg"
+      ],
+      "policy": "isolate_semijoin_local_equality.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"adb36c255d735581\"",
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2HashJoin",
+      "CXformGbAgg2HashAgg",
+      "CXformGbAgg2StreamAgg"
+    ],
+    "policy": "isolate_semijoin_local_equality.policy",
+    "output": [
+      "1",
+      "1"
+    ],
+    "postgres_output": [
+      "1",
+      "1"
+    ],
+    "plan_outputs": {
+      "without_conversion": [
+        "1",
+        "1"
+      ],
+      "with_conversion": [
+        "1",
+        "1"
+      ]
+    }
+  }
+}

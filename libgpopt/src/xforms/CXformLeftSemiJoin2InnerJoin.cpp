@@ -68,14 +68,16 @@ CXformLeftSemiJoin2InnerJoin::Exfp(CExpressionHandle &exprhdl) const
 		return ExfpNone;
 	}
 
-	CColRefSet *pcrsInnerOutput =
-		exprhdl.DeriveOutputColumns(1 /*child_index*/);
-	CExpression *pexprScalar = exprhdl.PexprScalarExactChild(2 /*child_index*/);
+	CColRefSet *outer = exprhdl.DeriveOutputColumns(0);
+	CColRefSet *inner = exprhdl.DeriveOutputColumns(1);
+	CExpression *predicate = exprhdl.PexprScalarExactChild(2);
 	CAutoMemoryPool amp;
 
-	// examine join predicate to determine xform applicability
-	if (nullptr == pexprScalar || !CPredicateUtils::FSimpleEqualityUsingCols(
-									  amp.Pmp(), pexprScalar, pcrsInnerOutput))
+	// Each equality must bind a right column to the left row. A right-only
+	// equality can leave multiple matching groups even when they cover a key.
+	if (nullptr == predicate || !outer->Size() || !inner->Size() ||
+		!CPredicateUtils::FSimpleEqualityUsingCols(amp.Pmp(), predicate, inner) ||
+		!CPredicateUtils::FSimpleEqualityUsingCols(amp.Pmp(), predicate, outer))
 	{
 		return ExfpNone;
 	}
