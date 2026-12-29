@@ -8,7 +8,7 @@
     "scope": "A correlated ALL compares a nullable value with the second of two grouping keys; empty, equal, unknown and all-unequal inputs are present",
     "status": "verified_partial_replacement",
     "dsl_rule_hashes": [
-      "e8caecf37f4a8a22",
+      "205a7f0b134e31f5",
       "4971cd8654181d26"
     ]
   },
@@ -25,7 +25,7 @@
       "name": "shadow",
       "trace": true,
       "contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"e8caecf37f4a8a22\""
+        "\"status\":\"applied\",\"rule_hash\":\"205a7f0b134e31f5\""
       ],
       "alternative": [
         "CXformRemoveSubqDistinct",
@@ -60,14 +60,14 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"applied\",\"rule_hash\":\"e8caecf37f4a8a22\"",
+        "\"status\":\"applied\",\"rule_hash\":\"205a7f0b134e31f5\"",
         "\"status\":\"applied\",\"rule_hash\":\"4971cd8654181d26\""
       ],
       "rule_edges": [
         {
           "scheduler": "cbo",
           "src_rule": "4971cd8654181d26",
-          "dst_rule": "e8caecf37f4a8a22",
+          "dst_rule": "205a7f0b134e31f5",
           "target_path": "r",
           "dst_binding_path": "r",
           "relation": "memo_consumes",
@@ -80,7 +80,7 @@
       ],
       "rule_source_routes": [
         {
-          "rule_hash": "e8caecf37f4a8a22",
+          "rule_hash": "205a7f0b134e31f5",
           "operators": [
             "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
             "CLogicalGet",

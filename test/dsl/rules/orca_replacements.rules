@@ -97,11 +97,11 @@ Exists(Input<t0>,Proj*<a0 s0>(Input<t1>))|Exists(Input<t0>,Input<t1>)|AttrsSub(a
 NotExists(Input<t0>,Proj*<a0 s0>(Input<t1>))|NotExists(Input<t0>,Input<t1>)|AttrsSub(a0,t1)
 
 # FormalSQL OUTCOME_EQ: quantified truth depends on support, not multiplicity.
-# FORMALSQL_PROVED legacy_hash=2849a93909743846; bindings_after=2; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate aa863d3c86cd46361dd78c65b30d72878ea07c562c30dfe7f808c540185246b3. Generic quantified-support projection contract.
-Any<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|Any<p0 a0>(Input<t0>,Proj<a1 s0>(Input<t1>))|AttrsSub(a0,t0);AttrsSub(a1,t1)
+# FormalSQL OUTCOME_EQ verified 2026-12-29, certificate 753f21ada91a0f69323363cccb4a7694c97b9b5915ced1aada5e1fbe8e874dbe.
+Any<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|Any<p0 a0>(Input<t0>,Proj<a1 s0>(Input<t1>))|AttrsSub(a1,t1)
 
-# FORMALSQL_PROVED legacy_hash=6c2c9e08ef81ce6a; bindings_after=2; FormalSQL/Rocq OUTCOME_EQ: kernel-checked 2026-10-13; certificate 073eea39221243d09c8c54474a29da53453b51049188b9596ab696a7264ee6e4. Generic universal-support projection contract.
-All<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|All<p0 a0>(Input<t0>,Proj<a1 s0>(Input<t1>))|AttrsSub(a0,t0);AttrsSub(a1,t1)
+# FormalSQL OUTCOME_EQ verified 2026-12-29, certificate 3521febb6a23ffa610f793b0ba160d109ad1d70163eda047a9f7f1781df5b1de.
+All<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|All<p0 a0>(Input<t0>,Proj<a1 s0>(Input<t1>))|AttrsSub(a1,t1)
 
 # Native FormalSQL OUTCOME_EQ: split any safe conjunction, including prefixes
 # where a subquery is followed by a derived ordinary predicate. One structural

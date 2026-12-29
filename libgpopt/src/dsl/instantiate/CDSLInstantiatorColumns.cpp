@@ -25,6 +25,21 @@ namespace gpopt
 namespace dslinstantiator
 {
 BOOL
+FValidCapturedScope(const CDSLModel *model, CExpression *input, CExpression *value)
+{
+	// Captured values do not authorize new parameters or shadowing of old ones.
+	const CColRefSet *parameters = model->PcrsSourceOuter();
+	CColRefSetIter used(*value->DeriveUsedColumns());
+	while (used.Advance())
+	{
+		const BOOL local = input->DeriveOutputColumns()->FMember(used.Pcr());
+		const BOOL parameter = nullptr != parameters && parameters->FMember(used.Pcr());
+		if (local == parameter) return false;
+	}
+	return true;
+}
+
+BOOL
 FColSetContainsArray(const CColRefSet *pcrs,
 					 const CColRefArray *pdrgpcr)
 {

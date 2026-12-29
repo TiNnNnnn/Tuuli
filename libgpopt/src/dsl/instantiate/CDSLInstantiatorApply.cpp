@@ -91,19 +91,11 @@ CDSLInstantiator::PexprBuildBind(const CDSLOp *pop, const CDSLModel *model) cons
 		CRefCount::SafeRelease(value);
 		return nullptr;
 	}
-	// Captured values do not authorize new parameters or shadowing of old ones.
-	const CColRefSet *parameters = model->PcrsSourceOuter();
-	CColRefSetIter used(*value->DeriveUsedColumns());
-	while (used.Advance())
+	if (!dslinstantiator::FValidCapturedScope(model, input, value))
 	{
-		const BOOL local = input->DeriveOutputColumns()->FMember(used.Pcr());
-		const BOOL parameter = nullptr != parameters && parameters->FMember(used.Pcr());
-		if ((!local && !parameter) || (local && parameter))
-		{
-			input->Release();
-			value->Release();
-			return nullptr;
-		}
+		input->Release();
+		value->Release();
+		return nullptr;
 	}
 	if (quantified)
 	{

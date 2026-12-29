@@ -235,10 +235,9 @@ CDSLInstantiator::PexprBuildQuantified(const CDSLOp *pop, const CDSLModel *model
 			!dslproperties::FQueryDemandInsensitive(predicate.Value()))
 			return nullptr;
 	}
-	// Quantified Apply needs a row comparison. Nested subplans need separate lowering.
-	if (!predicate.Value() || predicate->DeriveHasSubquery()) return nullptr;
+	if (!predicate.Value()) return nullptr;
 	CAutoRef<CExpression> outer(PexprBuild((*pop)[0], model));
-	if (!outer.Value() || !FColSetContainsArray(outer->DeriveOutputColumns(), target)) return nullptr;
+	if (!outer.Value()) return nullptr;
 	CAutoRef<CExpression> inner(PexprBuild((*pop)[1], model));
 	if (!inner.Value()) return nullptr;
 	auto *column = PcrQuantifiedColumn(predicate.Value(), inner.Value());
@@ -262,9 +261,15 @@ CDSLInstantiator::PexprBuildQuantified(const CDSLOp *pop, const CDSLModel *model
 			2 == input->Arity() && 0 == (*input)[1]->Arity())
 			input = (*input)[0];
 		if (!CDSLMatchView::FSameCapturedExpression((*head)[0], input))
-			return PexprWithResiduals(m_mp,
-				PexprQuantifiedSelect(m_mp, head, outer.Reset(), inner.Reset()), model);
+		{
+			CAutoRef<CExpression> result(PexprQuantifiedSelect(m_mp, head, outer.Reset(), inner.Reset()));
+			if (!FValidCapturedScope(model, (*result)[0], (*result)[1])) return nullptr;
+			return PexprWithResiduals(m_mp, result.Reset(), model);
+		}
 	}
+	// Only the captured Select can retain a subplan or an enclosing parameter.
+	if (predicate->DeriveHasSubquery() ||
+		!FColSetContainsArray(outer->DeriveOutputColumns(), target)) return nullptr;
 	const BOOL correlated = (carrier && CLogicalApply::PopConvert(carrier->Pop())->FCorrelated()) ||
 		inner->HasOuterRefs();
 	CExpression *result;

@@ -13,6 +13,9 @@ namespace gpopt
 namespace dslinstantiator
 {
 BOOL
+FValidCapturedScope(const CDSLModel *model, CExpression *input, CExpression *value);
+
+BOOL
 FColSetContainsArray(const CColRefSet *pcrs,
 					 const CColRefArray *pdrgpcr);
 

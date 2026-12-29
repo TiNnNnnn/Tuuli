@@ -55,13 +55,13 @@ using namespace gpopt;
 #define GPOPT_DSL_ANY_DISTINCT_DROP_RULE                                  \
 	"Any<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|"                    \
 	"Any<p1 a2>(Input<t2>,Proj<a3 s1>(Input<t3>))|"                     \
-	"AttrsSub(a0,t0);AttrsSub(a1,t1);t2 := t0;t3 := t1;"              \
+	"AttrsSub(a1,t1);t2 := t0;t3 := t1;"                              \
 	"p1 := p0;a2 := a0;a3 := a1;s1 := s0"
 
 #define GPOPT_DSL_ALL_DISTINCT_DROP_RULE                                  \
 	"All<p0 a0>(Input<t0>,Proj*<a1 s0>(Input<t1>))|"                    \
 	"All<p1 a2>(Input<t2>,Proj<a3 s1>(Input<t3>))|"                     \
-	"AttrsSub(a0,t0);AttrsSub(a1,t1);t2 := t0;t3 := t1;"              \
+	"AttrsSub(a1,t1);t2 := t0;t3 := t1;"                              \
 	"p1 := p0;a2 := a0;a3 := a1;s1 := s0"
 
 #define GPOPT_DSL_EXPRESSION_DEFINED_PROJECT_ANY_RULE                        \
@@ -195,6 +195,24 @@ EresPreUnnest(BOOL fAll)
 	GPOS_UNITTEST_ASSERT(FSameQuantifiedHead(pexprSource, pexprTarget));
 	GPOS_UNITTEST_ASSERT((*(*pexprTarget)[1])[0] == pexprInnerGet);
 
+	// A column from a higher query level belongs to the original scope only.
+	{
+		CColRefArray *local = nullptr;
+		auto *input = fix.PexprLogicalGet("local", 1, &local);
+		(*pexprSource)[1]->AddRef();
+		CAutoRef<CExpression> nested(GPOS_NEW(mp) CExpression(
+			mp, GPOS_NEW(mp) CLogicalSelect(mp), input, (*pexprSource)[1]));
+		CAutoRef<CDSLModel> captured(GPOS_NEW(mp) CDSLModel(mp));
+		GPOS_UNITTEST_ASSERT(matcher.FMatch(prule->PfragSrc()->PopRoot(), nested.Value(), captured.Value()));
+		GPOS_UNITTEST_ASSERT(checker.FCheck(prule, captured.Value()));
+		GPOS_UNITTEST_ASSERT(captured->PcrsSourceOuter() && captured->PcrsSourceOuter()->Size() == 1);
+		CAutoRef<CExpression> result(CDSLInstantiator(mp).PexprInstantiate(prule, captured.Value()));
+		GPOS_UNITTEST_ASSERT(result.Value() && FSameQuantifiedHead(nested.Value(), result.Value()));
+		GPOS_UNITTEST_ASSERT(result->HasOuterRefs() &&
+			result->DeriveOuterReferences()->Equals(nested->DeriveOuterReferences()));
+		GPOS_UNITTEST_ASSERT(matcher.FMatch((*prule->PfragSrc()->PopRoot())[0], input, captured.Value()));
+		GPOS_UNITTEST_ASSERT(!CDSLInstantiator(mp).PexprInstantiate(prule, captured.Value()));
+	}
 	pexprTarget->Release();
 	// Constructing a target must not consume the matcher's residuals.
 	auto *terms = GPOS_NEW(mp) CExpressionArray(mp);

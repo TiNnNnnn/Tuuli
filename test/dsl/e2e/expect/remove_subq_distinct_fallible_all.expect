@@ -26,10 +26,10 @@
       "policy": "isolate_remove_subq_distinct_all_pipeline.policy",
       "contains": [
         "Optimizer: pg_orca",
-        "\"status\":\"match_rejected\",\"rule_hash\":\"e8caecf37f4a8a22\""
+        "\"status\":\"match_rejected\",\"rule_hash\":\"205a7f0b134e31f5\""
       ],
       "not_contains": [
-        "\"status\":\"applied\",\"rule_hash\":\"e8caecf37f4a8a22\""
+        "\"status\":\"applied\",\"rule_hash\":\"205a7f0b134e31f5\""
       ]
     }
   ],
