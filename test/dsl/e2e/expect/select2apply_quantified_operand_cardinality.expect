@@ -75,6 +75,68 @@
           "CXformSubquery2CorrelatedApply"
         ]
       }
+    },
+    {
+      "name": "quantified_consumer",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply"
+      ],
+      "policy": "isolate_select2apply_predicate_any_filter_direct.policy",
+      "native_observation": "deferred_query",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "a0f03ef24d52ad93",
+          "dst_rule": "96fb68042a54482e",
+          "target_path": "r",
+          "to_captured_candidate": true,
+          "path_kind": "instantiated_expression",
+          "evidence": "runtime_observed"
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "96fb68042a54482e",
+          "route_sequence": 4,
+          "source_fingerprint": "7a3c5d6711d21347",
+          "target_fingerprint": "382b48e282a4006f",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGbAgg",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSelect2Apply",
+          "CXformSubquery2CorrelatedApply"
+        ]
+      }
     }
   ],
   "rows": {
