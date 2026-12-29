@@ -1,0 +1,331 @@
+{
+  "description": "Push a local predicate from a semi join to the right scan before grouping the matching keys.",
+  "replacement": {
+    "xforms": [
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "scope": "A safe local predicate conjoined with an equality on duplicate keys after lowering EXISTS",
+    "status": "verified_partial_replacement",
+    "dsl_rule_hashes": [
+      "adb36c255d735581",
+      "29b16ce370c5ee8e",
+      "e6b8f1ada7f6421b",
+      "425df1cb6d0cc7a7"
+    ],
+    "excluded_native_domains": [
+      "Fallible or volatile predicates and predicates that reference both inputs"
+    ]
+  },
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformSimplifySelectWithSubquery",
+        "CXformReduceAggInputViaCTE",
+        "CXformLeftSemiJoin2HashJoin",
+        "CXformLeftSemiJoin2NLJoin",
+        "CXformImplementLeftSemiCorrelatedApply"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Join",
+        "HashAggregate",
+        "Group Key: r.a",
+        "Filter: (b < 2)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Hash Semi Join"
+      ],
+      "alternative": [
+        "CXformLeftSemiJoin2InnerJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformSimplifySelectWithSubquery",
+        "CXformReduceAggInputViaCTE"
+      ],
+      "policy": "isolate_semijoin_right_chain.policy",
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformLeftSemiJoin2InnerJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformSimplifySelectWithSubquery",
+        "CXformReduceAggInputViaCTE",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Filter: (b < 2)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformLeftSemiJoin2InnerJoin\n",
+        "HashAggregate"
+      ]
+    },
+    {
+      "name": "without_push",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSubquery2CorrelatedApply",
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformReduceAggInputViaCTE"
+      ],
+      "policy": "isolate_semijoin_right_no_push.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Join Filter: (r.b < 2)",
+        "\"status\":\"applied\",\"rule_hash\":\"29b16ce370c5ee8e\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformLeftSemiJoin2InnerJoin\n",
+        "HashAggregate",
+        "\"status\":\"applied\",\"rule_hash\":\"425df1cb6d0cc7a7\""
+      ]
+    },
+    {
+      "name": "push",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSubquery2CorrelatedApply",
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformReduceAggInputViaCTE"
+      ],
+      "policy": "isolate_semijoin_right_no_dedup.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Filter: (b < 2)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformLeftSemiJoin2InnerJoin\n",
+        "HashAggregate",
+        "Join Filter:"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "adb36c255d735581",
+          "dst_rule": "29b16ce370c5ee8e",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted"
+        },
+        {
+          "scheduler": "cbo",
+          "src_rule": "29b16ce370c5ee8e",
+          "dst_rule": "e6b8f1ada7f6421b",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "e6b8f1ada7f6421b",
+          "source_fingerprint": "6848024494a12071",
+          "target_fingerprint": "a1b242f90c4e19d1",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiJoin2InnerJoin"
+        ]
+      }
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSubquery2CorrelatedApply",
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery",
+        "CXformLeftSemiApply2LeftSemiJoin",
+        "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+        "CXformLeftSemiJoin2InnerJoin",
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformReduceAggInputViaCTE",
+        "CXformLeftSemiJoin2HashJoin",
+        "CXformLeftSemiJoin2NLJoin",
+        "CXformImplementLeftSemiCorrelatedApply"
+      ],
+      "policy": "isolate_semijoin_right_chain.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Join",
+        "HashAggregate",
+        "Group Key: r.a",
+        "Filter: (b < 2)"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformLeftSemiJoin2InnerJoin\n",
+        "Hash Semi Join",
+        "Join Filter:"
+      ],
+      "rule_edges": [
+        {
+          "scheduler": "cbo",
+          "src_rule": "adb36c255d735581",
+          "dst_rule": "29b16ce370c5ee8e",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted"
+        },
+        {
+          "scheduler": "cbo",
+          "src_rule": "29b16ce370c5ee8e",
+          "dst_rule": "e6b8f1ada7f6421b",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted"
+        },
+        {
+          "scheduler": "cbo",
+          "src_rule": "e6b8f1ada7f6421b",
+          "dst_rule": "425df1cb6d0cc7a7",
+          "relation": "memo_consumes",
+          "src_target_path": "r",
+          "dst_binding_path": "r",
+          "producer_outcome": "memo_inserted",
+          "to_captured_candidate": true
+        }
+      ],
+      "alternative": [
+        "CXformDSLRule_InSub"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "425df1cb6d0cc7a7",
+          "source_fingerprint": "a1b242f90c4e19d1",
+          "target_fingerprint": "7b93089d5ba92bb0",
+          "operators": [
+            "CLogicalLeftSemiJoin",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformLeftSemiJoin2InnerJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSubquery2CorrelatedApply",
+      "CXformSelect2Apply",
+      "CXformSimplifySelectWithSubquery",
+      "CXformLeftSemiApply2LeftSemiJoin",
+      "CXformLeftSemiApply2LeftSemiJoinNoCorrelations",
+      "CXformLeftSemiJoin2InnerJoin",
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformReduceAggInputViaCTE",
+      "CXformLeftSemiJoin2HashJoin",
+      "CXformLeftSemiJoin2NLJoin",
+      "CXformImplementLeftSemiCorrelatedApply"
+    ],
+    "policy": "isolate_semijoin_right_chain.policy",
+    "output": [
+      "1",
+      "1"
+    ],
+    "postgres_output": [
+      "1",
+      "1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1",
+        "1"
+      ],
+      "negative": [
+        "1",
+        "1"
+      ],
+      "without_push": [
+        "1",
+        "1"
+      ],
+      "push": [
+        "1",
+        "1"
+      ]
+    }
+  }
+}

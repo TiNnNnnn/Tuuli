@@ -1,0 +1,46 @@
+{
+  "description": "A conjunct referencing the left key must remain a join condition.",
+  "plans": [
+    {
+      "name": "reject_cross_input",
+      "trace": true,
+      "disable_xforms": [
+        "CXformLeftSemiJoin2InnerJoinUnderGb",
+        "CXformSimplifySelectWithSubquery",
+        "CXformReduceAggInputViaCTE",
+        "CXformLeftSemiJoin2InnerJoin"
+      ],
+      "policy": "isolate_semijoin_right_no_dedup.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "Hash Semi Join",
+        "Join Filter: (l.k <= r.b)",
+        "\"status\":\"constraint_rejected\",\"rule_hash\":\"e6b8f1ada7f6421b\"",
+        "\"failed_constraint\":\"AttrsSub\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "\"status\":\"applied\",\"rule_hash\":\"e6b8f1ada7f6421b\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformLeftSemiJoin2InnerJoinUnderGb",
+      "CXformSimplifySelectWithSubquery",
+      "CXformReduceAggInputViaCTE",
+      "CXformLeftSemiJoin2InnerJoin"
+    ],
+    "policy": "isolate_semijoin_right_no_dedup.policy",
+    "output": [
+      "1",
+      "1",
+      "2"
+    ],
+    "postgres_output": [
+      "1",
+      "1",
+      "2"
+    ]
+  }
+}
