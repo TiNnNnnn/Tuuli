@@ -464,6 +464,13 @@ CBucket::MakeBucketScaleLower(CMemoryPool *mp, CPoint *point_lower_new,
 				this->m_is_upper_closed, frequency_new, distinct_new);
 }
 
+// A single value occupies one NDV, regardless of the units of the bounds.
+static CDouble
+SingletonRatio(const CBucket *bucket)
+{
+	return bucket->IsSingleton() ? 1.0 : 1.0 / std::max(1.0, bucket->GetNumDistinct().Get());
+}
+
 //---------------------------------------------------------------------------
 //	@function:
 //		CBucket::MakeBucketSingleton
@@ -480,19 +487,9 @@ CBucket::MakeBucketSingleton(CMemoryPool *mp, CPoint *point_singleton) const
 	GPOS_ASSERT(point_singleton);
 	GPOS_ASSERT(this->Contains(point_singleton));
 
-	CDouble frequency_new = m_frequency;
-	CDouble distinct_new = m_distinct;
-
-	// if the bucket is not already singleton, scale accordingly
-	if (!this->IsSingleton())
-	{
-		// scale NDV down to 1 (or take the entire NDV if it's less than 1),
-		// then scale the frequency by the same ratio
-		CDouble ratio = 1 / std::max(1.0, m_distinct.Get());
-		// equivalent to m_distinct = std::min(1.0, m_distinct)
-		distinct_new = m_distinct * ratio;
-		frequency_new = m_frequency * ratio;
-	}
+	const CDouble ratio = SingletonRatio(this);
+	const CDouble frequency_new = m_frequency * ratio;
+	const CDouble distinct_new = m_distinct * ratio;
 
 	// singleton point is both lower and upper
 	point_singleton->AddRef();
@@ -850,43 +847,37 @@ CBucket::MakeBucketIntersect(CMemoryPool *mp, CBucket *bucket,
 
 	CDouble ratio1(0.0);
 	CDouble ratio2(0.0);
-	// edge case
-	if (IsSingleton() && bucket->IsSingleton())
+	if (lower_new->Equals(upper_new))
 	{
-		ratio1 = CDouble(1.0);
-		ratio2 = CDouble(1.0);
+		ratio1 = SingletonRatio(this);
+		ratio2 = SingletonRatio(bucket);
 	}
 	else
 	{
-		CDouble distance_new = 1.0;
-		if (!lower_new->Equals(upper_new))
+		lower_new_is_closed = this->m_is_lower_closed;
+		upper_new_is_closed = this->m_is_upper_closed;
+
+		if (lower_new->Equals(bucket->GetLowerBound()))
 		{
-			lower_new_is_closed = this->m_is_lower_closed;
-			upper_new_is_closed = this->m_is_upper_closed;
-
-			if (lower_new->Equals(bucket->GetLowerBound()))
+			lower_new_is_closed = bucket->IsLowerClosed();
+			if (lower_new->Equals(this->GetLowerBound()))
 			{
-				lower_new_is_closed = bucket->IsLowerClosed();
-				if (lower_new->Equals(this->GetLowerBound()))
-				{
-					lower_new_is_closed =
-						this->IsLowerClosed() && bucket->IsLowerClosed();
-				}
+				lower_new_is_closed =
+					this->IsLowerClosed() && bucket->IsLowerClosed();
 			}
-
-			if (upper_new->Equals(bucket->GetUpperBound()))
-			{
-				upper_new_is_closed = bucket->IsUpperClosed();
-				if (upper_new->Equals(this->GetUpperBound()))
-				{
-					upper_new_is_closed =
-						this->IsUpperClosed() && bucket->IsUpperClosed();
-				}
-			}
-
-			distance_new = upper_new->Distance(lower_new);
 		}
 
+		if (upper_new->Equals(bucket->GetUpperBound()))
+		{
+			upper_new_is_closed = bucket->IsUpperClosed();
+			if (upper_new->Equals(this->GetUpperBound()))
+			{
+				upper_new_is_closed =
+					this->IsUpperClosed() && bucket->IsUpperClosed();
+			}
+		}
+
+		const CDouble distance_new = upper_new->Distance(lower_new);
 		// TODO: , May 1 2013, distance function for data types such as bpchar/varchar
 		// that require binary comparison
 		GPOS_ASSERT(distance_new <= Width());

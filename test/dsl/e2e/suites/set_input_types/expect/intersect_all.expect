@@ -1,0 +1,146 @@
+{
+  "description": "INTERSECT ALL pairs stored numeric keys of different scales by occurrence, including NULLs.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformIntersectAll2LeftSemiJoin"
+      ]
+    },
+    {
+      "name": "shadow",
+      "trace": true,
+      "disable_xforms": [
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersectall2semijoin.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\""
+      ],
+      "alternative": [
+        "CXformIntersectAll2LeftSemiJoin",
+        "CXformDSLRule_IntersectAll"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersectAll2LeftSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "not_contains": [
+        "Xform: CXformIntersectAll2LeftSemiJoin",
+        "Xform: CXformImplementSetOp",
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\""
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformIntersectAll2LeftSemiJoin",
+        "CXformImplementSetOp"
+      ],
+      "policy": "isolate_intersectall2semijoin.policy",
+      "stats_experiment": "intersectall2semijoin_nullable_replacement.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "WindowAgg",
+        "\"status\":\"applied\",\"rule_hash\":\"570742ca83737410\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ],
+      "alternative": [
+        "CXformDSLRule_IntersectAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "570742ca83737410",
+          "operators": [
+            "CLogicalIntersectAll",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalProject",
+            "CLogicalLeftSemiJoin",
+            "CLogicalSequenceProject",
+            "CLogicalGet",
+            "CLogicalSequenceProject",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformIntersectAll2LeftSemiJoin",
+          "CXformImplementSetOp"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformIntersectAll2LeftSemiJoin",
+      "CXformImplementSetOp"
+    ],
+    "policy": "isolate_intersectall2semijoin.policy",
+    "output": [
+      "1,1",
+      "4,",
+      "4,",
+      ",3"
+    ],
+    "postgres_output": [
+      "1,1",
+      "4,",
+      "4,",
+      ",3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1",
+        "4,",
+        "4,",
+        ",3"
+      ],
+      "shadow": [
+        "1,1",
+        "4,",
+        "4,",
+        ",3"
+      ],
+      "negative": [
+        "1,1",
+        "4,",
+        "4,",
+        ",3"
+      ],
+      "replacement": [
+        "1,1",
+        "4,",
+        "4,",
+        ",3"
+      ]
+    }
+  }
+}

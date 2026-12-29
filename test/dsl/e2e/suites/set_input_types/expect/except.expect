@@ -1,0 +1,91 @@
+{
+  "description": "EXCEPT compares stored numeric values across different scales without rounding the right input.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "alternative": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "negative",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "not_contains": [
+        "Xform: CXformDifference2LeftAntiSemiJoin"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformDifference2LeftAntiSemiJoin"
+      ],
+      "policy": "isolate_difference2antijoin.policy",
+      "stats_experiment": "difference_zero.yaml",
+      "native_observation": "sql_value_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"eb26e512e36d9212\""
+      ],
+      "alternative": [
+        "CXformDSLRule_Difference"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "eb26e512e36d9212",
+          "route_sequence": 1,
+          "operators": [
+            "CLogicalDifference",
+            "CLogicalGet",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalGbAgg",
+            "CLogicalLeftAntiSemiJoin",
+            "CLogicalGet",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformDifference2LeftAntiSemiJoin"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformDifference2LeftAntiSemiJoin"
+    ],
+    "policy": "isolate_difference2antijoin.policy",
+    "output": [
+      "9999.99,2"
+    ],
+    "postgres_output": [
+      "9999.99,2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "9999.99,2"
+      ],
+      "negative": [
+        "9999.99,2"
+      ],
+      "replacement": [
+        "9999.99,2"
+      ]
+    }
+  }
+}

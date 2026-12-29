@@ -1,0 +1,6 @@
+experiment: mixed-scale-union
+discover: false
+template_source_tree: CLogicalUnion/2 CLogicalGet/0 CLogicalGet/0
+template_root: r
+template_bindings: true
+cardinalities:
