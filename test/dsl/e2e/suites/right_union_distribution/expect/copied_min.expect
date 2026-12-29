@@ -17,12 +17,17 @@
     },
     {
       "name": "replacement",
+      "memo_trace": true,
       "trace": true,
       "disable_xforms": [
         "CXformPushJoinBelowLeftUnionAll",
         "CXformPushJoinBelowRightUnionAll"
       ],
       "policy": "isolate_right_unionall.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_environment_domain": "ROOT_FRAME_V1",
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\"",
@@ -31,6 +36,41 @@
       "not_contains": [
         "Falling back to Postgres",
         "Xform: CXformPushJoinBelowRightUnionAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f48efcbaeab62ebb",
+          "source_fingerprint": "f4dde2fe92c470d4",
+          "target_fingerprint": "287bbb70882a1a7c",
+          "operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGbAgg",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ],
+      "memo_root_frame": [
+        "f48efcbaeab62ebb"
       ]
     }
   ],
