@@ -280,10 +280,6 @@ private:
 	void BuildDxlnSubPlan(CDXLNode *pdxlnRelChild, const CColRef *colref,
 						  CDXLColRefArray *dxl_colref_array);
 
-	// build a boolean scalar dxl node with a subplan as its child
-	CDXLNode *PdxlnBooleanScalarWithSubPlan(CDXLNode *pdxlnRelChild,
-											CDXLColRefArray *dxl_colref_array);
-
 	CDXLNode *PdxlnScBoolExpr(EdxlBoolExprType boolexptype,
 							  CDXLNode *dxlnode_left, CDXLNode *dxlnode_right);
 

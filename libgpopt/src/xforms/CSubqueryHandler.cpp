@@ -1325,8 +1325,9 @@ CSubqueryHandler::FCreateCorrelatedApplyForQuantifiedSubquery(
 	// build subquery quantified comparison
 	CExpression *pexprResult = nullptr;
 	CSubqueryHandler sh(mp, true /* fEnforceCorrelatedApply */);
-	CExpression *pexprPredicate =
-		sh.PexprSubqueryPred(pexprInner, pexprSubquery, &pexprResult, esqctxt);
+	// Even in a filter, the comparison operand must produce a value.
+	CExpression *pexprPredicate = sh.PexprSubqueryPred(
+		pexprInner, pexprSubquery, &pexprResult, EsqctxtValue);
 
 	pexprInner->AddRef();
 	if (EsqctxtFilter == esqctxt)
@@ -1534,7 +1535,11 @@ CSubqueryHandler::FRemoveAnySubquery(CExpression *pexprOuter,
 	CScalarSubqueryAny *pScalarSubqAny =
 		CScalarSubqueryAny::PopConvert(pexprSubquery->Pop());
 
-	if (m_fEnforceCorrelatedApply)
+	// A semi join can stop at the first match and miss a scalar cardinality error.
+	const COperator::EOperatorId scalar = COperator::EopScalarSubquery;
+	CExpression *operand = (*pexprSubquery)[1];
+	if (m_fEnforceCorrelatedApply ||
+		(operand->DeriveHasSubquery() && CUtils::FHasOp(operand, &scalar, 1)))
 	{
 		return FCreateCorrelatedApplyForExistOrQuant(
 			mp, pexprOuter, pexprSubquery, esqctxt, ppexprNewOuter,

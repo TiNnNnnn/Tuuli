@@ -4302,6 +4302,16 @@ CTranslatorExprToDXL::PdxlnCorrelatedNLJoin(
 	CExpression *pexprInnerChild = (*pexpr)[1];
 	CExpression *pexprScalar = (*pexpr)[2];
 
+	// Register deferred SubPlans before translating a test that uses them.
+	CAutoRef<CDXLNode> outer;
+	if (CUtils::FCorrelatedNLJoin(pexprOuterChild->Pop()) &&
+		!pexprScalar->DeriveUsedColumns()->IsDisjoint(
+			pexprOuterChild->DeriveOutputColumns()))
+	{
+		outer = CreateDXLNode(pexprOuterChild, colref_array, pdrgpdsBaseTables,
+							  pulNonGatherMotions, pfDML, false, false);
+	}
+
 	// outer references in the inner child
 	CDXLColRefArray *dxl_colref_array = GPOS_NEW(m_mp) CDXLColRefArray(m_mp);
 
@@ -4341,10 +4351,16 @@ CTranslatorExprToDXL::PdxlnCorrelatedNLJoin(
 						  false	  // fRoot
 			);
 
-		// if the filter predicate is a constant TRUE, create a subplan that returns
-		// Boolean from the inner child, and use that as the scalar condition
-		pdxlnCond =
-			PdxlnBooleanScalarWithSubPlan(pdxlnInnerChild, dxl_colref_array);
+		// A semi join only tests existence, even if many inner rows match.
+		EdxlSubPlanType type = COperator::EopPhysicalCorrelatedInLeftSemiNLJoin == op_id
+								   ? EdxlSubPlanTypeExists
+								   : EdxlSubPlanTypeScalar;
+		IMDId *mdid = m_pmda->PtMDType<IMDTypeBool>()->MDId();
+		mdid->AddRef();
+		pdxlnCond = GPOS_NEW(m_mp) CDXLNode(
+			m_mp, GPOS_NEW(m_mp) CDXLScalarSubPlan(
+					  m_mp, mdid, dxl_colref_array, type, nullptr));
+		pdxlnCond->AddChild(PdxlnProjectBoolConst(pdxlnInnerChild, true));
 	}
 	else
 	{
@@ -4354,6 +4370,12 @@ CTranslatorExprToDXL::PdxlnCorrelatedNLJoin(
 
 	// extract dxl properties from correlated join
 	CDXLPhysicalProperties *dxl_properties = GetProperties(pexpr);
+	if (outer.Value())
+	{
+		return PdxlnAddScalarFilterOnRelationalChild(
+			outer.Reset(), pdxlnCond, dxl_properties,
+			pexprOuterChild->Prpp()->PcrsRequired(), colref_array);
+	}
 	CDXLNode *dxlnode = nullptr;
 
 	switch (pexprOuterChild->Pop()->Eopid())
@@ -4422,60 +4444,6 @@ CTranslatorExprToDXL::BuildDxlnSubPlan(CDXLNode *pdxlnRelChild,
 	GPOS_ASSERT(fRes);
 }
 
-
-//---------------------------------------------------------------------------
-//	@function:
-//		CTranslatorExprToDXL::PdxlnBooleanScalarWithSubPlan
-//
-//	@doc:
-//		Construct a boolean scalar dxl node with a subplan as its child. The
-//		sublan has a boolean output column, and has	the given relational child
-//		under it
-//
-//---------------------------------------------------------------------------
-CDXLNode *
-CTranslatorExprToDXL::PdxlnBooleanScalarWithSubPlan(
-	CDXLNode *pdxlnRelChild, CDXLColRefArray *dxl_colref_array)
-{
-	// create a new project element (const:true), and replace the first child with it
-	const IMDTypeBool *pmdtypebool = m_pmda->PtMDType<IMDTypeBool>();
-	IMDId *mdid = pmdtypebool->MDId();
-	mdid->AddRef();
-
-	CDXLDatumBool *dxl_datum = GPOS_NEW(m_mp)
-		CDXLDatumBool(m_mp, mdid, false /* is_null */, true /* value */);
-	CDXLScalarConstValue *pdxlopConstValue =
-		GPOS_NEW(m_mp) CDXLScalarConstValue(m_mp, dxl_datum);
-
-	CColRef *colref = m_pcf->PcrCreate(pmdtypebool, default_type_modifier);
-
-	CDXLNode *pdxlnPrEl =
-		PdxlnProjElem(colref, GPOS_NEW(m_mp) CDXLNode(m_mp, pdxlopConstValue));
-
-	// create a new Result node for the created project element
-	CDXLNode *pdxlnProjListNew =
-		GPOS_NEW(m_mp) CDXLNode(m_mp, GPOS_NEW(m_mp) CDXLScalarProjList(m_mp));
-	pdxlnProjListNew->AddChild(pdxlnPrEl);
-	CDXLNode *pdxlnResult =
-		GPOS_NEW(m_mp) CDXLNode(m_mp, GPOS_NEW(m_mp) CDXLPhysicalResult(m_mp));
-	CDXLPhysicalProperties *dxl_properties =
-		CTranslatorExprToDXLUtils::PdxlpropCopy(m_mp, pdxlnRelChild);
-	pdxlnResult->SetProperties(dxl_properties);
-	pdxlnResult->AddChild(pdxlnProjListNew);
-	pdxlnResult->AddChild(PdxlnFilter(nullptr));
-	pdxlnResult->AddChild(GPOS_NEW(m_mp) CDXLNode(
-		m_mp, GPOS_NEW(m_mp) CDXLScalarOneTimeFilter(m_mp)));
-	pdxlnResult->AddChild(pdxlnRelChild);
-
-	// construct a subplan node, with the Result node under it
-	mdid->AddRef();
-	CDXLNode *pdxlnSubPlan = GPOS_NEW(m_mp) CDXLNode(
-		m_mp, GPOS_NEW(m_mp) CDXLScalarSubPlan(m_mp, mdid, dxl_colref_array,
-											   EdxlSubPlanTypeScalar, nullptr));
-	pdxlnSubPlan->AddChild(pdxlnResult);
-
-	return pdxlnSubPlan;
-}
 
 //---------------------------------------------------------------------------
 //	@function:
