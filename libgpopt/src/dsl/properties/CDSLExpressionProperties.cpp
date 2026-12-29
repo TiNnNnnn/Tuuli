@@ -525,13 +525,23 @@ SIntegerRange::NarrowFromScan(CExpression *input, const CColRef *key)
 	if (!interval || interval->Pcr() != key) return false;
 	const auto *ranges = interval->Pdrgprng();
 	if (!ranges->Size()) return false;
-	// Include open endpoints and gaps. NULL cannot cause integer overflow.
+	// Integer intervals are discrete. Keep gaps, but exclude the two open endpoints.
+	const auto *first = (*ranges)[0];
+	const auto *last = (*ranges)[ranges->Size() - 1];
 	auto bounds = *this;
 	LINT value;
-	if (FIntegerDatum((*ranges)[0]->PdatumLeft(), &value))
+	if (FIntegerDatum(first->PdatumLeft(), &value))
+	{
+		if (CRange::EriExcluded == first->EriLeft() && __builtin_add_overflow(value, 1, &value))
+			return false;
 		bounds.lo = std::max(bounds.lo, value);
-	if (FIntegerDatum((*ranges)[ranges->Size() - 1]->PdatumRight(), &value))
+	}
+	if (FIntegerDatum(last->PdatumRight(), &value))
+	{
+		if (CRange::EriExcluded == last->EriRight() && __builtin_sub_overflow(value, 1, &value))
+			return false;
 		bounds.hi = std::min(bounds.hi, value);
+	}
 	if (bounds.lo > bounds.hi || (lo == bounds.lo && hi == bounds.hi)) return false;
 	*this = bounds;
 	return true;

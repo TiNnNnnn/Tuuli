@@ -1,0 +1,119 @@
+{
+  "description": "The strict lower bound excludes zero from the copied divisor.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformPushJoinBelowRightUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "policy": "isolate_right_unionall.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowRightUnionAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f48efcbaeab62ebb",
+          "source_fingerprint": "0fcf6ea05b7cdc29",
+          "target_fingerprint": "7579a68582a852e1",
+          "operators": [
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalUnionAll",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalInnerJoin",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowLeftUnionAll",
+      "CXformPushJoinBelowRightUnionAll"
+    ],
+    "policy": "isolate_right_unionall.policy",
+    "output": [
+      "1,1",
+      "1,1",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2"
+    ],
+    "off_output": [
+      "1,1",
+      "1,1",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2",
+      "2,2"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1",
+        "1,1",
+        "2,2",
+        "2,2",
+        "2,2",
+        "2,2",
+        "2,2",
+        "2,2"
+      ]
+    }
+  }
+}

@@ -1,0 +1,59 @@
+{
+  "description": "An inclusive lower bound of zero still allows division by zero.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformPushJoinBelowRightUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "policy": "isolate_right_unionall.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=f48efcbaeab62ebb status=rejected constraint=ErrorFree"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowRightUnionAll",
+        "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowLeftUnionAll",
+      "CXformPushJoinBelowRightUnionAll"
+    ],
+    "policy": "isolate_right_unionall.policy",
+    "error_sqlstate": "22012",
+    "output": [
+      "SQLSTATE 22012"
+    ],
+    "postgres_output": [
+      "SQLSTATE 22012"
+    ],
+    "off_output": [
+      "SQLSTATE 22012"
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ]
+    }
+  }
+}

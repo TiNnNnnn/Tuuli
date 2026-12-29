@@ -1,0 +1,10 @@
+CREATE EXTENSION IF NOT EXISTS pg_orca;
+CREATE TABLE dsl_insub_outer(id int PRIMARY KEY, v int NOT NULL);
+INSERT INTO dsl_insub_outer VALUES (1,10),(2,20),(3,30);
+CREATE TABLE dsl_eq_left(k int NOT NULL);
+CREATE TABLE dsl_eq_right(k int NOT NULL);
+INSERT INTO dsl_eq_left VALUES (1),(1),(2),(3);
+INSERT INTO dsl_eq_right VALUES (1),(2),(2),(4);
+CREATE TABLE dsl_open_limits(k int, v int CHECK (v > 0), w int CHECK (w < 0), z int CHECK (z >= 0));
+INSERT INTO dsl_open_limits VALUES (1,1,-1,0),(2,2,-2,1),(2,1,-1,2),(3,NULL,NULL,NULL);
+ANALYZE;
