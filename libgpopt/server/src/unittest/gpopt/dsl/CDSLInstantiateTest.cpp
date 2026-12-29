@@ -204,13 +204,13 @@ EresTypedQuantifiedDistinct()
 		if (nullptr != target)
 		{
 			CExpression *quantifier = nested ? (*target)[0] : target;
-			if (membership)
+			if (membership || 0 == carrier)
 			{
-				ok &= COperator::EopLogicalSelect == quantifier->Pop()->Eopid();
-				CExpression *any = (*quantifier)[1];
-				ok &= COperator::EopScalarSubqueryAny == any->Pop()->Eopid() &&
-					CScalarSubqueryAny::PopConvert(any->Pop())->Pcr() == (*rc)[0] &&
-					(*any)[0] == right;
+				const auto expected = all ? COperator::EopScalarSubqueryAll : COperator::EopScalarSubqueryAny;
+				ok &= COperator::EopLogicalSelect == quantifier->Pop()->Eopid() &&
+					expected == (*quantifier)[1]->Pop()->Eopid() &&
+					CScalarSubqueryQuantified::PopConvert((*quantifier)[1]->Pop())->Pcr() == (*rc)[0] &&
+					(*(*quantifier)[1])[0] == right;
 			}
 			else
 			{

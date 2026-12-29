@@ -1,11 +1,15 @@
 {
-  "description": "Potentially overflowing RHS projection keeps DISTINCT. Check the native alternative and the SQLSTATE with native removal disabled.",
+  "description": "Both native and DSL removal preserve DISTINCT when an RHS projection can overflow.",
   "plans": [
     {
       "name": "native",
       "dsl": false,
       "trace": true,
-      "alternative": [
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformRemoveSubqDistinct\n"
+      ],
+      "no_alternative": [
         "CXformRemoveSubqDistinct"
       ]
     },
@@ -40,6 +44,14 @@
     ],
     "off_output": [
       "SQLSTATE 22003"
-    ]
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22003"
+      ],
+      "guard": [
+        "SQLSTATE 22003"
+      ]
+    }
   }
 }

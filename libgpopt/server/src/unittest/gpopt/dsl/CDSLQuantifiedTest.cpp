@@ -152,6 +152,16 @@ PexprProjectScalar(CMemoryPool *mp, CExpression *pexprChild,
 		mp, GPOS_NEW(mp) CLogicalProject(mp), pexprChild, pexprList);
 }
 
+// A rewrite inside an ANY/ALL input keeps the quantifier, selected column,
+// comparison and outer argument. Unnesting is tested independently.
+static BOOL
+FSameQuantifiedHead(CExpression *source, CExpression *target)
+{
+	return COperator::EopLogicalSelect == target->Pop()->Eopid() &&
+		(*source)[1]->Pop()->Matches((*target)[1]->Pop()) &&
+		(*(*source)[1])[1]->Matches((*(*target)[1])[1]);
+}
+
 GPOS_RESULT
 EresPreUnnest(BOOL fAll)
 {
@@ -182,13 +192,8 @@ EresPreUnnest(BOOL fAll)
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
 	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
-	GPOS_UNITTEST_ASSERT((fAll ? COperator::EopLogicalLeftAntiSemiApplyNotIn
-					   : COperator::EopLogicalLeftSemiApplyIn) ==
-				pexprTarget->Pop()->Eopid());
-	GPOS_UNITTEST_ASSERT((*pexprTarget)[1] == pexprInnerGet);
-	GPOS_UNITTEST_ASSERT(COperator::EopScalarCmp == (*pexprTarget)[2]->Pop()->Eopid());
-	GPOS_UNITTEST_ASSERT((fAll ? IMDType::EcmptNEq : IMDType::EcmptEq) ==
-		CScalarCmp::PopConvert((*pexprTarget)[2]->Pop())->ParseCmpType());
+	GPOS_UNITTEST_ASSERT(FSameQuantifiedHead(pexprSource, pexprTarget));
+	GPOS_UNITTEST_ASSERT((*(*pexprTarget)[1])[0] == pexprInnerGet);
 
 	pexprTarget->Release();
 	// Constructing a target must not consume the matcher's residuals.
@@ -463,12 +468,10 @@ EresQuantifiedInnerFilterRewrite()
 		CDSLInstantiator inst(mp);
 		CExpression *target = inst.PexprInstantiate(rule, model);
 		GPOS_UNITTEST_ASSERT(nullptr != target);
-		GPOS_UNITTEST_ASSERT(target->Pop()->Eopid() == (all
-			? COperator::EopLogicalLeftAntiSemiApplyNotIn
-			: COperator::EopLogicalLeftSemiApplyIn));
-		GPOS_UNITTEST_ASSERT((*(*target)[1])[0] == inner);
-		GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression(predicate, (*(*target)[1])[1]));
-		GPOS_UNITTEST_ASSERT((*CLogicalApply::PopConvert(target->Pop())->PdrgPcrInner())[0] == (*inner_cols)[0]);
+		GPOS_UNITTEST_ASSERT(FSameQuantifiedHead(source, target));
+		auto *rewritten = (*(*target)[1])[0];
+		GPOS_UNITTEST_ASSERT((*rewritten)[0] == inner);
+		GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression(predicate, (*rewritten)[1]));
 		target->Release();
 		model->Release();
 		source->Release();
@@ -664,19 +667,16 @@ EresQuantifiedInnerBooleanConstruction()
 		CDSLInstantiator inst(mp);
 		CExpression *target = inst.PexprInstantiate(rule, model);
 		GPOS_UNITTEST_ASSERT(nullptr != target);
-		CLogicalApply *apply = CLogicalApply::PopConvert(target->Pop());
-		GPOS_UNITTEST_ASSERT(apply->FCorrelated() == correlated);
-		GPOS_UNITTEST_ASSERT(apply->EopidOriginSubq() == (all
-			? COperator::EopScalarSubqueryAll : COperator::EopScalarSubqueryAny));
-		GPOS_UNITTEST_ASSERT((*apply->PdrgPcrInner())[0] == (*inner_cols)[0]);
-		GPOS_UNITTEST_ASSERT((*(*target)[1])[0] == inner);
+		GPOS_UNITTEST_ASSERT(FSameQuantifiedHead(source, target));
+		auto *rewritten = (*(*target)[1])[0];
+		GPOS_UNITTEST_ASSERT((*rewritten)[0] == inner);
 		left->AddRef();
 		right->AddRef();
 		CExpression *expected = CUtils::PexprNegate(mp, GPOS_NEW(mp) CExpression(mp,
 			GPOS_NEW(mp) CScalarBoolOp(mp, CScalarBoolOp::EboolopAnd),
 			CUtils::PexprNegate(mp, left), CUtils::PexprNegate(mp, right)));
-		GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression(expected, (*(*target)[1])[1]));
-		GPOS_UNITTEST_ASSERT((*target)[1]->HasOuterRefs() == correlated);
+		GPOS_UNITTEST_ASSERT(CDSLMatchView::FSameCapturedExpression(expected, (*rewritten)[1]));
+		GPOS_UNITTEST_ASSERT(rewritten->HasOuterRefs() == correlated);
 		expected->Release();
 		target->Release();
 		model->Release();
@@ -1547,6 +1547,7 @@ EresQuantifiedProjectionInput()
 		GPOS_UNITTEST_ASSERT(CDSLConstraintChecker(mp).FCheck(rule.Value(), model.Value()));
 		CAutoRef<CExpression> target(CDSLInstantiator(mp).PexprInstantiate(rule.Value(), model.Value()));
 		GPOS_UNITTEST_ASSERT(nullptr != target.Value());
+		GPOS_UNITTEST_ASSERT(CUtils::FApply(target->Pop()));
 		CExpression *right = (*target)[1];
 		GPOS_UNITTEST_ASSERT(right->Matches(input.Value()) ||
 			(COperator::EopLogicalProject == right->Pop()->Eopid() && (*right)[0]->Matches(input.Value())));
@@ -2166,8 +2167,8 @@ CDSLQuantifiedTest::EresUnittest_ConstantOuterDependencies()
 	CExpression *pexprTarget =
 		instantiator.PexprInstantiate(prule, pmodel);
 	GPOS_UNITTEST_ASSERT(nullptr != pexprTarget);
-	GPOS_UNITTEST_ASSERT(COperator::EopLogicalLeftSemiApplyIn ==
-				pexprTarget->Pop()->Eopid());
+	GPOS_UNITTEST_ASSERT(FSameQuantifiedHead(pexprSource, pexprTarget));
+	GPOS_UNITTEST_ASSERT((*(*pexprTarget)[1])[0] == pexprInnerGet);
 
 	pexprTarget->Release();
 	pmodel->Release();

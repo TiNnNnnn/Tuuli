@@ -68,6 +68,12 @@
           "src_rule": "4971cd8654181d26",
           "dst_rule": "e8caecf37f4a8a22",
           "target_path": "r"
+        },
+        {
+          "scheduler": "cbo",
+          "src_rule": "e8caecf37f4a8a22",
+          "dst_rule": "4971cd8654181d26",
+          "target_path": "r"
         }
       ],
       "alternative": [
@@ -101,7 +107,7 @@
             "CLogicalGet"
           ],
           "target_operators": [
-            "CLogicalLeftAntiSemiCorrelatedApplyNotIn",
+            "CLogicalSelect",
             "CLogicalGet",
             "CLogicalSelect",
             "CLogicalGet"

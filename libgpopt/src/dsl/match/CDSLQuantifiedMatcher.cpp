@@ -58,6 +58,12 @@ CDSLQuantifiedMatcher::FMatch(const CDSLOp *pop, CExpression *pexpr,
 		CAutoRef<CExpression> outer(
 			dslmatch::PexprResidualInput(m_mp, (*pexpr)[0], rest.Reset()));
 		const auto &symbols = *pop->Pdrgpsym();
+		if (quantified.Value() == (*pexpr)[1] && m_pmatcher->Prule() &&
+			m_pmatcher->Prule()->FUsesTypedBindings())
+		{
+			pexpr->AddRef();
+			if (!pmodel->FSetFilterCarrier(symbols[0], pexpr)) return false;
+		}
 		return dslproperties::FQueryDemandInsensitive(cmp.Value()) &&
 			m_pmatcher->FMatchPredicate(symbols[0], cmp.Value(), pmodel) &&
 			pmodel->FBind(symbols[1], attrs.Value()) &&

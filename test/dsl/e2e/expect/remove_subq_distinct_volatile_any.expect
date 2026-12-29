@@ -2,6 +2,21 @@
   "description": "A volatile comparison returns false on its first visit and true on its second. DISTINCT keeps a single visit to two identical input rows.",
   "plans": [
     {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformRemoveSubqDistinct\n"
+      ],
+      "no_alternative": [
+        "CXformRemoveSubqDistinct"
+      ]
+    },
+    {
       "name": "guard",
       "trace": true,
       "disable_xforms": [
@@ -26,6 +41,10 @@
     "policy": "isolate_remove_subq_distinct_any_pipeline.policy",
     "output": [],
     "postgres_output": [],
-    "off_output": []
+    "off_output": [],
+    "plan_outputs": {
+      "native": [],
+      "guard": []
+    }
   }
 }

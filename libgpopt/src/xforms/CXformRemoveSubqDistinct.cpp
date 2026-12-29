@@ -13,6 +13,8 @@
 
 #include "gpos/base.h"
 
+#include "gpopt/dsl/CDSLExpressionProperties.h"
+#include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CLogicalSelect.h"
 #include "gpopt/operators/COperator.h"
 #include "gpopt/operators/CPatternLeaf.h"
@@ -104,6 +106,16 @@ CXformRemoveSubqDistinct::Transform(CXformContext *pxfctxt,
 		// only consider removing distinct when there is no aggregation functions
 		if (0 == pexprGbAggProjectList->Arity())
 		{
+			// A scalar aggregate produces one row even on empty input.
+			const auto *agg = CLogicalGbAgg::PopConvert(pexprGbAgg->Pop());
+			if (!agg->FGlobal() || 0 == agg->Pdrgpcr()->Size())
+				return;
+
+			// ANY/ALL can now compare duplicates or stop before a later error.
+			if (CUtils::FQuantifiedSubquery(pexprScalar->Pop()) &&
+				!dslproperties::FQueryDemandInsensitive(pexprScalar))
+				return;
+
 			CExpression *pexprNewScalar = nullptr;
 			CExpression *pexprRelChild = (*pexprGbAgg)[0];
 			pexprRelChild->AddRef();

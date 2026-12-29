@@ -2,6 +2,21 @@
   "description": "The outer operand of ALL can throw even with a built-in comparison. Keep DISTINCT and preserve division by zero.",
   "plans": [
     {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformRemoveSubqDistinct\n"
+      ],
+      "no_alternative": [
+        "CXformRemoveSubqDistinct"
+      ]
+    },
+    {
       "name": "guard",
       "trace": true,
       "disable_xforms": [
@@ -33,6 +48,14 @@
     ],
     "off_output": [
       "SQLSTATE 22012"
-    ]
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ],
+      "guard": [
+        "SQLSTATE 22012"
+      ]
+    }
   }
 }

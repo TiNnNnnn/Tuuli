@@ -104,6 +104,16 @@ FValidMembershipJoin(CMemoryPool *mp, CExpression *source, CExpression *outer,
 		dslproperties::FQueryDemandInsensitive(inner);
 }
 
+// Borrow the original scalar head and consume the two rebuilt relations.
+CExpression *
+PexprQuantifiedSelect(CMemoryPool *mp, CExpression *head, CExpression *outer, CExpression *inner)
+{
+	head->Pop()->AddRef();
+	(*head)[1]->AddRef();
+	auto *predicate = GPOS_NEW(mp) CExpression(mp, head->Pop(), inner, (*head)[1]);
+	return GPOS_NEW(mp) CExpression(mp, GPOS_NEW(mp) CLogicalSelect(mp), outer, predicate);
+}
+
 const CDSLOp *
 PopSourceQuantifiedForPredicate(const CDSLOp *node, const CDSLSymbol *predicate)
 {
@@ -192,10 +202,7 @@ CDSLInstantiator::PexprBuildInSub(const CDSLOp *pop, const CDSLModel *model) con
 		!dslproperties::FQueryDemandInsensitive(inner.Value()))
 		return nullptr;
 
-	source->Pop()->AddRef();
-	(*source)[1]->AddRef();
-	auto *predicate = GPOS_NEW(m_mp) CExpression(m_mp, source->Pop(), inner.Reset(), (*source)[1]);
-	return GPOS_NEW(m_mp) CExpression(m_mp, GPOS_NEW(m_mp) CLogicalSelect(m_mp), outer.Reset(), predicate);
+	return PexprQuantifiedSelect(m_mp, source, outer.Reset(), inner.Reset());
 }
 
 CExpression *
@@ -239,6 +246,25 @@ CDSLInstantiator::PexprBuildQuantified(const CDSLOp *pop, const CDSLModel *model
 
 	auto *carrier = owner ? model->PexprInSubCarrier(owner) : nullptr;
 	if (carrier && !CUtils::FApply(carrier->Pop())) return nullptr;
+	// Preserve a captured quantifier when rewriting just its subquery. An
+	// unchanged projection is an unnesting adapter and must still emit Apply.
+	auto *filter = owner && !carrier ? model->PexprFilterCarrier(symbol) : nullptr;
+	if (filter && source->Edslop() == pop->Edslop() &&
+		COperator::EopLogicalSelect == filter->Pop()->Eopid() &&
+		CUtils::FQuantifiedSubquery((*filter)[1]->Pop()) &&
+		model->PexprPred(symbol) == predicate.Value())
+	{
+		auto *head = (*filter)[1];
+		if (CScalarSubqueryQuantified::PopConvert(head->Pop())->Pcr() != column)
+			return nullptr;
+		auto *input = inner.Value();
+		if (COperator::EopLogicalProject == input->Pop()->Eopid() &&
+			2 == input->Arity() && 0 == (*input)[1]->Arity())
+			input = (*input)[0];
+		if (!CDSLMatchView::FSameCapturedExpression((*head)[0], input))
+			return PexprWithResiduals(m_mp,
+				PexprQuantifiedSelect(m_mp, head, outer.Reset(), inner.Reset()), model);
+	}
 	const BOOL correlated = (carrier && CLogicalApply::PopConvert(carrier->Pop())->FCorrelated()) ||
 		inner->HasOuterRefs();
 	CExpression *result;

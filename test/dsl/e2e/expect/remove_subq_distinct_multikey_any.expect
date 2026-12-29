@@ -78,7 +78,7 @@
             "CLogicalGet"
           ],
           "target_operators": [
-            "CLogicalLeftSemiApplyIn",
+            "CLogicalSelect",
             "CLogicalGet",
             "CLogicalGet"
           ]

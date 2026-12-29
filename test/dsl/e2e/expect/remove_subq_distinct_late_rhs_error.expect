@@ -2,6 +2,18 @@
   "description": "The first RHS row matches and the second divides by zero. DISTINCT consumes both rows before ANY can return a match.",
   "plans": [
     {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca",
+        "Xform: CXformRemoveSubqDistinct\n"
+      ],
+      "no_alternative": [
+        "CXformRemoveSubqDistinct"
+      ]
+    },
+    {
       "name": "guard",
       "trace": true,
       "disable_xforms": [
@@ -33,6 +45,14 @@
     ],
     "off_output": [
       "SQLSTATE 22012"
-    ]
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ],
+      "guard": [
+        "SQLSTATE 22012"
+      ]
+    }
   }
 }
