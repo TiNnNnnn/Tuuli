@@ -44,6 +44,25 @@ using namespace gpopt::dslinstantiator;
 
 namespace
 {
+// A position already present in UNION ALL transports its value unchanged.
+// It does not authorize a cast or a different column pairing.
+BOOL
+FCapturedUnionPort(CExpressionArray *bindings, CColRef *output, CColRef *input)
+{
+	for (ULONG i = 0; bindings && i < bindings->Size(); ++i)
+	{
+		auto *op = (*bindings)[i]->Pop();
+		if (COperator::EopLogicalUnionAll != op->Eopid()) continue;
+		auto *set = CLogicalSetOp::PopConvert(op);
+		const ULONG pos = set->PdrgpcrOutput()->IndexOf(output);
+		if (gpos::ulong_max == pos) continue;
+		auto *arms = set->PdrgpdrgpcrInput();
+		for (ULONG j = 0; j < arms->Size(); ++j)
+			if (pos < (*arms)[j]->Size() && (*(*arms)[j])[pos] == input) return true;
+	}
+	return false;
+}
+
 BOOL
 FGroupedOn(CExpression *expr, const CColRefArray *keys)
 {
@@ -386,7 +405,9 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 				CColRef *input = (*rgpdrgpcrInput[child])[col];
 				CColRef *output = (*declaredOutput)[col];
 				valid = input->RetrieveType()->MDId()->Equals(output->RetrieveType()->MDId()) &&
-					input->TypeModifier() == output->TypeModifier();
+					(input->TypeModifier() == output->TypeModifier() ||
+					 (child == 1 && EdslopUnion == pop->Edslop() && !pop->FDistinct() &&
+					  FCapturedUnionPort(pdrgpexprBindings, output, input)));
 				for (ULONG i = 0; valid && child == 1 && i < declaredOutput->Size(); ++i)
 					freshen_right |= input == (*declaredOutput)[i];
 			}

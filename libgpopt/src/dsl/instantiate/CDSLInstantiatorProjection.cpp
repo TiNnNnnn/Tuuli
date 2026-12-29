@@ -403,7 +403,7 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 	else if (attrs && schema && attrs->Size() == schema->Size())
 	{
 		identity = CColRef::Equals(attrs, schema);
-		const BOOL setPort = !p.source && PopSetProjectionSource(
+		const auto *setPort = p.source ? nullptr : PopSetProjectionSource(
 			m_prule->PfragSrc()->PopRoot(), p.attrsSymbol, p.schemaSymbol);
 		if (setPort)
 		{
@@ -438,7 +438,17 @@ CDSLInstantiator::PexprBuildTypedProj(const SProjection &p,
 			CAutoRef<CExpressionArray> aliases(GPOS_NEW(m_mp) CExpressionArray(m_mp));
 			for (ULONG i = 0; i < schema->Size(); ++i)
 			{
-				if (!FSameColumnType((*attrs)[i], (*schema)[i])) return nullptr;
+				if (!FSameColumnType((*attrs)[i], (*schema)[i]))
+				{
+					// UNION ALL preserves the input typmod. Use its original columns
+					// only when the Join recovers the entire positional map.
+					if (!setPort || EdslopUnion != setPort->Edslop() || setPort->FDistinct() ||
+						!p.joinInput || distinct) return nullptr;
+					CAutoRef<CColRefArray> mapped(PdrgpcrMapToTarget((*p.target)[0], input, schema, model));
+					if (!mapped.Value() || !CColRef::Equals(mapped.Value(), attrs)) return nullptr;
+					m_elided_unary.push_back(p.target);
+					return child.Reset();
+				}
 				aliases->Append(CUtils::PexprScalarProjectElement(m_mp, (*schema)[i],
 					CUtils::PexprScalarIdent(m_mp, (*attrs)[i])));
 			}

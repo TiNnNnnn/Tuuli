@@ -8,3 +8,7 @@ INSERT INTO dsl_eq_right VALUES (1),(2),(2),(4);
 CREATE TABLE dsl_open_limits(k int, v int CHECK (v > 0), w int CHECK (w < 0), z int CHECK (z >= 0));
 INSERT INTO dsl_open_limits VALUES (1,1,-1,0),(2,2,-2,1),(2,1,-1,2),(3,NULL,NULL,NULL);
 ANALYZE;
+CREATE TABLE dsl_decimal_l(k numeric(6,2));
+CREATE TABLE dsl_decimal_r(k numeric(7,3));
+INSERT INTO dsl_decimal_l VALUES (1.00),(1.00),(NULL);
+INSERT INTO dsl_decimal_r VALUES (1.004),(1.000),(NULL);

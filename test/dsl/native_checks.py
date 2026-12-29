@@ -62,8 +62,14 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
         if receipt_fields or "native_template_proof_route" in expected or "native_grouped_presence" in expected:
             raise ValueError("native receipt checks require a captured source route")
         return 0
+    row_interfaces = {
+        "dsl_source_outputs": "dsl_outputs",
+        "sql_value_outputs": "sql_value_outputs",
+        "dsl_sql_value_outputs": "dsl_sql_value_outputs",
+    }
+    source_outputs = ("source_outputs", *row_interfaces)
     observation = expected.get("native_observation", "exact_tree")
-    if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs", "dsl_source_outputs", "sql_value_outputs", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "correlated_group_bag_outcomes", "closed_apply_bag_outcomes", "shared_input_prefixes", "memo_outputs", "project_set_stream", "project_set_template"):
+    if observation not in ("exact_tree", "ordered_outcomes", "all_source_outputs", *source_outputs, "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "closed_group_bag_outcomes", "correlated_group_bag_outcomes", "closed_apply_bag_outcomes", "shared_input_prefixes", "memo_outputs", "project_set_stream", "project_set_template"):
         raise ValueError("unknown native instance observation")
     if "native_grouped_presence" in expected and (
             expected["native_grouped_presence"] is not True or observation not in ("deferred_rule", "restored_function_program")):
@@ -72,14 +78,14 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
     if "native_template_proof_route" in expected:
         route = expected["native_template_proof_route"]
         if route not in ("automatic", "manual") or observation not in (
-                "exact_tree", "ordered_outcomes", "all_source_outputs", "source_outputs",
-                "dsl_source_outputs", "sql_value_outputs", "deferred_rule", "project_set_template"):
+                "exact_tree", "ordered_outcomes", "all_source_outputs", *source_outputs,
+                "deferred_rule", "project_set_template"):
             raise ValueError("unsupported template proof route or observation")
         proof_options["template_proof_route"] = route
     equivalence = expected.get("native_equivalence_mode", "OUTCOME_EQ")
     if equivalence not in ("OUTCOME_EQ", "BAG_EQ", "BAG_OUTCOME_EQ") or (
             observation in ("all_source_outputs", "ordered_outcomes", "source_row_stream", "selected_scalar_consumer", "deferred_query", "deferred_rule", "restored_function_program", "project_set_stream", "project_set_template") and equivalence != "OUTCOME_EQ") or (
-            observation in ("source_outputs", "dsl_source_outputs", "sql_value_outputs", "closed_group_bag_outcomes", "correlated_group_bag_outcomes", "closed_apply_bag_outcomes", "shared_input_prefixes", "memo_outputs") and equivalence != "BAG_OUTCOME_EQ"):
+            observation in (*source_outputs, "closed_group_bag_outcomes", "correlated_group_bag_outcomes", "closed_apply_bag_outcomes", "shared_input_prefixes", "memo_outputs") and equivalence != "BAG_OUTCOME_EQ"):
         raise ValueError("unsupported native instance equivalence mode")
     records = read_records(output)
     matched, occurrences = match_routes(records, patterns, grouped_presence=expected.get("native_grouped_presence", False))
@@ -170,7 +176,6 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
                                         {**evidence, "byteorder": abi["byteorder"]}, path)
         else:
             scoped = {}
-            row_interfaces = {"dsl_source_outputs": "dsl_outputs", "sql_value_outputs": "sql_value_outputs"}
             if observation in row_interfaces:
                 scoped["row_interface"] = row_interfaces[observation]
             root_frame = occurrence["rule_hash"] in expected.get("memo_root_frame", [])
@@ -188,7 +193,7 @@ def check_native_routes(expected: dict[str, object], output: str, destination: p
                                   **({"ordered": True} if observation == "ordered_outcomes" else {}),
                                   **({"observe_deferred": True} if observation == "deferred_rule" else {}),
                                   equivalence_mode=equivalence,
-                                  **({"observe_outputs": True} if observation in ("source_outputs", "dsl_source_outputs", "sql_value_outputs") else {}),
+                                  **({"observe_outputs": True} if observation in source_outputs else {}),
                                   **({"execution_model": "ROW_STREAM"} if observation == "source_row_stream" else {}))
         if receipt_fields:
             _require_receipt(path, receipt_fields)
