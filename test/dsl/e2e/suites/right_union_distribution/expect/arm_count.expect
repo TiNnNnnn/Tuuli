@@ -1,0 +1,76 @@
+{
+  "description": "A COUNT inside the second arm keeps its type and positional mapping.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformPushJoinBelowRightUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "policy": "isolate_right_unionall.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\"",
+        "\"operator\":\"CLogicalUnionAll\",\"source\":\"dsl\",\"origin\":\"CXformDSLRule_InnerJoin\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowRightUnionAll"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowLeftUnionAll",
+      "CXformPushJoinBelowRightUnionAll"
+    ],
+    "policy": "isolate_right_unionall.policy",
+    "output": [
+      "1,1",
+      "1,1",
+      "2,2",
+      "3,3"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1",
+      "2,2",
+      "3,3"
+    ],
+    "off_output": [
+      "1,1",
+      "1,1",
+      "2,2",
+      "3,3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1",
+        "1,1",
+        "2,2",
+        "3,3"
+      ],
+      "replacement": [
+        "1,1",
+        "1,1",
+        "2,2",
+        "3,3"
+      ]
+    }
+  }
+}

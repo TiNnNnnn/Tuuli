@@ -1,0 +1,66 @@
+{
+  "description": "A copied MIN preserves duplicate matches in the first arm.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformPushJoinBelowRightUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "policy": "isolate_right_unionall.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\"",
+        "\"operator\":\"CLogicalUnionAll\",\"source\":\"dsl\",\"origin\":\"CXformDSLRule_InnerJoin\""
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowRightUnionAll"
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformPushJoinBelowLeftUnionAll",
+      "CXformPushJoinBelowRightUnionAll"
+    ],
+    "policy": "isolate_right_unionall.policy",
+    "output": [
+      "1,1",
+      "1,1"
+    ],
+    "postgres_output": [
+      "1,1",
+      "1,1"
+    ],
+    "off_output": [
+      "1,1",
+      "1,1"
+    ],
+    "plan_outputs": {
+      "native": [
+        "1,1",
+        "1,1"
+      ],
+      "replacement": [
+        "1,1",
+        "1,1"
+      ]
+    }
+  }
+}

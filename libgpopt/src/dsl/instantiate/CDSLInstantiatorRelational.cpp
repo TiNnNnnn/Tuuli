@@ -392,10 +392,18 @@ CDSLInstantiator::PexprBuildUnion(const CDSLOp *pop,
 			}
 		}
 		const BOOL aliasAggregate = valid && freshen_right && FContainsGbAgg(pexprRight);
-		// A source SetOp with overlapping input identities may map them to different
-		// positions. An alias on its rebuilt branch cannot resolve that ambiguity.
-		if (aliasAggregate && nullptr != pdrgpexprBindings && 0 != pdrgpexprBindings->Size())
-			valid = false;
+		// An alias can separate rebuilt outputs, but cannot disambiguate a
+		// source column owned by both arms of the same binary binding.
+		for (ULONG i = 0; aliasAggregate && pdrgpexprBindings && i < pdrgpexprBindings->Size(); ++i)
+		{
+			auto *binding = (*pdrgpexprBindings)[i];
+			if (2 != binding->Arity() || !(*binding)[0]->DeriveOutputColumns()->IsDisjoint(
+					(*binding)[1]->DeriveOutputColumns()))
+			{
+				valid = false;
+				break;
+			}
+		}
 		if (valid)
 		{
 			// Explicit projections can restore the same schema in both
