@@ -1,0 +1,103 @@
+{
+  "description": "A residual filter skips a division by zero below a correlated scalar SubPlan.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformSelect2Apply"
+      ]
+    },
+    {
+      "name": "correlated",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformSubquery2CorrelatedApply"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "policy": "isolate_select2apply_scalar_core.policy",
+      "native_observation": "deferred_rule",
+      "contains": [
+        "Optimizer: pg_orca",
+        "\"status\":\"applied\",\"rule_hash\":\"a0f03ef24d52ad93\""
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "a0f03ef24d52ad93",
+          "route_sequence": 1,
+          "source_fingerprint": "22cebc4a05b96d23",
+          "target_fingerprint": "365d9251c48b1366",
+          "operators": [
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalConstTableGet"
+          ],
+          "target_operators": [
+            "CLogicalSelect",
+            "CLogicalLeftOuterCorrelatedApply",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalConstTableGet"
+          ]
+        }
+      ],
+      "provenance": {
+        "required_sources": [
+          "dsl"
+        ],
+        "required_origins": [],
+        "forbidden_origins": [
+          "CXformSelect2Apply",
+          "CXformSubquery2CorrelatedApply",
+          "CXformSimplifySelectWithSubquery"
+        ]
+      }
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "policy": "isolate_select2apply_scalar_core.policy",
+    "output": [
+      "2",
+      "3"
+    ],
+    "postgres_output": [
+      "2",
+      "3"
+    ],
+    "plan_outputs": {
+      "native": [
+        "2",
+        "3"
+      ],
+      "correlated": [
+        "2",
+        "3"
+      ]
+    }
+  }
+}

@@ -13,6 +13,20 @@
       ]
     },
     {
+      "name": "correlated",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformSubquery2CorrelatedApply"
+      ]
+    },
+    {
       "name": "replacement",
       "trace": true,
       "disable_xforms": [
@@ -76,6 +90,9 @@
     ],
     "plan_outputs": {
       "native": [
+        "SQLSTATE 21000"
+      ],
+      "correlated": [
         "SQLSTATE 21000"
       ]
     }

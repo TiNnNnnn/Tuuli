@@ -2,6 +2,20 @@
   "description": "Typed Bind preserves lazy consumer demand with native extraction disabled",
   "plans": [
     {
+      "name": "correlated",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "alternative": [
+        "CXformSubquery2CorrelatedApply"
+      ]
+    },
+    {
       "name": "guard",
       "trace": true,
       "disable_xforms": [
@@ -28,6 +42,9 @@
     "assert_maxonerow": true,
     "output": [],
     "postgres_output": [],
-    "off_output": []
+    "off_output": [],
+    "plan_outputs": {
+      "correlated": []
+    }
   }
 }
