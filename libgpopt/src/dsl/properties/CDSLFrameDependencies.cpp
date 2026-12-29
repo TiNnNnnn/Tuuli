@@ -146,6 +146,7 @@ FCollectFrameReads(CExpression *expr, CColRefSet *reads)
 			// The quantified input projects this column before the comparison.
 			reads->Include(CScalarSubqueryQuantified::PopConvert(expr->Pop())->Pcr());
 			break;
+		case COperator::EopScalarNullIf:
 		case COperator::EopScalarIsDistinctFrom:
 			if (2 != expr->Arity() || !(*expr)[0]->Pop()->FScalar() ||
 				!(*expr)[1]->Pop()->FScalar()) return false;
