@@ -13,6 +13,7 @@
 
 #include "gpos/base.h"
 
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/operators/CLogicalInnerJoin.h"
 #include "gpopt/operators/CLogicalLeftOuterJoin.h"
 #include "gpopt/operators/CLogicalUnionAll.h"
@@ -100,9 +101,10 @@ CXformPushJoinBelowUnionAll::Transform(CXformContext *pxfctxt,
 		isLeftChildUnion = false;
 	}
 
-	// Distribution copies the other input and changes which pair observes each ON call.
-	if (IMDFunction::EfsVolatile == pexprOther->DeriveFunctionProperties()->Efs() ||
-		IMDFunction::EfsVolatile == pexprScalar->DeriveScalarFunctionProperties()->Efs())
+	// Independent copies must agree even across LIMIT ties. An ON error in
+	// the first arm can also preempt an error in a later UNION ALL arm.
+	if (!dslproperties::FQueryDemandInsensitive(pexprOther) ||
+		!dslproperties::FQueryDemandInsensitive(pexprScalar))
 	{
 		return;
 	}

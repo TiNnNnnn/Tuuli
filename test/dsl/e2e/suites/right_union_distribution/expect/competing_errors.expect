@@ -1,0 +1,37 @@
+{
+  "description": "Distribution can evaluate a failing ON before the second arm raises an overflow.",
+  "plans": [
+    {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ],
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformPushJoinBelowRightUnionAll"
+      ]
+    },
+    {
+      "name": "replacement",
+      "trace": true,
+      "disable_xforms": [
+        "CXformPushJoinBelowLeftUnionAll",
+        "CXformPushJoinBelowRightUnionAll"
+      ],
+      "policy": "isolate_right_unionall.policy",
+      "contains": [
+        "Optimizer: pg_orca",
+        "rule_hash=f48efcbaeab62ebb status=rejected constraint=ErrorFree"
+      ],
+      "not_contains": [
+        "Falling back to Postgres",
+        "Xform: CXformPushJoinBelowRightUnionAll",
+        "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\""
+      ]
+    }
+  ]
+}

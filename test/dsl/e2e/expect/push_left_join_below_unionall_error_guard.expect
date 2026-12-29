@@ -2,6 +2,17 @@
   "description": "Distributing the left join would evaluate an error-producing right input more than once. The DSL rejects it and execution preserves SQLSTATE 22012.",
   "plans": [
     {
+      "name": "native",
+      "dsl": false,
+      "trace": true,
+      "contains": [
+        "Optimizer: pg_orca"
+      ],
+      "no_alternative": [
+        "CXformPushJoinBelowLeftUnionAll"
+      ]
+    },
+    {
       "name": "guard",
       "trace": true,
       "disable_xforms": [
@@ -30,6 +41,11 @@
     ],
     "off_output": [
       "SQLSTATE 22012"
-    ]
+    ],
+    "plan_outputs": {
+      "native": [
+        "SQLSTATE 22012"
+      ]
+    }
   }
 }
