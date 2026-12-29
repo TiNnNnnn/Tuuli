@@ -23,6 +23,9 @@
         "CXformPushJoinBelowRightUnionAll"
       ],
       "policy": "isolate_right_unionall.policy",
+      "native_observation": "dsl_source_outputs",
+      "native_equivalence_mode": "BAG_OUTCOME_EQ",
+      "native_template_proof_route": "automatic",
       "contains": [
         "Optimizer: pg_orca",
         "\"status\":\"applied\",\"rule_hash\":\"f48efcbaeab62ebb\"",
@@ -31,6 +34,39 @@
       "not_contains": [
         "Falling back to Postgres",
         "Xform: CXformPushJoinBelowRightUnionAll"
+      ],
+      "rule_source_routes": [
+        {
+          "rule_hash": "f48efcbaeab62ebb",
+          "source_fingerprint": "76d6f453abb55525",
+          "target_fingerprint": "07e037679094a448",
+          "operators": [
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalUnionAll",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ],
+          "target_operators": [
+            "CLogicalUnionAll",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalSelect",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalInnerJoin",
+            "CLogicalGet",
+            "CLogicalProject",
+            "CLogicalGbAgg",
+            "CLogicalSelect",
+            "CLogicalGet"
+          ]
+        }
       ]
     }
   ],
