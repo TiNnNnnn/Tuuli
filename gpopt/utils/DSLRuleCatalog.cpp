@@ -9,6 +9,7 @@ extern "C" {
 #include "access/htup_details.h"
 #include "access/table.h"
 #include "catalog/pg_orca_rule.h"
+#include "commands/pg_orca_rule.h"
 #include "miscadmin.h"
 #include "tcop/utility.h"
 #include "utils/builtins.h"
@@ -17,8 +18,6 @@ extern "C" {
 
 void pg_orca_ensure_initialized(void);
 }
-
-static ProcessUtility_hook_type previousUtility;
 
 // The file loader supports directives and verdicts. A catalog row is one DSL rule.
 static void
@@ -54,6 +53,23 @@ LoadRules(const char *text, bool validateOnly)
 					errdetail_internal("%s", detail)));
 }
 
+extern "C" PGDLLEXPORT void
+pg_orca_validate_rule(const char *rule)
+{
+	CheckRuleRow(rule);
+	pg_orca_ensure_initialized();
+	LoadRules(rule, true);
+}
+
+#ifdef PG_ORCA_VALIDATES_RULE_WRITES
+void
+InstallRuleUtility(bool)
+{
+}
+#else
+// Older PostgreSQL forks only expose the utility hook after LOAD.
+static ProcessUtility_hook_type previousUtility;
+
 static void
 RuleUtility(PlannedStmt *stmt, const char *query, bool readOnly,
 			ProcessUtilityContext context, ParamListInfo params,
@@ -66,11 +82,7 @@ RuleUtility(PlannedStmt *stmt, const char *query, bool readOnly,
 	else if (IsA(node, UpdateRuleStmt))
 		rule = castNode(UpdateRuleStmt, node)->rule_text;
 	if (rule && superuser())
-	{
-		CheckRuleRow(rule);
-		pg_orca_ensure_initialized();
-		LoadRules(rule, true);
-	}
+		pg_orca_validate_rule(rule);
 	auto next = previousUtility ? previousUtility : standard_ProcessUtility;
 	next(stmt, query, readOnly, context, params, env, dest, qc);
 }
@@ -86,6 +98,8 @@ InstallRuleUtility(bool install)
 	else
 		ProcessUtility_hook = previousUtility;
 }
+
+#endif
 
 void
 SelectRuleLibrary(bool catalog)

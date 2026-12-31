@@ -164,36 +164,26 @@ CExpression *
 CDSLInstantiator::PexprApplyMinimalGrouping(const CDSLSymbol *attrs,
 	const CDSLSymbol *schema, CExpression *group) const
 {
-	if (nullptr == m_prule)
+	if (!dslir::FRequestsMinimalGrouping(m_prule, attrs, schema))
 		return group;
-	const auto *constraints = m_prule->Pdrgpcon();
-	for (ULONG i = 0; i < constraints->Size(); ++i)
+	auto *agg = CLogicalGbAgg::PopConvert(group->Pop());
+	auto *keys = agg->Pdrgpcr();
+	auto *minimal = dslproperties::PdrgpcrMinimalGrouping(m_mp, group, keys);
+	if (nullptr == minimal)
 	{
-		const auto *constraint = (*constraints)[i];
-		const auto *symbols = constraint->Pdrgpsym();
-		if (EdslconMinimalGrouping != constraint->Edslcon() || 2 != symbols->Size() ||
-			PsymResolve((*symbols)[0]) != attrs || PsymResolve((*symbols)[1]) != schema)
-			continue;
-		auto *agg = CLogicalGbAgg::PopConvert(group->Pop());
-		auto *keys = agg->Pdrgpcr();
-		auto *minimal = dslproperties::PdrgpcrMinimalGrouping(m_mp, group, keys);
-		if (nullptr == minimal)
-		{
-			group->Release();
-			return nullptr;
-		}
-		keys->AddRef();
-		auto *dqa = agg->PdrgpcrArgDQA();
-		if (nullptr != dqa)
-			dqa->AddRef();
-		auto *op = agg->PopCopyWithAggregateColumns(m_mp, keys, minimal, dqa);
-		(*group)[0]->AddRef();
-		(*group)[1]->AddRef();
-		auto *result = GPOS_NEW(m_mp) CExpression(m_mp, op, (*group)[0], (*group)[1]);
 		group->Release();
-		return result;
+		return nullptr;
 	}
-	return group;
+	keys->AddRef();
+	auto *dqa = agg->PdrgpcrArgDQA();
+	if (nullptr != dqa)
+		dqa->AddRef();
+	auto *op = agg->PopCopyWithAggregateColumns(m_mp, keys, minimal, dqa);
+	(*group)[0]->AddRef();
+	(*group)[1]->AddRef();
+	auto *result = GPOS_NEW(m_mp) CExpression(m_mp, op, (*group)[0], (*group)[1]);
+	group->Release();
+	return result;
 }
 
 CExpression *

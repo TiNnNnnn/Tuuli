@@ -9,6 +9,7 @@
 //		Rule loading and candidate dispatch.
 //---------------------------------------------------------------------------
 #include "gpopt/dsl/CDSLRuleEngine.h"
+#include "../ir/CDSLAggSymbols.h"
 
 #include <cstdio>
 
@@ -190,6 +191,41 @@ CDSLRuleEngine::Init(const CHAR *szPath, EDslSyntax syntax)
 	m_instance = GPOS_NEW(mp) CDSLRuleEngine(mp, rules);
 }
 
+// Compare resolved bindings, preserving argument order and repeated inputs.
+static BOOL
+FSameValue(const CDSLRule *rule, const CDSLSymbol *src, const CDSLSymbol *dst)
+{
+	dst = rule->PsymBindingOrigin(dst);
+	if (src == dst) return true;
+	const auto *lhs = rule->Pexprdefs()->Pdef(src);
+	const auto *rhs = rule->Pexprdefs()->Pdef(dst);
+	if (!lhs || !rhs || lhs->Edslexpr() != rhs->Edslexpr() || lhs->Arity() != rhs->Arity())
+		return false;
+	for (ULONG i = 0; i < lhs->Arity(); ++i)
+		if (!FSameValue(rule, lhs->PsymOperand(i), rhs->PsymOperand(i))) return false;
+	return true;
+}
+
+static BOOL
+FSameTemplate(const CDSLRule *rule, const CDSLOp *src, const CDSLOp *dst)
+{
+	if (src->Edslop() != dst->Edslop() || src->FDistinct() != dst->FDistinct() ||
+		src->Edslsort() != dst->Edslsort() || src->Edslaggfunc() != dst->Edslaggfunc() ||
+		src->UlChildren() != dst->UlChildren() ||
+		src->Pdrgpsym()->Size() != dst->Pdrgpsym()->Size()) return false;
+	for (ULONG i = 0; i < src->Pdrgpsym()->Size(); ++i)
+		if (!FSameValue(rule, (*src->Pdrgpsym())[i], (*dst->Pdrgpsym())[i])) return false;
+	// Minimal grouping changes the generated grouping keys even on an unchanged tree.
+	dslir::SAggSymbols agg;
+	if (dslir::SAggSymbols::FRead(src, &agg) &&
+		dslir::FRequestsMinimalGrouping(rule, agg.group, agg.schema)) return false;
+	if (src->Edslop() == EdslopProj && src->FDistinct() && src->Pdrgpsym()->Size() == 2 &&
+		dslir::FRequestsMinimalGrouping(rule, (*src->Pdrgpsym())[0], (*src->Pdrgpsym())[1])) return false;
+	for (ULONG i = 0; i < src->UlChildren(); ++i)
+		if (!FSameTemplate(rule, (*src)[i], (*dst)[i])) return false;
+	return true;
+}
+
 BOOL
 CDSLRuleEngine::FLoadCatalog(const CHAR *text, BOOL validateOnly, CHAR *error, size_t capacity)
 {
@@ -215,7 +251,13 @@ CDSLRuleEngine::FLoadCatalog(const CHAR *text, BOOL validateOnly, CHAR *error, s
 		return false;
 	}
 	if (validateOnly)
-		return true;
+	{
+		const auto *rule = (*rules.Value())[0];
+		if (!FSameTemplate(rule, rule->PfragSrc()->PopRoot(), rule->PfragTgt()->PopRoot()))
+			return true;
+		std::snprintf(error, capacity, "source and target are identical after resolving symbol bindings");
+		return false;
+	}
 
 	// Publish only after all rules, indexes and the default policy are ready.
 	CAutoP<CDSLRuleEngine> next(GPOS_NEW(mp) CDSLRuleEngine(mp, rules.Reset()));

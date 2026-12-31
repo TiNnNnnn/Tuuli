@@ -30,6 +30,23 @@ struct SAggSymbols
 		return true;
 	}
 };
+
+inline BOOL
+FRequestsMinimalGrouping(const CDSLRule *rule, const CDSLSymbol *attrs, const CDSLSymbol *schema)
+{
+	if (!rule) return false;
+	const auto *constraints = rule->Pdrgpcon();
+	for (ULONG i = 0; i < constraints->Size(); ++i)
+	{
+		const auto *constraint = (*constraints)[i];
+		const auto *symbols = constraint->Pdrgpsym();
+		if (EdslconMinimalGrouping == constraint->Edslcon() && 2 == symbols->Size() &&
+			rule->PsymBindingOrigin((*symbols)[0]) == attrs &&
+			rule->PsymBindingOrigin((*symbols)[1]) == schema)
+			return true;
+	}
+	return false;
+}
 }  // namespace gpopt::dslir
 
 #endif
