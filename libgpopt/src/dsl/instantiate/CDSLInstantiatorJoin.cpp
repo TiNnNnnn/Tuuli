@@ -202,10 +202,11 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) cons
 		return nullptr;
 	}
 	// A join can project a deferred SubPlan before its parent CASE demands it.
-	if (!apply &&
-		(!dslproperties::FDeferredColumnsProvablySafe(left.Value(), left->DeriveOutputColumns(), true) ||
-		 !dslproperties::FDeferredColumnsProvablySafe(right.Value(), right->DeriveOutputColumns(), true)))
-		return nullptr;
+	const auto safeToProject = [](CExpression *input) {
+		return dslproperties::FDeferredColumnsProvablySafe(
+			input, input->DeriveOutputColumns(), true /*deterministic*/, true /*allowQuantified*/);
+	};
+	if (!apply && (!safeToProject(left.Value()) || !safeToProject(right.Value()))) return nullptr;
 	if (!count) return PexprBuildApply(pop, model, left.Reset(), right.Reset(), nullptr);
 
 	const auto remap = [&](CAutoRef<CExpression> &value, const SScope &scope,

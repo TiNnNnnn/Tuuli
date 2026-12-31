@@ -1,0 +1,35 @@
+{
+  "description": "Keep volatile row filters outside the deterministic guard path.",
+  "plans": [
+    {
+      "name": "guard",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSubquery2CorrelatedApply",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "policy": "isolate_select2apply_predicate_any_direct.policy",
+      "contains": [
+        "\"status\":\"match_rejected\",\"rule_hash\":\"96fb68042a54482e\""
+      ],
+      "not_contains": [
+        "\"status\":\"applied\",\"rule_hash\":\"96fb68042a54482e\""
+      ]
+    }
+  ],
+  "rows": {
+    "disable_xforms": [
+      "CXformSelect2Apply",
+      "CXformSubquery2CorrelatedApply",
+      "CXformSimplifySelectWithSubquery"
+    ],
+    "policy": "isolate_select2apply_predicate_any_direct.policy",
+    "output": [
+      "0,3"
+    ],
+    "postgres_output": [
+      "0,3"
+    ]
+  }
+}

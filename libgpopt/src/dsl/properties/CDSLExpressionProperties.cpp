@@ -1190,7 +1190,7 @@ FRelationalTreeProvablyErrorFree(CExpression *pexpr, BOOL deterministic, BOOL ob
 
 BOOL
 FDeferredColumnsProvablySafe(CExpression *source, const CColRefSet *used,
-	BOOL deterministic)
+	BOOL deterministic, BOOL allowQuantified)
 {
 	if (nullptr == source || 0 == used->Size()) return true;
 	// A truncated Memo binding can hide the correlated producer of a used column.
@@ -1204,6 +1204,14 @@ FDeferredColumnsProvablySafe(CExpression *source, const CColRefSet *used,
 		for (ULONG i = 0; nullptr != selected && i < selected->Size(); ++i)
 		{
 			if (!used->FMember((*selected)[i])) continue;
+			// ANY/ALL consume a stream, not a scalar row. Eager evaluation
+			// requires both the stream and every comparison to be safe.
+			const auto origin = apply->EopidOriginSubq();
+			if (allowQuantified && 3 == source->Arity() &&
+				(origin == COperator::EopScalarSubqueryAny || origin == COperator::EopScalarSubqueryAll) &&
+				FQueryDemandInsensitive((*source)[2]) &&
+				FRelationalTreeProvablyErrorFree((*source)[1], true))
+				break;
 			if (3 != source->Arity() ||
 				COperator::EopScalarSubquery != apply->EopidOriginSubq() ||
 				!CDSLMatchView::FSelectedSubqueryInput((*source)[1], (*selected)[i]) ||
@@ -1213,7 +1221,7 @@ FDeferredColumnsProvablySafe(CExpression *source, const CColRefSet *used,
 		}
 	}
 	for (ULONG i = 0; i < source->Arity(); ++i)
-		if (!FDeferredColumnsProvablySafe((*source)[i], used, deterministic)) return false;
+		if (!FDeferredColumnsProvablySafe((*source)[i], used, deterministic, allowQuantified)) return false;
 	return true;
 }
 

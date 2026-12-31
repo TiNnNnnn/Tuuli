@@ -338,28 +338,31 @@ FDeferredContext(const CDSLRule *rule, const CDSLSymbol *predicate)
 		column->PsymOperand(0) == (*bind->Pdrgpsym())[1];
 }
 
-// Scans preserve parameter-only guards as one-time quals. Other carriers
-// must guarantee a first row independently of their cardinality estimates.
+// A fallible row filter must see the same prefix before ANY/ALL stops.
+// VALUES retains its tuple order and a scalar aggregate emits one row.
 BOOL
 FDeferredGuard(CExpression *query)
 {
 	if (query->Pop()->Eopid() != COperator::EopLogicalSelect || query->Arity() != 2)
 		return false;
 	CExpression *input = (*query)[0], *guard = (*query)[1];
-	if (input->Pop()->Eopid() == COperator::EopLogicalGbAgg)
-	{
-		const auto *agg = CLogicalGbAgg::PopConvert(input->Pop());
-		if (!agg->FGlobal() || agg->FGeneratesDuplicates() || agg->Pdrgpcr()->Size() ||
-			input->Arity() != 2 || !(*input)[1]->Arity())
-			return false;
-	}
-	else if (input->Pop()->Eopid() != COperator::EopLogicalGet &&
-			 (input->Pop()->Eopid() != COperator::EopLogicalConstTableGet ||
-			  !dslproperties::UllRowBound(input)))
+	const auto *local = input->DeriveOutputColumns();
+	const auto *used = guard->DeriveUsedColumns();
+	if (local->ContainsAll(used) || guard->DeriveHasSubquery() ||
+		!dslproperties::FScalarTreeProvablyDeterministic(guard))
 		return false;
-	return !guard->DeriveHasSubquery() && guard->DeriveUsedColumns()->Size() > 0 &&
-		guard->DeriveUsedColumns()->IsDisjoint(input->DeriveOutputColumns()) &&
-		dslproperties::FScalarTreeProvablyDeterministic(guard);
+	const BOOL perRow = !used->IsDisjoint(local);
+	// A scan can change row order. Only a one-time qual is independent of it.
+	if (input->Pop()->Eopid() == COperator::EopLogicalGet) return !perRow;
+	// Splitting a conjunction can move a fallible conjunct ahead of another.
+	if (perRow && CPredicateUtils::FAnd(guard)) return false;
+	if (input->Pop()->Eopid() == COperator::EopLogicalConstTableGet)
+		return dslproperties::UllRowBound(input) > 0;
+	if (input->Pop()->Eopid() != COperator::EopLogicalGbAgg || input->Arity() != 2)
+		return false;
+	const auto *agg = CLogicalGbAgg::PopConvert(input->Pop());
+	return agg->FGlobal() && !agg->FGeneratesDuplicates() && !agg->Pdrgpcr()->Size() &&
+		(*input)[1]->Arity() > 0;
 }
 
 BOOL
@@ -481,7 +484,7 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 		// Compare and quantified comparisons bind the same typed call head.
 		CAutoRef<CExpression> head(CDSLMatchView::PexprQuantifiedComparison(mp, expression));
 		CExpression *query = (*expression)[0];
-		// A deferred outer-only guard stays in the SubPlan. Require totality
+		// The deferred guard stays in the SubPlan. Require totality
 		// of its child and the comparison argument, and bind the original RHS.
 		CExpression *demandInput = FDeferredGuard(query) && FDeferredContext(rule, symbol)
 			? (*query)[0] : query;

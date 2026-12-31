@@ -38,7 +38,7 @@ BOOL FRelationalTreeProvablyErrorFree(CExpression *pexpr,
 	BOOL deterministic = false, BOOL observableOnly = false);
 // A deferred SubPlan output is an evaluation, not an ordinary stored column.
 BOOL FDeferredColumnsProvablySafe(CExpression *source, const CColRefSet *used,
-	BOOL deterministic);
+	BOOL deterministic, BOOL allowQuantified = false);
 
 // Sufficient evidence that early termination and full evaluation agree.
 // Also accepts scalar operands using the same totality/repeatability checks.
