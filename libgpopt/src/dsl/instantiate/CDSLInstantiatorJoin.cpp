@@ -7,6 +7,7 @@
 #include "gpopt/base/CUtils.h"
 #include "gpopt/dsl/CDSLColumnDomain.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
+#include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLMatchView.h"
 #include "gpopt/operators/CLogicalFullOuterJoin.h"
 #include "gpopt/operators/CLogicalInnerJoin.h"
@@ -200,6 +201,11 @@ CDSLInstantiator::PexprBuildJoin(const CDSLOp *pop, const CDSLModel *model) cons
 				overlap ? "overlapping_child_outputs" : "dependent_join_inputs");
 		return nullptr;
 	}
+	// A join can project a deferred SubPlan before its parent CASE demands it.
+	if (!apply &&
+		(!dslproperties::FDeferredColumnsProvablySafe(left.Value(), left->DeriveOutputColumns(), true) ||
+		 !dslproperties::FDeferredColumnsProvablySafe(right.Value(), right->DeriveOutputColumns(), true)))
+		return nullptr;
 	if (!count) return PexprBuildApply(pop, model, left.Reset(), right.Reset(), nullptr);
 
 	const auto remap = [&](CAutoRef<CExpression> &value, const SScope &scope,

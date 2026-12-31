@@ -17,6 +17,22 @@
       "not_contains": [
         "Falling back to Postgres"
       ]
+    },
+    {
+      "name": "combined",
+      "trace": true,
+      "disable_xforms": [
+        "CXformSelect2Apply",
+        "CXformSimplifySelectWithSubquery"
+      ],
+      "contains": [
+        "Optimizer: pg_orca",
+        "SubPlan 1",
+        "SubPlan 2"
+      ],
+      "not_contains": [
+        "Falling back to Postgres"
+      ]
     }
   ],
   "rows": {
@@ -35,6 +51,13 @@
       "1",
       "2",
       "3"
-    ]
+    ],
+    "plan_outputs": {
+      "combined": [
+        "1",
+        "2",
+        "3"
+      ]
+    }
   }
 }
