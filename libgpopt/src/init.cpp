@@ -29,29 +29,20 @@ using namespace gpopt;
 static CMemoryPool *mp = nullptr;
 
 
-//---------------------------------------------------------------------------
-//      @function:
-//              gpopt_init
-//
-//      @doc:
-//              Initialize gpopt library. To enable memory allocations
-//              via a custom allocator, pass in non-NULL fnAlloc/fnFree
-//              allocation/deallocation functions. If either of the parameters
-//              are NULL, gpopt with be initialized with the default allocator.
-//
-//---------------------------------------------------------------------------
 void
-gpopt_init()
+gpopt_init_core()
 {
 	mp = CMemoryPoolManager::CreateMemoryPool();
 
 	gpopt::EresExceptionInit(mp);
 
 	CXformFactory::Init();
+}
 
-	// Initialize the MONSOON DSL rule engine. The rule-library path comes from
-	// the MONSOON_DSL_RULES env var for now (a GUC can replace this later);
-	// unset => the engine loads empty and every DSL shell safely no-ops.
+void
+gpopt_init()
+{
+	gpopt_init_core();
 	CDSLRuleEngine::Init(std::getenv("MONSOON_DSL_RULES"));
 }
 

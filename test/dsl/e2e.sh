@@ -211,8 +211,8 @@ if [[ -z "$SUITE$SELECTED_CASES" && -f "$($PG_CONFIG --includedir-server)/catalo
         "${PSQL[@]}" -qAt -v split="$(grep -m1 '^Filter<And(' "$rules")" \
         -v distinct="$(grep -m1 '^Proj\*<.*(Proj\*<' "$rules")" \
         -f "$SCRIPT_DIR/rule_catalog.sql" >"$log" 2>&1 || fail "see $log"
-    awk '/^[a-z]+$/ {print; planned=0}
-         /"kind":"application".*"status":"applied"/ {print "applied"}
+    awk '/^[a-z]+$/ {print; planned=applied=0}
+         /"kind":"application".*"status":"applied"/ && !applied++ {print "applied"}
          /"kind":"optimizer_progress"/ && !planned++ {print "planned"}
          /^[0-9]+$/ {print}' "$log" > "$RESULT_DIR/rule_catalog.output"
     diff -u "$SCRIPT_DIR/rule_catalog.expect" "$RESULT_DIR/rule_catalog.output" \
@@ -231,6 +231,7 @@ for xform in "${DISABLED_XFORMS[@]}"; do
     CASE_ARGS+=(--disable-xform "$xform")
 done
 
+PGOPTIONS="${PGOPTIONS:-} -c pg_orca.use_rule_catalog=off" \
 DSL_E2E_BUNDLE="$RULE_BUNDLE" python3 "$SCRIPT_DIR/$RUNNER" \
     --psql "$PG_BINDIR/psql" \
     --host "$SOCKET_DIR" \

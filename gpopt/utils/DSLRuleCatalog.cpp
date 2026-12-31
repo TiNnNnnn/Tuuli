@@ -35,6 +35,7 @@ LoadRules(const char *text, bool validateOnly)
 	char detail[1024] = {};
 	try
 	{
+		if (!text) gpopt::CDSLRuleEngine::Init(getenv("MONSOON_DSL_RULES"));
 		if (gpopt::CDSLRuleEngine::FLoadCatalog(text, validateOnly, detail, sizeof(detail)))
 			return;
 	}
@@ -102,8 +103,13 @@ InstallRuleUtility(bool install)
 #endif
 
 void
-SelectRuleLibrary(bool catalog)
+SelectRuleLibrary(bool catalog, bool enabled)
 {
+	if (!enabled)
+	{
+		LoadRules("", false);
+		return;
+	}
 	if (!catalog)
 	{
 		LoadRules(nullptr, false);

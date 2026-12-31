@@ -1,5 +1,6 @@
--- Run only in e2e.sh's private database. Start with its file library.
+-- The server has a file library, but the default catalog starts empty.
 LOAD 'pg_orca';
+SHOW pg_orca.use_rule_catalog;
 -- Only aliases are removed. Changing the expression or grouping metadata is useful.
 DO $$
 DECLARE
@@ -33,7 +34,6 @@ CREATE TABLE catalog_test(i int, j int);
 INSERT INTO catalog_test VALUES (1,2),(2,3),(3,4);
 SET pg_orca.enable_orca = on;
 SET pg_orca.enable_dsl_rule = on;
-SET pg_orca.use_rule_catalog = on;
 SET pg_orca.trace_dsl_rule = on;
 SET client_min_messages = log;
 PREPARE catalog_query AS SELECT i FROM catalog_test WHERE i > 1 AND j < 4;
@@ -45,6 +45,14 @@ SET pg_orca.enable_orca = off;
 SELECT id FROM pg_catalog.pg_orca_rule WHERE rule_name = 'split' \gset
 SET pg_orca.enable_orca = on;
 \echo inserted
+EXECUTE catalog_query;
+
+BEGIN;
+SET LOCAL pg_orca.enable_dsl_rule = off;
+\echo paused
+EXECUTE catalog_query;
+ROLLBACK;
+\echo resumed
 EXECUTE catalog_query;
 
 BEGIN;
@@ -65,5 +73,11 @@ EXECUTE catalog_query;
 DELETE RULE :id;
 \echo deleted
 EXECUTE catalog_query;
-SET pg_orca.use_rule_catalog = off;
+BEGIN;
+SET LOCAL pg_orca.use_rule_catalog = off;
+\echo file
+EXECUTE catalog_query;
+ROLLBACK;
+\echo catalog
+EXECUTE catalog_query;
 DROP TABLE catalog_test;

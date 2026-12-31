@@ -12,6 +12,7 @@ extern "C" {
 #include "fmgr.h"
 #include "optimizer/planner.h"
 #include "utils/guc.h"
+#include "utils/plancache.h"
 #include "utils/memutils.h"
 #include "commands/explain.h"
 #if PG_VERSION_NUM >= 180000
@@ -234,11 +235,26 @@ char *pg_orca_dsl_only_xforms = NULL;
 bool  pg_orca_trace_dsl_rule = false;
 
 static bool orca_initialized = false;
+
+static void
+assign_dsl_enabled(bool enabled, void *)
+{
+    if (enabled != pg_orca_enable_dsl_rule)
+        ResetPlanCache();
+}
+
 #ifdef OrcaRuleRelationId
-static bool use_rule_catalog;
+static bool use_rule_catalog = true;
 static bool optimizing;
 void InstallRuleUtility(bool install);
-void SelectRuleLibrary(bool catalog);
+void SelectRuleLibrary(bool catalog, bool enabled);
+
+static void
+assign_rule_catalog(bool catalog, void *)
+{
+    if (catalog != use_rule_catalog)
+        ResetPlanCache();
+}
 #endif
 
 /*
@@ -727,6 +743,11 @@ pg_orca_planner(Query *parse, const char *query_string,
          */
         pqueryCopy = (Query *) transformGroupedWindows((Node *) pqueryCopy, NULL);
 
+#ifdef OrcaRuleRelationId
+        bool catalog = pg_orca_enable_dsl_rule && use_rule_catalog;
+        SelectRuleLibrary(use_rule_catalog, pg_orca_enable_dsl_rule);
+#endif
+
         /*
          * Adaptive join-order downshift.  For queries that reference many
          * base relations (counting subqueries and CTEs), ORCA's
@@ -735,10 +756,6 @@ pg_orca_planner(Query *parse, const char *query_string,
          * for this one query when the relation count crosses the threshold.
          * PostgreSQL errors may escape the optimizer via PG_RE_THROW.
          */
-#ifdef OrcaRuleRelationId
-        bool catalog = pg_orca_enable_dsl_rule && use_rule_catalog;
-        SelectRuleLibrary(catalog);
-#endif
         int saved_join_order = optimizer_join_order;
         if (pg_orca_join_order_dynamic_threshold > 0 &&
             (optimizer_join_order == JOIN_ORDER_EXHAUSTIVE_SEARCH ||
@@ -918,12 +935,12 @@ void _PG_init(void)
         0, NULL, NULL, NULL);
 
 #ifdef OrcaRuleRelationId
-    const char *file = getenv("MONSOON_DSL_RULES");
     DefineCustomBoolVariable(
         "pg_orca.use_rule_catalog",
         "Read enabled DSL rules from pg_catalog.pg_orca_rule in ID order.",
-        NULL, &use_rule_catalog, !file || !*file, PGC_USERSET,
-        0, NULL, NULL, NULL);
+        "Turn off to use the file specified by MONSOON_DSL_RULES.",
+        &use_rule_catalog, true, PGC_USERSET,
+        0, NULL, assign_rule_catalog, NULL);
     InstallRuleUtility(true);
 #endif
 
@@ -938,7 +955,7 @@ void _PG_init(void)
         &pg_orca_enable_dsl_rule,
         false,
         PGC_USERSET,
-        0, NULL, NULL, NULL);
+        0, NULL, assign_dsl_enabled, NULL);
 
     DefineCustomBoolVariable(
         "pg_orca.enable_outer_join_to_inner_join",

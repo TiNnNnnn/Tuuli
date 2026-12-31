@@ -15,7 +15,10 @@
 extern "C" {
 #endif	// __cplusplus
 
-// initialize gpopt library
+// A catalog-aware host selects its rule library at planning time.
+void gpopt_init_core(void);
+
+// Initialize gpopt with the standalone file library.
 void gpopt_init();
 
 

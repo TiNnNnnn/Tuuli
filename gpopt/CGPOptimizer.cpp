@@ -166,7 +166,11 @@ CGPOptimizer::InitGPOPT()
 
 	gpos_init(&params);
 	gpdxl_init();
+#if __has_include("catalog/pg_orca_rule.h")
+	gpopt_init_core();
+#else
 	gpopt_init();
+#endif
 
 	// Wire the encoding-aware LIKE matcher (PG's textlike) into the ORCA
 	// statistics layer so histogram_selectivity-style estimation walks

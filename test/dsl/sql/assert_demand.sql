@@ -6,6 +6,7 @@
 BEGIN;
 CREATE EXTENSION IF NOT EXISTS pg_orca;
 LOAD 'pg_orca';
+SET LOCAL pg_orca.use_rule_catalog = off;
 SET LOCAL statement_timeout = '1min';
 SET LOCAL max_parallel_workers_per_gather = 0;
 SET LOCAL jit = off;
