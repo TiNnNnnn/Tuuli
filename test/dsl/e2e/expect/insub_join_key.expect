@@ -13,7 +13,7 @@
       "trace": true,
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_id\":96,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6ecc177626804bdf\"",
         "Rule: SemiJoin<"
       ],
       "not_contains": [
@@ -35,7 +35,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_id\":96,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6ecc177626804bdf\"",
         "Rule: SemiJoin<"
       ],
       "not_contains": [
@@ -80,7 +80,7 @@
       ],
       "contains": [
         "Optimizer: pg_orca",
-        "\"rule_id\":96,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"6ecc177626804bdf\"",
         "Rule: SemiJoin<"
       ],
       "not_contains": [

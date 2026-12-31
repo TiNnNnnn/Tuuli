@@ -7,7 +7,7 @@
       "trace": true,
       "outer_join_reduction": false,
       "not_contains": [
-        "\"rule_id\":48,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cc1280a1c5df5e1\""
       ]
     },
     {
@@ -15,7 +15,7 @@
       "trace": true,
       "outer_join_reduction": false,
       "contains": [
-        "\"rule_id\":48,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"3cc1280a1c5df5e1\"",
         "\"status\":\"applied\",\"rule_hash\":\"db85cb970f61eff0\""
       ],
       "alternative": [
@@ -28,7 +28,7 @@
       "policy": "full_join_fk_chain_rbo.policy",
       "outer_join_reduction": false,
       "contains": [
-        "\"rule_id\":48,\"status\":\"applied_rbo\"",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"3cc1280a1c5df5e1\"",
         "\"placement\":\"rbo\"",
         "\"status\":\"applied_rbo\",\"rule_hash\":\"db85cb970f61eff0\""
       ]

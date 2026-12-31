@@ -6,14 +6,14 @@
       "dsl": false,
       "trace": true,
       "not_contains": [
-        "\"rule_id\":53,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"d4a814e986ed54bb\""
       ]
     },
     {
       "name": "on",
       "trace": true,
       "contains": [
-        "\"rule_id\":53,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"d4a814e986ed54bb\"",
         "CScalarProjectElement"
       ]
     }

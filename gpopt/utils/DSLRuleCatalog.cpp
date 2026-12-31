@@ -30,13 +30,13 @@ CheckRuleRow(const char *rule)
 }
 
 static void
-LoadRules(const char *text, bool validateOnly)
+LoadRules(const char *text, std::string *identity = nullptr)
 {
 	char detail[1024] = {};
 	try
 	{
 		if (!text) gpopt::CDSLRuleEngine::Init(getenv("MONSOON_DSL_RULES"));
-		if (gpopt::CDSLRuleEngine::FLoadCatalog(text, validateOnly, detail, sizeof(detail)))
+		if (gpopt::CDSLRuleEngine::FLoadCatalog(text, identity, detail, sizeof(detail)))
 			return;
 	}
 	catch (const gpos::CException &ex)
@@ -54,12 +54,21 @@ LoadRules(const char *text, bool validateOnly)
 					errdetail_internal("%s", detail)));
 }
 
-extern "C" PGDLLEXPORT void
-pg_orca_validate_rule(const char *rule)
+extern "C" PGDLLEXPORT Datum
+pg_orca_rule_identity(const char *rule)
 {
 	CheckRuleRow(rule);
 	pg_orca_ensure_initialized();
-	LoadRules(rule, true);
+	std::string identity;
+	LoadRules(rule, &identity);
+	return CStringGetTextDatum(identity.c_str());
+}
+
+// Keep the validation-only entry point for PostgreSQL builds without rule_hash.
+extern "C" PGDLLEXPORT void
+pg_orca_validate_rule(const char *rule)
+{
+	(void) pg_orca_rule_identity(rule);
 }
 
 #ifdef PG_ORCA_VALIDATES_RULE_WRITES
@@ -103,16 +112,11 @@ InstallRuleUtility(bool install)
 #endif
 
 void
-SelectRuleLibrary(bool catalog, bool enabled)
+SelectRuleLibrary(bool catalog)
 {
-	if (!enabled)
-	{
-		LoadRules("", false);
-		return;
-	}
 	if (!catalog)
 	{
-		LoadRules(nullptr, false);
+		LoadRules(nullptr);
 		return;
 	}
 
@@ -144,7 +148,7 @@ SelectRuleLibrary(bool catalog, bool enabled)
 	systable_endscan_ordered(scan);
 	index_close(index, AccessShareLock);
 	table_close(table, AccessShareLock);
-	LoadRules(buffer.data, false);
+	LoadRules(buffer.data);
 	pfree(buffer.data);
 }
 #endif

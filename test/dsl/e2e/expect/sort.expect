@@ -1,4 +1,5 @@
 {
+  "file_only": true,
   "description": "Count-less Sort view over CLogicalLimit",
   "plans": [
     {

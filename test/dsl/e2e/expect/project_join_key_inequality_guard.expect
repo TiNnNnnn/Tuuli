@@ -26,7 +26,7 @@
         "Optimizer: pg_orca"
       ],
       "not_contains": [
-        "\"rule_id\":79,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"fe09a3900cdcbe65\"",
         "Falling back to Postgres"
       ]
     }

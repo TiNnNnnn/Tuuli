@@ -7,25 +7,25 @@ InSubFilter<a0>(InSubFilter<a0>(Input<t0>,Input<t1>),Input<t1>)|InSubFilter<a2>(
 # MONSOON/dataset/rules/fewshot_curated.txt:4
 InSubFilter<a0>(Input<t0>,Proj<a0 s0>(Input<t0>))|Input<t2>|AttrsSub(a0,t0);NotNull(t0,a0);t2 := t0
 
-# MONSOON/dataset/rules/rules.els.reduced.txt:486
+# file-only: MONSOON/dataset/rules/rules.els.reduced.txt:486
 Exists(Agg<a0 a1 a6 f0 s0 p0>(Input<t0>),Proj<a2 s1>(Input<t1>))|Exists(Agg<a3 a4 a7 f1 s2 p1>(Input<t2>),Proj<a5 s3>(Input<t3>))|AttrsSub(a0,t0);AttrsSub(a1,t0);AttrsSub(a2,t1);a3 := a0;a4 := a1;a5 := a2;p1 := p0;s2 := s0;s3 := s1;f1 := f0;t2 := t0;t3 := t1;a7 := a6
 
 # Structural Agg/HAVING round trip. The third attrs slot captures the ordered
 # aggregate outputs separately from the input columns referenced by the calls.
-# The target reuses the captured columns, function list, schema and predicate.
+# file-only: The target reuses the captured columns, function list, schema and predicate.
 Agg<a0 a1 a6 f0 s0 p0>(Input<t0>)|Agg<a2 a3 a7 f1 s1 p1>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a1,t0);a2 := a0;a3 := a1;f1 := f0;s1 := s0;p1 := p0;t1 := t0;a7 := a6
 
 # Generic Union commutativity probe in the established MONSOON format. The
 # shared source capture makes swapping identical UNION ALL branches explicit;
-# no rule text or table name is recognized by the C++ engine.
+# file-only: no rule text or table name is recognized by the C++ engine.
 Union<a0 s0>(Input<t0>,Input<t0>)|Union<a1 s1>(Input<t2>,Input<t3>)|t2 := t0;t3 := t0;a1 := a0;s1 := s0
 
 # Same framework path for set semantics. Union* is the existing MONSOON
-# spelling for duplicate-eliminating UNION (ORCA CLogicalUnion).
+# file-only: spelling for duplicate-eliminating UNION (ORCA CLogicalUnion).
 Union*<a0 s0>(Input<t0>,Input<t0>)|Union*<a1 s1>(Input<t2>,Input<t3>)|t2 := t0;t3 := t0;a1 := a0;s1 := s0
 
 # ORDER BY is a count-less CLogicalLimit in ORCA. This identity probe verifies
-# the virtual Sort view without relying on a native ordering rewrite.
+# file-only: the virtual Sort view without relying on a native ordering rewrite.
 SortAsc<a0>(Input<t0>)|SortAsc<a1>(Input<t1>)|t1 := t0;a1 := a0
 Compute<Item(Column(a0),a1,Item()) a2 s0>(SortBy<o0>(Input<t0>))|SortBy<o1>(Compute<Item(Column(a0),a1,Item()) a3 s1>(Input<t1>))|t1 := t0;o1 := o0;a3 := a2;s1 := s0
 # MONSOON/dataset/rules/fewshot_curated.txt:11. The outer ordering makes the
@@ -34,7 +34,7 @@ Compute<Item(Column(a0),a1,Item()) a2 s0>(SortBy<o0>(Input<t0>))|SortBy<o1>(Comp
 SortAsc<a1>(SortAsc<a0>(Input<t0>))|SortAsc<a2>(Input<t1>)|AttrsSub(a0,t0);AttrsSub(a1,t0);t1 := t0;a2 := a1
 
 # ORDER BY + LIMIT/OFFSET is one fused CLogicalLimit. The ordinary MONSOON
-# syntax remains Limit(Sort(Input)); the adapter splits/fuses it at runtime.
+# file-only: syntax remains Limit(Sort(Input)); the adapter splits/fuses it at runtime.
 Limit<n0 n1>(SortAsc<a0>(Input<t0>))|Limit<n2 n3>(SortAsc<a1>(Input<t1>))|t1 := t0;a1 := a0;n2 := n0;n3 := n1
 
 # WeTune represents DISTINCT aggregate input as Agg(Proj*(Input)); ORCA stores
@@ -66,7 +66,7 @@ Filter<f0 a2>(InnerJoin<p0 a0 a1>(Input<t0>,Input<t1>))|Filter<f1 a5>(InnerJoin<
 # FK metadata when the referred binding is the complete base relation. This
 # ordinary rule checks the same key on both inputs and on the filter.
 # Shared source symbols require the repeated input and column captures
-# to agree.
+# file-only: to agree.
 Filter<p0 a0>(InnerJoin<a0 a0>(Input<t0>,Input<t0>))|Filter<p1 a5>(InnerJoin<a3 a4>(Input<t2>,Input<t3>))|AttrsSub(a0,t0);Reference(t0,a0,t0,a0);a3 := a0;a4 := a0;a5 := a0;p1 := p0;t2 := t0;t3 := t0
 
 # A Proj* -> Proj result is carried as the memo-safe Select(child, TRUE)

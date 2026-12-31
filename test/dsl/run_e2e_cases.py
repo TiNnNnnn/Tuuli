@@ -112,7 +112,8 @@ def run_sql(args: argparse.Namespace, sql: str, tuples_only: bool = False,
         raise ValueError("error_sqlstate must be a five-character SQLSTATE")
     error_options = ["-v", "VERBOSITY=sqlstate"] if error_sqlstate else []
     process = subprocess.run(
-        [*psql_command(args, tuples_only), *error_options, "-c", sql],
+        [*psql_command(args, tuples_only), *error_options, "-c",
+         ("SET pg_orca.use_rule_catalog=off;" if getattr(args, "file_only", False) else "") + sql],
         check=False,
         text=True,
         stdout=subprocess.PIPE,
@@ -711,11 +712,13 @@ def main() -> int:
         expect_path = args.expect_dir / f"{case_name}.expect"
         expected_text = expect_path.read_text(encoding="utf-8")
         expectation = json.loads(expected_text)
+        # Identity probes are intentionally rejected by the catalog validator.
+        args.file_only = expectation.get("file_only", False)
         validate_replacement_matrix(expectation)
         query = sql_path.read_text(encoding="utf-8").strip()
         actual = {
             key: expectation[key]
-            for key in ("description", "replacement")
+            for key in ("file_only", "description", "replacement")
             if key in expectation
         }
         actual["plans"] = []

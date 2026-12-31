@@ -14,7 +14,7 @@
       "trace": true,
       "contains": [
         "Rule: Proj*<a0 s0>(Input<t0>)",
-        "\"rule_id\":43,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"99e455b4667b3729\""
       ],
       "alternative": [
         "CXformDSLRule_Agg"

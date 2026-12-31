@@ -27,7 +27,7 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Rule: Compute<e0 a2 s0>(InnerJoin<p0 a0 a1>",
-        "\"rule_id\":79,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"fe09a3900cdcbe65\"",
         "Optimizer: pg_orca"
       ],
       "not_contains": [

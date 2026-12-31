@@ -34,15 +34,13 @@ class PlanningTimeTest(unittest.TestCase):
     def test_warmup_order_median_and_fallback(self, run):
         def check(dsl, optimizer="pg_orca", native_dphyper=False, dsl_dphyper=True,
                   required=(), trace=""):
-            bundle = Mock()
-            library = b"# syntax: v2\n"
-            bundle.read_bytes.return_value = library
+            enable = Mock()
             seen = []
 
             def backend(args, sql, tuples_only=False):
-                active = bundle.write_bytes.call_args.args[0]
+                active = enable.call_args.args[0]
                 if not tuples_only:
-                    bundle.write_bytes.assert_called_with(library)
+                    enable.assert_called_with(True)
                     self.assertEqual(len(seen), 4)
                     self.assertIn("SET pg_orca.trace_dsl_rule=on;", sql)
                     self.assertIn("SET pg_orca.dsl_only_xforms='CXformCollapseGbAgg';", sql)
@@ -63,13 +61,13 @@ class PlanningTimeTest(unittest.TestCase):
 
             run.side_effect = backend
             try:
-                result = measure(None, "SELECT 1;", ["CXformCollapseGbAgg"], bundle,
+                result = measure(None, "SELECT 1;", ["CXformCollapseGbAgg"], enable,
                                  native_dphyper=native_dphyper, dsl_dphyper=dsl_dphyper,
                                  required=required)
             finally:
-                bundle.write_bytes.assert_called_with(library)
+                enable.assert_called_with(True)
             if result["status"] != "incomparable":
-                self.assertEqual(seen, [b"", library, library, b""])
+                self.assertEqual(seen, [False, True, True, False])
             return result
 
         self.assertEqual(check(1)["status"], "pass")

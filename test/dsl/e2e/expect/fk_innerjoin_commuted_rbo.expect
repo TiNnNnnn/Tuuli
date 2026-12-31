@@ -7,7 +7,7 @@
       "policy": "wetune_bottom_up_rbo.policy",
       "contains": [
         "\"status\":\"applied_rbo\",\"rule_hash\":\"b5792ba68d392bfc\"",
-        "\"rule_id\":84,\"status\":\"applied_rbo\"",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"41f0464b2d141f50\"",
         "\"placement\":\"rbo\""
       ],
       "joins": 0

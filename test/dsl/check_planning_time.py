@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import subprocess
 from collections import defaultdict
 from pathlib import Path
@@ -12,7 +13,7 @@ from run_e2e_cases import (XFORM_RE, parse_args, policy_setting, read_records, r
 
 
 def inventory(args, policy=None):
-    # Each probe opens a fresh backend. Only e2e.sh's disposable bundle changes.
+    # Each probe opens a fresh backend. Only the private E2E cluster is modified.
     output = run_plan(args, "SELECT k FROM dsl_eq_right",
                       {"trace": True, "xform_trace": False, "policy": policy})
     if "Optimizer: pg_orca" not in output:
@@ -58,21 +59,39 @@ def configure(args, hashes, policy=None):
     bundle = Path(os.environ["DSL_E2E_BUNDLE"])
     if bundle != Path(args.host).parent / "e2e.rules" or bundle.is_symlink():
         raise ValueError("expected the temporary E2E rule bundle")
-    lines = bundle.read_text().splitlines(keepends=True)
     if missing := hashes.difference(rules):
         raise ValueError(f"replacement identities absent from the trace: {sorted(missing)}")
-    ids = {rules[h] for h in hashes}
-    bundle.write_bytes(b"")
+    if os.getenv("DSL_E2E_CATALOG") == "1":
+        data = run_sql(args, "SHOW data_directory", tuples_only=True).strip()
+        if Path(data).resolve() != (bundle.parent / "data").resolve():
+            raise ValueError("expected the temporary E2E database")
+        if not hashes or not all(re.fullmatch("[0-9a-f]{16}", h) for h in hashes):
+            raise ValueError("invalid rule roster")
+        selected = "rule_hash IN ('" + "','".join(sorted(hashes)) + "')"
+
+        def enable(active):
+            value = selected if active else "false"
+            run_sql(args, f"UPDATE pg_catalog.pg_orca_rule SET is_enabled = {value} "
+                          f"WHERE is_enabled <> ({value})")
+    else:
+        ids = {rules[h] for h in hashes}
+        lines = bundle.read_text().splitlines(keepends=True)
+        library = "".join(line for n, line in enumerate(lines, 1)
+                          if n in ids or line.lstrip().startswith("#"))
+
+        def enable(active):
+            bundle.write_text(library if active else "")
+
+    enable(False)
     if inventory(args):
         raise ValueError("native baseline loaded DSL rules")
-    bundle.write_text("".join(line for n, line in enumerate(lines, 1)
-                              if n in ids or line.lstrip().startswith("#")))
+    enable(True)
     if set(inventory(args, policy)) != hashes:
         raise ValueError("enabled CBO rules do not match the replacement roster")
-    return bundle
+    return enable
 
 
-def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False, dsl_dphyper=True,
+def measure(args, query, roster, enable, policy=None, *, native_dphyper=False, dsl_dphyper=True,
             required=()):
     # Preprocessing checks loaded source operators even when DSL execution is off.
     # Each block starts a fresh backend and discards its first EXPLAIN.
@@ -84,12 +103,11 @@ def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False, d
     query = query.rstrip().removesuffix(";")
     explain = f" EXPLAIN (FORMAT JSON, SUMMARY ON) {query}\n;"
     samples = {"native": [], "dsl": []}
-    library = bundle.read_bytes()
     try:
         for mode, count in (("native", 3), ("dsl", 3), ("dsl", 2), ("native", 2)):
             dsl = mode == "dsl"
             dphyper = dsl_dphyper if dsl else native_dphyper
-            bundle.write_bytes(library if dsl else b"")
+            enable(dsl)
             sql = (f"{setup} SET pg_orca.enable_dphyper={'on' if dphyper else 'off'};"
                    f" SET pg_orca.enable_dsl_rule={'on' if dsl else 'off'};"
                    f" SET pg_orca.dsl_only_xforms='{xforms if dsl else ''}';"
@@ -111,7 +129,7 @@ def measure(args, query, roster, bundle, policy=None, *, native_dphyper=False, d
             if output:
                 raise ValueError("unexpected output after the last plan")
     finally:
-        bundle.write_bytes(library)
+        enable(True)
     native, dsl = median(samples["native"]), median(samples["dsl"])
     result = {"native_ms": native, "dsl_ms": dsl, "samples_ms": samples,
               "status": "pass" if dsl <= native else "slower"}
@@ -153,11 +171,11 @@ def main():
         raise ValueError("DSL_E2E_PLANNING_HELPERS must be on or off")
     roster, required = roster_for(cases, include == "on")
     hashes = set(roster.values()).union(*required.values())
-    bundle = configure(args, hashes, policy)
+    enable = configure(args, hashes, policy)
     results = {}
     for name in names:
         try:
-            results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster, bundle,
+            results[name] = measure(args, (args.sql_dir / f"{name}.sql").read_text(), roster, enable,
                                     policy, native_dphyper=dphyper["native"], dsl_dphyper=dphyper["dsl"],
                                     required=required.get(name, ()))
         except (RuntimeError, ValueError, subprocess.TimeoutExpired) as exc:

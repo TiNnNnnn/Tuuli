@@ -1,6 +1,5 @@
 experiment: full-join-right-null-rejection-source
 discover: false
-template_route: 25
 template_fingerprint: 7dca9eba32696e7e
 template_root: r
 template_bindings: true

@@ -1,4 +1,5 @@
 {
+  "file_only": true,
   "description": "Fused Limit and Sort view over CLogicalLimit",
   "plans": [
     {

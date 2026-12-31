@@ -1,4 +1,5 @@
 {
+  "file_only": true,
   "description": "UNION DISTINCT over differently filtered branches rejects the shared-input probe",
   "plans": [
     {

@@ -6,14 +6,14 @@
       "dsl": false,
       "trace": true,
       "not_contains": [
-        "\"rule_id\":48,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cc1280a1c5df5e1\""
       ]
     },
     {
       "name": "on",
       "trace": true,
       "contains": [
-        "\"rule_id\":48,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cc1280a1c5df5e1\""
       ]
     }
   ],

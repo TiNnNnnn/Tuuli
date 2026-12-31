@@ -26,6 +26,7 @@ usage()
 Usage: $0 [-t CASE]...
 
   -t, --test CASE  Run one case name or pattern; may be repeated
+  --file-rules    Use the file loader instead of the PostgreSQL rule catalog
   --check-planning-time
                    Compare native (empty DSL library) and equal-count replacements per SQL
                    Trace each in-scope replacement separately after timing (no execution)
@@ -57,8 +58,13 @@ AUDIT_ARGS=()
 NATIVE_CHECK_ARGS=()
 SUITE=""
 RUNNER=run_e2e_cases.py
+FILE_RULES=0
 while (( $# > 0 )); do
     case "$1" in
+        --file-rules)
+            FILE_RULES=1
+            shift
+            ;;
         --check-planning-time)
             RUNNER=check_planning_time.py
             shift
@@ -159,9 +165,7 @@ SERVER_START_ATTEMPTED=0
 mkdir -p "$SOCKET_DIR"
 : >"$SERVER_LOG"
 
-# Keep engine-capability regression rules and proved ORCA replacement rules in
-# separate maintained files. The current engine accepts one library path, so
-# E2E presents their deterministic concatenation without changing either asset.
+# The file bundle remains available to identity probes and syntax fixtures.
 RULE_FILES=("$RULE_FILE")
 if [[ -n "$REPLACEMENT_RULE_FILE" ]]; then
     RULE_FILES+=("$REPLACEMENT_RULE_FILE")
@@ -231,7 +235,21 @@ for xform in "${DISABLED_XFORMS[@]}"; do
     CASE_ARGS+=(--disable-xform "$xform")
 done
 
-PGOPTIONS="${PGOPTIONS:-} -c pg_orca.use_rule_catalog=off" \
+if [[ "$FILE_RULES" = 0 && -z "$SUITE${DSL_RULE_FILE:-}${DSL_REPLACEMENT_RULE_FILE:-}" &&
+      -f "$($PG_CONFIG --includedir-server)/catalog/pg_orca_rule.h" ]]; then
+    seed_args=()
+    if [[ "$RUNNER" = run_e2e_cases.py ]]; then
+        seed_args+=(--framework)
+    fi
+    PGHOST="$SOCKET_DIR" PGPORT="$PORT" PGDATABASE=postgres \
+        python3 "$SCRIPT_DIR/load_rule_catalog.py" --psql "$PG_BINDIR/psql" "${seed_args[@]}"
+    export DSL_E2E_CATALOG=1
+    export PGOPTIONS="${PGOPTIONS:-} -c pg_orca.use_rule_catalog=on"
+else
+    export DSL_E2E_CATALOG=0
+    export PGOPTIONS="${PGOPTIONS:-} -c pg_orca.use_rule_catalog=off"
+fi
+
 DSL_E2E_BUNDLE="$RULE_BUNDLE" python3 "$SCRIPT_DIR/$RUNNER" \
     --psql "$PG_BINDIR/psql" \
     --host "$SOCKET_DIR" \

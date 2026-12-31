@@ -99,8 +99,8 @@ public:
 	static void Init(const CHAR *szPath, EDslSyntax syntax = EDslSyntax::Compat);
 
 	// PostgreSQL backend only. Switch between optimizations, never during a search.
-	// NULL restores the original file library. Validation never changes the library.
-	static BOOL FLoadCatalog(const CHAR *text, BOOL validateOnly, CHAR *error, size_t capacity);
+	// NULL restores the original file library. A non-null identity validates one row without publishing it.
+	static BOOL FLoadCatalog(const CHAR *text, std::string *identity, CHAR *error, size_t capacity);
 
 	// destroy the global instance (releases the library + its pool)
 	static void Shutdown();

@@ -247,7 +247,7 @@ assign_dsl_enabled(bool enabled, void *)
 static bool use_rule_catalog = true;
 static bool optimizing;
 void InstallRuleUtility(bool install);
-void SelectRuleLibrary(bool catalog, bool enabled);
+void SelectRuleLibrary(bool catalog);
 
 static void
 assign_rule_catalog(bool catalog, void *)
@@ -744,8 +744,8 @@ pg_orca_planner(Query *parse, const char *query_string,
         pqueryCopy = (Query *) transformGroupedWindows((Node *) pqueryCopy, NULL);
 
 #ifdef OrcaRuleRelationId
-        bool catalog = pg_orca_enable_dsl_rule && use_rule_catalog;
-        SelectRuleLibrary(use_rule_catalog, pg_orca_enable_dsl_rule);
+        // Preprocessing consults source operators even when DSL application is off.
+        SelectRuleLibrary(use_rule_catalog);
 #endif
 
         /*
@@ -796,7 +796,7 @@ pg_orca_planner(Query *parse, const char *query_string,
         {
             result->planId = ORCA_PLAN_ID;
 #ifdef OrcaRuleRelationId
-            if (catalog)
+            if (use_rule_catalog)
                 result->relationOids = list_append_unique_oid(result->relationOids, OrcaRuleRelationId);
 #endif
 

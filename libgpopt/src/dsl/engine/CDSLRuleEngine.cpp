@@ -227,14 +227,14 @@ FSameTemplate(const CDSLRule *rule, const CDSLOp *src, const CDSLOp *dst)
 }
 
 BOOL
-CDSLRuleEngine::FLoadCatalog(const CHAR *text, BOOL validateOnly, CHAR *error, size_t capacity)
+CDSLRuleEngine::FLoadCatalog(const CHAR *text, std::string *identity, CHAR *error, size_t capacity)
 {
 	if (!text)
 	{
 		Destroy(m_catalog);
 		return true;
 	}
-	if (!validateOnly && m_catalog && m_catalog->m_catalogText == text)
+	if (!identity && m_catalog && m_catalog->m_catalogText == text)
 		return true;
 
 	// Validation runs before GPOS creates an optimizer task.
@@ -245,16 +245,19 @@ CDSLRuleEngine::FLoadCatalog(const CHAR *text, BOOL validateOnly, CHAR *error, s
 	CAutoRef<CDSLRuleArray> rules(CDSLRuleLoader::PdrgpdslruleLoadBuffer(
 		mp, text, true, &stats, &errors, EDslSyntax::V2));
 	if (!rules.Value() || stats.ul_failed || stats.ul_skipped ||
-		(validateOnly && stats.ul_admitted != 1))
+		(identity && stats.ul_admitted != 1))
 	{
 		std::snprintf(error, capacity, "%ls", errors.GetBuffer());
 		return false;
 	}
-	if (validateOnly)
+	if (identity)
 	{
 		const auto *rule = (*rules.Value())[0];
 		if (!FSameTemplate(rule, rule->PfragSrc()->PopRoot(), rule->PfragTgt()->PopRoot()))
+		{
+			*identity = rule->SzIdentity();
 			return true;
+		}
 		std::snprintf(error, capacity, "source and target are identical after resolving symbol bindings");
 		return false;
 	}

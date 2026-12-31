@@ -1,4 +1,5 @@
 {
+  "file_only": true,
   "description": "EXISTS across Agg and Project with sibling HAVING conjunct",
   "plans": [
     {

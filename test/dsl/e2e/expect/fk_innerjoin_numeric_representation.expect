@@ -8,7 +8,7 @@
         "DSL_INSTANTIATE_TRACE rule_hash=41f0464b2d141f50 status=rejected reason=missing_source_operator_outputs"
       ],
       "not_contains": [
-        "\"rule_id\":84,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"41f0464b2d141f50\""
       ],
       "joins": 1
     }

@@ -6,7 +6,7 @@
       "trace": true,
       "policy": "wetune_bottom_up_rbo.policy",
       "contains": [
-        "\"rule_id\":43,\"status\":\"applied_rbo\"",
+        "\"status\":\"applied_rbo\",\"rule_hash\":\"99e455b4667b3729\"",
         "\"placement\":\"rbo\""
       ]
     }

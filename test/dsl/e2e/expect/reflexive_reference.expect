@@ -1,4 +1,5 @@
 {
+  "file_only": true,
   "description": "Differently filtered aliases of one base table cannot bind the same source Input",
   "plans": [
     {

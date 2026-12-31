@@ -14,7 +14,7 @@
       "trace": true,
       "contains": [
         "Rule: LeftJoin<a0 a1>(Input<t0>,Input<t1>)",
-        "\"rule_id\":48,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"3cc1280a1c5df5e1\""
       ],
       "alternative": [
         "CXformDSLRule_LeftJoin"

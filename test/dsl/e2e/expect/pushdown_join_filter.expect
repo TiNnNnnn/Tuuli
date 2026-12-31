@@ -29,9 +29,9 @@
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
         "Rule: Filter<f0 a2>(InnerJoin<p0 a0 a1>",
-        "\"rule_id\":63,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b6be8143b8d468e1\"",
         "Optimizer: pg_orca",
-        "\"rule_id\":102,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"6838e6bb57192952\""
       ],
       "not_contains": [
         "Falling back to Postgres"
@@ -73,9 +73,9 @@
         "DPHyper: status=applied",
         "fingerprint=",
         "mode=replacement",
-        "\"rule_id\":63,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b6be8143b8d468e1\"",
         "Optimizer: pg_orca",
-        "\"rule_id\":102,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"6838e6bb57192952\""
       ],
       "not_contains": [
         "Xform: CXformExpandNAryJoinDPv2",
@@ -97,9 +97,9 @@
       "native_observation": "exact_tree",
       "native_equivalence_mode": "BAG_OUTCOME_EQ",
       "contains": [
-        "\"rule_id\":63,\"status\":\"applied\"",
+        "\"status\":\"applied\",\"rule_hash\":\"b6be8143b8d468e1\"",
         "Optimizer: pg_orca",
-        "\"rule_id\":102,\"status\":\"applied\""
+        "\"status\":\"applied\",\"rule_hash\":\"6838e6bb57192952\""
       ],
       "not_contains": [
         "Falling back to Postgres"

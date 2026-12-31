@@ -83,7 +83,7 @@ CDSLRuleLoader::PdrgpdslruleLoadBuffer(CMemoryPool *mp, const CHAR *sz_content,
 	CDSLRuleArray *pdrgpdslrule = GPOS_NEW(mp) CDSLRuleArray(mp);
 	SLoadStats stats;
 	ULONG ul_reported = 0;
-	std::unordered_map<std::string, std::string> identityToCanonical;
+	std::unordered_map<std::string, const CDSLRule *> byIdentity;
 
 	std::istringstream iss(sz_content);
 	std::string raw;
@@ -146,10 +146,9 @@ CDSLRuleLoader::PdrgpdslruleLoadBuffer(CMemoryPool *mp, const CHAR *sz_content,
 			}
 			continue;
 		}
-		const std::string identity(pdslrule->SzIdentity());
-		const std::string canonical = CanonicalText(mp, pdslrule);
-		auto prior = identityToCanonical.find(identity);
-		if (identityToCanonical.end() != prior && prior->second != canonical)
+		// Only a repeated identity needs a second canonical serialization.
+		auto prior = byIdentity.emplace(pdslrule->SzIdentity(), pdslrule);
+		if (!prior.second && CanonicalText(mp, prior.first->second) != CanonicalText(mp, pdslrule))
 		{
 			stats.ul_failed++;
 			if (nullptr != pstrErrs && ul_reported < GPOPT_DSL_MAX_LOAD_ERRS)
@@ -158,13 +157,12 @@ CDSLRuleLoader::PdrgpdslruleLoadBuffer(CMemoryPool *mp, const CHAR *sz_content,
 				pstrErrs->AppendFormat(
 					GPOS_WSZ_LIT("line %d: canonical rule identity collision ("),
 					ul_lineno);
-				pstrErrs->AppendCharArray(identity.c_str());
+				pstrErrs->AppendCharArray(pdslrule->SzIdentity());
 				pstrErrs->AppendCharArray(")\n");
 			}
 			pdslrule->Release();
 			continue;
 		}
-		identityToCanonical.emplace(identity, canonical);
 		pdslrule->SetSourceLine(ul_lineno);
 		pdrgpdslrule->Append(pdslrule);
 		stats.ul_admitted++;
