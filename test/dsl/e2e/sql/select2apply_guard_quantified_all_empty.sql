@@ -1,0 +1,9 @@
+SELECT o.id
+FROM dsl_insub_outer AS o
+WHERE CASE WHEN o.id = 2 THEN TRUE
+           ELSE o.id < ALL (
+               SELECT i.a
+               FROM dsl_eq_empty_pair_left AS i
+               WHERE 1 / (o.id - 1) > 0)
+      END
+ORDER BY o.id;

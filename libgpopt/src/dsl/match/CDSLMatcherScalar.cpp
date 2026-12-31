@@ -7,6 +7,7 @@
 #include "gpopt/dsl/CDSLExpressionProperties.h"
 #include "gpopt/dsl/CDSLExprListUtils.h"
 #include "gpopt/dsl/CDSLMatchView.h"
+#include "gpopt/operators/CLogicalGbAgg.h"
 #include "gpopt/operators/CPredicateUtils.h"
 #include "gpopt/operators/CScalarBooleanTest.h"
 #include "gpopt/operators/CScalarCmp.h"
@@ -305,6 +306,62 @@ FMatchProjectList(CMemoryPool *mp, const CDSLRule *rule, const CDSLExpressionDef
 		FMatchExpressionBinding(mp, rule, def->PsymOperand(2), tail.Value(), model, depth + 1);
 }
 
+// The same scalar occurrence must consume the fresh Bind column on the same row.
+BOOL
+FDeferredContext(const CDSLRule *rule, const CDSLSymbol *predicate)
+{
+	const auto *src = rule->PfragSrc()->PopRoot();
+	const auto *dst = rule->PfragTgt()->PopRoot();
+	if ((src->Edslop() != EdslopFilter && src->Edslop() != EdslopCompute) ||
+		src->Edslop() != dst->Edslop() || (*src)[0]->Edslop() != EdslopInput ||
+		(*dst)[0]->Edslop() != EdslopBind)
+		return false;
+	const auto *bind = (*dst)[0];
+	const auto *original = (*src)[0];
+	const auto *input = (*bind)[0];
+	if (input->Edslop() != EdslopInput ||
+		rule->PsymBindingOrigin((*input->Pdrgpsym())[0]) != (*original->Pdrgpsym())[0])
+		return false;
+	const auto *defs = rule->Pexprdefs();
+	const auto *value = rule->PsymBindingOrigin((*bind->Pdrgpsym())[0]);
+	const auto *capture = defs->Pdef(value);
+	const auto *context = defs->Pdef((*src->Pdrgpsym())[0]);
+	const auto *plug = defs->Pdef((*dst->Pdrgpsym())[0]);
+	if (!capture || capture->Edslexpr() != EdslexprBoolValue || capture->PsymOperand(0) != predicate ||
+		!context || context->Edslexpr() != EdslexprContext || context->PsymOperand(0) != value ||
+		!plug || plug->Edslexpr() != EdslexprContext || plug->Binding() != CDSLExpressionDefinitions::EBuild ||
+		plug->PsymOperand(0) != context->PsymOutput())
+		return false;
+	const auto *column = defs->Pdef(plug->PsymOperand(1));
+	return column && column->Binding() == CDSLExpressionDefinitions::EBuild &&
+		column->Edslexpr() == EdslexprColumn &&
+		column->PsymOperand(0) == (*bind->Pdrgpsym())[1];
+}
+
+// Scans preserve parameter-only guards as one-time quals. Other carriers
+// must guarantee a first row independently of their cardinality estimates.
+BOOL
+FDeferredGuard(CExpression *query)
+{
+	if (query->Pop()->Eopid() != COperator::EopLogicalSelect || query->Arity() != 2)
+		return false;
+	CExpression *input = (*query)[0], *guard = (*query)[1];
+	if (input->Pop()->Eopid() == COperator::EopLogicalGbAgg)
+	{
+		const auto *agg = CLogicalGbAgg::PopConvert(input->Pop());
+		if (!agg->FGlobal() || agg->FGeneratesDuplicates() || agg->Pdrgpcr()->Size() ||
+			input->Arity() != 2 || !(*input)[1]->Arity())
+			return false;
+	}
+	else if (input->Pop()->Eopid() != COperator::EopLogicalGet &&
+			 (input->Pop()->Eopid() != COperator::EopLogicalConstTableGet ||
+			  !dslproperties::UllRowBound(input)))
+		return false;
+	return !guard->DeriveHasSubquery() && guard->DeriveUsedColumns()->Size() > 0 &&
+		guard->DeriveUsedColumns()->IsDisjoint(input->DeriveOutputColumns()) &&
+		dslproperties::FScalarTreeProvablyDeterministic(guard);
+}
+
 BOOL
 FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 					   const CDSLSymbol *symbol, CExpression *expression,
@@ -423,11 +480,16 @@ FMatchExpressionBinding(CMemoryPool *mp, const CDSLRule *rule,
 		const auto *comparison = CScalarSubqueryQuantified::PopConvert(expression->Pop());
 		// Compare and quantified comparisons bind the same typed call head.
 		CAutoRef<CExpression> head(CDSLMatchView::PexprQuantifiedComparison(mp, expression));
-		return CDSLMatchView::FQuantifiedInputs(expression, (*expression)[0], arguments.Value(), comparison->Pcr()) &&
+		CExpression *query = (*expression)[0];
+		// A deferred outer-only guard stays in the SubPlan. Require totality
+		// of its child and the comparison argument, and bind the original RHS.
+		CExpression *demandInput = FDeferredGuard(query) && FDeferredContext(rule, symbol)
+			? (*query)[0] : query;
+		return CDSLMatchView::FQuantifiedInputs(expression, demandInput, arguments.Value(), comparison->Pcr()) &&
 			FBindCallHead(model, def->PsymOperand(0), head.Value()) &&
 			FBindColumn(mp, model, def->PsymOperand(2), comparison->Pcr()) &&
 			FMatchValueArguments(mp, rule, def->PsymOperand(1), arguments.Value(), model, depth + 1) &&
-			FMatchExpressionBinding(mp, rule, def->PsymOperand(3), (*expression)[0], model, depth + 1);
+			FMatchExpressionBinding(mp, rule, def->PsymOperand(3), query, model, depth + 1);
 	}
 	if (EdslexprBoolValue == def->Edslexpr() || EdslexprValueBool == def->Edslexpr())
 	{

@@ -2319,6 +2319,15 @@ CTranslatorExprToDXL::PdxlnFromFilter(CExpression *pexprFilter,
 	COperator::EOperatorId eopidRelational = pexprRelational->Pop()->Eopid();
 	CColRefSet *pcrsOutput = pexprFilter->Prpp()->PcrsRequired();
 
+	// Inlining a parameter-only guard into a scan skips it on empty input.
+	// Keep it as a Result one-time qual evaluated on each rescan.
+	CColRefSet *used = pexprScalar->DeriveUsedColumns();
+	if (used->Size() && used->IsDisjoint(pexprRelational->DeriveOutputColumns()) &&
+		CUtils::FPhysicalScan(pexprRelational->Pop()) &&
+		IMDFunction::EfsImmutable == pexprScalar->DeriveScalarFunctionProperties()->Efs())
+		return PdxlnResultFromFilter(pexprFilter, colref_array, pdrgpdsBaseTables,
+									 pulNonGatherMotions, pfDML);
+
 	switch (eopidRelational)
 	{
 		case COperator::EopPhysicalTableScan:
